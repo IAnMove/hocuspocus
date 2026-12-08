@@ -1,5 +1,6 @@
 import JSZip from 'jszip'
 import i18n from '../../i18n'
+import type workspaces from '../../i18n/locales/en/workspaces.json'
 import { isHttpStatus } from '../../api/http'
 import { cancelJob, createWorkspace, fetchDefaults, fetchJobStatus, getFileUrl, uploadImage } from '../../api/client'
 import {
@@ -9,11 +10,17 @@ import {
 } from '../../api/imageGenerationCommands'
 
 type BatchDetails = Record<string, string | number>
-export type BatchStatus = { key: string; details?: BatchDetails }
+type BatchKey = keyof typeof workspaces.imageBatch
+export type BatchStatus = { key: BatchKey; details?: BatchDetails }
 
-class BatchError extends Error {
-  constructor(readonly key: string, readonly details?: BatchDetails) {
+class BatchError extends Error implements BatchStatus {
+  readonly key: BatchKey
+  readonly details?: BatchDetails
+
+  constructor(key: BatchKey, details?: BatchDetails) {
     super(key)
+    this.key = key
+    this.details = details
   }
 }
 
