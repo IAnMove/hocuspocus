@@ -53,8 +53,8 @@ def move_namespace(source: Path, destination: Path, active: Path | None = None) 
         "threading": __import__("threading"),
         "time": __import__("time"),
         "_workspace_dir": lambda workspace=None: str(folders.get(workspace, fallback)),
-        "_load_favorites": lambda: set(),
-        "_save_favorites": lambda _favorites: None,
+        "_load_favorites": lambda _root: set(),
+        "_save_favorites": lambda _favorites, _root: None,
         "_safe_join": paths.safe_join,
         "_resolve_output_move_path": paths.resolve_output_move_path,
     }

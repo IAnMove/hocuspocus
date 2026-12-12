@@ -149,6 +149,16 @@ cannot resurrect it, and does nothing to a job that is already running (use
 tools are in the `game` MCP profile and the full catalog; the `series` profile
 has `jobs.wait` and `jobs.cancel` only.
 
+Check `result.warning` even when `jobs` is empty. The HTTP equivalent is
+`GET /api/v1/jobs/recovery` with a top-level `warning`. A `damaged_queue`
+warning names a byte-for-byte backup beside `.maestro_generation_queue.json`
+in the outputs folder. Only readable records are offered for manual recovery.
+Close HocusPocus, keep copies of both files and repair the damaged JSON in
+a separate file. Merge only missing, valid job IDs into the current queue
+before restarting. Move the backup outside the outputs folder once reviewed
+to clear the warning. With `unreadable_queue`, check file access, disk space
+and the application version before retrying. Never resume jobs automatically.
+
 ## Limits
 
 - A queued receipt is not a finished file and not a quality claim.

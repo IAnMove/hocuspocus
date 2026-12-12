@@ -252,3 +252,20 @@ test('episode proposal review exposes editable controls and applies the edited d
   assert.equal(applied?.outline.beats.length, 2)
   cleanup()
 })
+
+test('damaged queue with no jobs shows the backup and makes no resume request', async () => {
+  const { render, screen, waitFor, cleanup } = await import('@testing-library/react')
+  const { QueueRecoveryDialog } = await import('../src/components/QueueRecoveryDialog.tsx')
+  const writes: string[] = []
+  globalThis.fetch = async (input, init) => {
+    if (init?.method === 'POST') writes.push(String(input))
+    return Response.json({ jobs: [], warning: { code: 'damaged_queue', backup: '.queue.damaged-123' } })
+  }
+  render(<QueueRecoveryDialog />)
+  const warning = await screen.findByRole('alertdialog')
+  assert.match(warning.textContent || '', /queue\.damaged-123/)
+  screen.getByRole('button', { name: 'Continue' }).click()
+  await waitFor(() => assert.ok(!screen.queryByRole('alertdialog')))
+  assert.deepEqual(writes, [])
+  cleanup()
+})

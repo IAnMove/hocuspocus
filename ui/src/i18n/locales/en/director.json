@@ -10,6 +10,10 @@
     "soundtrackHint": "Only models that can follow the uploaded soundtrack or dialogue timeline are shown."
   },
   "queueRecovery": {
+    "warningTitle": "Check the generation queue",
+    "damaged": "Part of the queue has an invalid format. The original is saved as {{backup}} in the outputs folder. Close the app before inspecting the copy and recovering damaged records. Only valid jobs will be offered.",
+    "unreadable": "The queue could not be read or backed up. The original is untouched. Check permissions, free space and your HocusPocus version before restarting.",
+    "continue": "Continue",
     "titleBusy": "Older leftovers besides the current generation",
     "titleIdle": "A generation queue can be recovered",
     "bodyBusy_one": "There is already {{count}} generation in progress. These leftover jobs are from a previous shutdown, not the clip decoding now. Resuming them queues them behind and reruns them from scratch.",

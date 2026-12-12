@@ -30,22 +30,22 @@ async function eachLimited(names: string[], task: (name: string) => Promise<void
 /** Apply one action to several outputs and reflect the result in the store.
  *  Items that fail stay as they were and are reported back by name. */
 export async function runGalleryBatch(action: GalleryBatchAction, files: OutputFile[]): Promise<{ failed: string[] }> {
+  const sourceWorkspace = galleryWorkspaceName(useStore.getState())
   if (action.kind === 'favorite') {
     // The API toggles, so only touch the items not already in the wanted state.
     const targets = files.filter(file => file.favorite !== action.favorite).map(file => file.name)
     const done = new Set<string>()
     const failed = await eachLimited(targets, async name => {
-      const result = await toggleFavorite(name)
+      const result = await toggleFavorite(name, sourceWorkspace)
       if (result.favorite !== action.favorite) throw new Error('favorite did not change')
       done.add(name)
     })
-    useStore.setState(state => ({
+    useStore.setState(state => galleryWorkspaceName(state) !== sourceWorkspace ? state : ({
       outputs: state.outputs.map(file => (done.has(file.name) ? { ...file, favorite: action.favorite } : file)),
     }))
     return { failed }
   }
 
-  const sourceWorkspace = galleryWorkspaceName(useStore.getState())
   const names = files.map(file => file.name)
   const failed = await eachLimited(names, name => (
     action.kind === 'delete'

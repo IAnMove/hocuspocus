@@ -27,7 +27,7 @@ _safe_join = None
 wgp = None
 
 
-def _load_favorites() -> set:
+def _load_favorites(root: str) -> set:
     """Empty until ``configure`` binds the caller's favorites."""
     return set()
 
@@ -118,7 +118,7 @@ def list_outputs(response: Response, limit: int = 0, offset: int = 0, favorites_
             pass
         return None
 
-    favs = _load_favorites()
+    favs = set() if workspace == "__uploads__" else _load_favorites(out_dir)
 
     # Building the gallery index requires stat'ing every media file and
     # parsing every metadata sidecar. The UI polls while a generation is
@@ -144,6 +144,7 @@ def list_outputs(response: Response, limit: int = 0, offset: int = 0, favorites_
         sidecar_cache = cached_snapshot["sidecar_cache"]
         clip_groups = cached_snapshot["clip_groups"]
     else:
+        import stat
         raw_entries = []
         for name in os.listdir(out_dir):
             # Director's historical H3 builds wrote soundtrack slices beside
@@ -166,13 +167,13 @@ def list_outputs(response: Response, limit: int = 0, offset: int = 0, favorites_
             if re.search(r"\.tmp_[0-9a-f]{8}\.[^.]+$", name):
                 continue
             filepath = os.path.join(out_dir, name)
-            if not os.path.isfile(filepath):
-                continue
             ext = os.path.splitext(name)[1].lower()
             if ext not in media_exts and not name.endswith(".scene.json") and not name.endswith(".comic.json"):
                 continue
             try:
-                raw_entries.append((name, filepath, ext, os.path.getmtime(filepath)))
+                info = os.stat(filepath)
+                if stat.S_ISREG(info.st_mode):
+                    raw_entries.append((name, filepath, ext, info.st_mtime, info.st_size))
             except OSError:
                 continue
 
@@ -194,7 +195,7 @@ def list_outputs(response: Response, limit: int = 0, offset: int = 0, favorites_
                 return None
             cuts = {}
         from services.output_origin import output_origin
-        for name, filepath, ext, mtime in raw_entries:
+        for name, filepath, ext, mtime, _size in raw_entries:
             meta_path = os.path.join(out_dir, os.path.splitext(name)[0] + ".meta.json")
             if not os.path.isfile(meta_path):
                 continue
@@ -258,7 +259,7 @@ def list_outputs(response: Response, limit: int = 0, offset: int = 0, favorites_
     # Second pass: build the file list using the cached sidecar data.
     from services.media_dimensions import listing_fields as media_listing_fields
     files = []
-    for name, filepath, ext, mtime in raw_entries:
+    for name, filepath, ext, mtime, size in raw_entries:
         is_scene = name.endswith(".scene.json")
         is_comic = name.endswith(".comic.json")
         ftype = "comic" if is_comic else ("scene" if is_scene else ("video" if ext in video_exts else ("audio" if ext in audio_exts else ("model3d" if ext in model3d_exts else "image"))))
@@ -278,12 +279,6 @@ def list_outputs(response: Response, limit: int = 0, offset: int = 0, favorites_
 
         if is_intermediate_clip:
             continue
-        # The file may vanish between os.scandir() and here (temp files renamed
-        # mid-generation, etc.). Skip the entry rather than crashing the endpoint.
-        try:
-            size = os.path.getsize(filepath)
-        except (FileNotFoundError, OSError):
-            continue
         files.append({
             "name": name,
             "type": ftype,
@@ -298,39 +293,43 @@ def list_outputs(response: Response, limit: int = 0, offset: int = 0, favorites_
             "created_at": mtime,
             "completed_at": metadata_completed_at or mtime,
             "completion_time_source": "metadata" if metadata_completed_at else "file",
-            "url": f"/api/v1/file/{name}{workspace_suffix}",
-            "thumbnail_url": (
-                f"/api/v1/file/{name[:-len('.comic.json')]}.comic.preview.png{workspace_suffix}"
-                if is_comic and os.path.isfile(os.path.join(out_dir, name[:-len(".comic.json")] + ".comic.preview.png"))
-                else (f"/api/v1/file/{os.path.splitext(name)[0]}.preview.png{workspace_suffix}"
-                      if is_scene and os.path.isfile(os.path.join(out_dir, os.path.splitext(name)[0] + ".preview.png"))
-                      else (f"/api/v1/outputs/thumbnail/{quote(name, safe='')}?v={int(mtime * 1_000_000)}-{size}{workspace_extra}"
-                            if ftype in {"image", "video"}
-                            else cached.get("thumbnail_url")))
-            ),
         })
 
     def listed_result(selected, total):
-        # Read image headers and schedule colour/size work only for this page,
-        # not the entire workspace on every gallery heartbeat.
+        # Refresh only the visible page. An in-place write can change the
+        # thumbnail version without changing the directory timestamp.
+        rows = []
         for item in selected:
+            name = item["name"]
+            path = os.path.join(out_dir, name)
+            try:
+                info = os.stat(path)
+            except OSError:
+                total -= 1
+                continue
+            size, mtime = info.st_size, info.st_mtime
+            item.update(size=size, created_at=mtime, url=f"/api/v1/file/{name}{workspace_suffix}")
+            if item["completion_time_source"] == "file":
+                item["completed_at"] = mtime
+            thumbnail = (sidecar_cache.get(name) or {}).get("thumbnail_url")
+            if item["type"] in {"comic", "scene"}:
+                preview = os.path.splitext(name)[0] + ".preview.png"
+                if os.path.isfile(os.path.join(out_dir, preview)):
+                    thumbnail = f"/api/v1/file/{preview}{workspace_suffix}"
+            elif item["type"] in {"image", "video"}:
+                thumbnail = f"/api/v1/outputs/thumbnail/{quote(name, safe='')}?v={int(mtime * 1_000_000)}-{size}{workspace_extra}"
+            item["thumbnail_url"] = thumbnail
             item.update(media_listing_fields(
-                item["type"], os.path.join(out_dir, item["name"]),
-                item["size"], item["created_at"],
-                (sidecar_cache.get(item["name"]) or {}).get("resolution"),
+                item["type"], path, size, mtime,
+                (sidecar_cache.get(name) or {}).get("resolution"),
             ))
-        return {"outputs": selected, "total": total}
+            rows.append(item)
+        return {"outputs": rows, "total": total}
 
     if media_type:
         files = [item for item in files if item["type"] == media_type]
     from services.output_origin import filter_by_origin
     files = filter_by_origin(files, origin)
-    # Ordered before paging so every page follows the gallery's chosen order.
-    if order == "oldest":
-        files.reverse()
-    elif order == "favorites":
-        files.sort(key=lambda item: not item["favorite"])
-
     wanted_kind = str(result_kind or "").strip()
     if wanted_kind:
         try:
@@ -343,7 +342,6 @@ def list_outputs(response: Response, limit: int = 0, offset: int = 0, favorites_
             if item.get("type") == "video"
             and result_kind_matches_filter(item.get("result_kind"), wanted_kind)
         ]
-        return listed_result(files, len(files))
 
     # Special filters: return ALL matches, bypass pagination
     if edits_only:
@@ -351,10 +349,8 @@ def list_outputs(response: Response, limit: int = 0, offset: int = 0, favorites_
             item for item in files
             if item.get("edit_sub_mode") or item.get("mode") == "avatar"
         ]
-        return listed_result(files, len(files))
     if favorites_only:
         files = [f for f in files if f["favorite"]]
-        return listed_result(files, len(files))
     if multiclip_only:
         # 1. Explicit multiclip files
         multiclips = [f for f in files if "multiclip" in f["name"].lower() and f["type"] == "video"]
@@ -391,10 +387,8 @@ def list_outputs(response: Response, limit: int = 0, offset: int = 0, favorites_
                 else:
                     print(f"[Multiclip] SW group '{group_key[:60]}': {len(group_files)} files, SKIPPED (time span {time_span:.0f}s > 7200)")
 
-        combined = multiclips + sw_finals
-        combined.sort(key=lambda f: f["created_at"], reverse=True)
-        print(f"[Multiclip] Result: {len(multiclips)} multiclips + {len(sw_finals)} sliding window finals = {len(combined)} total")
-        return listed_result(combined, len(combined))
+        files = multiclips + sw_finals
+        files.sort(key=lambda f: f["created_at"], reverse=True)
     if search:
         from services.search_index import get_search_index
         idx = get_search_index()
@@ -408,10 +402,16 @@ def list_outputs(response: Response, limit: int = 0, offset: int = 0, favorites_
             f for f in files
             if os.path.splitext(f["name"])[0] in matching_names or query_lower in f["name"].lower()
         ]
-        return listed_result(files, len(files))
+
+    # Ordered before paging so every page follows the gallery's chosen order.
+    if order == "oldest":
+        files.reverse()
+    elif order == "favorites":
+        files.sort(key=lambda item: not item["favorite"])
 
     total = len(files)
-    if limit > 0:
+    # Filtered views historically return every hit, even with a page limit.
+    if limit > 0 and not (wanted_kind or edits_only or favorites_only or multiclip_only or search):
         files = files[offset:offset + limit]
     return listed_result(files, total)
 

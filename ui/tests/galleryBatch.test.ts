@@ -35,7 +35,7 @@ test('batch favorite only toggles items that need it and reports failures', asyn
   failing = new Set(['c.png'])
   const { failed } = await runGalleryBatch({ kind: 'favorite', favorite: true }, outputs)
   assert.deepEqual(failed, ['c.png'])
-  assert.deepEqual(calls.sort(), ['POST a.png', 'POST c.png'])
+  assert.deepEqual(calls.sort(), ['POST a.png default', 'POST c.png default'])
   assert.deepEqual(useStore.getState().outputs.map(item => item.favorite), [true, true, false])
 })
 

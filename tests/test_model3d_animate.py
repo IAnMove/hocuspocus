@@ -96,7 +96,7 @@ def test_uploaded_animations_stay_out_of_the_gallery_and_keep_one_copy(tmp_path,
     # The gallery lister is one module for both servers. Restore its bindings
     # so a later test in this process still sees the server that configured it.
     monkeypatch.setattr(output_listing, "_workspace_dir", lambda _workspace=None: str(tmp_path))
-    monkeypatch.setattr(output_listing, "_load_favorites", lambda: set())
+    monkeypatch.setattr(output_listing, "_load_favorites", lambda _root: set())
     monkeypatch.setattr(output_listing, "_safe_join", lambda base, *parts: str(tmp_path.joinpath(*parts)))
     monkeypatch.setattr(output_listing, "wgp", SimpleNamespace(server_config={"save_path": str(tmp_path)}))
 

@@ -181,7 +181,7 @@ def test_drama_flac_outputs_appear_in_the_audio_gallery(monkeypatch, tmp_path):
     from services import output_listing
     (tmp_path / "drama.flac").write_bytes(b"fLaC fixture")
     monkeypatch.setattr(output_listing, "_workspace_dir", lambda _: str(tmp_path))
-    monkeypatch.setattr(output_listing, "_load_favorites", lambda: set())
+    monkeypatch.setattr(output_listing, "_load_favorites", lambda _root: set())
     result = output_listing.list_outputs(Response(), workspace="demo", media_type="audio")
     assert result["total"] == 1
     assert result["outputs"][0]["name"] == "drama.flac"

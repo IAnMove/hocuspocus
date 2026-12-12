@@ -9,6 +9,7 @@ const LIVE_JOB_STATUSES = new Set(['queued', 'running', 'waiting_resource', 'can
 export function QueueRecoveryDialog() {
   const { t } = useUiTranslation('director')
   const reconnectJobs = useStore(state => state.reconnectJobs)
+  const [warning, setWarning] = useState<api.QueueRecoveryWarning>()
   const [jobs, setJobs] = useState<api.RecoverableGenerationJob[]>([])
   const [liveBusyCount, setLiveBusyCount] = useState(0)
   const [checking, setChecking] = useState(true)
@@ -23,6 +24,7 @@ export function QueueRecoveryDialog() {
         api.fetchGenerationQueueRecovery(),
         api.fetchActiveJobs().catch(() => ({ jobs: [] as Array<{ status: string }> })),
       ])
+      setWarning(result.warning)
       setJobs(result.jobs)
       setLiveBusyCount(
         (active.jobs || []).filter(job => LIVE_JOB_STATUSES.has(job.status)).length,
@@ -41,7 +43,11 @@ export function QueueRecoveryDialog() {
     void inspect()
   }, [])
 
-  if (checking || jobs.length === 0) return null
+  if (checking || (!warning && jobs.length === 0)) return null
+
+  if (warning) {
+    return <QueueDamageNotice warning={warning} onClose={() => setWarning(undefined)} />
+  }
 
   const resume = async () => {
     setAction('resume')
@@ -152,6 +158,26 @@ export function QueueRecoveryDialog() {
             {resumeWouldDuplicate ? t('queueRecovery.resumeAnyway') : t('queueRecovery.resumeQueue')}
           </button>
         </div>
+      </div>
+    </div>
+  )
+}
+
+function QueueDamageNotice({ warning, onClose }: { warning: api.QueueRecoveryWarning; onClose: () => void }) {
+  const { t } = useUiTranslation('director')
+  return (
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4">
+      <div role="alertdialog" aria-modal="true" aria-labelledby="queue-warning-title"
+        className="max-w-lg space-y-4 rounded-xl border border-amber-400/40 bg-bg-secondary p-5 text-text-primary">
+        <h2 id="queue-warning-title" className="font-semibold">{t('queueRecovery.warningTitle')}</h2>
+        <p className="break-words text-sm">
+          {warning.code === 'damaged_queue'
+            ? t('queueRecovery.damaged', { backup: warning.backup })
+            : t('queueRecovery.unreadable')}
+        </p>
+        <button type="button" className="rounded-lg bg-accent-blue px-4 py-2 text-sm text-white" onClick={onClose}>
+          {t('queueRecovery.continue')}
+        </button>
       </div>
     </div>
   )

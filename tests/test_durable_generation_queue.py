@@ -57,3 +57,56 @@ def test_discard_preserves_live_job_ids(tmp_path: Path):
 
     assert removed == 1
     assert [job["id"] for job in queue.list()] == ["live"]
+
+
+def test_invalid_queue_is_preserved_byte_for_byte_before_a_new_write(tmp_path):
+    path = tmp_path / "queue.json"
+    queue = DurableGenerationQueue(str(path))
+    for raw in (b'{"jobs":[{"id":"previous"}]', b"[]", b"\\xff", b'{"jobs":{}}'):
+        path.write_bytes(raw)
+        assert queue.list() == []
+        assert path.read_bytes() == raw
+        backup = tmp_path / queue.warning["backup"]
+        assert backup.read_bytes() == raw
+        queue.upsert(_record("new", 1))
+        assert backup.read_bytes() == raw
+        reopened = DurableGenerationQueue(str(path))
+        assert reopened.list() == [_record("new", 1)]
+        assert reopened.warning == {"code": "damaged_queue", "backup": backup.name}
+        backup.unlink()
+        reopened.list()
+        assert reopened.warning is None
+
+
+def test_bad_records_are_isolated_and_not_resumed(tmp_path):
+    from services.job_leftovers import JobLeftovers
+
+    path = tmp_path / "queue.json"
+    queue = DurableGenerationQueue(str(path))
+    raw = json.dumps({"jobs": [_record("ok", 1), _record("bad", "tomorrow"),
+                               _record("infinite", "inf"), 5, {"id": []}]}).encode()
+    path.write_bytes(raw)
+    result = JobLeftovers(queue=queue, jobs={}).list_response()["result"]
+    assert [job["job_id"] for job in result["jobs"]] == ["ok"]
+    assert result["warning"]["code"] == "damaged_queue"
+    assert queue.discard() == 1
+    assert (tmp_path / result["warning"]["backup"]).read_bytes() == raw
+
+
+def test_io_error_or_failed_backup_never_overwrites_queue(tmp_path, monkeypatch):
+    import pytest
+    path = tmp_path / "queue.json"
+    queue = DurableGenerationQueue(str(path))
+    path.mkdir()
+    assert queue.list() == [] and queue.warning["code"] == "unreadable_queue"
+    with pytest.raises(OSError):
+        queue.upsert(_record("new", 1))
+    path.rmdir()
+    path.write_bytes(b"{")
+    def no_space(raw):
+        raise OSError("no space")
+    monkeypatch.setattr(queue, "_protect_original", no_space)
+    for mutation in (lambda: queue.upsert(_record("new", 1)), lambda: queue.remove("old"), queue.discard):
+        with pytest.raises(OSError):
+            mutation()
+        assert path.read_bytes() == b"{"

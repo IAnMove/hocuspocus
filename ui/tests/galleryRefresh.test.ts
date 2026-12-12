@@ -126,3 +126,40 @@ test('legacy original-file thumbnail URLs cannot load full images in the gallery
   assert.match(src, /workspace=archive/)
   assert.match(src, /size=sm/)
 })
+
+test('partial rejoin requires consent for the exact missing shots in the listed workspace', async () => {
+  const { fetchGroupClips } = await import('../src/api/outputs.ts')
+  const posts: Record<string, unknown>[] = []
+  const prompts: string[] = []
+  const previous = globalThis.window
+  let consent = false
+  Object.assign(globalThis, { window: { confirm: (message: string) => { prompts.push(message); return consent } } })
+  try {
+    useStore.setState({ activeWorkspace: 'film', browsingUploads: false, outputs: [] })
+    globalThis.fetch = async (input, init) => {
+      const url = new URL(String(input), 'http://test')
+      if (url.pathname.endsWith('/rejoin')) {
+        const body = JSON.parse(String(init?.body))
+        posts.push(body)
+        if (!body.confirm_partial) return Response.json({
+          detail: { code: 'incomplete_clip_group', total: 3, missing_indices: [1] },
+        }, { status: 409 })
+        return Response.json({ filename: 'joined.mp4', clip_count: 2 })
+      }
+      assert.equal(url.searchParams.get('workspace'), 'film')
+      return Response.json({ outputs: [], total: 0 })
+    }
+    await fetchGroupClips('demo', 'film')
+    await useStore.getState().rejoinClipGroup('demo')
+    assert.deepEqual(posts, [{ group_id: 'demo', workspace: 'film' }])
+    assert.match(prompts[0], /2.*3/)
+    consent = true
+    await useStore.getState().rejoinClipGroup('demo')
+    assert.equal(posts.length, 3)
+    assert.deepEqual(posts[2], {
+      group_id: 'demo', workspace: 'film', confirm_partial: { total: 3, missing_indices: [1] },
+    })
+  } finally {
+    Object.assign(globalThis, { window: previous })
+  }
+})

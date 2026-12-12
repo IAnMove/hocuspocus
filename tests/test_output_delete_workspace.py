@@ -41,8 +41,8 @@ def delete_namespace(active: Path, film: Path) -> dict:
         "os": os,
         "HTTPException": HTTPException,
         "_workspace_dir": lambda workspace=None: str(film if workspace == "film" else active),
-        "_load_favorites": lambda: set(),
-        "_save_favorites": lambda _favorites: None,
+        "_load_favorites": lambda _root: set(),
+        "_save_favorites": lambda _favorites, _root: None,
         "_safe_join": PathPolicy().safe_join,
     }
     load_functions(["delete_output"], namespace)

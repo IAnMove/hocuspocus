@@ -1,3 +1,4 @@
+import i18n from '../i18n'
 import * as api from '../api/client'
 import { GALLERY_LIST_FILTERS, galleryListQuery } from '../lib/galleryListQuery'
 import type { MediaFilter, OutputFile, OutputMetadata } from '../types'
@@ -634,7 +635,7 @@ export const createGallerySlice: SliceCreator<GallerySlice> = (set, get) => ({
     const workspace = _workspaceName(get())
     const workspaceEpoch = _workspaceRequestEpoch
     try {
-      const result = await api.toggleFavorite(name)
+      const result = await api.toggleFavorite(name, workspace)
       if (workspaceEpoch !== _workspaceRequestEpoch || _workspaceName(get()) !== workspace) return
       set(s => ({
         outputs: s.outputs.map(o => o.name === name ? { ...o, favorite: result.favorite } : o),
@@ -675,7 +676,19 @@ export const createGallerySlice: SliceCreator<GallerySlice> = (set, get) => ({
     const workspace = _workspaceName(get())
     const workspaceEpoch = _workspaceRequestEpoch
     try {
-      const result = await api.rejoinClips(groupId)
+      const result = await api.rejoinClips(groupId, undefined, workspace).catch(error => {
+        if (!(error instanceof api.MissingClipsError)) throw error
+        if (workspaceEpoch !== _workspaceRequestEpoch || _workspaceName(get()) !== workspace) return null
+        const { missing_indices, total } = error.group
+        const positions = missing_indices.map(index => index + 1).join(', ')
+        if (total - missing_indices.length < 2) {
+          set({ galleryToast: { id: Date.now(), message: i18n.t('activity:gallery.tooFewClips', { positions }) } })
+          return null
+        }
+        if (!window.confirm(i18n.t('activity:gallery.joinPartial', { positions, total }))) return null
+        return api.rejoinClips(groupId, undefined, workspace, error.group)
+      })
+      if (!result) return
       if (workspaceEpoch !== _workspaceRequestEpoch || _workspaceName(get()) !== workspace) return
       // Refresh through the epoch-aware, workspace-explicit gallery loader.
       await get().loadOutputs()
@@ -688,6 +701,8 @@ export const createGallerySlice: SliceCreator<GallerySlice> = (set, get) => ({
         get().loadOutputMetadata(result.filename)
       }
     } catch (e) {
+      if (workspaceEpoch !== _workspaceRequestEpoch || _workspaceName(get()) !== workspace) return
+      set({ galleryToast: { id: Date.now(), message: i18n.t('activity:gallery.joinFailed') } })
       console.error('Failed to rejoin clips:', e)
     }
   },

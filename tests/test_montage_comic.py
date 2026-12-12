@@ -193,7 +193,7 @@ def _assert_hidden(tmp_path: Path, root: Path) -> None:
     previous = (output_listing._workspace_dir, output_listing._load_favorites, output_listing._safe_join, output_listing.wgp)
     try:
         output_listing._output_scan_cache.clear()
-        output_listing.configure(workspace_dir=lambda name: str(tmp_path / name), load_favorites=lambda: set(),
+        output_listing.configure(workspace_dir=lambda name: str(tmp_path / name), load_favorites=lambda _root: set(),
                                  safe_join=safe_join, engine=type("Engine", (), {"server_config": {"save_path": str(tmp_path)}})())
         listed = output_listing.list_outputs(Response(), workspace=WS)
     finally:

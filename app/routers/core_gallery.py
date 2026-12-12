@@ -25,7 +25,7 @@ def create_core_gallery_router() -> APIRouter:
     """GET /api/v1/outputs, /api/v1/outputs/thumbnail/{filename:path} and /api/v1/file/{filename:path} on core."""
     output_listing.configure(
         workspace_dir=_gallery_workspace_dir,
-        load_favorites=set,
+        load_favorites=lambda _root: set(),
         safe_join=core.safe_join,
         engine=SimpleNamespace(server_config={"save_path": "outputs"}),
     )
