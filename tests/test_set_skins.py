@@ -112,3 +112,51 @@ def test_a_given_texture_falls_back_and_only_an_unreadable_one_fails(tmp_path,mo
     assert result['floor']['metrics']['fallback']=='image' and skins.skin_warnings(result)[0]['surface']=='floor'
     with pytest.raises(OSError):
         skins.build_skin('cocina','medium',{'floor':{'texture':{'asset':'broken.png'}}},'paper',root=tmp_path)
+
+
+def test_a_replacement_picture_invalidates_the_room_cache_even_with_the_same_name(tmp_path):
+    def make(colour):
+        Image.new('RGB', (32, 16), colour).save(tmp_path / 'panel.png')
+        return skins.build_skin('despacho', 'medium', {'wall_back': {'image': 'plain panels'}},
+                                'paper', root=tmp_path, provided={'wall_back': 'panel.png'})
+    first = make('red')
+    assert make('red') == first
+    changed = make('blue')
+    assert first['wall_back'] != changed['wall_back']
+    assert changed['wall_left'] == {'color': '#0000ff'}
+    assert first['wall_left'] == {'color': '#ff0000'}
+
+
+def test_missing_supplied_art_or_location_is_rejected_before_other_prompts(tmp_path, monkeypatch):
+    import pytest
+    monkeypatch.setattr(skins, 'generate_batch', lambda *args: pytest.fail('unexpected image job'))
+    for source, provided in [('location', {}), ('new panel', {'wall_back': 'missing.png'})]:
+        with pytest.raises(ValueError):
+            skins.build_skin('despacho', 'medium', {'wall_back': {'image': source}, 'desk_front': {'image': 'oak'}},
+                             'paper', root=tmp_path, call=object(), provided=provided)
+
+
+def test_surface_plan_is_independent_of_json_object_order(tmp_path, monkeypatch):
+    calls = []
+    def batch(call, workspace, requests, tag):
+        calls.append((requests, tag))
+        return [{'files': ['fixture.png']} for _ in requests]
+    monkeypatch.setattr(skins, 'generate_batch', batch)
+    spec = {'wall_back': {'image': 'panels'}, 'desk_front': {'image': 'oak'}}
+    for index, skin in enumerate((spec, dict(reversed(spec.items())))):
+        root = tmp_path / str(index)
+        root.mkdir()
+        Image.new('RGB', (32, 16), 'red').save(root / 'fixture.png')
+        skins.build_skin('despacho', 'medium', skin, 'paper', root=root, call=object())
+    assert len(calls) == 2 and calls[0] == calls[1]
+
+
+def test_incomplete_or_corrupt_cache_is_rebuilt_from_the_recipe(tmp_path):
+    def build():
+        return skins.build_skin('despacho', 'medium', {'wall_back': {'color': '#abcdef'}},
+                                'paper', root=tmp_path)
+    expected = build()
+    cache, = (tmp_path / '.set-skins').glob('*.json')
+    for broken in ('{', '{}', '{"wall_back": {}}'):
+        cache.write_text(broken, encoding='utf-8')
+        assert build() == expected

@@ -11,6 +11,7 @@ from urllib.parse import quote, unquote, urlsplit, parse_qs
 import numpy as np
 from PIL import Image, ImageOps
 from services.game_tiles import roll_half, seam_mask, seam_error, unroll
+from services.media_publication import file_sha256
 from services.prop_library import atomic_json
 from services.set_generation import generate_batch
 from services.set_molds import defaults, resolve_mold, surface_sizes
@@ -33,7 +34,7 @@ def validate_skin(mold, skin, *, allow_location=True):
         for key in ('texture','image','video'):
             if key not in value: continue
             source = value[key]
-            if isinstance(source, dict) and isinstance(source.get('asset'), str): continue
+            if isinstance(source, dict) and isinstance(source.get('asset'), str) and source['asset'].strip(): continue
             if key == 'video' or not isinstance(source, str) or not source.strip(): raise ValueError(f'{surface}: asset or prompt required')
             if source == 'location' and (key != 'image' or not allow_location): raise ValueError('location image is only available in Series')
 
@@ -45,13 +46,25 @@ def wall_resolution(width, height):
 
 
 def image_requests(mold, skin, style):
-    sizes=surface_sizes(mold); requests={}
-    for name,value in skin.items():
-        kind=next((k for k in ('image','texture') if k in value),None)
-        if not kind or not isinstance(value[kind],str) or value[kind]=='location': continue
-        resolution=defaults()['texture']['resolution'] if kind=='texture' else 'x'.join(map(str,wall_resolution(*sizes[name])))
-        staging=TEXTURE if kind=='texture' else ELEVATION
-        requests[name]={'prompt':f"{style}. {staging.format(description=value[kind])}", 'negative':'text, watermark, people, perspective', 'resolution':resolution}
+    """JSON key order must not change the surface assigned to a seed or a journal intent."""
+    sizes = surface_sizes(mold)
+    requests = {}
+    for name, value in sorted(skin.items()):
+        kind = next((k for k in ('image', 'texture') if k in value), None)
+        if not kind or not isinstance(value[kind], str) or value[kind] == 'location':
+            continue
+        if kind == 'texture':
+            resolution = defaults()['texture']['resolution']
+            staging = TEXTURE
+        else:
+            resolution = 'x'.join(map(str, wall_resolution(*sizes[name])))
+            staging = ELEVATION
+        requests[name] = {
+            'prompt': f"{style}. {staging.format(description=value[kind])}",
+            'negative': 'text, watermark, people, perspective',
+            'resolution': resolution,
+            'seed': len(requests) + 1,
+        }
     return requests
 
 
@@ -59,8 +72,8 @@ def asset_path(value: str, root: Path, workspace: str) -> Path:
     parsed=urlsplit(str(value))
     if parsed.scheme or parsed.netloc: raise ValueError('skin assets must be local workspace files')
     if parsed.path.startswith('/api/v1/file/'):
-        ws=parse_qs(parsed.query).get('workspace',[workspace])[0]
-        if ws != workspace: raise ValueError('skin asset belongs to another workspace')
+        names = parse_qs(parsed.query, keep_blank_values=True).get('workspace', [workspace])
+        if names != [workspace]: raise ValueError('skin asset belongs to another workspace')
         value=unquote(parsed.path[len('/api/v1/file/'):])
     candidate=Path(value)
     path=(candidate if candidate.is_absolute() else root/candidate).resolve()
@@ -72,15 +85,28 @@ def _url(path, root, workspace):
     return f"/api/v1/file/{quote(path.relative_to(root).as_posix())}?workspace={quote(workspace)}"
 
 
-def _identity(mold,size,skin,style,location_image,root,workspace):
-    files={}
-    for name,value in skin.items():
-        media=value.get('image',value.get('texture',value.get('video')))
-        source=location_image if media=='location' else media.get('asset') if isinstance(media,dict) else None
-        if source:
-            path=asset_path(str(source),root,workspace);files[name]=hashlib.sha256(path.read_bytes()).hexdigest()
-    data=[resolve_mold(mold,size),skin,style,files,defaults()]
-    return hashlib.sha256(json.dumps(data,sort_keys=True,allow_nan=False).encode()).hexdigest()
+def source_digests(skin, location_image, provided, root, workspace):
+    """Hash only inputs this skin consumes, including pictures from the production's shared batch."""
+    files = {}
+    for name, value in skin.items():
+        media = value.get('image', value.get('texture', value.get('video')))
+        if media == 'location':
+            if not location_image:
+                raise ValueError(f'{name}: location image must be approved')
+            source = location_image
+        elif isinstance(media, dict):
+            source = media['asset']
+        elif isinstance(media, str) and name in provided:
+            source = provided[name]
+        else:
+            continue
+        files[name] = file_sha256(asset_path(str(source), root, workspace))
+    return files
+
+
+def _identity(room, skin, style, files):
+    data = [room, skin, style, files, defaults()]
+    return hashlib.sha256(json.dumps(data, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
 def _heal_pass(picture, request, root, workspace, call, tag, index):
@@ -106,13 +132,14 @@ def _heal_texture(picture, request, root, workspace, call, tag):
     return picture,error
 
 
-def _pictures(mold,skin,style,root,workspace,call,tag,provided):
-    requests=image_requests(mold,skin,style)
-    pending={name:request for name,request in requests.items() if name not in provided}
-    if pending and call is None: raise ValueError('generation callback required for skin prompts')
-    made=generate_batch(call,workspace,list(pending.values()),tag) if pending else []
-    sources={**provided,**{name:row['files'][0] for name,row in zip(pending,made)}}
-    return requests,sources
+def _pictures(mold, skin, style, workspace, call, tag, provided):
+    requests = image_requests(mold, skin, style)
+    pending = {name: request for name, request in requests.items() if name not in provided}
+    if pending and call is None:
+        raise ValueError('generation callback required for skin prompts')
+    made = generate_batch(call, workspace, list(pending.values()), tag) if pending else []
+    sources = {**provided, **{name: row['files'][0] for name, row in zip(pending, made, strict=True)}}
+    return requests, sources
 
 
 def _painted_by_the_room(value):
@@ -172,24 +199,48 @@ def _auto_color(resolved,requested,mold_defaults,root,workspace):
     if 'floor' in resolved and 'floor' not in requested and 'floor' not in mold_defaults: resolved['floor']={'color':_hex(tone*defaults()['skin']['floorShade'])}
 
 
+def _cached_skin(cache, root, workspace, surfaces):
+    if not cache.is_file():
+        return None
+    try:
+        result = json.loads(cache.read_text(encoding='utf-8'))
+        if not isinstance(result, dict) or set(result) != set(surfaces):
+            return None
+        for value in result.values():
+            if not isinstance(value, dict) or not value.keys() & {'image', 'texture', 'video', 'color', 'pattern', 'view'}:
+                return None
+            for kind in ('image', 'texture', 'video'):
+                if kind in value:
+                    asset_path(value[kind]['asset'], root, workspace)
+        return result
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        # A stale or incomplete cache is recoverable from the recipe.
+        return None
+
+
 def build_skin(mold, size, skin, style, *, location_image=None, root=None, workspace='default', call=None, provided=None):
-    """Build all requested art in one batch; provided images join the production's larger batch."""
-    room=resolve_mold(mold,size);validate_skin(room,skin)
-    if root is None: raise ValueError('workspace root is required to persist a skin')
-    root=Path(root);root.mkdir(parents=True,exist_ok=True)
-    tag='skin-'+_identity(mold,size,skin,style,location_image,root,workspace)[:24]
-    cache=root/'.set-skins'/f'{tag}.json'
+    """Build all requested art in one batch. Provided images join the production's larger batch."""
+    room = resolve_mold(mold, size)
+    validate_skin(room, skin)
+    if root is None:
+        raise ValueError('workspace root is required to persist a skin')
+    root = Path(root)
+    root.mkdir(parents=True, exist_ok=True)
+    provided = provided or {}
+    files = source_digests(skin, location_image, provided, root, workspace)
+    tag = 'skin-' + _identity(room, skin, style, files)[:24]
+    cache = root / '.set-skins' / f'{tag}.json'
     with _LOCK:
-        if cache.is_file():
-            result=json.loads(cache.read_text())
-            try:
-                for value in result.values():
-                    for kind in ('image','texture','video'):
-                        if kind in value: asset_path(value[kind]['asset'],root,workspace)
-                return result
-            except ValueError: pass
-        requests,sources=_pictures(room,skin,style,root,workspace,call,tag,provided or {})
-        values={**{name:{'color':'#d8d2c4'} for name in room['surfaces']},**room['defaultSkin'],**skin}
-        resolved={name:_surface(name,value,room,requests,sources,root,workspace,call,tag,location_image) for name,value in values.items()}
-        _auto_color(resolved,skin,room['defaultSkin'],root,workspace);atomic_json(cache,resolved)
+        cached = _cached_skin(cache, root, workspace, room['surfaces'])
+        if cached is not None:
+            return cached
+        requests, sources = _pictures(room, skin, style, workspace, call, tag, provided)
+        base = {name: {'color': '#d8d2c4'} for name in room['surfaces']}
+        values = {**base, **room['defaultSkin'], **skin}
+        resolved = {
+            name: _surface(name, value, room, requests, sources, root, workspace, call, tag, location_image)
+            for name, value in values.items()
+        }
+        _auto_color(resolved, skin, room['defaultSkin'], root, workspace)
+        atomic_json(cache, resolved)
         return resolved
