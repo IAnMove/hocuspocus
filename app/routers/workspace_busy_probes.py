@@ -43,7 +43,7 @@ FULL_ONLY: tuple[tuple[str, str], ...] = (
 )
 # The core server (Apple Silicon / remote providers) only.
 CORE_ONLY: tuple[tuple[str, str], ...] = (
-    ("core-3d", "services.core_remote_3d"),
+    ("core-3d", "services.engine.core_model3d"),
     ("core-image", "services.core_remote_image"),
 )
 

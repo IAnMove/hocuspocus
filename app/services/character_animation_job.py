@@ -53,8 +53,6 @@ from services.character_kit_face_cleanup import resolve_character_kit_image
 from services.character_kit_library import CharacterKitRevisionConflict, patch_character_kit, read_character_kit_library
 from services.local_generation import LocalTools, ToolError, file_url
 from services.production_image_defaults import DEFAULT_IMAGE_MODEL, default_image_steps, model_takes_negative_prompt
-from services.walk_puppet import WalkPuppetError
-from services.walk_puppet_method import PuppetMethodError, accept_puppet, fill_puppet_takes
 from services.walk_video_method import LTX_MODEL, NOT_INSTALLED, WalkVideoError, accept_walk_method, clip_fields, fill_video_takes, weights_present
 
 from services.remote_image_generation import is_remote_image_model
@@ -318,11 +316,20 @@ class CharacterAnimationJobs:
         return found
 
     def _accept_method(self, method: str | None, definition: dict[str, Any], pose: str | None) -> str:
-        try:
-            if method == "puppet":
+        if method == "puppet":
+            try:
+                from services.walk_puppet_method import PuppetMethodError, accept_puppet
+            except ModuleNotFoundError as error:
+                if error.name != "cv2":
+                    raise
+                raise AnimationJobError("puppet_unavailable", "Puppet walks require the local image tools. Use pose by pose instead.") from error
+            try:
                 return accept_puppet(definition, pose)
+            except PuppetMethodError as error:
+                raise AnimationJobError(error.code, str(error)) from error
+        try:
             return accept_walk_method(method, definition, pose)
-        except (WalkVideoError, PuppetMethodError) as error:
+        except WalkVideoError as error:
             raise AnimationJobError(error.code, str(error)) from error
 
     def _require_video_weights(self) -> None:
@@ -527,6 +534,8 @@ class CharacterAnimationJobs:
         """One drawing, then one keyed frame per pose. Returns True when the drawing could not be cut (no joints, no limbs apart): the job then
         goes on pose by pose with the same takes and a warning, because a walk the person can look at is worth more than a failed job. A tool
         error still fails the job."""
+        from services.walk_puppet import WalkPuppetError
+        from services.walk_puppet_method import fill_puppet_takes
         try:
             fill_puppet_takes(job, tools, workspace_root=self.deps.workspace_dir(job["workspace"]),
                               uploads_root=self.deps.uploads_root(), kit=self._kit(job["workspace"], job["kitId"]),

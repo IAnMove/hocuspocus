@@ -155,3 +155,27 @@ test('a stale base install says it needs an update instead of claiming it is mis
     cleanup()
   }
 })
+
+test('the lightweight studio explains how to add local engines without claiming WanGP is installed', async () => {
+  mockServer(status({ base: { ...status().base, engine: 'core', modes: [] } }))
+  const { view, cleanup } = await mountPanel()
+  try {
+    await view.findByTestId('install-row-sam')
+    assert.match(view.container.textContent ?? '', /Lightweight studio/)
+    assert.match(view.container.textContent ?? '', /Add features/)
+    assert.doesNotMatch(view.container.textContent ?? '', /Studio and local generation/)
+  } finally {
+    cleanup()
+  }
+})
+
+test('the shared runtime lists only the selected local modes', async () => {
+  mockServer(status({ base: { ...status().base, modes: ['image', 'audio'] } }))
+  const { view, cleanup } = await mountPanel()
+  try {
+    await view.findByTestId('install-row-sam')
+    assert.match(view.container.textContent ?? '', /Image · Audio/)
+  } finally {
+    cleanup()
+  }
+})

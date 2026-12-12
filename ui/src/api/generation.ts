@@ -91,7 +91,7 @@ export interface ApiTaskTiming {
 
 // --- Models & Families ---
 
-export async function fetchModels(): Promise<{ families: ApiFamily[]; models: ApiModel[] }> {
+export async function fetchModels(): Promise<{ families: ApiFamily[]; models: ApiModel[]; runtime?: 'core' | 'wangp'; local_modes?: string[] }> {
   const res = await fetch(`${BASE}/api/v1/models`)
   if (!res.ok) throw new Error('Failed to fetch models')
   return res.json()

@@ -517,7 +517,7 @@
     "tokenUnavailable": "Profile checked. Authentication and tools were not checked because no enabled token is available in this Settings session."
   },
   "installation": {
-    "intro": "The studio and local generation are always installed. Add the extras you need and remove the ones you do not. Downloaded models and generated media are managed in the Storage Manager.",
+    "intro": "The studio includes the editors and external APIs. To add local generation, stop the studio and choose Add features in Pinokio. Manage individual engines here.",
     "loading": "Checking what is installed…",
     "freeSpace": "{{free}} free of {{total}} on this disk",
     "measuring": "measuring…",
@@ -543,8 +543,13 @@
     "storageHint": "models, LoRAs, media",
     "base": {
       "title": "Studio and local generation",
-      "summary": "Projects, editors, Director, Wizard and local generation with WanGP, including native MiniMax H3. Always installed.",
-      "updateHint": "Use Update in Pinokio to repair or update the base install."
+      "summary": "The selected local modes share one WanGP environment.",
+      "updateHint": "Use Update in Pinokio to repair or update the base install.",
+      "coreTitle": "Lightweight studio",
+      "coreSummary": "Projects, comics and media editing. Set up providers in Services or use your own files without an API key.",
+      "image": "Image",
+      "video": "Video",
+      "audio": "Audio"
     },
     "state": {
       "installed": "Installed",

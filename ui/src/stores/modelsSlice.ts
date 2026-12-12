@@ -137,7 +137,7 @@ export const createModelsSlice: SliceCreator<ModelsSlice, ModelsSliceHost> = (se
       // live draft, selected model and options, even for a now-hidden model.
       if (get().modelsLoaded) {
         const catalog = await api.fetchModels()
-        set({ families: catalog.families, models: [...catalog.models, ...SFX_VIRTUAL_MODELS] })
+        set({ families: catalog.families, models: catalog.local_modes?.includes('audio') === false ? catalog.models : [...catalog.models, ...SFX_VIRTUAL_MODELS] })
         return
       }
       // The backend catalog is the single source for Hunyuan3D models too:
@@ -176,7 +176,23 @@ export const createModelsSlice: SliceCreator<ModelsSlice, ModelsSliceHost> = (se
         tool_only: m.tool_only ?? false,
       }))
       // Inject models maintained by Maestro services alongside backend models.
-      const models = [...backendModels, ...SFX_VIRTUAL_MODELS]
+      const models = data.local_modes?.includes('audio') === false ? backendModels : [...backendModels, ...SFX_VIRTUAL_MODELS]
+
+      if (data.runtime === 'core') {
+        // This catalog is read-only. Boot directly into an available editor,
+        // without persisting placeholder WanGP choices or probing LoRAs.
+        const image = backendModels.find(m => m.family === 'minimax')?.model_type ?? ''
+        const model3d = backendModels.find(m => m.family === 'hunyuan3d')?.model_type ?? ''
+        set(s => ({
+          families, models, modelsLoaded: true, generationMode: 'image',
+          enabledModels: new Set(backendModels.map(m => m.model_type)),
+          selectedModelPerMode: { ...s.selectedModelPerMode, image, model3d, video: '', audio: '', avatar: '' },
+          params: { ...s.params, model_type: image, image_mode: 1 },
+          resolutionPreset: 'auto', aspectRatio: 'auto',
+        }))
+        if (image) get().loadModelOptions(image)
+        return
+      }
 
       // Pinokio can assign a different web-server port on every launch.
       // Browser localStorage is origin-bound, so hydrate durable visibility
@@ -286,12 +302,14 @@ export const createModelsSlice: SliceCreator<ModelsSlice, ModelsSliceHost> = (se
         saved.selectedModelPerMode = { ...saved.selectedModelPerMode, audio: NEW_MUSIC_DEFAULT }
         persistedSelections.audio = NEW_MUSIC_DEFAULT
       }
-      let mode = get().generationMode
+      let mode = saved?.generationMode || get().generationMode
+      if (data.local_modes && ['image', 'video', 'audio'].includes(mode) && !data.local_modes.includes(mode)) {
+        mode = data.local_modes.includes('image') ? 'image' : data.local_modes.includes('video') ? 'video'
+          : data.local_modes.includes('audio') ? 'audio' : 'image'
+      }
       let initialModelType: string
 
       if (saved) {
-        // Restore saved generation mode
-        mode = saved.generationMode || mode
         // Validate saved model for this mode still exists
         const savedModel = persistedSelections[mode]
         initialModelType = savedModel && models.some(m => m.model_type === savedModel)
@@ -335,6 +353,7 @@ export const createModelsSlice: SliceCreator<ModelsSlice, ModelsSliceHost> = (se
           families,
           models,
           modelsLoaded: true,
+          generationMode: mode,
           selectedModelPerMode: { ...persistedSelections, [mode]: initialModelType },
           ...(mode === 'image' ? { resolutionPreset: 'auto' as ResolutionPreset, aspectRatio: 'auto' as AspectRatio } : {}),
           params: {
@@ -350,7 +369,7 @@ export const createModelsSlice: SliceCreator<ModelsSlice, ModelsSliceHost> = (se
       // must run on every boot now that saved params don't rehydrate —
       // without it the sliders would show INITIAL_PARAMS' generic values
       // instead of the model's.
-      const mt = initialModelType || get().params.model_type
+      const mt = initialModelType
       _persistModelSelections(get().selectedModelPerMode)
       // Profile and model-selection hydration are intentionally parallel.
       // Whichever request settles second re-applies the inherited Story /

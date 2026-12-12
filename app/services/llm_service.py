@@ -1462,7 +1462,8 @@ def load_model(
     # Handle remote/API providers — no subprocess needed
     if provider in ("remote", "ollama", "openai", "anthropic", "minimax", "grok", "deepseek"):
         with _lock:
-            if is_loaded() and _model_id == model_id and _provider == provider and not force_reload:
+            if (is_loaded() and _model_id == model_id and _provider == provider
+                    and _remote_url == remote_url and _api_key == api_key and not force_reload):
                 return
             if _process is not None:
                 _unload_inner()

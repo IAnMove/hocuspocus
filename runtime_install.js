@@ -62,10 +62,13 @@ function call(uri, params = {}) {
   ]
 }
 
-function preflight(engine = null) {
+function preflight(engine = null, plan = false) {
   const test = engine ? `local.runtime.engines.${engine}.supported` : 'local.runtime.supported'
   return [
-    {method: 'shell.run', params: {message: guarded('python scripts/runtime_probe.py --platform "{{platform}}" --arch "{{arch}}" --gpu "{{gpu}}"')}},
+    {method: 'shell.run', params: {
+      ...(plan ? {env: {HOCUS_INSTALL_ADD: "{{args.extras || ''}}"}} : {}),
+      message: guarded('python scripts/runtime_probe.py --platform "{{platform}}" --arch "{{arch}}" --gpu "{{gpu}}"' + (plan ? ' --plan' : '')),
+    }},
     {method: 'fs.read', params: {path: 'app/.runtime/capabilities.json', encoding: 'utf8'}},
     {method: 'local.set', params: {runtime: '{{JSON.parse(input)}}'}},
     {when: '{{!' + test + '}}', method: 'notify', params: {

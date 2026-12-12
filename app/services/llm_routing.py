@@ -51,6 +51,9 @@ def _effective_llm_routing(
         str(profile.get("provider") or default_provider).strip().lower(),
         remote_url,
     )
+    if provider == "openai-compatible":
+        provider = "remote"
+        remote_url = str(profile.get("base_url") or service_values.get("compatible_base_url") or remote_url)
     model = str(profile.get("model") or "").strip()
     remote_url = default_url_for_provider(provider, remote_url)
     return provider, model, remote_url
@@ -60,7 +63,14 @@ def _llm_provider_credentials(provider: str, services: dict, remote_url: str = "
     from services.provider_profile import default_url_for_provider, resolve_minimax_key
 
     api_key = ""
-    if provider == "openai":
+    if provider in ("remote", "openai-compatible"):
+        from services.provider_profile import canonicalize_remote_url
+        trusted = canonicalize_remote_url(str(services.get("compatible_base_url") or ""))
+        remote_url = canonicalize_remote_url(remote_url) or trusted
+        # A custom URL may be used without credentials. Never carry the saved key over to it.
+        if trusted.startswith(("https://", "http://")) and remote_url == trusted:
+            api_key = str(services.get("compatible_api_key") or "")
+    elif provider == "openai":
         api_key = str(services.get("openai_api_key") or "")
     elif provider == "anthropic":
         api_key = str(services.get("anthropic_api_key") or "")
@@ -105,7 +115,7 @@ def _ensure_llm_loaded(
     if provider == "local" and require_local is not None:
         require_local()
     desired = model or default_model
-    desired_provider = provider
+    desired_provider = "remote" if provider == "openai-compatible" else provider
     desired_device = device
     desired_api_key, desired_remote_url = _llm_provider_credentials(
         desired_provider, services, remote_url,

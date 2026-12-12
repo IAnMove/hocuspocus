@@ -211,11 +211,38 @@ def system_preflight():
 
 @api.get("/api/v1/models")
 def list_models():
+    from services.engine.core_model3d import enabled_models
     model = core_remote_image.catalog_entry()
-    return {
+    result = {
+        "runtime": "core", "local_modes": [],
         "families": [{"id": "minimax", "label": "MiniMax", "order": 10}],
         "models": [model],
     }
+    if definitions := enabled_models():
+        from services.model_downloads import model3d_rows
+        result["families"].append({"id": "hunyuan3d", "label": "3D", "order": 350})
+        result["models"].extend(model3d_rows(definitions))
+        from services.model_licences import annotate_catalog
+        annotate_catalog(result)
+    return result
+
+
+@api.post("/api/v1/models/{model_type}/download")
+def download_model(model_type: str):
+    from services.engine.core_model3d import local_engines
+    if model_type != "trellis2" or model_type not in local_engines():
+        raise HTTPException(409, "No separate weight download for this model in the lightweight studio.")
+    from services import model_downloads
+    return model_downloads.download_model(model_type)
+
+
+@api.get("/api/v1/models/downloads/status")
+def model_downloads_status():
+    from services.engine.core_model3d import local_engines
+    if "trellis2" not in local_engines():
+        return {"downloads": {}}
+    from services import model_downloads
+    return model_downloads.model_downloads_status()
 
 
 @api.get("/api/v1/defaults/{model_type}")
@@ -405,9 +432,10 @@ def presets():
 
 @api.get("/api/v1/model-visibility")
 def model_visibility():
+    from services.engine.core_model3d import enabled_models
     return {
         "configured": True,
-        "enabled_models": [core_remote_image.MODEL_ID],
+        "enabled_models": [core_remote_image.MODEL_ID, *(m["id"] for m in enabled_models())],
         "initialized_mature_models": [],
         "defaults_version": 1,
     }
@@ -549,7 +577,14 @@ api.include_router(create_asset_library_router())
 _ui_dist = os.path.normpath(os.path.join(_app_dir, "..", "ui", "dist"))
 _ui_ready = build_status()["ready"]
 if _ui_ready:
-    api.mount("/", StaticFiles(directory=_ui_dist, html=True))
+    class StudioFiles(StaticFiles):
+        async def get_response(self, path, scope):
+            # Keep unknown API requests out of the web bundle, including after a UI rebuild.
+            if scope.get("path", "").startswith("/api/"):
+                raise HTTPException(status_code=404, detail="Not Found")
+            return await super().get_response(path, scope)
+
+    api.mount("/", StudioFiles(directory=_ui_dist, html=True))
 else:
     @api.get("/")
     def index():

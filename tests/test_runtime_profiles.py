@@ -213,7 +213,7 @@ def test_unavailable_platforms_and_accelerators_never_fall_through_to_cuda():
         assert result["engines"]["core"]["id"] == f"{platform}-{profiles.normalize_arch(arch)}-core-core"
 
 
-def test_core_is_installed_only_where_wangp_cannot_run():
+def test_hardware_recommendation_does_not_schedule_both_main_recipes():
     nvidia = profiles.select_profiles("linux", "x64", "nvidia", "580.82.09")
     assert nvidia["supported"] and nvidia["engines"]["wangp"]["supported"]
     # Both use app/env; selecting both would make each Update replace the other's receipt.
@@ -322,6 +322,8 @@ def test_detect_profiles_gates_the_first_visible_cuda_device(monkeypatch, visibl
         field = command[1].split('=', 1)[1]
         if field == 'uuid,pci.bus_id':
             output = 'GPU-old, 00000000:65:00.0\nGPU-selected, 00000000:01:00.0'
+        elif field == 'memory.total':
+            output = '24564 MiB'
         else:
             output = '580.82.09' if field == 'driver_version' else ('6.1' if selected == 'GPU-old' else '8.9')
         return subprocess.CompletedProcess(command, 0, stdout=output + '\n', stderr='')
@@ -356,6 +358,8 @@ def test_cuda_ordinal_is_not_assumed_to_be_the_nvml_index(monkeypatch, order, vi
         selected = next((part.split('=', 1)[1] for part in command if part.startswith('--id=')), None)
         if field == 'uuid,pci.bus_id':
             output = 'GPU-old, 00000000:65:00.0\nGPU-new, 00000000:01:00.0'
+        elif field == 'memory.total':
+            output = '24564 MiB'
         elif field == 'driver_version':
             output = '580.82.09'
         else:
@@ -948,7 +952,7 @@ def test_install_summary_names_missing_features_and_why():
     blocked = next(line for line in amd if "NVIDIA" in line)
     assert "(WanGP)" in blocked and "(UniRig)" in blocked
     assert any("template semantic search" in line for line in amd)
-    assert any("Anime face landmarks" in line and "Advanced" in line for line in amd)
+    assert any("Anime face landmarks" in line and "Add features" in line for line in amd)
     old_driver = summary("win32", "x64", "nvidia", "470.1")
     # Engines blocked by the same driver floor share one line.
     assert any("(WanGP)" in line and "(Hunyuan3D)" in line and "528.33" in line for line in old_driver)
@@ -956,7 +960,7 @@ def test_install_summary_names_missing_features_and_why():
     assert "editing studio" in pascal[0]
     assert any("(WanGP)" in line and "older than Turing" in line and "6.1" in line for line in pascal)
     nvidia = summary("linux", "x64", "nvidia", "580.82.09")
-    assert nvidia[0].startswith("Installs the full studio")
+    assert "WanGP is available as an option" in nvidia[0]
     assert any("TRELLIS.2" in line and "24GB" in line for line in nvidia)
-    assert "(SAM 3.1)" in nvidia[-1] and "Advanced" in nvidia[-1]
+    assert "(SAM 3.1)" in nvidia[-1] and "Add features" in nvidia[-1]
     assert summary("darwin", "x64", "apple")[0].startswith("Nothing can be installed")

@@ -106,13 +106,19 @@ def serve_output_thumbnail(filename: str, workspace: str | None = None, size: st
 
 def get_output_metadata(name: str, workspace: str | None = None):
     """Get metadata for an output file. Tries sidecar first, then embedded."""
-    out_dir = _workspace_dir(workspace)
-    filepath = _safe_join(out_dir, name)
+    return read_output_metadata(name, _workspace_dir(workspace), safe_join=_safe_join, seed_from_name=_extract_output_seed)
+
+
+def read_output_metadata(name: str, out_dir: str, *, safe_join, seed_from_name=None, embedded_media=True):
+    """Core can read the same sidecars without importing WanGP's embedded media readers."""
+    filepath = safe_join(out_dir, name)
     if filepath is None or not os.path.isfile(filepath):
         raise HTTPException(status_code=404, detail="Output file not found")
 
     # Helper: read embedded metadata from the media file
     def _read_embedded():
+        if not embedded_media:
+            return None
         ext = os.path.splitext(name)[1].lower()
         try:
             if ext in (".mp4", ".mkv"):
@@ -141,7 +147,7 @@ def get_output_metadata(name: str, workspace: str | None = None):
                 if embedded and "seed" in embedded:
                     params["seed"] = embedded["seed"]
                 else:
-                    resolved_seed = _extract_output_seed(name)
+                    resolved_seed = seed_from_name(name) if seed_from_name else None
                     if resolved_seed is not None:
                         params["seed"] = resolved_seed
             # Legacy Director finals may contain a wall-clock total (including

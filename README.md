@@ -18,7 +18,7 @@ The same clip inside the running studio (gallery, Wizard, Spanish UI):
 
 ![HocusPocus gallery playing the Gandalf Video 3D export](docs/images/readme/studio-gallery.jpg)
 
-Install with [Pinokio](https://pinokio.computer) from [`https://github.com/IAnMove/hocuspocus`](https://github.com/IAnMove/hocuspocus). Local AI generation needs an NVIDIA GPU; other computers install the editing studio with remote providers.
+Install with [Pinokio](https://pinokio.computer) from [`https://github.com/IAnMove/hocuspocus`](https://github.com/IAnMove/hocuspocus). On every supported computer, leave all boxes empty to install the lightweight studio. Use **Add features** later for local generation.
 
 ---
 
@@ -29,7 +29,7 @@ Install with [Pinokio](https://pinokio.computer) from [`https://github.com/IAnMo
 Optional local **FLUX 3 Image Klein INT8** creates pictures and edits with up to
 ten images, including the source. **Drama 3 INT8** generates expressive speech
 or clones one reference recording, with English and Spanish language hints.
-Install **Advanced → Install FLUX 3 / Drama 3 Support** in Pinokio, then download
+Choose **Add features → FLUX 3 / Drama 3 Support** in Pinokio, then download
 the models in Settings. FLUX needs Hugging Face access on the configured account;
 Drama streams experts from system RAM (64 GB system RAM recommended).
 See the [generation guide](docs/generation/FLUX3_DRAMA3.md) for references,
@@ -249,7 +249,7 @@ For native 2K on a 24 GB GPU, use **Auto** VAE tiling and keep the GPU free of o
 
 ### Make 3D, then shoot it like a set
 
-**3D** runs [Hunyuan3D](https://github.com/Tencent-Hunyuan/Hunyuan3D-2) in an isolated env, installed on demand from **Settings > Installation** or Pinokio's **Advanced > Install 3D Generation (Hunyuan3D)**: text, one image, or front/left/right/back views → GLB. Procedural rigging runs on every computer without it. **Retexture GLB** paints a new copy; the source file stays untouched. Operator guide: [Installation](docs/install/HOWUSEIT.md).
+**3D** runs [Hunyuan3D](https://github.com/Tencent-Hunyuan/Hunyuan3D-2) in an isolated env, installed on demand from **Settings > Installation** or Pinokio's **Add features → 3D Generation (Hunyuan3D)**: text, one image, or front/left/right/back views → GLB. Procedural rigging runs on every computer without it. **Retexture GLB** paints a new copy; the source file stays untouched. Operator guide: [Installation](docs/install/HOWUSEIT.md).
 
 **Character Creator:** one photo → H3 360° turntable → pick front/left/back/right → Hunyuan multi-view mesh.
 
@@ -291,7 +291,7 @@ For 2D/3D animation, prepare both environments and characters. Each shot shows i
 
 **Generate all / Regenerate all** in **Series Lab → Shots** prepares editable 2D scenes and MP4 takes. Each shot also has **Regenerate this shot**. The app removes character backgrounds, uses saved voices and synchronizes mouths to each isolated recording with the offline Rhubarb engine. English recordings also use the script; other languages use phonetic recognition. New speaking-shot preparation requires all nine mouth positions; previously rendered clips and imported four-mouth scenes remain usable. The **26 mouth styles** provide complete nine-position packs, and Character Creator shows missing slots before generation. Download individual styles or all 26 as PNG packs from Character Creator. Saving a character creates a reusable resting still with the selected mouth while retaining the mouthless animation base. Configured listeners and silent shots use that resting mouth too.
 
-Regeneration preserves saved motion and audio and appends unapproved versions; approved takes remain available. Save the character workshop, return to Shots and click **Regenerate all** to update existing scenes. Missing setup links directly to the character. Keep the tab open during the batch. Completed shots release their temporary recovery copies after the editable scene and video are saved; unsaved editor changes and failed preparations retain their backups. Install/Update prepares the pinned offline engine; **Pinokio → Advanced → Repair offline lip sync** repairs it separately. See [2D speech quality and mouth packs](docs/character-kits/SPEECH_QUALITY.md).
+Regeneration preserves saved motion and audio and appends unapproved versions; approved takes remain available. Save the character workshop, return to Shots and click **Regenerate all** to update existing scenes. Missing setup links directly to the character. Keep the tab open during the batch. Completed shots release their temporary recovery copies after the editable scene and video are saved; unsaved editor changes and failed preparations retain their backups. Select **Add features → Offline lip sync** for the optional Rhubarb engine. **Advanced → Install or repair offline lip sync** repairs it. See [2D speech quality and mouth packs](docs/character-kits/SPEECH_QUALITY.md).
 
 **Results** separates approved references from pending video takes and links to each incomplete item. **Generate AI draft takes** leaves its outputs awaiting review; 2D/3D and imported shots have their own production shortcuts.
 
@@ -356,9 +356,21 @@ Every step can also start from an existing image, video, audio file or GLB.
 | 12–16 GB | auto-tune offloads; slower |
 | 6–8 GB | works with heavy offload; keep clips short |
 
-Local AI engines use CUDA kernels, so they install only on NVIDIA x64 Windows/Linux. Install checks each computer and installs only what it can run: on AMD, Intel or CPU-only PCs, Apple Silicon, Linux ARM, NVIDIA GPUs older than Turing (compute capability below 7.5, such as the GTX 10xx series), or NVIDIA drivers older than the recipe minimum, it installs the core studio (projects, editors, 3D worlds, comics, remote LLM/image/music/3D providers) without Torch, and the studio hides the local engines. Intel Macs are not supported. First launch downloads weights on demand (often 50–100 GB; the full set can pass 300 GB). Hunyuan3D is optional and not part of the main Install, because it compiles native extensions: Windows needs CUDA Toolkit 12.8 and Visual Studio 2019/2022 C++ Build Tools. Its installer (Advanced menu) selects a compatible MSVC toolset or stops with setup instructions; Update refreshes it only where it is installed. Its pinned 2.1 rasterizer receives Windows integer-type fixes; Update restores only those exact patches and stops if the same files contain custom edits.
+### Choose what to install
 
-**Choosing what to install.** The first Install always adds the studio and local generation (about 11 GB, native MiniMax H3 included), then asks which extras to add: FLUX 3 / Drama 3, Hunyuan3D, TRELLIS.2, SAM, UniRig and the original ComfyUI MiniMax H3 (H3 Legacy). Each shows its size and the free disk space; leave a box unticked to skip it. Every extra can be installed or updated later from Pinokio's **Advanced** menu, and Update only refreshes the ones you have. The list lives in `app/runtime/install_catalog.json`.
+Start with **Install** and leave every box empty for the smallest installation, even on an NVIDIA machine. Then choose **Start**. Open **Studios → Comics** to compose pages with your own images. Configure external services under **Settings → Services** only when you need generation. A compatible text server can use its own base URL and key. Image, music and 3D integrations use their respective providers. Remote calls may incur charges.
+
+| Selection | What it adds |
+|---|---|
+| No boxes checked | Projects, comics, media editors, Wizard and external APIs. Python, the built web interface and FFmpeg are required. No local AI model downloads. |
+| Local image, video or audio | Choose any combination. The first choice adds one shared WanGP environment of about 11 GiB. Additional modes reuse it. Video includes native MiniMax H3. Audio includes the Seed-VC checkout. |
+| Hunyuan3D or TRELLIS.2 | Independent image-to-3D workers, about 10 or 13 GiB respectively before weights. Either works alongside the lightweight studio. Restart after adding one. TRELLIS.2 requires an explicit weight download in Settings. |
+| Offline lip sync | Rhubarb on supported x64 computers, about 0.16 GiB. |
+| Other tools | The selector specifies when a tool also needs WanGP and which modes it enables. |
+
+**Add features** is additive. Stop the studio first. Unchecked boxes leave installed features in place. **Update** preserves the current choice, even after a GPU upgrade. Existing full installations keep all three modes. **Settings → Installation** shows the main runtime and individual workers. Remove independent components there. A shared WanGP environment cannot be uninstalled one mode at a time. Model weights and generated media have separate storage controls.
+
+Available choices depend on OS, CPU architecture, NVIDIA driver, GPU generation, reported VRAM and, on Windows, build tools. Known cards below the 6 GiB local baseline use the lightweight studio. TRELLIS.2 has stricter Linux and 24 GiB GPU requirements. The installer reports free space and checks approximate runtime sizes. Allow additional room for the web build, package caches, models and working files. Some individual models require considerably more memory than the runtime minimum.
 
 For Windows Hunyuan3D, use **CUDA Toolkit 12.8** and a compatible x64 MSVC
 toolset: VS 2022 v143 (14.3x/14.4x) or VS 2019 v142, with a Windows SDK.
@@ -368,7 +380,7 @@ with this CUDA recipe. A preflight reports missing build prerequisites before
 large downloads. Both NVIDIA and Pinokio/conda CUDA library layouts work.
 The Hunyuan3D 2.1 Windows build also applies its required 64-bit integer fixes
 in a temporary source copy, leaving the vendor checkout unchanged.
-After correcting prerequisites, retry **Advanced > Install 3D Generation (Hunyuan3D)** without Reset.
+After correcting prerequisites, retry **Add features → 3D Generation (Hunyuan3D)** without Reset.
 Optional SAM/UniRig launcher entries are hidden for known unsupported hardware
 or operating systems; unknown hardware detection does not hide existing Start.
 Local AMD ROCm, Intel and Apple MPS engines are not available yet.
@@ -377,7 +389,7 @@ Local AMD ROCm, Intel and Apple MPS engines are not available yet.
 
 1. Install [Pinokio](https://pinokio.computer).
 2. Discover → paste `https://github.com/IAnMove/hocuspocus`, or download from this repo.
-3. **Install**, then **Start**. The first job on each model fetches its weights.
+3. **Install**, select any local features you want, then **Start**. Most local models fetch weights on first use.
 
 Pinokio **Install** and **Update** share Windows/Linux recipes with separate Python environments and pinned dependencies per engine. Update also rebuilds the UI. SAM (Inpaint) and UniRig are optional menu installs; UniRig currently has a Linux recipe. See [runtime profiles and recovery](docs/development/RUNTIME_PROFILES.md). Windows WanGP pins xformers 0.0.31.post1, triton-windows 3.3.1.post19 and a prebuilt SageAttention 2.2.0 wheel for its Torch 2.7.1 / CUDA 12.8 environment; Flash Attention and torchcodec are excluded there (Linux installs a prebuilt Flash Attention 2.7.4 wheel). The per-platform locks pin exact versions, not SHA-256 hashes.
 
@@ -385,21 +397,21 @@ Pinokio **Install** and **Update** share Windows/Linux recipes with separate Pyt
 
 **Reset** removes the managed environments, vendor checkouts and UI build, including the Hunyuan model cache in `app/ckpts/model3d`, the Seed-VC checkout, SAM checkpoints and any third-party 3D runtimes under `app/services/model3d_runtimes`. Use Install/Update to retry a failed setup; Reset is destructive.
 
-To inspect the selected runtime recipes, use the URL shown by Start (replace the example host and port, including when connecting over LAN):
+Inspect the active runtime, local modes, space and optional engines on either server. Set `HOCUSPOCUS_URL` to the URL printed by Start. The JavaScript example runs in the studio browser tab.
 
 ```sh
-curl -X GET http://127.0.0.1:7860/api/v1/runtime-capabilities
+curl -fsS "$HOCUSPOCUS_URL/api/v1/system/install"
 ```
 
 ```python
-import requests
-report = requests.get("http://127.0.0.1:7860/api/v1/runtime-capabilities", timeout=30).json()
-print(report["engines"])
+import os, requests
+report = requests.get(os.environ["HOCUSPOCUS_URL"] + "/api/v1/system/install", timeout=30).json()
+print(report["base"], report["components"])
 ```
 
 ```javascript
-const report = await fetch('/api/v1/runtime-capabilities').then(response => response.json());
-console.log(report.engines);
+const report = await fetch('/api/v1/system/install').then(response => response.json())
+console.log(report.base, report.components)
 ```
 
 ---

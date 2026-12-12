@@ -38,6 +38,7 @@ class Component:
     license: str = ""
     ready_file: str = ""
     platforms: tuple[str, ...] = ()
+    requires_wangp: tuple[str, ...] | None = None
 
     def __post_init__(self) -> None:
         for relative in self.remove:
@@ -71,9 +72,9 @@ def _load() -> dict:
     return json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
 
 
-def base() -> dict:
+def base(engine: str = "core") -> dict:
     """The always-installed part: title, summary and estimated size."""
-    entry = _load()["base"]
+    entry = _load()["wangp" if engine == "wangp" else "base"]
     return {"title": entry["title"], "summary": entry["summary"],
             "estimatedBytes": int(entry["estimatedGiB"] * GIB)}
 
@@ -87,6 +88,7 @@ def components() -> tuple[Component, ...]:
             licence=entry.get("licence") if isinstance(entry.get("licence"), str) else None,
             license=str(entry.get("license") or ""), ready_file=str(entry.get("readyFile") or ""),
             platforms=tuple(entry.get("platforms") or ()),
+            requires_wangp=tuple(entry["requiresWanGP"]) if "requiresWanGP" in entry else None,
         )
         for entry in _load()["components"]
     )

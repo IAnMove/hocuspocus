@@ -35,10 +35,17 @@ export function InstallationPanel() {
           )}
           <div className="rounded-lg border border-border p-3 space-y-1">
             <div className="flex items-start gap-2">
-              <span className="flex-1 text-xs font-medium text-text-primary">{t('installation.base.title')}</span>
+              <span className="flex-1 text-xs font-medium text-text-primary">{t(status.base.engine === 'core' ? 'installation.base.coreTitle' : 'installation.base.title')}</span>
               <span className={`rounded px-1.5 py-0.5 text-[10px] ${status.base.installed ? 'bg-green-500/15 text-green-400' : 'bg-indicator-warning/15 text-indicator-warning'}`}>{t(`installation.state.${status.base.state}`)}</span>
             </div>
-            <p className="text-[11px] leading-snug text-text-secondary">{t('installation.base.summary')}</p>
+            <p className="text-[11px] leading-snug text-text-secondary">
+              {t(status.base.engine === 'core' ? 'installation.base.coreSummary' : 'installation.base.summary')}
+            </p>
+            {!!status.base.modes?.length && (
+              <p className="text-[11px] text-text-secondary">
+                {status.base.modes.map(mode => t(`installation.base.${mode}`)).join(' · ')}
+              </p>
+            )}
             {!status.base.installed && <p className="text-[10px] text-indicator-warning">{t('installation.base.updateHint')}</p>}
             <div className="text-[10px] text-text-muted tabular-nums">
               {status.base.sizeBytes === null ? t('installation.measuring') : formatBytes(status.base.sizeBytes)}

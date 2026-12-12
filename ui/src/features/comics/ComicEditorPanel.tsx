@@ -13,6 +13,7 @@ import { getModelMode, useStore } from '../../stores/useStore'
 import * as api from '../../api/client'
 import { EditableLanguageInput } from '../../components/common/EditableLanguageInput'
 import { generateImageAsset } from '../../lib/imageGeneration'
+import { usePlatformCapabilities } from '../../lib/usePlatformCapabilities'
 import { writingBaseUrlFromProfile, writingProviderFromText } from '../../lib/productionProfile'
 import {
   buildDirectorImagePrompt,
@@ -357,7 +358,10 @@ function AssetsPanel() {
   const [source, setSource] = useState<'maestro' | 'project'>('maestro')
   const [busy, setBusy] = useState(false)
   const [prompt, setPrompt] = useState('')
+  const platform = usePlatformCapabilities()
+  const localImages = platform?.localModes?.includes('image') ?? platform?.ui.show_cuda_controls !== false
   const [provider, setProvider] = useState<'maestro' | 'minimax'>('maestro')
+  const needsProvider = !localImages && provider === 'maestro'
   const [generationError, setGenerationError] = useState('')
   const images = catalogImages.length ? catalogImages : outputs.filter(output => output.type === 'image')
   useEffect(() => { if (!outputs.length) loadOutputs() }, [loadOutputs, outputs.length])
@@ -378,7 +382,7 @@ function AssetsPanel() {
   }
 
   const generateOne = async () => {
-    if (!prompt.trim()) return
+    if (needsProvider || !prompt.trim()) return
     setBusy(true)
     setGenerationError('')
     try {
@@ -410,11 +414,12 @@ function AssetsPanel() {
       />
       <div className="rounded-lg border border-border bg-bg-tertiary/40 p-2 space-y-2">
         <div className="grid grid-cols-2 gap-1">
-          <button className={`${button} ${provider === 'maestro' ? 'border-accent-blue text-accent-blue' : ''}`} onClick={() => setProvider('maestro')}>{t('assets.local')}</button>
+          {localImages && <button className={`${button} ${provider === 'maestro' ? 'border-accent-blue text-accent-blue' : ''}`} onClick={() => setProvider('maestro')}>{t('assets.local')}</button>}
           <button className={`${button} ${provider === 'minimax' ? 'border-accent-blue text-accent-blue' : ''}`} onClick={() => setProvider('minimax')}>{t('assets.minimax')}</button>
         </div>
+        {needsProvider && <p className="text-[11px] text-text-secondary">{t('assets.chooseRemote')}</p>}
         <textarea aria-label={t('assets.promptPlaceholder')} className={input} rows={3} value={prompt} onChange={event => setPrompt(event.target.value)} placeholder={t('assets.promptPlaceholder')} />
-        <button className={`${button} w-full`} disabled={busy || !prompt.trim()} title={firstControlReason([[busy, 'disabled.actionInProgress'], [!prompt.trim(), 'disabled.writePrompt']])} onClick={generateOne}>
+        <button className={`${button} w-full`} disabled={busy || needsProvider || !prompt.trim()} title={firstControlReason([[busy, 'disabled.actionInProgress'], [!prompt.trim(), 'disabled.writePrompt']])} onClick={generateOne}>
           {busy ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} {t('assets.generateInto')}
         </button>
         {generationError && <p className="text-[10px] text-red-400">{generationError}</p>}
@@ -837,7 +842,7 @@ export function ComicDirectorPanel({
   const llmStatus = useStore(state => state.llmStatus)
   const maestroImageModels = useMemo(
     () => maestroModels.filter(model =>
-      !model.tool_only && getModelMode(model.model_type, model.family) === 'image'),
+      !model.tool_only && model.family !== 'minimax' && getModelMode(model.model_type, model.family) === 'image'),
     [maestroModels],
   )
   const installedMaestroImageModels = useMemo(

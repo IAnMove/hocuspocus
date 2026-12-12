@@ -32,6 +32,12 @@ def create_core_gallery_router() -> APIRouter:
     output_ops.configure_thumbnails(safe_join=core.safe_join)
     router = APIRouter()
     router.include_router(create_list_outputs_router())
+
+    @router.get("/api/v1/outputs/{name}/metadata")
+    def metadata(name: str, workspace: str | None = None):
+        return output_ops.read_output_metadata(name, _gallery_workspace_dir(workspace),
+                                               safe_join=core.safe_join, embedded_media=False)
+
     router.include_router(create_output_thumbnail_router())
     router.include_router(create_serve_file_router())
     return router

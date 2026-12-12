@@ -118,12 +118,18 @@ def _core_model3d_gate(body: dict) -> None:
     from services.core_production import production_profile_response
     from services.provider_profile import alias_model3d_provider
 
+    from services.model3d_catalog import MODEL_BY_ID
     profile = production_profile_response()["profile"]
+    requested = body.get("provider")
+    if not requested and str(body.get("model_id") or "") in MODEL_BY_ID:
+        requested = "local"
     provider = alias_model3d_provider(str(
-        (body or {}).get("provider") or profile.get("model3d", {}).get("provider") or "local",
+        requested or profile.get("model3d", {}).get("provider") or "local",
     ).strip().lower())
     if provider not in {"meshy", "hi3d"}:
         require_capability_http("hunyuan3d_local")
+        provider = "local"
+    body["provider"] = provider
 
 
 def create_core_remote_router() -> APIRouter:

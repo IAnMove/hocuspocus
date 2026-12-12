@@ -58,7 +58,8 @@
     "minimax": "MiniMax",
     "promptPlaceholder": "Describe la imagen de esta viñeta…",
     "generateInto": "Generar en la selección",
-    "hint": "Selecciona primero una viñeta para rellenarla. Sin viñeta, la imagen se coloca libremente."
+    "hint": "Selecciona primero una viñeta para rellenarla. Sin viñeta, la imagen se coloca libremente.",
+    "chooseRemote": "Usa tus imágenes o selecciona MiniMax para generar con tu clave de API. El proveedor puede cobrar por la generación."
   },
   "inspector": {
     "fourPanels": "4 viñetas",

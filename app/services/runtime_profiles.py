@@ -203,6 +203,12 @@ def select_profiles(platform: str, arch: str, gpu: str, driver: str | None = Non
     for name, definition in manifest["engines"].items():
         reason, warning, minimum = _engine_support(definition, platform, arch, driver, cuda_reason, manifest,
                                                    compute_capability)
+        # Leave room for memory reserved by the driver on nominal 6/8 GiB cards.
+        # TRELLIS has its own stricter verified memory and GPU generation checks.
+        if not reason and memory_mib is not None and definition.get("cuda") and name != "trellis2":
+            minimum_gib = 8 if name == "see_through" else 6
+            if memory_mib < (minimum_gib * 1024 - 512):
+                reason = f"{definition['label']} needs at least {minimum_gib} GiB VRAM (detected {memory_mib:.0f} MiB)."
         if not reason and definition.get("minimumVramMiB"):
             if memory_mib is None or memory_mib < definition["minimumVramMiB"]:
                 reason = f"{definition['label']} requires a verified NVIDIA GPU with 24GB VRAM; memory is insufficient or unknown."
@@ -371,7 +377,8 @@ def _cuda_probe(gpu: str | None) -> tuple[str, str | None, str | None, str | Non
 
 
 def detect_profiles(*, platform: str | None = None, arch: str | None = None,
-                    gpu: str | None = None, inspect_engines: set[str] | None = None) -> dict:
+                    gpu: str | None = None, inspect_engines: set[str] | None = None,
+                    include_core: bool = False) -> dict:
     gpu, driver, compute_capability, device, warning = _cuda_probe(gpu)
     memory_mib = None
     if device:
@@ -380,6 +387,10 @@ def detect_profiles(*, platform: str | None = None, arch: str | None = None,
             memory_mib = float(values[0].split()[0])
     result = select_profiles(platform or sys.platform, arch or host_platform.machine(),
                              gpu or "unknown", driver, compute_capability, memory_mib)
+    # Installation inventory needs both recipes even when NVIDIA is available.
+    core = result["engines"]["core"]
+    if include_core and core.pop("supersededBy", None):
+        core.update(supported=True, reason=None)
     result["gpuMemoryMiB"] = memory_mib
     result["cudaDevice"] = device
     for name, item in result["engines"].items():

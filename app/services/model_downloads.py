@@ -14,7 +14,7 @@ import traceback
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 
-from services import minimax_h3_service, model3d_service, remote_image_generation
+from services import install_selection, model3d_service, remote_image_generation
 from services.trellis2 import catalog as trellis2_catalog
 
 wgp = None
@@ -73,6 +73,7 @@ def _check_model_downloaded(model_type: str) -> bool:
         from services import creation_model_service
         return creation_model_service.is_runtime_installed() and creation_model_service.is_model_downloaded(model_type)
     if str(model_type or "").strip() == "minimax_h3_legacy":
+        from services import minimax_h3_service
         return minimax_h3_service.is_model_downloaded()
     try:
         model_def = wgp.get_model_def(model_type)
@@ -113,6 +114,33 @@ def _check_model_downloaded(model_type: str) -> bool:
         return False
 
 
+def model3d_rows(definitions: list[dict]) -> list[dict]:
+    models = []
+    for model in definitions:
+        models.append({
+            "model_type": model["id"],
+            "name": model["label"],
+            "family": "hunyuan3d",
+            "architecture": "hunyuan3d",
+            # Multi-view variants are image-only; the rest accept a prompt.
+            "is_i2v": not model["supports_text"],
+            "is_t2v": model["supports_text"],
+            "guidance_max_phases": 1,
+            "fps": 0,
+            "supports_end_frame": False,
+            "supports_audio": False,
+            "supports_ref_images": True,
+            "is_downloaded": model3d_service.is_model_downloaded(model["id"]),
+            "nsfw_only": False,
+            # Variants sharing one HF repo lose their weights together when
+            # the cache is deleted; the UI warns using this list.
+            "shared_cache_group": [item["id"] for item in model3d_service.models_sharing_repo(model["id"])],
+            **trellis2_catalog.catalog_extras(model),
+        })
+
+    return models
+
+
 def list_models(detail: bool = True):
     """List available model families and model types.
 
@@ -134,9 +162,10 @@ def list_models(detail: bool = True):
 
     # Models
     models = []
+    modes = install_selection.enabled_modes()
     for mt in wgp.displayed_model_types:
         md = wgp.get_model_def(mt)
-        if md is None:
+        if md is None or install_selection.modality(md) not in modes:
             continue
         family = wgp.get_model_family(mt, for_ui=True)
         architecture = wgp.get_base_model_type(mt)
@@ -177,27 +206,7 @@ def list_models(detail: bool = True):
             "nsfw_only": bool(md.get("nsfw_only", False)),
         })
 
-    for model in model3d_service.MODELS:
-        models.append({
-            "model_type": model["id"],
-            "name": model["label"],
-            "family": "hunyuan3d",
-            "architecture": "hunyuan3d",
-            # Multi-view variants are image-only; the rest accept a prompt.
-            "is_i2v": not model["supports_text"],
-            "is_t2v": model["supports_text"],
-            "guidance_max_phases": 1,
-            "fps": 0,
-            "supports_end_frame": False,
-            "supports_audio": False,
-            "supports_ref_images": True,
-            "is_downloaded": model3d_service.is_model_downloaded(model["id"]),
-            "nsfw_only": False,
-            # Variants sharing one HF repo lose their weights together when
-            # the cache is deleted; the UI warns using this list.
-            "shared_cache_group": [item["id"] for item in model3d_service.models_sharing_repo(model["id"])],
-            **trellis2_catalog.catalog_extras(model),
-        })
+    models.extend(model3d_rows(model3d_service.MODELS))
 
     # MiniMax Image-01 is a remote model: chosen like any image model, but it needs a key instead of files.
     services = wgp.server_config.get("services", {}) if isinstance(getattr(wgp, "server_config", None), dict) else {}
@@ -225,7 +234,7 @@ def list_models(detail: bool = True):
         "tool_only": True,
     })
 
-    payload = {"families": families, "models": models}
+    payload = {"families": families, "models": models, "runtime": "wangp", "local_modes": sorted(modes)}
     from services.model_licences import annotate_catalog
     annotate_catalog(payload)
     if detail:
@@ -237,6 +246,7 @@ def list_models(detail: bool = True):
 def debug_model(model_type: str):
     """Debug: show raw model definition and download check."""
     if _is_legacy_h3_model(model_type):
+        from services import minimax_h3_service
         return {
             "model_type": model_type,
             "runtime_installed": minimax_h3_service.is_runtime_installed(),
@@ -304,6 +314,7 @@ def delete_model(model_type: str):
         from services.creation_model_service import delete_model_assets
         return delete_model_assets(model_type)
     if _is_legacy_h3_model(model_type):
+        from services import minimax_h3_service
         deleted = minimax_h3_service.delete_model_cache()
         return {"deleted": deleted, "model_type": model_type}
     if model_type == "unirig":
@@ -393,6 +404,7 @@ def _download_model_files(model_type: str):
         download_assets(model_type, print)
         return
 
+    from services import minimax_h3_service
     download_model_files(
         model_type,
         is_legacy_h3_model=_is_legacy_h3_model,
@@ -420,6 +432,8 @@ def download_model(model_type: str):
         trellis2_catalog.require_download_ready()
     elif not wgp.get_model_def(model_type):
         return JSONResponse({"error": "Model not found"}, status_code=404)
+    else:
+        install_selection.require_mode(install_selection.modality(wgp.get_model_def(model_type)))
     with _model_downloads_lock:
         entry = _model_downloads.get(model_type)
         if entry and entry["status"] == "downloading":
@@ -456,6 +470,7 @@ def list_resolutions():
 def get_defaults(model_type: str):
     """Get default settings for a model type."""
     if _is_legacy_h3_model(model_type):
+        from services import minimax_h3_service
         return dict(minimax_h3_service.DEFAULTS)
     if model_type == remote_image_generation.MODEL_ID:
         return remote_image_generation.defaults()

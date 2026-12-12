@@ -351,6 +351,8 @@ def create_llm_router(
         model_id = body.get("model_id", profile_model or default_llm_repo)
         device = body.get("device", services.get("llm_device", llm_default_device()))
         provider = body.get("provider", profile_provider)
+        if provider == "openai-compatible":
+            provider = "remote"
         if provider == "local" and require_local_llm is not None:
             require_local_llm()
         remote_url = client_remote_url(provider, str(body.get("remote_url") or ""), profile_remote_url)
@@ -378,6 +380,8 @@ def create_llm_router(
         services = get_services_config()
         profile_provider, _profile_model, profile_remote_url = effective_llm_routing(services)
         p = provider or profile_provider
+        if p == "openai-compatible":
+            p = "remote"
         api_key, remote_url = llm_provider_credentials(p, services, client_remote_url(p, url, profile_remote_url))
         return {"models": llm_service.get_available_models(provider=p, remote_url=remote_url, api_key=api_key)}
 

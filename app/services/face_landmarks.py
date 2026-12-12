@@ -52,6 +52,8 @@ _log = logging.getLogger(__name__)
 
 
 def _paths() -> tuple[str, str] | None:
+    if os.environ.get("HOCUS_RUNTIME") == "core":
+        return None
     from shared.utils import files_locator
     paths = tuple(files_locator.locate_file(name, error_if_none=False) for name in MODELS)
     return paths if all(paths) else None
@@ -59,7 +61,7 @@ def _paths() -> tuple[str, str] | None:
 
 def models_missing() -> list[str]:
     """The DWPose files the rig reads and cannot find. Empty when they are installed or the pass is switched off."""
-    if os.environ.get("HOCUS_FACE_LANDMARKS") == "0":
+    if os.environ.get("HOCUS_FACE_LANDMARKS") == "0" or os.environ.get("HOCUS_RUNTIME") == "core":
         return []
     from shared.utils import files_locator
     return [name for name in MODELS if not files_locator.locate_file(name, error_if_none=False)]
@@ -68,7 +70,7 @@ def models_missing() -> list[str]:
 def _wholebody():
     """The DWPose sessions, or None when the model files are not installed (or disabled for tests)."""
     global _model
-    if os.environ.get("HOCUS_FACE_LANDMARKS") == "0":
+    if os.environ.get("HOCUS_FACE_LANDMARKS") == "0" or os.environ.get("HOCUS_RUNTIME") == "core":
         return None
     with _lock:
         if _model is None:

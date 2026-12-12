@@ -224,7 +224,7 @@
     "stepModel": "Elige un modelo en la barra lateral (ya hay uno recomendado seleccionado).",
     "stepPrompt": "Escribe un prompt — p. ej.",
     "stepGenerate": "Pulsa Generar.",
-    "headsUp": "Aviso: la primera vez que usas un modelo, sus pesos se descargan una vez (a menudo decenas de GB) antes de que empiece la generación; después va rápido. El progreso aparece abajo a la derecha.",
+    "headsUp": "Los modelos locales pueden descargar varios GB al usarlos por primera vez. Las API externas pueden tener coste. También puedes abrir Estudios y crear un cómic con tus propias imágenes.",
     "nouns": {
       "images": "imágenes",
       "audio": "archivos de audio",
