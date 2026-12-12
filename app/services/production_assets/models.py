@@ -9,7 +9,7 @@ from services.glb_cleanup import CLEANUP as GLB_CLEANUP
 from services.media_publication import file_sha256
 from services.model3d_catalog import DEFAULT_PRESETS, MODEL_BY_ID
 from services.production_assets import ModelError
-from services.production_assets.files import glb_file, glb_name, workspace_file
+from services.production_assets.files import glb_file, glb_name, picture_file, workspace_file
 from services.production_assets.pictures import (
     PICTURE_SIZE, RECIPE, Picture, effective_choice, fingerprint, legacy_fingerprint, model_prompt, validate_seed,
 )
@@ -133,15 +133,18 @@ def cast_ids(spec: dict) -> set:
     return {entry["id"] for entry in cast if isinstance(entry, dict) and isinstance(entry.get("id"), str)}
 
 
-def _source(production: Any, spec: dict, name: str, entry: dict) -> str | None:
+def model_source(spec: dict, name: str, entry: dict, state: dict | None = None) -> str | None:
     """The picture a model starts from: a cast portrait (or sheet), a stills entry or a URL."""
     wanted = entry.get("from")
     if not wanted:
         return None
-    for table in (production.state.get("cast_single") or {}, production.state.get("cast") or {}, spec.get("stills") or {}):
+    if state is None and wanted in cast_ids(spec):
+        return None  # The portrait is a future output when checking a new production.
+    state = state or {}
+    for table in (state.get("cast_single"), state.get("cast"), spec.get("stills")):
         if isinstance(table, dict) and wanted in table:
             if not isinstance(table[wanted], str) or not table[wanted]:
-                raise ModelError(f"models.{name}.from: no usable picture for {wanted!r}")
+                raise ModelError(f"models.{name}.from: no usable picture")
             return table[wanted]
     if wanted.startswith("/api/"):
         return wanted
@@ -187,6 +190,21 @@ class ModelPlan:
                 **({} if engine == "humanoid" else {"rig_profile": profile})}
 
 
+def _picture_key(production, name: str, picture: Picture) -> str:
+    """A local reference can be repainted under the same name between runs."""
+    params = picture.params()
+    if picture.source:
+        path = picture_file(picture.source, name, root=production.root, workspace=production.ws,
+                            uploads=getattr(production, "uploads", None))
+        if path is not None:
+            from services.studio_image_resources import file_identity
+            try:
+                return fingerprint("picture", RECIPE, params, file_identity(path))
+            except (OSError, ValueError) as error:
+                raise ModelError(f"models.{name}.from: the reference changed or is unavailable") from error
+    return fingerprint("picture", RECIPE, params)
+
+
 def _plan(production, spec: dict, name: str, entry: dict, rig: str, bpm: int, rig_version: int) -> ModelPlan:
     clips = tuple(requested_clips(entry, rig)) if rig != "none" else ()
     fallback = entry.get("fallback")
@@ -197,13 +215,13 @@ def _plan(production, spec: dict, name: str, entry: dict, rig: str, bpm: int, ri
         key = fingerprint("glb", relative, digest, GLB_CLEANUP, rig == "humanoid")
         return ModelPlan(rig, clips, fallback, key, rig_key, glb=relative, glb_digest=digest)
     style = spec.get("style") or {}
-    source = _source(production, spec, name, entry)
+    source = model_source(spec, name, entry, production.state)
     prompt = model_prompt(entry, source, rig, style.get("image", ""))
     picture = Picture(prompt, PICTURE_SIZE, entry.get("seed", default_seed(production, 7)),
                       *effective_choice(entry, style), source)
     picture.validate(production.ws, f"models.{name}")
     model_id = entry.get("model_id")
-    picture_key = fingerprint("picture", RECIPE, picture.params())
+    picture_key = _picture_key(production, name, picture)
     key = fingerprint("mesh", picture_key, mesh_options(model_id))
     return ModelPlan(rig, clips, fallback, key, rig_key, picture=picture, picture_key=picture_key, model_id=model_id)
 

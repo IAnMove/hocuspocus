@@ -883,3 +883,40 @@ def test_long_valid_production_and_asset_names_leave_room_for_unique_intents(tmp
         _submit(production, "model3d.generate", f"{production.id}-mesh-{name}-123456789abc", {})
         _submit(production, "model3d.rig", f"{production.id}-rig-{name}-123456789abc", {})
     assert calls[:3] == calls[3:6] and len(set(intent for _, intent in calls)) == 6
+
+
+@pytest.mark.parametrize("origin", ["workspace", "upload"])
+def test_a_repainted_reference_only_rebuilds_its_own_model(tmp_path, origin):
+    production = Production(tmp_path)
+    production.uploads = tmp_path / "uploads"
+    production.uploads.mkdir()
+    folder = production.uploads if origin == "upload" else tmp_path / "designs"
+    folder.mkdir(exist_ok=True)
+    reference = folder / "toy design.png"
+    reference.write_bytes(b"first")
+    value = ("/api/v1/uploads/toy%20design.png" if origin == "upload" else
+             "/api/v1/file/designs%2Ftoy%20design.png?workspace=w")
+    spec = {"stills": {"design": value}, "models": {"toy": {"from": "design"}, "ball": {"prompt": "ball"}}}
+    make_models(production, spec)
+    make_models(production, spec)
+    assert len(production.images) == 2
+    reference.write_bytes(b"other")
+    make_models(production, spec)
+    assert len(production.images) == 3
+    assert production.images[-1]["key"] == "model-toy"
+    assert production.images[-1]["refs"] == [value]
+    assert production.images[-1]["attempt"] == 1
+    assert len(submitted(production, "model3d.generate")) == 3
+
+
+def test_a_missing_reference_cannot_start_a_sibling_set_or_model(tmp_path):
+    production = Production(tmp_path)
+    production.uploads = tmp_path / "uploads"
+    for source in ("/api/v1/file/missing.png?workspace=w", "/api/v1/uploads/missing.png"):
+        spec = {"models": {"first": {"prompt": "ball"}, "late": {"from": source}},
+                "sets": {"other": {"prompt": "stage"}}}
+        with pytest.raises(ModelError, match=r"models\.late\.from"):
+            make_models(production, spec)
+    assert not production.images and not production.calls
+    assert not production.uploads.exists()
+    assert "models" not in production.state

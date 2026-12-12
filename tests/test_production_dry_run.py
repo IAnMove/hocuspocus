@@ -305,3 +305,36 @@ def test_asset_preflight_in_dry_run_reports_shape_and_workspace_errors_without_m
         errors = [problem for problem in plan["blocking"] if problem["code"] == "invalid_asset"]
         assert errors and "late" in errors[0]["message"]
     assert calls == [] and not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("source", [
+    "/api/v1/unknown/ref.png", "/api/v1/file/no-workspace.png",
+    "/api/v1/file/absent.png?workspace=w", "/api/v1/file/ref.png?workspace=w&workspace=w",
+    "/api/v1/uploads/..%2Felsewhere.png", "https://example.test/invalid", {},
+])
+def test_bad_model_picture_sources_are_blocked_before_song_or_cast(tmp_path, source):
+    mcp, calls = _spy()
+    spec = _spec(stills={"design": source}, models={"toy": {"from": "design"}})
+    result = dry_run(spec, mcp=mcp, root=tmp_path, workspace="w", allow_thin=True)
+    assert result["procedural_assets"] == {"blocked": True}
+    assert any(p["code"] == "invalid_asset" and "models.toy.from" in p["message"] for p in result["blocking"])
+    assert calls == [] and not list(tmp_path.iterdir())
+
+
+def test_picture_preflight_does_not_decode_or_hash_and_defers_unavailable_roots(tmp_path, monkeypatch):
+    from services import studio_image_resources
+
+    def unexpected(*args):
+        raise AssertionError("a dry run must not hash an image")
+
+    monkeypatch.setattr(studio_image_resources, "file_identity", unexpected)
+    (tmp_path / "ref.png").write_bytes(b"placeholder")
+    spec = _spec(cast=[{"id": "future", "sheet_prompt": "stub"}], models={
+        "local": {"from": "/api/v1/file/ref.png?workspace=w"},
+        "cast": {"from": "future"},
+        "external": {"from": "/api/v1/file/ref.png?workspace=another"},
+        "uploaded": {"from": "/api/v1/uploads/opaque.png"},
+    })
+    plan = dry_run(spec, root=tmp_path, workspace="w")
+    assert plan["procedural_assets"]["first_pass"]["images"] == 4
+    assert [path.name for path in tmp_path.iterdir()] == ["ref.png"]

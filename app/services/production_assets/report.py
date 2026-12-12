@@ -5,22 +5,20 @@ from pathlib import Path
 
 from services import production_splat as splat
 from services.production_assets import ModelError
-from services.production_assets.files import glb_file
-from services.production_assets.models import cast_ids, check_model_entries, mesh_options, requested_clips, rig_of
+from services.production_assets.files import glb_file, picture_file
+from services.production_assets.models import cast_ids, check_model_entries, mesh_options, model_source, requested_clips, rig_of
 from services.production_assets.pictures import PICTURE_SIZE, effective_choice, validate_seed
 from services.production_assets.sets import check_sets, picture_parts, set_kind, supplied_inputs
 from services.production_template_fit import model_bindings, scene_uses, template_id
 
 
-def _check_sources(spec: dict, root: Path | None) -> None:
-    cast = cast_ids(spec)
-    stills = spec.get("stills") if isinstance(spec.get("stills"), dict) else {}
+def _check_sources(spec: dict, root: Path | None, workspace: str | None) -> None:
     for name, entry in (spec.get("models") or {}).items():
         if root is not None and entry.get("glb"):
             glb_file(root, entry["glb"], name)
-        origin = entry.get("from")
-        if origin and origin not in cast and origin not in stills and not origin.startswith("/api/"):
-            raise ModelError(f"models.{name}.from must refer to a cast member, still or local picture URL")
+        source = model_source(spec, name, entry)
+        if source:
+            picture_file(source, name, root=root, workspace=workspace)
 
 
 def _check_set(name: str, entry: dict, root: Path | None, workspace: str) -> None:
@@ -45,7 +43,7 @@ def asset_problems(spec: dict, root=None, workspace: str | None = None) -> list[
     try:
         check_sets(spec)
         check_model_entries(spec)
-        _check_sources(spec, folder)
+        _check_sources(spec, folder, workspace)
         for name, entry in (spec.get("sets") or {}).items():
             _check_set(name, entry, folder, workspace or "default")
     except ModelError as error:

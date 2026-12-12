@@ -51,3 +51,28 @@ def glb_file(root: Path, glb: str, name: str) -> tuple[str, Path]:
     if path is None:
         raise ModelError(f"models.{name}.glb: no file {Path(relative).name} in the workspace")
     return relative, path
+
+
+def picture_file(value: str, name: str, *, root: Path | None, workspace: str | None,
+                 uploads: Path | None = None) -> Path | None:
+    """Check v2 syntax, then resolve only roots supplied by the production.
+
+    Studio owns catalog lookups and cross-workspace references. A dry run
+    must never create a workspace or an uploads directory to inspect them.
+    """
+    from urllib.parse import parse_qs, urlsplit
+
+    from services.studio_image_spec import _validate_reference
+    from services.wangp_submission import resolve_wangp_media
+
+    try:
+        url = urlsplit(_validate_reference(value))
+        if url.path.startswith("/api/v1/file/"):
+            source = parse_qs(url.query)["workspace"][0]
+            if root is None or source != workspace:
+                return None
+        elif not (uploads is not None and url.path.startswith("/api/v1/uploads/")):
+            return None
+        return Path(resolve_wangp_media(value, workspace, uploads_dir=uploads, workspace_dir=root))
+    except (ValueError, OSError, RuntimeError) as error:
+        raise ModelError(f"models.{name}.from: {error}") from error
