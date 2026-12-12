@@ -8,8 +8,8 @@ from typing import Any
 from services.glb_cleanup import CLEANUP as GLB_CLEANUP
 from services.media_publication import file_sha256
 from services.model3d_catalog import DEFAULT_PRESETS, MODEL_BY_ID
-from services.production_assets import ModelError
-from services.production_assets.files import glb_file, glb_name, picture_file, workspace_file
+from services.production_assets import ModelError, saved_records
+from services.production_assets.files import glb_file, glb_name, model_file, picture_file, workspace_file
 from services.production_assets.pictures import (
     PICTURE_SIZE, RECIPE, Picture, effective_choice, fingerprint, legacy_fingerprint, model_prompt, validate_seed,
 )
@@ -257,8 +257,8 @@ def _resume(root, kept: dict, plan: ModelPlan, legacy: bool) -> tuple[dict, bool
         if kept.get("mesh_model") != plan.model_id:
             keys.update(_picture_for_mesh(root, kept, plan))
         return keys, False
-    finished = isinstance(kept.get("clips"), list)
-    output = workspace_file(root, kept.get("file"))
+    finished = isinstance(kept.get("clips"), list) and all(isinstance(clip, str) for clip in kept["clips"])
+    output = model_file(root, kept.get("file"))
     rig_matches = legacy or kept.get("rig_fingerprint") == plan.rig_key
     if output and finished and rig_matches and not kept.get("rig_error") and not kept.get("error"):
         return {**kept, **keys}, True
@@ -267,7 +267,7 @@ def _resume(root, kept: dict, plan: ModelPlan, legacy: bool) -> tuple[dict, bool
 
 def _pending(root, kept: dict, plan: ModelPlan, keys: dict, *, lost_file: bool) -> dict:
     # Keep a reusable mesh, but drop the previous rig's output, error, fallback and clips.
-    if workspace_file(root, kept.get("mesh")):
+    if model_file(root, kept.get("mesh")):
         carry = {field: kept[field] for field in ("mesh", "picture", "picture_file", "mesh_attempt") if field in kept}
         retry = bool(kept.get("rig_error") or lost_file)
         return {**keys, **carry, "file": kept["mesh"], "rig_attempt": kept.get("rig_attempt", 0) + retry}
@@ -278,10 +278,11 @@ def _pending(root, kept: dict, plan: ModelPlan, keys: dict, *, lost_file: bool) 
 
 def plan_models(production, spec: dict, bpm: int, rig_version: int) -> tuple[dict, dict[str, ModelPlan]]:
     """Build new records on a copy. Invalid later entries cannot overwrite finished work."""
-    made = dict(production.state.get("models") or {})
+    entries = spec.get("models") or {}
+    made = saved_records(production.state, "models", entries)
     cast = cast_ids(spec)
     todo = {}
-    for name, entry in (spec.get("models") or {}).items():
+    for name, entry in entries.items():
         plan = _plan(production, spec, name, entry, rig_of(entry, cast), bpm, rig_version)
         kept = made.get(name) or {}
         made[name], ready = _resume(production.root, kept, plan, _legacy_match(kept, entry, plan, spec))

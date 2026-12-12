@@ -37,7 +37,7 @@ from typing import Any, Callable
 
 from services.media_publication import file_sha256
 from services.production_assets import ModelError
-from services.production_assets.files import glb_file as _glb_file, workspace_file, workspace_rel
+from services.production_assets.files import glb_file as _glb_file, model_file, workspace_file, workspace_rel
 from services.production_assets.models import ModelPlan, check_model_entries, plan_models, rig_of, tempo
 from services.production_assets.pictures import (
     RECIPE, SET_LEAD, SET_STAGING, legacy_fingerprint as _fingerprint, production_intent, scenery_look, scenery_parts, set_prompt,
@@ -116,7 +116,7 @@ def _picture_jobs(production: Any, todo: dict[str, ModelPlan], made: dict, pictu
 def _picture_url(production, record: dict) -> str:
     """Preserve the exact URL for journal replay, or re-upload the staged workspace file if the copy expired."""
     url = record.get("picture") or ""
-    if url.startswith("/api/v1/uploads/"):
+    if isinstance(url, str) and url.startswith("/api/v1/uploads/"):
         name = url.removeprefix("/api/v1/uploads/")
         if not hasattr(production, "uploads") or (name in production.state.get("uploads", []) and workspace_file(production.uploads, name)):
             return url
@@ -161,7 +161,7 @@ def _land_meshes(production, todo: dict[str, ModelPlan], made: dict, pictures: d
     jobs = {name: _mesh_job(production, name, picture, made[name], todo[name]) for name, picture in pictures.items()}
     for name, record in _in_waves(production, "model3d.status", jobs, sleep).items():
         output = record.get("filename")
-        if record.get("status") != "completed" or not workspace_file(production.root, output):
+        if record.get("status") != "completed" or not model_file(production.root, output):
             made[name]["error"] = f"mesh {record.get('status')}: {str(record.get('error') or 'missing output')[:120]}"
             continue
         made[name].update(mesh=output, file=output)
@@ -228,7 +228,7 @@ def _fall_back(production: Any, todo: dict, made: dict, failed: list[str], bpm: 
 
 def _land_rigs(production: Any, made: dict, records: dict[str, dict]) -> None:
     for name, record in records.items():
-        if record.get("status") == "completed" and workspace_file(production.root, record.get("filename")):
+        if record.get("status") == "completed" and model_file(production.root, record.get("filename")):
             made[name]["file"] = record["filename"]
         elif not made[name].get("rig_error"):          # a fallback after a lost rig keeps that rig's error
             # The textured mesh still plays as a rigid model; a named clip on it fails at its 3D shot.
@@ -265,7 +265,7 @@ def make_models(production: Any, spec: dict, *, sleep=time.sleep) -> None:
     _collect_pictures(production, {**jobs, **set_jobs}, made, sets, pictures)
     _meshes_and_rigs(production, bpm, todo, pictures, made, sleep)
     for name in todo:
-        file = workspace_file(production.root, made[name].get("file"))
+        file = model_file(production.root, made[name].get("file"))
         made[name]["clips"] = glb_clip_names(file) if file else []
         production.log(f"model {name}: {_outcome(made[name])}")
     production.save()

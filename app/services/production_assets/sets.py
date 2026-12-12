@@ -14,7 +14,7 @@ from services import production_parallax as parallax
 from services import production_room_box as box
 from services import production_rooms as rooms
 from services import production_splat as splat
-from services.production_assets import ModelError
+from services.production_assets import ModelError, saved_records
 from services.production_assets.files import workspace_file
 from services.production_assets.models import NAME, text
 from services.production_assets.pictures import (
@@ -286,7 +286,7 @@ def _check_splats(production, spec, records):
 def set_jobs(production, spec: dict) -> dict[str, str | None]:
     """Plan all sets before submitting any images. Assemble sets with no pending pictures first."""
     entries = spec.get("sets") or {}
-    records = dict(production.state.get("sets") or {})
+    records = saved_records(production.state, "sets", entries)
     splats = _check_splats(production, spec, records)
     records.update(splats)
     room_choice = cache(lambda: rooms.image_choice(production))
@@ -294,8 +294,7 @@ def set_jobs(production, spec: dict) -> dict[str, str | None]:
     for name, entry in entries.items():
         if name in splats:
             continue
-        kept = records.get(name)
-        records[name], pending = _plan_set(production, name, entry, spec, kept if isinstance(kept, dict) else {}, room_choice)
+        records[name], pending = _plan_set(production, name, entry, spec, records.get(name) or {}, room_choice)
         if pending is not None:
             todo[name] = pending
     production.state["sets"] = records

@@ -36,6 +36,12 @@ def workspace_file(root: Path, value: str) -> Path | None:
     return None
 
 
+def model_file(root: Path, value: str) -> Path | None:
+    """Cached outputs and journal replies must still name a workspace GLB."""
+    path = workspace_file(root, value)
+    return path if path and path.suffix.lower() == ".glb" else None
+
+
 def glb_name(glb: str, name: str) -> str:
     relative = workspace_rel(glb)
     if relative is None:

@@ -307,3 +307,33 @@ def test_a_missing_reference_cannot_start_a_sibling_set_or_model(tmp_path):
     assert not production.images and not production.calls
     assert not production.uploads.exists()
     assert "models" not in production.state
+
+
+def test_bad_cache_paths_cannot_turn_pictures_into_meshes_or_rigs(tmp_path):
+    production = Production(tmp_path)
+    make_models(production, SPEC)
+    models = production.state["models"]
+    models["boat"]["file"] = models["boat"]["picture_file"]
+    models["kite"]["file"] = models["kite"]["mesh"] = models["kite"]["picture_file"]
+    models["kite"]["picture"] = {"not": "a URL"}
+    production.images.clear()
+    production.calls.clear()
+    make_models(production, SPEC)
+    assert production.images == []
+    assert [r["source"] for r in submitted(production, "model3d.rig")] == ["boat-mesh.glb"]
+    assert [r["image_path"] for r in submitted(production, "model3d.generate")] == ["/api/v1/uploads/kite.png"]
+    assert production.state["models"]["kite"]["file"] == "kite-mesh.glb"
+
+
+@pytest.mark.parametrize("table,broken", [
+    ("models", "broken"), ("sets", ["bad"]),
+    ("models", {"boat": 42}), ("set_attempts", {"pier": "oops"}),
+    ("model_picture_attempts", {"hero": False}), ("models", {"boat": {"rig_attempt": "twice"}}),
+])
+def test_bad_saved_bookkeeping_reports_the_field_before_admitting_work(tmp_path, table, broken):
+    production = Production(tmp_path)
+    production.state[table] = broken
+    with pytest.raises(ModelError, match=table):
+        make_models(production, {**SPEC, "sets": {"pier": {"prompt": "plain studio"}}})
+    assert production.state[table] == broken
+    assert not production.images and not production.calls
