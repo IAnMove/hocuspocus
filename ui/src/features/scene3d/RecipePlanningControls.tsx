@@ -1,6 +1,7 @@
 /** Scene planning controls. The parent owns the selected files, policy and jobs. */
 import type { ReactNode } from 'react'
 import { FileJson, Loader2, Sparkles } from 'lucide-react'
+import { controlReason } from '../../i18n/controlLabel'
 import { useUiTranslation } from '../../i18n'
 import type { SceneGenerationPolicy } from '../../lib/sceneGenerationPolicy'
 
@@ -27,7 +28,7 @@ export type RecipePlanningOptions = {
 
 type Props = RecipePlanningOptions & {
   children: ReactNode
-  locked: boolean
+  disabledReason?: string
   writing: boolean
   hasSelection: boolean
   wizardPolicy?: SceneGenerationPolicy
@@ -38,10 +39,13 @@ type Props = RecipePlanningOptions & {
 }
 
 export function RecipePlanningControls({
-  mode, noVideoGeneration, intent, locked, writing, hasSelection, wizardPolicy,
+  mode, noVideoGeneration, intent, disabledReason, writing, hasSelection, wizardPolicy,
   onChange, onReset, onPlan, onExample, children,
 }: Props) {
   const { t } = useUiTranslation('scene3d')
+  const policyReason = disabledReason || (wizardPolicy ? t('recipe.wizardPolicyLocked', { policy: wizardPolicy }) : undefined)
+  const planReason = disabledReason || controlReason(!intent.trim(), 'disabled.writeInstruction')
+    || (mode === 'manual' && !hasSelection ? t('recipe.selectAssetFirst') : undefined)
   return (
     <>
       {wizardPolicy && (
@@ -49,7 +53,8 @@ export function RecipePlanningControls({
           <p>{t('recipe.wizardPolicyLocked', { policy: wizardPolicy })}</p>
           <button
             type="button"
-            disabled={locked}
+            disabled={Boolean(disabledReason)}
+            title={disabledReason}
             onClick={onReset}
             className="rounded border border-amber-200/40 px-1.5 py-0.5 text-[8px] text-amber-100 hover:bg-amber-300/10 disabled:opacity-40"
           >
@@ -62,7 +67,8 @@ export function RecipePlanningControls({
           <button
             key={value}
             type="button"
-            disabled={locked || Boolean(wizardPolicy)}
+            disabled={Boolean(policyReason)}
+            title={policyReason}
             onClick={() => onChange({ mode: value })}
             className={`rounded border px-2 py-1 text-[10px] ${
               mode === value ? 'border-cyan-300 bg-cyan-400/15 text-cyan-100' : 'border-border text-text-muted'
@@ -81,7 +87,8 @@ export function RecipePlanningControls({
             <input aria-label={t('recipe.noVideoGeneration')}
               type="checkbox"
               checked={noVideoGeneration}
-              disabled={locked || Boolean(wizardPolicy)}
+              disabled={Boolean(policyReason)}
+              title={policyReason}
               onChange={event => onChange({ noVideoGeneration: event.currentTarget.checked })}
               className="mt-0.5 accent-cyan-400"
             />
@@ -102,7 +109,8 @@ export function RecipePlanningControls({
         <textarea aria-label={t('recipe.describe')}
           rows={3}
           value={intent}
-          disabled={locked}
+          disabled={Boolean(disabledReason)}
+          title={disabledReason}
           onChange={event => onChange({ intent: event.target.value })}
           className="mt-1 w-full resize-y rounded border border-border bg-bg-primary px-2 py-1.5 text-[10px] text-text-primary"
         />
@@ -112,7 +120,8 @@ export function RecipePlanningControls({
           <button
             key={example.key}
             type="button"
-            disabled={locked}
+            disabled={Boolean(disabledReason)}
+            title={disabledReason}
             onClick={() => onChange({ intent: example.text })}
             className="rounded border border-border px-1.5 py-1 text-[8px] text-text-muted hover:border-cyan-400/60 hover:text-cyan-100 disabled:opacity-40"
           >
@@ -123,7 +132,8 @@ export function RecipePlanningControls({
       <div className="flex gap-1.5">
         <button
           type="button"
-          disabled={locked || !intent.trim() || (mode === 'manual' && !hasSelection)}
+          disabled={Boolean(planReason)}
+          title={planReason}
           onClick={onPlan}
           className="flex flex-1 items-center justify-center gap-1 rounded border border-border bg-bg-primary py-1.5 text-[10px] disabled:opacity-40"
         >
@@ -132,7 +142,8 @@ export function RecipePlanningControls({
         </button>
         <button
           type="button"
-          disabled={locked}
+          disabled={Boolean(disabledReason)}
+          title={disabledReason}
           onClick={onExample}
           className="flex items-center justify-center gap-1 rounded border border-border bg-bg-primary px-2 py-1.5 text-[10px] disabled:opacity-40"
         >

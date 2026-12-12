@@ -1,5 +1,6 @@
 /** Watch admitted jobs with cancellation, deadlines and a GPU idle check. */
 import * as api from '../../api/client'
+import i18n from '../../i18n'
 import { isGenerationJobActive, isGenerationJobSettled } from '../generationJobState'
 
 export type JobObserver = {
@@ -37,7 +38,9 @@ export async function watchRecipeStep<T>(
     signal?.addEventListener('abort', cancel, { once: true })
     if (!deadline) return
     const { ms, label } = deadline
-    timer = window.setTimeout(() => reject(new Error(`${label} timed out after ${Math.round(ms / 1000)}s. Lab may have crashed — restart it and retry.`)), ms)
+    timer = window.setTimeout(() => reject(new Error(
+      i18n.t('scene3d:recipe.jobTimeout', { label, seconds: Math.round(ms / 1000) }),
+    )), ms)
   })
   try {
     const result = await Promise.race([start(watching.signal), stop])
@@ -75,22 +78,22 @@ export async function waitForGpuIdle(onStatus?: (message: string) => void, signa
       const [queue, hunyuan] = await watchRecipeStep(() => Promise.all([
         api.fetchActiveJobs(),
         api.fetchHunyuan3DCapabilities().catch(() => ({ active_jobs: 0 })),
-      ]), signal, { ms: 8000, label: 'Checking GPU jobs' })
+      ]), signal, { ms: 8000, label: i18n.t('scene3d:recipe.checkingGpu') })
       jobs = queue.jobs
       hunyuanBusy = hunyuan.active_jobs > 0
     } catch (error) {
-      throw new Error(error instanceof Error ? error.message : 'Lab is not responding.')
+      throw new Error(error instanceof Error ? error.message : i18n.t('scene3d:recipe.labUnavailable'))
     }
     const busy = jobs.filter(job => isGenerationJobActive(job.status))
     if (!busy.length && !hunyuanBusy) return
     if (Date.now() - started > 20 * 60 * 1000) {
-      throw new Error('Timed out waiting for the GPU to become idle.')
+      throw new Error(i18n.t('scene3d:recipe.gpuTimeout'))
     }
     const elapsed = Math.round((Date.now() - started) / 1000)
     report({ signal, onStatus },
       hunyuanBusy
-        ? `Waiting for Hunyuan3D (${elapsed}s)…`
-        : `Waiting for ${busy.length} GPU job${busy.length === 1 ? '' : 's'} (${elapsed}s)…`,
+        ? i18n.t('scene3d:recipe.waitingHunyuan', { seconds: elapsed })
+        : i18n.t('scene3d:recipe.waitingGpu', { count: busy.length, seconds: elapsed }),
     )
     await wait(2000, signal)
   }
@@ -112,7 +115,7 @@ export async function waitForCompletion<T extends { status: string; error?: stri
       throw new Error(value.error || value.message || `${label} ${value.status}`)
     }
     if (value.status === 'completed') return value
-    if (Date.now() - started > timeoutMs) throw new Error(`${label} timed out.`)
+    if (Date.now() - started > timeoutMs) throw new Error(i18n.t('scene3d:recipe.jobTimeout', { label, seconds: Math.round(timeoutMs / 1000) }))
     await wait(2000, signal)
   }
 }

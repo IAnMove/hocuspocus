@@ -611,3 +611,30 @@ test('a Wizard draft is cleared on workspace change and never becomes an auto dr
     useStore.setState(previous, true)
   }
 })
+
+test('disabled planning and composition controls explain how to proceed in the active language', async () => {
+  const { render, screen, fireEvent, cleanup, setUiLanguage, SceneRecipePanel } = await panelModules()
+  await setUiLanguage('es')
+  try {
+    const apply = async () => undefined
+    const panel = render(<SceneRecipePanel outputs={[]} onApply={apply} />)
+    const plan = screen.getByRole('button', { name: 'Planificar escena' }) as HTMLButtonElement
+    const intent = screen.getByRole('textbox', { name: 'Describe la escena' })
+    assert.equal(plan.title, '')
+    fireEvent.change(intent, { target: { value: '  ' } })
+    assert.ok(plan.disabled)
+    assert.equal(plan.title, 'Escribe primero una instrucción')
+    fireEvent.change(intent, { target: { value: 'Viaje en tren' } })
+    fireEvent.click(screen.getByRole('button', { name: /Manual/ }))
+    assert.ok(plan.disabled)
+    assert.match(plan.title, /Selecciona.*recurso/)
+    panel.rerender(<SceneRecipePanel disabled title="Espera a que se guarde la escena" outputs={[]} onApply={apply} />)
+    assert.equal(plan.title, 'Espera a que se guarde la escena')
+    for (const control of panel.container.querySelectorAll('button:disabled,textarea:disabled')) {
+      assert.ok(control.title, control.outerHTML.slice(0, 100))
+    }
+  } finally {
+    cleanup()
+    await setUiLanguage('en')
+  }
+})

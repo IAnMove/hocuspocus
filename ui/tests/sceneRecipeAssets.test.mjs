@@ -440,3 +440,19 @@ for (const [kind, status] of [['image', 'interrupted'], ['video', 'leftover'], [
     assert.equal(lab.submissions().length, 1)
   })
 }
+
+test('Spanish progress identifies the reference and the mesh in the selected workspace', async t => {
+  const { setUiLanguage } = await import('../src/i18n/index.ts')
+  await setUiLanguage('es')
+  try {
+    fakeLab(t)
+    const messages = []
+    const recipe = fixtureRecipe([
+      { id: 'toy', kind: 'model3d', imageAssets: { front: 'design' } },
+      { id: 'design', kind: 'image', prompt: 'blue' },
+    ])
+    await resolveRecipeAssets(recipe, { workspace: 'target', onStatus: message => messages.push(message) })
+    assert.ok(messages.some(text => /Generando.*imagen.*design/.test(text)))
+    assert.ok(messages.some(text => /Generando.*malla.*toy/.test(text)))
+  } finally { await setUiLanguage('en') }
+})

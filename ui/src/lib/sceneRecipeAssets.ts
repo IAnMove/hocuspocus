@@ -1,5 +1,6 @@
 /** Resolve a frozen recipe in one workspace, saving completed stages for retries. */
 import * as api from '../api/client'
+import i18n from '../i18n'
 import { contentLanguageForUi } from './contentLanguage'
 import { useStore } from '../stores/useStore'
 import { PREFERRED_SPEECH_MODEL } from './preferredModels'
@@ -58,11 +59,11 @@ function snapshotRun(options: RecipeRunOptions): RecipeRun {
 
 async function resolveImage(asset: SceneRecipeAsset, recipe: SceneRecipe, run: RecipeRun, meshOnly: boolean): Promise<string> {
   if (asset.source) return asset.source
-  report(run, `Generating image plate “${asset.id}”…`)
+  report(run, i18n.t('scene3d:recipe.progressImage', { id: asset.id }))
   const width = meshOnly ? 1024 : recipe.scene.width || 1280
   const height = meshOnly ? 1024 : recipe.scene.height || 720
   const model = run.profileModel || asset.model || run.defaultModel
-  if (run.provider === 'maestro' && !model) throw new Error('Select an image model in HocusPocus first')
+  if (run.provider === 'maestro' && !model) throw new Error(i18n.t('scene3d:recipe.pickImageModel'))
   const result = await watchRecipeStep(signal => generateImageAsset(run.provider, asset.prompt || asset.id, model, undefined, '', {
     workspace: run.workspace,
     signal,
@@ -70,7 +71,7 @@ async function resolveImage(asset: SceneRecipeAsset, recipe: SceneRecipe, run: R
     comicPanel: false,
     resolution: referenceImageResolution(width, height, '720p', model),
     aspectRatio: aspectRatioForScene(width, height),
-  }), run.signal, { ms: 8 * 60 * 1000, label: `Image “${asset.id}”` })
+  }), run.signal, { ms: 8 * 60 * 1000, label: i18n.t('scene3d:recipe.imageStage', { id: asset.id }) })
   return result.source || result.name
 }
 
@@ -78,7 +79,7 @@ async function resolveVideo(asset: SceneRecipeAsset, recipe: SceneRecipe, run: R
   const { workspace, onStatus, signal } = run
   if (asset.source) return asset.source
   await waitForGpuIdle(onStatus, signal)
-  report(run, `Generating H3 plate “${asset.id}”…`)
+  report(run, i18n.t('scene3d:recipe.progressVideo', { id: asset.id }))
   const started = await api.submitGeneration({
     prompt: asset.prompt,
     model_type: asset.model || 'minimax_h3_legacy',
@@ -104,12 +105,12 @@ async function generateMesh(asset: SceneRecipeAsset, run: RecipeRun, resolved: R
   const settings = meshSettings(asset)
   const images = meshViews(asset, resolved, workspace)
   await waitForGpuIdle(onStatus, signal)
-  report(run, `Generating 3D mesh “${asset.id}”…`)
+  report(run, i18n.t('scene3d:recipe.progressMesh', { id: asset.id }))
   const job = await api.startHunyuan3DJob({
     ...settings, images, operation: 'generate', workspace, output_format: 'glb',
   })
   const finished = await waitForCompletion(
-    `3D mesh “${asset.id}”`,
+    i18n.t('scene3d:recipe.meshStage', { id: asset.id }),
     () => api.fetchHunyuan3DJob(job.job_id),
     onStatus,
     signal,
@@ -122,7 +123,7 @@ async function generateMesh(asset: SceneRecipeAsset, run: RecipeRun, resolved: R
 async function generateRig(asset: SceneRecipeAsset, glb: string, run: RecipeRun) {
   const { workspace, onStatus, signal } = run
   await waitForGpuIdle(onStatus, signal)
-  report(run, `Rigging “${asset.id}” as ${asset.rig_profile}…`)
+  report(run, i18n.t('scene3d:recipe.progressRig', { id: asset.id, profile: asset.rig_profile }))
   const rig = await api.startRigJob({
     source: local3DInput(glb, workspace, 'glb'),
     workspace,
@@ -131,7 +132,7 @@ async function generateRig(asset: SceneRecipeAsset, glb: string, run: RecipeRun)
     animations: asset.animations?.length ? asset.animations : undefined,
   })
   const rigged = await waitForCompletion(
-    `Rig “${asset.id}”`,
+    i18n.t('scene3d:recipe.rigStage', { id: asset.id }),
     () => api.fetchRigJob(rig.job_id),
     onStatus,
     signal,
@@ -197,7 +198,7 @@ async function resolveAudio(track: SceneRecipeAudio, recipe: SceneRecipe, run: R
   const { workspace, onStatus, signal } = run
   if (track.source) return track.source
   await waitForGpuIdle(onStatus, signal)
-  report(run, `Generating ${track.kind} “${track.id}”…`)
+  report(run, i18n.t('scene3d:recipe.progressAudio', { id: track.id, kind: track.kind }))
   const started = await api.submitGeneration(recipeAudioGenerationParams(track, recipeAudioDuration(recipe, track.id), workspace))
   const status = await waitForCompletion(
     `${track.kind === 'speech' ? 'Voice' : track.kind === 'sfx' ? 'SFX' : 'Music'} “${track.id}”`,

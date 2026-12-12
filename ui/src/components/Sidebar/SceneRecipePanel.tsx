@@ -8,6 +8,7 @@ import {
   type ProgrammaticVideoPreparation,
   type ProgrammaticVideoPreparationAck,
 } from '../../features/agent/programmaticVideoHandoff'
+import { controlReason } from '../../i18n/controlLabel'
 import { useUiTranslation } from '../../i18n'
 import { RecipePlanningControls, type RecipePlanningOptions } from '../../features/scene3d/RecipePlanningControls'
 import { AssetInput } from '../../features/asset-picker/AssetInput.tsx'
@@ -92,7 +93,7 @@ function RecipePlanSummary({ plannedRecipe }: { plannedRecipe: SceneRecipe }) {
       </div>
       <div className="space-y-1 border-t border-cyan-400/15 pt-1">
         {shots.map((shot, index) => (
-          <p key={`${shot.name}-${index}`} className="text-[8px] text-text-muted">{index + 1}. {shot.name} · {shot.duration || plannedRecipe.scene.duration || 5}s · {shotPlanLabel(shot, t)}</p>
+          <p key={`${shot.name}-${index}`} className="text-[8px] text-text-muted">{index + 1}. {shot.name} · {t('recipe.shotDuration', { seconds: shot.duration || plannedRecipe.scene.duration || 5 })} · {shotPlanLabel(shot, t)}</p>
         ))}
       </div>
     </section>
@@ -153,36 +154,20 @@ function describeOutputParams(params: Record<string, unknown> | null): string | 
 }
 
 function AssetThumb({
-  name,
-  kind,
-  previewUrl,
-  selected,
-  onClick,
-  onRemove,
-  disabled,
+  name, kind, previewUrl, onRemove, disabledReason,
 }: {
   name: string
   kind: RecipeAssetKind
   previewUrl: string
-  selected?: boolean
-  onClick?: () => void
-  onRemove?: () => void
-  disabled?: boolean
+  onRemove: () => void
+  disabledReason?: string
 }) {
   const { t } = useUiTranslation('scene3d')
   const [broken, setBroken] = useState(false)
   const showImage = Boolean(previewUrl) && !broken
   return (
     <div className="relative">
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={onClick}
-        title={name}
-        className={`relative aspect-square w-full overflow-hidden rounded-lg border text-left disabled:opacity-40 ${
-          selected ? 'border-cyan-300 ring-2 ring-cyan-300/70' : 'border-border hover:border-cyan-400/60'
-        }`}
-      >
+      <div title={name} className="relative aspect-square w-full overflow-hidden rounded-lg border border-cyan-300 text-left ring-2 ring-cyan-300/70">
         {showImage ? (
           <img src={previewUrl} alt="" className="h-full w-full object-cover bg-bg-active" onError={() => setBroken(true)} />
         ) : (
@@ -194,18 +179,17 @@ function AssetThumb({
         <span className="absolute left-1 top-1 rounded bg-black/65 px-1 text-[7px] uppercase tracking-wide text-cyan-100">
           {kind === 'model3d' ? t('recipe.kindGlb') : kind === 'video' ? t('recipe.kindVideo') : t('recipe.kindImage')}
         </span>
+      </div>
+      <button
+        type="button"
+        disabled={Boolean(disabledReason)}
+        title={disabledReason || t('recipe.removeAria', { name })}
+        onClick={onRemove}
+        className="absolute -right-1 -top-1 z-10 rounded-full border border-border bg-black/80 p-0.5 text-red-200 hover:bg-red-600"
+        aria-label={t('recipe.removeAria', { name })}
+      >
+        <X size={10} />
       </button>
-      {onRemove && (
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={event => { event.stopPropagation(); onRemove() }}
-          className="absolute -right-1 -top-1 z-10 rounded-full border border-border bg-black/80 p-0.5 text-red-200 hover:bg-red-600"
-          aria-label={t('recipe.removeAria', { name })}
-        >
-          <X size={10} />
-        </button>
-      )}
     </div>
   )
 }
@@ -246,7 +230,7 @@ export function SceneRecipePanel(props: PanelProps) {
 }
 
 function WorkspaceRecipePanel({
-  disabled, outputs, characterKits, onApply, workspace, session,
+  disabled, title, outputs, characterKits, onApply, workspace, session,
 }: PanelProps & { workspace: string; session: PanelSession }) {
   const { t } = useUiTranslation('scene3d')
   const [draft, setDraft] = useState(() => session.drafts.get(workspace) ?? newDraft(workspace))
@@ -513,6 +497,7 @@ function WorkspaceRecipePanel({
   })
 
   const locked = Boolean(busy || disabled)
+  const disabledReason = (disabled && title) || controlReason(locked, 'disabled.actionInProgress')
 
   return (
     <div className="space-y-2 rounded border border-cyan-400/30 bg-cyan-400/[.04] p-2">
@@ -523,7 +508,7 @@ function WorkspaceRecipePanel({
         mode={mode}
         noVideoGeneration={noVideoGeneration}
         intent={intent}
-        locked={locked}
+        disabledReason={disabledReason}
         writing={busy === 'write'}
         hasSelection={selected.length > 0}
         wizardPolicy={trustedPolicy}
@@ -539,6 +524,7 @@ function WorkspaceRecipePanel({
             items={gallery.images}
             accept="image/*,video/*"
             disabled={locked}
+            title={disabledReason}
             constraints={{ kinds: ['image', 'video'], maxCount: 1, optional: true }}
             onChoose={item => { if (item) void addOutput(item) }}
           />
@@ -548,6 +534,7 @@ function WorkspaceRecipePanel({
             items={gallery.models}
             accept=".glb,model/gltf-binary"
             disabled={locked}
+            title={disabledReason}
             constraints={{ kinds: ['model3d'], maxCount: 1, optional: true }}
             onChoose={item => { if (item) void addOutput(item) }}
           />
@@ -561,8 +548,7 @@ function WorkspaceRecipePanel({
                     name={asset.name}
                     kind={asset.kind}
                     previewUrl={asset.previewUrl}
-                    selected
-                    disabled={locked}
+                    disabledReason={disabledReason}
                     onRemove={() => updateSelection(current => current.filter(item => item.key !== asset.key))}
                   />
                 ))}
@@ -579,6 +565,7 @@ function WorkspaceRecipePanel({
           rows={8}
           value={recipeText}
           disabled={locked}
+          title={disabledReason}
           onChange={event => updateDraft({ recipeText: event.target.value, plannedRecipe: null, shots: [], activeShot: 0 })}
           spellCheck={false}
           className="mt-1 w-full resize-y rounded border border-border bg-bg-primary px-2 py-1.5 font-mono text-[9px] text-text-primary"
@@ -588,6 +575,7 @@ function WorkspaceRecipePanel({
         <button
           type="button"
           disabled={locked}
+          title={disabledReason}
           onClick={() => void runRecipe()}
           className="flex flex-1 items-center justify-center gap-1 rounded bg-cyan-600 py-1.5 text-[10px] text-white disabled:opacity-40"
         >
@@ -611,6 +599,7 @@ function WorkspaceRecipePanel({
               key={`${shot.name}-${index}`}
               type="button"
               disabled={locked}
+              title={disabledReason}
               onClick={() => void mountShot(index)}
               className={`rounded border px-1.5 py-1 text-[9px] ${
                 index === activeShot ? 'border-cyan-300 bg-cyan-400/15 text-cyan-100' : 'border-border text-text-muted'
