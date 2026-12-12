@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { controlReason } from '../../i18n/controlLabel'
 import { useUiTranslation } from '../../i18n'
 import { useStore } from '../../stores/useStore'
 import { characterImageModels, preferredCharacterImageModel } from '../../lib/characterImageModels'
@@ -8,14 +9,14 @@ import { changePortrait, MAX_PHOTOS, type PortraitDraft } from './portraitProfil
 import { drawPortrait, meshPortrait } from './portraitGeneration'
 
 type Props = {
-  workspace: string; value: PortraitDraft; disabled?: boolean
+  workspace: string; value: PortraitDraft; disabled?: boolean; title?: string
   onChange: (draft?: PortraitDraft) => void; onBusyChange: (busy: boolean) => void
   onModel: (item: ApiOutput) => void
 }
 const button = 'min-h-9 rounded-lg border border-border bg-bg-primary px-3 disabled:opacity-40'
 const validPhoto = (file: File) => /\.(png|jpe?g|webp)$/i.test(file.name) && /^image\/(png|jpeg|webp)$/.test(file.type)
 
-export function CharacterPortraitPanel({ workspace, value, disabled, onChange, onBusyChange, onModel }: Props) {
+export function CharacterPortraitPanel({ workspace, value, disabled, title, onChange, onBusyChange, onModel }: Props) {
   const { t } = useUiTranslation('characters')
   const models = characterImageModels(useStore(state => state.models), true)
   const [picked, setPicked] = useState('')
@@ -60,7 +61,7 @@ export function CharacterPortraitPanel({ workspace, value, disabled, onChange, o
   })
   return <details className="rounded-lg border border-border p-3" data-testid="portrait-profile">
     <summary className="cursor-pointer font-semibold">{t('portrait.title')} · {photos.length}/{MAX_PHOTOS}</summary>
-    <fieldset className="mt-3 space-y-3" disabled={disabled || busy}>
+    <fieldset className="mt-3 space-y-3" disabled={disabled || busy} title={title ?? controlReason(busy, 'disabled.actionInProgress')}>
       <p className="text-text-muted">{t('portrait.privacy')}</p>
       <label className="block">{t('portrait.description')}
         <textarea value={description} rows={3} maxLength={4000} placeholder={t('portrait.example')}
@@ -68,6 +69,7 @@ export function CharacterPortraitPanel({ workspace, value, disabled, onChange, o
       </label>
       <label className="block">{t('portrait.add')}
         <input type="file" multiple accept="image/png,image/jpeg,image/webp" disabled={photos.length >= MAX_PHOTOS}
+          title={photos.length >= MAX_PHOTOS ? t('portrait.formats') : undefined}
           className="mt-1 block max-w-full" onChange={event => {
             const files = Array.from(event.target.files ?? [])
             event.target.value = ''
@@ -88,7 +90,7 @@ export function CharacterPortraitPanel({ workspace, value, disabled, onChange, o
           </select>
         </label>
         <div className="flex flex-wrap gap-2">{(['2d', '3d'] as const).map(style =>
-          <button key={style} type="button" className={button} disabled={!model} onClick={() => void draw(style)}>
+          <button key={style} type="button" className={button} disabled={!model} title={!model ? t('portrait.needModel') : undefined} onClick={() => void draw(style)}>
             {t(style === '2d' ? 'portrait.draw' : 'portrait.sculpt')}</button>)}</div>
       </>}
       {drawing && <div className="space-y-2">

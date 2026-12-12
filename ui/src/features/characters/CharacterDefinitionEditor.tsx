@@ -4,6 +4,7 @@ import { fetchCharacterKitLibrary } from '../../api/characters'
 import { saveCharacterDefinition } from './saveCharacterDefinition'
 import { fetchOutputs, type ApiOutput } from '../../api/client'
 import { createCharacterKit, type CharacterKit, type CharacterKitLibrary } from '../../lib/characterKit'
+import { controlReason } from '../../i18n/controlLabel'
 import { useUiTranslation } from '../../i18n'
 import { AssetInput } from '../asset-picker/AssetInput'
 import type { Scene3DSlot } from '../scene3d/types'
@@ -178,7 +179,7 @@ function ScopedDefinition({ workspace, slot, disabled, initialKit, initialPoseId
       <label className="block">{t('speech.definitionName')}<input aria-label={t('speech.definitionName')} data-testid="character-name" maxLength={240}
         className="mt-1 min-h-10 w-full rounded border border-border bg-bg-primary px-2" value={name} onChange={e => setName(e.target.value)} /></label>
       {!slot && <CharacterPortraitPanel key={`portrait-${id}`} workspace={workspace} value={portrait ?? portraitFrom(kit)}
-        disabled={portraitLocked} onChange={setPortrait} onBusyChange={setPortraitBusy}
+        disabled={portraitLocked} title={controlReason(portraitLocked, 'disabled.actionInProgress')} onChange={setPortrait} onBusyChange={setPortraitBusy}
         onModel={setModel} />}
       <DefinitionModelInput slot={slot} kit={kit} items={items} model={model} workspace={workspace} onChoose={setModel} />
       <CharacterVoiceFields key={id} workspace={workspace} value={voice} savedKits={Object.values(library?.kits ?? {})} onBusyChange={setVoiceBusy} onChange={next => {
