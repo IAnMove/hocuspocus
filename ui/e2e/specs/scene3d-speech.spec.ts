@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { gotoApp, closeApp } from '../helpers/gotoApp'
-import { speechApp, openSpeech, saveSpeech, seekSpeech, exportSpeech } from '../helpers/speechFlow'
+import { speechApp, checkSpeechPreview, openSpeech, saveSpeech, seekSpeech, exportSpeech } from '../helpers/speechFlow'
 import { speechFixture, speechTestWav } from '../helpers/speechAssets'
 
 // Closed API simulation, real application/editor/WebGL. No generation providers.
@@ -93,10 +93,7 @@ test('A → B → A: only the intended mouth moves, pauses remain and soundtrack
     await info.attach('turn-' + time + '.png', { body: await page.getByTestId('scene3d-stage').screenshot(), contentType: 'image/png' })
   }
   await seekSpeech(page, .3)
-  await page.getByRole('button', { name: 'Play', exact: true }).click()
-  await expect.poll(() => page.evaluate(() => (window as Window & { __speechPlayers: HTMLAudioElement[] }).__speechPlayers.filter(audio => !audio.paused).length),
-    { timeout: 30_000 }).toBe(1)
-  await page.getByRole('button', { name: 'Pause', exact: true }).click()
+  await checkSpeechPreview(page)
   const saved = await saveSpeech(page, info, 'dialogue')
   expect(saved.soundtrack).toHaveLength(1)
   expect(saved.slots.flatMap(slot => slot.speech?.clips ?? [])).toHaveLength(3)

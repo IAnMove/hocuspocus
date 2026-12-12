@@ -6,6 +6,8 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 ## [Unreleased]
 
+**Video 3D test reliability.** The dialogue preview test records actual playback and the peak number of simultaneous audio players in the browser. Slow trace collection on Windows can no longer consume the media check’s timeout.
+
 **Series Lab episode videos.** Review can play and download previous exports and imported masters, including subtitled versions and short edits. Agents can label each finished video with `reference_role: "episode-master"` on `series.asset.import`. Failed copies and library saves clean up new media from Series and Story imports.
 
 **Gallery search and selection.** Search song descriptions, lyrics and H3 window prompts. Updated or deleted prompts leave the search index on the next scan. Broken metadata no longer hides the gallery. The selected file keeps its settings through reorders, and replacements load their own settings. The Multi-clip tab now shows sliding-window finals with ordinary filenames.
