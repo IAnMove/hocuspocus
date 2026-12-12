@@ -219,7 +219,7 @@ def _check_parallax(entry):
 
 
 def _rig_labels():
-    from services.rig_service import ANIMATIONS
+    from services.rigging.catalog import ANIMATIONS
     return {item["id"]: item["label"] for item in ANIMATIONS}
 
 
@@ -281,7 +281,10 @@ def resolve_media(config, *, stills, root, workspace, models=None, sets=None):
         name = unquote(address.path.removeprefix("/api/v1/file/"))
         names = []
         if address.path.startswith("/api/v1/file/") and parse_qs(address.query).get("workspace") == [workspace]:
-            names = glb_clip_names(Path(root) / name)
+            from services.production_assets.files import workspace_file
+            file = workspace_file(root, name)
+            if file:
+                names = glb_clip_names(file)
         # The rig asks for dance_bounce and bakes "Dance Bounce", or for wobble and bakes its label "Wobble Dance":
         # the rig id, its label or the baked name all name the clip.
         wanted = {_clip_key(value), _clip_key(_rig_labels().get(value, value))}

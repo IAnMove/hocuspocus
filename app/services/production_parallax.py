@@ -22,8 +22,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from services.production_diorama import GROUND_SIZE, GROUND_STAGING
-from services.production_seeds import default_seed
+from services.production_diorama import add_ground
 
 LAYER_SIZE = "1664x928"
 KEY = "#ff00ff"
@@ -65,29 +64,15 @@ def is_built(record: dict) -> bool:
     return bool(record.get("layers") and record.get("sky"))
 
 
-
-def ground_style(entry: dict) -> str | None:
-    """A ground written as one of the scene's ground styles (grass, meadow, sand...), else None: a ground to paint."""
-    from services.world3d_modifiers import GROUND_STYLES
-    word = str(entry.get("ground") or "").strip().lower()
-    return word if word in GROUND_STYLES else None
-
-
-def picture_jobs(production: Any, name: str, entry: dict, look: str, choice: tuple) -> dict[str, str | None]:
-    """Image jobs for the set's far view, layers and ground, keyed ``set:<name>:<part>``."""
-    seed = entry.get("seed", default_seed(production, 11))
-    attempt = production._attempt("set_attempts", name)
+def picture_parts(entry: dict, look: str) -> dict[str, tuple[str, str]]:
+    """Ordered prompts and resolutions. The order fixes seed offsets for this recipe."""
     place = entry["prompt"].rstrip(". ")
     parts = {"far": (f"{entry['far'].rstrip('. ')}, in {place}. {look} {FAR_STAGING}", LAYER_SIZE),
              "mid": (f"{entry['mid'].rstrip('. ')}, in {place}, {KEY_STAGING}. {look} {MID_STAGING}", LAYER_SIZE)}
     if entry.get("near"):
         parts["near"] = (f"{entry['near'].rstrip('. ')}, in {place}, {KEY_STAGING}. {look} {NEAR_STAGING}", LAYER_SIZE)
-    if ground_style(entry) is None:
-        parts["ground"] = (f"A seamless tileable texture seen from straight above: {entry['ground'].rstrip('. ')}. {GROUND_STAGING}", GROUND_SIZE)
-    else:   # a named ground style is drawn by the scene: no picture, no slab
-        production.state["sets"][name]["ground"] = {"style": ground_style(entry)}
-    return {f"set:{name}:{part}": production.image(f"set-{name}-{part}", prompt, None, size, seed + index, *choice, attempt)
-            for index, (part, (prompt, size)) in enumerate(parts.items())}
+    add_ground(parts, entry)
+    return parts
 
 
 def build(production: Any, name: str, record: dict) -> None:

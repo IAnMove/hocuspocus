@@ -109,7 +109,7 @@ def test_characters_get_a_t_pose_from_their_portrait_then_a_mesh_and_a_tempo_rig
     assert models["kite"]["file"] == "kite-mesh.glb" and models["kite"]["clips"] == []
 
 
-def test_a_resume_does_nothing_and_a_changed_model_is_remade_alone(tmp_path):
+def test_a_resume_does_nothing_and_a_clip_change_only_rigs_one_model_again(tmp_path):
     production = Production(tmp_path)
     make_models(production, SPEC, sleep=lambda _: None)
     calls = len(production.calls)
@@ -118,7 +118,9 @@ def test_a_resume_does_nothing_and_a_changed_model_is_remade_alone(tmp_path):
     changed = {**SPEC, "models": {**SPEC["models"], "boat": {"from": "boat-pic", "rig": "vehicle", "animations": ["wobble"]}}}
     make_models(production, changed, sleep=lambda _: None)
     assert [item["source"] for item in submitted(production, "model3d.rig")][-1] == "boat-mesh.glb"
-    assert len(submitted(production, "model3d.generate")) == 4
+    assert submitted(production, "model3d.rig")[-1]["animations"] == ["wobble"]
+    assert len(submitted(production, "model3d.rig")) == 3
+    assert len(production.images) == len(submitted(production, "model3d.generate")) == 3
 
 
 def test_a_failed_mesh_stops_the_run_and_is_retried_on_resume(tmp_path):
@@ -568,3 +570,181 @@ def test_the_look_keeps_its_medium_and_reports_what_it_leaves_out():
     for people in ("Characters look at the camera.", "The dolls look out the window.", "Figures like ghosts drift by."):
         assert scenery_parts(f"{people} Rain.") == ("Rain.", [people]), "a verb after people is not a medium"
     assert scenery_parts("") == ("", [])
+
+
+def test_input_errors_do_not_start_other_jobs_or_replace_reusable_state(tmp_path):
+    production = Production(tmp_path)
+    spec = {'sets': {'view': {'prompt': 'sky'}}, 'models': {'ok': {'prompt': 'boat'}}}
+    make_models(production, spec)
+    import copy
+    saved = copy.deepcopy(production.state)
+    for bad in ({'glb': 'missing.glb'}, {'from': 'missing'}, {'seed': True, 'prompt': 'kite'},
+                {'prompt': 'vehicle', 'rig': 'vehicle', 'animations': ['walk']},
+                {'prompt': 'human', 'rig': 'humanoid', 'animations': ['imaginary_clip']}):
+        production.images.clear()
+        production.calls.clear()
+        changed = {'sets': {'view': {'prompt': 'fog'}},
+                   'models': {'ok': {'prompt': 'new boat'}, 'late': bad}}
+        with pytest.raises(ModelError, match='late'):
+            make_models(production, changed)
+        assert not production.images and not production.calls
+        assert production.state == saved
+
+
+def test_a_humanoid_from_text_keeps_its_subject_and_has_no_imaginary_reference(tmp_path):
+    production = Production(tmp_path)
+    make_models(production, {'models': {'actor': {'rig': 'humanoid', 'prompt': 'a copper robot'}},
+                             'style': {'image': 'cut paper'}})
+    image, = production.images
+    assert image['refs'] is None
+    assert all(phrase in image['prompt'] for phrase in ('a copper robot', 'cut paper', 'T-pose'))
+    assert 'reference' not in image['prompt']
+
+
+def test_tempo_reuses_scenery_rigid_models_and_meshes_but_retimes_animated_models(tmp_path):
+    production = Production(tmp_path)
+    spec = {**SPEC, 'sets': {'pier': {'prompt': 'a harbour'}}}
+    make_models(production, spec)
+    production.calls.clear()
+    production.images.clear()
+    make_models(production, {**spec, 'song': {'bpm': 128}})
+    assert not production.images and not submitted(production, 'model3d.generate')
+    rigs = submitted(production, 'model3d.rig')
+    assert {r['source'] for r in rigs} == {'hero-mesh.glb', 'boat-mesh.glb'}
+    assert all(r['animation_bpm'] == 128 for r in rigs)
+
+
+def test_image_choice_and_staging_invalidate_only_affected_art(tmp_path):
+    production = Production(tmp_path)
+    spec = {**SPEC, 'sets': {'pier': {'prompt': 'a harbour'}}}
+    for model, steps in [('model-a', 8), ('model-a', 10), ('model-b', 10)]:
+        production.images.clear()
+        production.calls.clear()
+        changed = {**spec, 'style': {'image_model': model, 'image_steps': steps}}
+        make_models(production, changed)
+        assert {p['key'] for p in production.images} == {'model-hero', 'model-boat', 'model-kite', 'set-pier'}
+        assert len(submitted(production, 'model3d.generate')) == 3
+        assert all(p['model'] == model for p in production.images)
+    production.images.clear()
+    make_models(production, {**changed, 'style': {**changed['style'], 'image': 'paper sculpture'}})
+    assert {p['key'] for p in production.images} == {'model-kite', 'set-pier'}
+
+
+def test_resume_between_mesh_and_rig_cannot_mistake_the_mesh_for_a_finished_character(tmp_path):
+    import copy
+    production = Production(tmp_path)
+    snapshots = []
+    production.save = lambda: snapshots.append(copy.deepcopy(production.state))
+    make_models(production, SPEC)
+    after_mesh = next(s for s in snapshots if s['models']['hero'].get('mesh') and not s['models']['hero'].get('clips'))
+    resumed = Production(tmp_path)
+    resumed.state = after_mesh
+    make_models(resumed, SPEC)
+    assert not resumed.images and not submitted(resumed, 'model3d.generate')
+    assert len(submitted(resumed, 'model3d.rig')) == 2
+    assert resumed.state['models']['hero']['clips'] == ['idle', 'dance_bounce']
+    assert resumed.state['models']['kite']['file'] == 'kite-mesh.glb'
+
+
+def test_deleted_rig_uses_its_mesh_and_deleted_mesh_needs_a_new_job(tmp_path):
+    production = Production(tmp_path)
+    make_models(production, SPEC)
+    production.calls.clear()
+    production.images.clear()
+    (tmp_path / 'boat-rigged.glb').unlink()
+    (tmp_path / 'kite-mesh.glb').unlink()
+    make_models(production, SPEC)
+    assert [r['key'] for r in production.images] == ['model-kite']
+    assert [r['source'] for r in submitted(production, 'model3d.rig')] == ['boat-mesh.glb']
+    assert [r['image_path'] for r in submitted(production, 'model3d.generate')] == ['/api/v1/uploads/kite.png']
+
+
+def test_moving_a_glb_or_replacing_it_with_equal_length_bytes_changes_the_rig_intent(tmp_path):
+    production = Production(tmp_path)
+    spec = {'models': {'bird': {'glb': 'bird.glb', 'rig': 'flying'}}}
+    for contents in (b'model-1', b'model-1', b'model-2'):
+        (tmp_path / 'bird.glb').write_bytes(contents)
+        make_models(production, spec)
+    intents = [args['intent_id'] for op, args in production.calls if op == 'model3d.rig']
+    assert len(intents) == len(set(intents)) == 2
+    assert not production.images and not submitted(production, 'model3d.generate')
+
+
+def test_glb_input_stays_in_the_selected_workspace_before_cleanup(tmp_path):
+    root = tmp_path / 'selected'
+    root.mkdir()
+    other = tmp_path / 'outside.glb'
+    other.write_bytes(b'fixture')
+    production = Production(root)
+    for name in ('../outside.glb', str(other), 'C:/outside.glb', r'pack\..\outside.glb', 'bird.png'):
+        with pytest.raises(ModelError, match='models.bird.glb'):
+            check_models({'models': {'bird': {'glb': name}}})
+    try:
+        (root / 'link.glb').symlink_to(other)
+    except OSError:
+        pytest.skip('workspace symlinks unavailable')
+    with pytest.raises(ModelError, match='workspace'):
+        make_models(production, {'models': {'bird': {'glb': 'link.glb'}}})
+    assert not production.images and not production.calls
+
+
+def test_a_transient_rig_failure_is_retried_with_a_new_intent_and_the_same_mesh(tmp_path):
+    production = Production(tmp_path)
+    actual = production.mcp
+    def transient(operation, args):
+        if operation == 'model3d.rig':
+            production.calls.append((operation, args))
+            return {'status': 'failed', 'error': {'message': 'queue full'}}
+        return actual(operation, args)
+    production.mcp = transient
+    spec = {'models': {'boat': {'prompt': 'toy boat', 'rig': 'vehicle'}}}
+    make_models(production, spec)
+    assert 'rig_error' in production.state['models']['boat']
+    production.mcp = actual
+    make_models(production, spec)
+    intents = [a['intent_id'] for op, a in production.calls if op == 'model3d.rig']
+    assert len(intents) == len(set(intents)) == 2
+    assert len(production.images) == len(submitted(production, 'model3d.generate')) == 1
+    assert 'rig_error' not in production.state['models']['boat']
+
+
+def test_a_diorama_repaints_only_the_changed_facade_and_recovers_missing_geometry(tmp_path):
+    production = Production(tmp_path)
+    painting(production)
+    entry = {**DIORAMA, "seed": 42}
+    make_models(production, {"sets": {"plaza": entry}})
+    production.images.clear()
+    changed = {**entry, "houses": ["a bakery", entry["houses"][1]]}
+    spec = {"sets": {"plaza": changed}}
+    make_models(production, spec)
+    assert [image["key"] for image in production.images] == ["set-plaza-house-1"]
+    production.images.clear()
+    target = tmp_path / "set-piece-plaza-house-2.glb"
+    target.unlink()
+    make_models(production, spec)
+    assert target.is_file() and not production.images
+
+
+def test_a_bad_late_set_or_refused_splat_cannot_start_paid_work(tmp_path):
+    production = Production(tmp_path)
+    for bad in ({"prompt": "last", "seed": False}, {**DIORAMA, "seed": 2**63 - 1},
+                {"kind": "splat", "file": "missing.ply"}, {"kind": "splat", "prompt": "interior"},
+                {"kind": "room", "mold": "despacho", "skin": {"wall_back": {"image": {"asset": "missing.png"}}}}):
+        with pytest.raises(ModelError, match="late"):
+            make_models(production, {**SPEC, "sets": {"first": {"prompt": "sky"}, "late": bad}})
+        assert not production.images and not production.calls
+        assert "first" not in production.state.get("sets", {}) and "models" not in production.state
+
+
+def test_a_room_with_supplied_material_rebuilds_when_its_content_changes(tmp_path):
+    from PIL import Image
+    production = Production(tmp_path)
+    spec = {"sets": {"office": {"kind": "room", "mold": "despacho",
+                                "skin": {"wall_back": {"image": {"asset": "source.png"}}}}}}
+    versions = []
+    for color in ("red", "red", "blue"):
+        Image.new("RGB", (4, 4), color).save(tmp_path / "source.png")
+        make_models(production, spec)
+        versions.append(production.state["sets"]["office"]["room"]["skin"]["wall_back"])
+    assert versions[0] == versions[1] and versions[1] != versions[2]
+    assert not production.images and not production.calls

@@ -39,13 +39,9 @@ def is_built(record: dict) -> bool:
     return bool(record.get("file"))
 
 
-def picture_jobs(production: Any, name: str, entry: dict, look: str, choice: tuple) -> dict[str, str | None]:
-    """Image jobs keyed ``set:<name>:<part>``. ``look`` is ignored on purpose: flat textures take no production look."""
-    del look
+def picture_parts(entry: dict, look: str) -> dict[str, tuple[str, str]]:
+    """Flat textures deliberately ignore the production look and the description of the place."""
     spec = normalize(entry)
-    seed = spec.get("seed", default_seed(production, 11))
-    attempt = production._attempt("set_attempts", name)
-    production.state["sets"][name]["entry"] = copy.deepcopy(entry)
     parts = {
         "floor": (f"A seamless tileable texture seen from straight above: {spec['floor']}. {GROUND_STAGING}", SURFACE_SIZE),
         "walls": (f"A seamless tileable wall texture: {spec['walls']}. {WALL_STAGING}", SURFACE_SIZE),
@@ -54,8 +50,16 @@ def picture_jobs(production: Any, name: str, entry: dict, look: str, choice: tup
         parts["ceiling"] = (f"A seamless tileable ceiling texture: {spec['ceiling']}. {CEILING_STAGING}", SURFACE_SIZE)
     for index, prop in enumerate(spec["props"]):
         parts[f"prop-{index + 1}"] = (f"{prop['prompt']}. {PROP_STAGING}", PROP_SIZE)
-    return {f"set:{name}:{part}": production.image(f"set-{name}-{part}", prompt, None, size, seed + index, *choice, attempt)
-            for index, (part, (prompt, size)) in enumerate(parts.items())}
+    return parts
+
+
+def picture_jobs(production: Any, name: str, entry: dict, look: str, choice: tuple) -> dict[str, str | None]:
+    """Standalone box generation uses the same part ordering and batch admission as production."""
+    from services.production_assets.sets import part_pictures, submit_parts
+    production.state["sets"][name]["entry"] = copy.deepcopy(entry)
+    seed = entry.get("seed", default_seed(production, 11))
+    pictures = part_pictures(name, picture_parts(entry, look), seed, choice, production.ws)
+    return submit_parts(production, name, pictures)
 
 
 def build(production: Any, name: str, record: dict) -> None:

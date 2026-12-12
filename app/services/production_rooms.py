@@ -61,15 +61,15 @@ def prop_objects(entry,root):
     return rows
 
 
-def picture_jobs(production,name,entry,look,choice):
-    mold=resolve_mold(entry['mold'],entry.get('size','medium'))
-    requests=image_requests(mold,entry.get('skin',{}),look)
-    record=production.state['sets'][name];record.update(entry=copy.deepcopy(entry),style=look)
-    if not requests:
-        build(production,name,record);production.save();return {}
-    model=image_model(production.mcp)
-    return {f'set:{name}:{surface}':production.image(f'set-{name}-{surface}',asked['prompt'],None,asked['resolution'],index+1,model,defaults()['imageParams'][model]['num_inference_steps'],production._attempt('set_attempts',name))
-            for index,(surface,asked) in enumerate(requests.items())}
+def picture_parts(entry, look):
+    mold = resolve_mold(entry['mold'], entry.get('size', 'medium'))
+    requests = image_requests(mold, entry.get('skin', {}), look)
+    return {name: (request['prompt'], request['resolution']) for name, request in requests.items()}
+
+
+def image_choice(production):
+    model = image_model(production.mcp)
+    return model, defaults()['imageParams'][model]['num_inference_steps']
 
 
 def build(production,name,record):
@@ -87,7 +87,10 @@ def build(production,name,record):
     if not record['warnings']: record.pop('warnings')
     production.log(f'set {name}: room {entry["mold"]}')
     for warning in record.get('warnings',[]):
-        production.log(f"set {name}: seam_fallback {warning['surface']} (seam {warning['seam_error']} > {warning['limit']}): painted once, not tiled")
+        if warning['code'] == 'seam_fallback':
+            production.log(f"set {name}: seam_fallback {warning['surface']} (seam {warning['seam_error']} > {warning['limit']}): painted once, not tiled")
+        else:
+            production.log(f"set {name}: {warning['code']} ({warning['message']})")
 
 
 def set_warnings(state):
@@ -160,7 +163,7 @@ def dry_run_images(spec):
     if molds:
         counts={}
         for name,entry in molds.items():
-            try: counts[name]=len(image_requests(resolve_mold(entry['mold'],entry.get('size','medium')),entry.get('skin',{}),''))
+            try: counts[name]=len(picture_parts(entry, ''))
             except (ValueError,KeyError): counts[name]=0
         result={'room_skin_images':sum(counts.values()),'room_sets':counts}
     if boxes:

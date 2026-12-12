@@ -1,0 +1,257 @@
+"""One registry for set validation, ordered picture recipes, assembly and the dry-run report."""
+from __future__ import annotations
+
+import copy
+from dataclasses import dataclass
+from functools import cache
+from typing import Any, Callable
+from urllib.parse import unquote, urlsplit
+
+from fastapi import HTTPException
+
+from services import production_diorama as diorama
+from services import production_parallax as parallax
+from services import production_room_box as box
+from services import production_rooms as rooms
+from services import production_splat as splat
+from services.production_assets import ModelError
+from services.production_assets.files import workspace_file
+from services.production_assets.models import NAME, text
+from services.production_assets.pictures import (
+    RECIPE, SET_SIZE, STAGINGS, Picture, effective_choice, fingerprint, legacy_fingerprint,
+    scenery_look, scenery_parts, set_prompt, validate_seed,
+)
+from services.production_seeds import default_seed
+from services.room_box import is_box_room
+from services.set_skins import source_digests
+
+Parts = dict[str, tuple[str, str]]
+
+
+@dataclass(frozen=True)
+class SetKind:
+    name: str
+    matches: Callable
+    check: Callable
+    recipe: Callable
+    is_built: Callable
+    parts: Callable | None = None
+    build: Callable | None = None
+
+
+# Both interiors have kind "room". Test the box before the more general mold matcher.
+SET_KINDS = (
+    SetKind("room_box", is_box_room, box.check_room_box, box.recipe, box.is_built, box.picture_parts, box.build),
+    SetKind("room", rooms.is_room, rooms.check_room, rooms.recipe, rooms.is_built, rooms.picture_parts, rooms.build),
+    SetKind("diorama", diorama.is_diorama, diorama.check_diorama, diorama.recipe, diorama.is_built, diorama.picture_parts, diorama.build),
+    SetKind("parallax", parallax.is_parallax, parallax.check_parallax, parallax.recipe, parallax.is_built, parallax.picture_parts, parallax.build),
+    SetKind("splat", splat.is_splat, splat.check_splat, splat.recipe, splat.is_built),
+)
+_BY_NAME = {kind.name: kind for kind in SET_KINDS}
+
+
+def set_kind(entry: Any) -> SetKind | None:
+    return next((kind for kind in SET_KINDS if kind.matches(entry)), None)
+
+
+def check_sets(spec: dict) -> None:
+    sets = spec.get("sets")
+    if sets is None:
+        return
+    if not isinstance(sets, dict) or len(sets) > 12:
+        raise ModelError("spec.sets maps up to 12 names to sets")
+    for name, entry in sets.items():
+        if not isinstance(name, str) or not NAME.fullmatch(name) or not isinstance(entry, dict):
+            raise ModelError(f"sets.{name}: a lower-case name and a set object are required")
+        if "seed" in entry:
+            validate_seed(entry["seed"], f"sets.{name}.seed")
+        kind = set_kind(entry)
+        if kind:
+            why = kind.check(name, entry, text)
+            if why:
+                raise ModelError(why)
+        elif set(entry) - {"prompt", "seed", "staging"} or not text(entry.get("prompt")):
+            raise ModelError(f"sets.{name}: give a painted set {{prompt, seed, staging}}, room, diorama, parallax or splat")
+        elif entry.get("staging", "floor") not in STAGINGS:
+            raise ModelError(f"sets.{name}.staging must be one of {', '.join(STAGINGS)}")
+
+
+def set_report(spec: dict) -> dict[str, dict]:
+    """dry_run's ``sets``: per set its staging, the prompt a painted set sends, and the look sentences left out."""
+    style = spec.get("style") if isinstance(spec.get("style"), dict) else {}
+    look = style.get("image") or ""
+    dropped = scenery_parts(look)[1]
+    sets = spec.get("sets") if isinstance(spec.get("sets"), dict) else {}
+    report = {}
+    for name, entry in sets.items():
+        kind = set_kind(entry)
+        if kind or not isinstance(entry, dict) or not text(entry.get("prompt")):
+            report[name] = {"staging": kind.name if kind else None, "look_sentences_dropped": dropped}
+            continue
+        staging = entry.get("staging", "floor")
+        if staging not in STAGINGS:         # dry_run does not validate: say so instead of showing the floor prompt
+            report[name] = {"staging": staging, "error": f"sets.{name}.staging must be one of {', '.join(STAGINGS)}"}
+            continue
+        report[name] = {"staging": staging, "prompt_sent": set_prompt(entry, look),
+                        "look_sentences_dropped": [] if staging == "none" else dropped}
+    return report
+
+
+def _painted(entry: dict) -> dict:
+    """What a painted set's fingerprint covers: ``staging`` only when it is not the default, so sets made before it keep theirs."""
+    return {key: value for key, value in entry.items() if not (key == "staging" and value == "floor")}
+
+
+def picture_parts(kind: SetKind | None, entry: dict, look: str) -> Parts:
+    """The empty part name identifies the single picture of a painted background."""
+    if not kind:
+        return {"": (set_prompt(entry, look), SET_SIZE)}
+    return kind.parts(entry, scenery_look(look)) if kind.parts else {}
+
+
+def part_pictures(name: str, parts: Parts, seed: int, choice: tuple, workspace: str) -> dict[str, Picture]:
+    pictures = {}
+    for index, (part, (prompt, size)) in enumerate(parts.items()):
+        picture = Picture(prompt, size, seed + index, choice[0], choice[1] if len(choice) > 1 else None)
+        picture.validate(workspace, f"sets.{name}.{part or 'prompt'}")
+        pictures[part] = picture
+    return pictures
+
+
+def submit_parts(production, name: str, pictures: dict[str, Picture]) -> dict[str, str | None]:
+    if not pictures:
+        return {}
+    attempt = production._attempt("set_attempts", name)
+    jobs = {}
+    for part, picture in pictures.items():
+        key = f"set:{name}:{part}" if part else f"set:{name}"
+        label = f"set-{name}-{part}" if part else f"set-{name}"
+        jobs[key] = picture.submit(production, label, attempt)
+    return jobs
+
+
+def _room_inputs(production, name: str, entry: dict) -> dict:
+    """Validate all supplied surfaces and library props before any sibling set enters the queue."""
+    try:
+        files = source_digests(entry.get("skin", {}), None, {}, getattr(production, "root", None),
+                               getattr(production, "ws", "default"))
+        objects = rooms.prop_objects(entry, production.root) if entry.get("props") else []
+    except (HTTPException, OSError, ValueError, TypeError, KeyError) as error:
+        raise ModelError(f"sets.{name}: {error}") from error
+    return {"files": files, "objects": objects}
+
+
+def _outputs_available(production, record: dict) -> bool:
+    """Check local results too. A saved URL alone can outlive its generated file."""
+    if record.get("file") and not workspace_file(production.root, record["file"]):
+        return False
+    urls = [record.get("url"), record.get("sky"), (record.get("ground") or {}).get("source")]
+    for field in ("houses", "layers"):
+        urls.extend(part.get("source") for part in record.get(field, []))
+    for value in (record.get("room") or {}).get("skin", {}).values():
+        urls.extend(value[field]["asset"] for field in ("texture", "image", "video") if field in value)
+    return all(_available(production, url) for url in urls if url)
+
+
+def _available(production, url: str) -> bool:
+    path = urlsplit(url).path
+    if path.startswith("/api/v1/file/"):
+        return bool(workspace_file(production.root, unquote(path.removeprefix("/api/v1/file/"))))
+    # Upload URLs are opaque. Older productions keep them without a corresponding workspace file.
+    return True
+
+
+def _record(kind: SetKind | None, entry: dict, look: str, key: str) -> dict:
+    if not kind:
+        return {"fingerprint": key, "staging": entry.get("staging", "floor")}
+    record = {"fingerprint": key, "kind": kind.name}
+    if kind.name in ("room", "room_box"):
+        record["entry"] = copy.deepcopy(entry)
+    if kind.name == "room":
+        record["style"] = scenery_look(look)
+    if kind.name in ("diorama", "parallax") and (ground := diorama.ground_style(entry)):
+        record["ground"] = {"style": ground}
+    return record
+
+
+def _reuse_parts(production, record: dict, kept: dict, pictures: dict[str, Picture]) -> dict[str, Picture]:
+    """Keep good surfaces across edits or a failed sibling. Never use a missing or foreign file."""
+    if not record.get("kind") or not pictures:
+        return pictures
+    keys = {part: fingerprint(record["kind"], part, picture.params()) for part, picture in pictures.items()}
+    files = kept.get("part_files") or {}
+    previous = kept.get("part_keys") or {}
+    reused = {part: files[part] for part, key in keys.items()
+              if key == previous.get(part) and files.get(part) and workspace_file(production.root, files[part])}
+    record.update(part_keys=keys, pictures=reused)
+    return {part: picture for part, picture in pictures.items() if part not in reused}
+
+
+def _plan_set(production, name: str, entry: dict, spec: dict, kept: dict, room_choice: Callable) -> tuple[dict, dict | None]:
+    """Return a fresh record and pending jobs. None means a fully built set can be reused."""
+    style = spec.get("style") or {}
+    look = style.get("image", "")
+    kind = set_kind(entry)
+    room = kind is not None and kind.name == "room"
+    inputs = _room_inputs(production, name, entry) if room else {}
+    recipe = kind.recipe(entry) if kind else _painted(entry)
+    parts = picture_parts(kind, entry, look)
+    seed = 1 if room else entry.get("seed", default_seed(production, 11))
+    # Mold rooms choose the fastest installed model only on a cache miss. Their recipe already includes that policy.
+    choice = None if room else effective_choice(entry, style)
+    key = fingerprint("set", RECIPE, recipe, list(parts.items()), seed, choice, inputs)
+    built = kind.is_built(kept) if kind else bool(kept.get("url"))
+    if built and not kept.get("error") and _outputs_available(production, kept):
+        if kept.get("fingerprint") == key:
+            return kept, None
+        if not room and kept.get("fingerprint") == legacy_fingerprint(recipe, None, spec):
+            return {**kept, "fingerprint": key}, None
+    record = _record(kind, entry, look, key)
+    if not parts:
+        return record, {}
+    pictures = part_pictures(name, parts, seed, choice or room_choice(), getattr(production, "ws", "default"))
+    return record, _reuse_parts(production, record, kept, pictures)
+
+
+def assemble(production, name: str, record: dict) -> None:
+    """Build only the current batch, retaining references to successful parts for the next run."""
+    kind = _BY_NAME.get(record.get("kind"))
+    if not kind or not kind.build:
+        return
+    if record.get("pictures"):
+        record["part_files"] = dict(record["pictures"])
+    if not record.get("error"):
+        kind.build(production, name, record)
+
+
+def set_jobs(production, spec: dict) -> dict[str, str | None]:
+    """Validate all named sets before mutating reusable state or submitting the first image."""
+    entries = spec.get("sets") or {}
+    records = dict(production.state.get("sets") or {})
+    splats = {name: splat.file_record(production, name, entry)
+              for name, entry in entries.items() if splat.is_splat(entry)}
+    if blocked := splat.refusal_error(spec, splats):
+        records.update({name: row for name, row in splats.items() if row.get("error")})
+        production.state["sets"] = records
+        production.save()
+        raise ModelError(blocked)
+    records.update(splats)
+    room_choice = cache(lambda: rooms.image_choice(production))
+    todo = {}
+    for name, entry in entries.items():
+        if name in splats:
+            continue
+        records[name], pending = _plan_set(production, name, entry, spec, records.get(name) or {}, room_choice)
+        if pending is not None:
+            todo[name] = pending
+    production.state["sets"] = records
+    for name, pending in todo.items():
+        if not pending:
+            assemble(production, name, records[name])
+            if records[name].get("error"):
+                production.save()
+                raise ModelError(f"set {name}: {records[name]['error']}")
+    jobs = {}
+    for name, pending in todo.items():
+        jobs.update(submit_parts(production, name, pending))
+    return jobs

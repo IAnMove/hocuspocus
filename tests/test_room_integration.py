@@ -223,3 +223,15 @@ def test_a_set_chooses_a_light_of_its_mold_kind_and_the_room_carries_it(tmp_path
     assert location['set3dBuilt']['room']['mold']['lights'] == 'night_sky'
     with pytest.raises(HTTPException, match='unknown light for a exterior set: bar_warm'):
         service.execute('series.location.set3d', {'version': 1, 'intent_id': 'bar', 'input': {**base, 'light': 'bar_warm'}})
+
+
+def test_missing_furniture_does_not_turn_a_room_warning_into_a_key_error(tmp_path, monkeypatch):
+    from services import cc0_props, production_rooms
+
+    monkeypatch.setattr(cc0_props, "furniture_objects", lambda *args, **kwargs: ([], [], "pack unavailable"))
+    lines = []
+    production = SimpleNamespace(root=tmp_path, ws="test", mcp=lambda *args: None, log=lines.append)
+    record = {"entry": {"kind": "room", "mold": "despacho", "furniture": "library"}, "style": ""}
+    production_rooms.build(production, "office", record)
+    assert record["warnings"] == [{"code": "furniture_unavailable", "message": "pack unavailable"}]
+    assert any("pack unavailable" in line for line in lines)

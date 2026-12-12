@@ -232,12 +232,12 @@ def _camera_message(problem: dict) -> str:
 def _baked(entry: dict, rig: str, root: Any = None) -> list[str] | None:
     """The clips a spec model's rig bakes, or None when the gate cannot tell. A GLB played as it is (rig none) has
     the clips it brought, read from the file when the workspace is known."""
-    from services.production_models import HUMANOID_CLIPS, PROFILE_CLIPS
+    from services.production_assets.models import requested_clips
     if rig == "none":
         return _brought(entry, root)
     # A humanoid with a fallback either bakes its animations (the rig takes the body) or stands any of them in
     # with the profile's clips (it does not): a clip outside its animations is baked in neither case.
-    return list(entry.get("animations") or (HUMANOID_CLIPS if rig == "humanoid" else PROFILE_CLIPS.get(rig, [])))
+    return requested_clips(entry, rig)
 
 
 def _brought(entry: dict, root: Any) -> list[str] | None:
@@ -246,22 +246,22 @@ def _brought(entry: dict, root: Any) -> list[str] | None:
         return []
     if root is None:
         return None
-    from services.production_models import workspace_rel
+    from services.production_assets.files import workspace_file
     from services.series_shot3d import glb_clip_names
-    relative = workspace_rel(entry["glb"])
-    if relative is None:
+    file = workspace_file(root, entry["glb"])
+    if file is None:
         return None
     try:
-        return glb_clip_names(Path(root) / relative)
+        return glb_clip_names(file)
     except (OSError, ValueError):
         return None
 
 
 def _unbaked_clips(spec: dict, shots: list[dict], root: Any = None) -> list[dict]:
     """A cast clip its model will not have: «Grepdalf» asked Lia to wave and failed at the last 3D shot."""
-    from services.production_models import _cast_ids, rig_of
+    from services.production_assets.models import cast_ids, rig_of
     from services.production_scene3d import _clip_key, _rig_labels
-    models, cast, labels = spec.get("models") or {}, _cast_ids(spec), _rig_labels()
+    models, cast, labels = spec.get("models") or {}, cast_ids(spec), _rig_labels()
     missing = []
     for shot in shots:
         config = shot.get("scene3d") if shot.get("kind") == "scene3d" and isinstance(shot.get("scene3d"), dict) else {}
@@ -365,7 +365,7 @@ def _procedural(root: Path, name: str) -> bool:
 
 
 def _rigged_models(spec: dict) -> set[str]:
-    from services.production_models import rig_of
+    from services.production_assets.models import rig_of
     cast = {entry.get("id") for entry in spec.get("cast") or [] if isinstance(entry, dict)}
     return {name for name, entry in (spec.get("models") or {}).items() if isinstance(entry, dict) and rig_of(entry, cast) != "none"}
 
