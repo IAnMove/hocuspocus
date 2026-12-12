@@ -11,6 +11,8 @@ export type EpisodeVideo = {
 function localFile(asset: SeriesAsset | undefined, workspace: string, episodeId: string, kind: 'video' | 'image') {
   if (!asset || asset.kind !== kind || asset.ownerType !== 'episode' || asset.ownerId !== episodeId) return
   if (asset.workspaceId && asset.workspaceId !== workspace) return
+  // Some older assemblies store a bare workspace filename.
+  if (/^[A-Za-z0-9_-][A-Za-z0-9._ -]*\.[A-Za-z0-9]+$/.test(asset.uri)) return asset.uri
   if (!/^(assets|outputs)\/[A-Za-z0-9._/-]+$/.test(asset.uri) || asset.uri.split('/').includes('..')) return
   return asset.uri.replace(/^outputs\//, '')
 }

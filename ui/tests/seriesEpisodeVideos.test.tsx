@@ -32,6 +32,8 @@ test('episode videos retain the latest cut, named delivery assets and previous e
   assert.deepEqual(cuts.map(cut => cut.asset.id), ['new', 'clean', 'short', 'subtitled', 'second', 'first'])
   assert.deepEqual(cuts.map(cut => cut.poster).filter(Boolean), ['preview.jpg'])
   assert.equal(cuts[0].filename, 'final.mp4')
+  project.assets.new.uri = 'my-master-v1.mp4'
+  assert.equal(episodeVideos(project, ep, workspace)[0].filename, 'my-master-v1.mp4')
   project.assets.thumb.metadata.assemblyAssetId = 'first'
   assert.equal(episodeVideos(project, ep, workspace)[0].poster, undefined)
 })

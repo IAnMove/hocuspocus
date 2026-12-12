@@ -39,8 +39,8 @@ function EpisodeVersions({ workspace, title, versions }: {
     </label> : <p className="mb-2 break-words text-xs text-text-secondary">{label(current)}</p>}
     <EpisodePlayer key={url} url={url} poster={poster} label={title + ' · ' + label(current)} />
     <div className="flex flex-wrap gap-2">
-      <a className={greenButton} href={url} target="_blank" rel="noreferrer"><ExternalLink size={14} />{t('review.openVersion')}</a>
-      <a className={secondaryButton} href={url} download><Download size={14} />{t('review.downloadVersion')}</a>
+      <a className={greenButton} href={url} target="_blank" rel="noreferrer"><ExternalLink size={14} />{current.kind === 'latest' ? t('review.openJoined') : t('review.openVersion')}</a>
+      <a className={secondaryButton} href={url} download><Download size={14} />{current.kind === 'latest' ? t('review.downloadJoined') : t('review.downloadVersion')}</a>
     </div>
   </SectionCard>
 }
