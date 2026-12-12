@@ -143,6 +143,12 @@ function appendRecipeMouthFrames(byLayer: Map<string, SceneKeyframe[]>, generate
   }
 }
 
+function speakingTargets(targets: SceneLayer[], beat: SceneRecipeDialogueBeat) {
+  if (targets.length !== beat.mouthLayerIds.length) return undefined
+  const mouths = findCutoutMouthLayers(targets)
+  return (mouths.open ?? mouths.wide ?? mouths.small ?? mouths.round) ? mouths : undefined
+}
+
 export function compileRecipeDialogue(
   layers: SceneLayer[],
   beats: SceneRecipeDialogueBeat[] | undefined,
@@ -157,12 +163,8 @@ export function compileRecipeDialogue(
     const targets = beat.mouthLayerIds.flatMap(id => layerById.get(id) ? [layerById.get(id)!] : [])
     // Top-level beats can target a different shot in a multi-shot recipe.
     if (!targets.length) continue
-    if (targets.length !== beat.mouthLayerIds.length) {
-      appliedBeats.push({ ...beat, mouthLayerIds: [...beat.mouthLayerIds] })
-      continue
-    }
-    const mouthLayers = findCutoutMouthLayers(targets)
-    if (!(mouthLayers.open ?? mouthLayers.wide ?? mouthLayers.small ?? mouthLayers.round)) {
+    const mouthLayers = speakingTargets(targets, beat)
+    if (!mouthLayers) {
       // Older scenes used dialogueBeats as provenance before semantic mouth
       // layers existed. Preserve that metadata without rewriting arbitrary
       // hero animation; new valid recipes animate automatically.

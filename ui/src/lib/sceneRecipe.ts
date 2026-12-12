@@ -124,33 +124,20 @@ function recipeFinishPatch(id: string | undefined): { finish?: (typeof FINISH_PR
   return { finish: FINISH_PRESETS[id] }
 }
 
-export function extractJsonObject(text: string): unknown {
-  const parseCandidate = (candidate: string): unknown | undefined => {
-    try {
-      const parsed = JSON.parse(candidate.trim())
-      if (typeof parsed === 'string') {
-        try {
-          return JSON.parse(parsed.trim())
-        } catch {
-          return undefined
-        }
-      }
-      return parsed
-    } catch {
-      return undefined
-    }
+function parseCandidate(candidate: string) {
+  try {
+    const value: unknown = JSON.parse(candidate.trim())
+    const decoded: unknown = typeof value === 'string' ? JSON.parse(value.trim()) : value
+    return decoded && typeof decoded === 'object' && !Array.isArray(decoded) ? decoded : undefined
+  } catch {
+    return undefined
   }
+}
 
-  const raw = text.trim()
-  const direct = parseCandidate(raw)
-  if (direct && typeof direct === 'object' && !Array.isArray(direct)) return direct
-
-  for (const match of raw.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)) {
-    const fenced = parseCandidate(match[1])
-    if (fenced && typeof fenced === 'object' && !Array.isArray(fenced)) return fenced
-  }
-
-  let start = -1
+// Take complete, outermost objects even when a model adds commentary or
+// quotes braces inside a prompt. Ignore malformed candidates independently.
+function* balancedObjects(raw: string) {
+  let start = 0
   let depth = 0
   let quoted = false
   let escaped = false
@@ -171,12 +158,24 @@ export function extractJsonObject(text: string): unknown {
       depth += 1
     } else if (character === '}' && depth > 0) {
       depth -= 1
-      if (depth === 0 && start >= 0) {
-        const parsed = parseCandidate(raw.slice(start, index + 1))
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed
-        start = -1
-      }
+      if (depth === 0) yield raw.slice(start, index + 1)
     }
+  }
+}
+
+export function extractJsonObject(text: string): unknown {
+  const raw = text.trim()
+  const direct = parseCandidate(raw)
+  if (direct) return direct
+
+  for (const match of raw.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)) {
+    const fenced = parseCandidate(match[1])
+    if (fenced) return fenced
+  }
+
+  for (const candidate of balancedObjects(raw)) {
+    const parsed = parseCandidate(candidate)
+    if (parsed) return parsed
   }
   throw new Error('The model did not return a complete recipe JSON object.')
 }

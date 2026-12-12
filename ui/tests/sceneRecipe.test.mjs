@@ -249,6 +249,9 @@ test('extractJsonObject takes the outermost object', () => {
 test('extractJsonObject tolerates quoted JSON and skips invalid brace noise', () => {
   assert.deepEqual(extractJsonObject(JSON.stringify('{"a":1}')), { a: 1 })
   assert.deepEqual(extractJsonObject('analysis {not json} then {"a":2}'), { a: 2 })
+  const quoted = { text: 'Nested } " { braces', inner: { n: 1 } }
+  assert.deepEqual(extractJsonObject('notes [] {invalid} ' + JSON.stringify(quoted) + ' more'), quoted)
+  assert.deepEqual(extractJsonObject('noise {"wrong":1} \u0060\u0060\u0060json\n{"right":2}\n\u0060\u0060\u0060'), { right: 2 })
   assert.throws(
     () => extractJsonObject('I could not create the requested structure.'),
     /complete recipe JSON object/,
