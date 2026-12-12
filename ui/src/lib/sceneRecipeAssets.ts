@@ -7,6 +7,8 @@ import type { SceneRecipe, SceneRecipeAsset, SceneRecipeAudio } from './sceneRec
 import { aspectRatioForScene, h3FramesForDuration, h3ResolutionForScene, recipeAssetDuration, recipeAudioDuration } from './sceneRecipe'
 import { assertSceneRecipeGenerationAllowed, effectiveSceneGenerationPolicy } from './sceneGenerationPolicy'
 import type { SceneGenerationPolicy } from './sceneGenerationPolicy'
+import { meshSettings } from './sceneRecipeInputs'
+import { local3DInput, meshViews, planRecipeAssets } from './sceneRecipeAssetPlan'
 import { referenceImageResolution } from './imageResolution'
 import { pollUntil, report, throwIfAborted, waitForGpuIdle, withTimeout, type JobObserver } from './sceneRecipeJobs'
 
@@ -31,11 +33,11 @@ function snapshotRun({ workspace, onStatus, signal }: JobObserver & { workspace:
   }
 }
 
-async function resolveImage(asset: SceneRecipeAsset, recipe: SceneRecipe, run: RecipeRun): Promise<string> {
+async function resolveImage(asset: SceneRecipeAsset, recipe: SceneRecipe, run: RecipeRun, meshOnly: boolean): Promise<string> {
   if (asset.source) return asset.source
   report(run, `Generating image plate “${asset.id}”…`)
-  const width = recipe.scene.width || 1280
-  const height = recipe.scene.height || 720
+  const width = meshOnly ? 1024 : recipe.scene.width || 1280
+  const height = meshOnly ? 1024 : recipe.scene.height || 720
   const model = run.profileModel || asset.model || run.defaultModel
   if (run.provider === 'maestro' && !model) throw new Error('Select an image model in HocusPocus first')
   const result = await withTimeout(signal => generateImageAsset(run.provider, asset.prompt || asset.id, model, undefined, '', {
@@ -75,25 +77,19 @@ async function resolveVideo(asset: SceneRecipeAsset, recipe: SceneRecipe, run: R
   return file
 }
 
-async function resolveModel(asset: SceneRecipeAsset, run: RecipeRun): Promise<string> {
+async function resolveModel(asset: SceneRecipeAsset, run: RecipeRun, resolved: ReadonlyMap<string, string>): Promise<string> {
   const { workspace, onStatus, signal } = run
   let glb = asset.source
   if (!glb) {
+    const settings = meshSettings(asset)
+    const images = meshViews(asset, resolved, workspace)
     await waitForGpuIdle(onStatus, signal)
     report(run, `Generating 3D mesh “${asset.id}”…`)
     const job = await api.startHunyuan3DJob({
-      operation: 'generate',
-      preset: asset.preset || 'balanced',
-      model_id: asset.model_id,
-      prompt: asset.prompt,
-      workspace,
-      output_format: 'glb',
-      cpu_offload: true,
-      flashvdm: true,
-      remove_background: true,
+      ...settings, images, operation: 'generate', workspace, output_format: 'glb',
     })
     const finished = await pollUntil(
-      `Hunyuan “${asset.id}”`,
+      `3D mesh “${asset.id}”`,
       () => api.fetchHunyuan3DJob(job.job_id),
       value => value.status === 'completed' ? (value.filename || 'missing') : null,
       onStatus,
@@ -101,13 +97,13 @@ async function resolveModel(asset: SceneRecipeAsset, run: RecipeRun): Promise<st
       20 * 60 * 1000,
     )
     glb = finished.filename || undefined
-    if (!glb) throw new Error('Hunyuan3D completed without a GLB filename.')
+    if (!glb) throw new Error('3D job completed without a GLB filename.')
   }
   if (asset.rig_profile) {
     await waitForGpuIdle(onStatus, signal)
     report(run, `Rigging “${asset.id}” as ${asset.rig_profile}…`)
     const rig = await api.startRigJob({
-      source: glb,
+      source: local3DInput(glb, workspace, 'glb'),
       workspace,
       engine: 'procedural',
       rig_profile: asset.rig_profile,
@@ -205,33 +201,28 @@ export async function resolveRecipeAssets(
   throwIfAborted(options.signal)
   assertSceneRecipeGenerationAllowed(recipe, policy)
   const run = snapshotRun(options)
-  const resolved: Record<string, string> = {}
-  const byIdentity = new Map<string, string>()
+  const { ordered, meshOnly } = planRecipeAssets(recipe, run.workspace, policy === 'provided_only')
+  const resolved = new Map<string, string>()
 
-  for (const asset of recipe.assets) {
+  for (const asset of ordered) {
     throwIfAborted(run.signal)
-    if (asset.identity && byIdentity.has(asset.identity)) {
-      resolved[asset.id] = byIdentity.get(asset.identity) as string
-      continue
-    }
     if (policy === 'provided_only') {
       // Preflight already verified every source. In particular, never re-rig
       // an existing GLB just because it carries rig capability metadata.
-      resolved[asset.id] = asset.source as string
+      resolved.set(asset.id, asset.source as string)
       continue
     }
     const value = asset.kind === 'image'
-      ? await resolveImage(asset, recipe, run)
+      ? await resolveImage(asset, recipe, run, meshOnly.has(asset.id))
       : asset.kind === 'video'
         ? await resolveVideo(asset, recipe, run)
-        : await resolveModel(asset, run)
-    resolved[asset.id] = value
-    if (asset.identity) byIdentity.set(asset.identity, value)
+        : await resolveModel(asset, run, resolved)
+    resolved.set(asset.id, value)
   }
   for (const track of recipe.audio ?? []) {
     throwIfAborted(run.signal)
-    resolved[track.id] = await resolveAudio(track, recipe, run)
+    resolved.set(track.id, await resolveAudio(track, recipe, run))
   }
   throwIfAborted(run.signal)
-  return resolved
+  return Object.fromEntries(resolved)
 }

@@ -298,6 +298,7 @@ test('LLM contract is closed-schema, multilingual and treats inventory as data',
   assert.deepEqual(SCENE_RECIPE_JSON_SCHEMA.properties.assets.items.anyOf, [
     { required: ['source'] },
     { required: ['prompt'] },
+    { required: ['imageAssets'], properties: { kind: { const: 'model3d' } } },
   ])
 })
 

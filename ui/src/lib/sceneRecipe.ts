@@ -1,4 +1,3 @@
-import rigCatalog from '../../../app/shared/rig_profiles.json' with { type: 'json' }
 import atmospheres from '../../../app/shared/atmospheres.json' with { type: 'json' }
 import fontCatalog from '../../../app/shared/fonts.json' with { type: 'json' }
 import motionPresets from '../../../app/shared/motion_presets.json' with { type: 'json' }
@@ -16,6 +15,12 @@ import type { SceneGenerationPolicy } from './sceneGenerationPolicy'
 import { canonicalSceneFps } from './sceneFps.ts'
 import { parseCutoutLipSync, CUTOUT_LIP_SYNC_SCHEMA, planPhoneticCutoutDialogue } from './cutoutPhonetic'
 import { CHARACTER_MOUTH_STATES, MOUTH_MAPPING_SCHEMA } from './characterMouthStates'
+
+import {
+  asString, assertSeparateTrackIds, parseRecipeAssets, RECIPE_ASSETS_SCHEMA,
+  RECIPE_RIG_ANIMATIONS, RECIPE_RIG_PROFILES, supportsRigAnimation,
+  type RecipeAssetKind, type RecipeRigAnimation, type RecipeRigProfile, type SceneRecipeAsset,
+} from './sceneRecipeInputs'
 
 const GRADE_MOODS: readonly SceneGradeMood[] = ['calm', 'tense', 'dreamy', 'heroic']
 const GRADE_PALETTES: readonly SceneGradePalette[] = ['natural', 'cool', 'warm', 'neon']
@@ -94,33 +99,8 @@ const parallaxForDepth = (rank: number, count: number): number => {
   return PARALLAX_BAND.midground
 }
 
-export type RecipeAssetKind = 'image' | 'video' | 'model3d'
-
-export type RecipeRigProfile = keyof typeof rigCatalog.profiles
-export type RecipeRigAnimation = keyof typeof rigCatalog.animations
-
-export const RECIPE_RIG_PROFILES = Object.keys(rigCatalog.profiles) as RecipeRigProfile[]
-export const RECIPE_RIG_ANIMATIONS = Object.keys(rigCatalog.animations) as RecipeRigAnimation[]
-
-function supportsRigAnimation(profile: RecipeRigProfile, clip: RecipeRigAnimation): boolean {
-  return rigCatalog.profiles[profile].allowed_animations.includes(clip)
-}
-
-export interface SceneRecipeAsset {
-  id: string
-  kind: RecipeAssetKind
-  prompt?: string
-  source?: string
-  /** Same identity → generate the mesh once and reuse it on every shot. */
-  identity?: string
-  preset?: string
-  model?: string
-  model_id?: string
-  rig_profile?: RecipeRigProfile
-  animations?: RecipeRigAnimation[]
-  /** Capability measured/verified by the panorama workflow, never inferred from a prompt. */
-  seamlessHorizontal?: boolean
-}
+export { RECIPE_RIG_ANIMATIONS, RECIPE_RIG_PROFILES } from './sceneRecipeInputs'
+export type { SceneRecipeAsset, RecipeRigProfile, RecipeRigAnimation, RecipeAssetKind } from './sceneRecipeInputs'
 
 export interface SceneRecipeLayer {
   id: string
@@ -497,40 +477,7 @@ export const SCENE_RECIPE_JSON_SCHEMA: Record<string, unknown> = {
     generationPolicy: { enum: SCENE_GENERATION_POLICIES },
     record: { type: 'boolean' },
     save: { type: 'boolean' },
-    assets: {
-      type: 'array',
-      maxItems: 16,
-      items: {
-        type: 'object',
-        properties: {
-          id: { type: 'string', minLength: 1, maxLength: 80 },
-          kind: { enum: ['image', 'video', 'model3d'] },
-          prompt: { type: 'string', maxLength: 1800 },
-          source: { type: 'string', maxLength: 1000 },
-          identity: { type: 'string', maxLength: 120 },
-          preset: { enum: ['eco', 'balanced', 'quality', 'multiview'] },
-          model: { type: 'string', maxLength: 160 },
-          model_id: { type: 'string', maxLength: 160 },
-          rig_profile: { enum: RECIPE_RIG_PROFILES },
-          animations: {
-            type: 'array',
-            uniqueItems: true,
-            maxItems: RECIPE_RIG_ANIMATIONS.length,
-            items: { enum: RECIPE_RIG_ANIMATIONS },
-          },
-          seamlessHorizontal: { type: 'boolean' },
-        },
-        required: ['id', 'kind'],
-        // Keep the structured-output grammar aligned with parseSceneRecipe.
-        // Without this, an LLM can emit a syntactically valid asset such as
-        // { id: 'ridge_background', kind: 'image' } that cannot be resolved.
-        anyOf: [
-          { required: ['source'] },
-          { required: ['prompt'] },
-        ],
-        additionalProperties: false,
-      },
-    },
+    assets: RECIPE_ASSETS_SCHEMA,
     audio: {
       type: 'array',
       maxItems: 6,
@@ -681,14 +628,15 @@ export function buildRecipeSystemPrompt(options: {
     : `AUTO MODE:
 - Reuse a matching inventory source when available; otherwise generate only assets needed by a layer.
 - Emit exactly ONE model3d asset per persistent object identity, then reuse its asset id in every shot.
-- Do not set a made-up source. A generated asset has a prompt and no source.`
+- A generated asset omits source. Use an English prompt or give a model3d an imageAssets object keyed by view.
+- For image-to-3D, set imageAssets.front to an image asset id. Reuse an existing image whenever possible. A generated reference should show one whole isolated subject on a neutral background. Hunyuan multiview accepts extra left, right and back ids. Only use trellis2 or pixal3d when requested, with one front id and no prompt or preset on the model.`
   return `You are HocusPocus's senior virtual-production planner. Convert one natural-language request, in ANY language, into a technically valid 3D Video compositor recipe. Return exactly one JSON object and nothing else.
 
 NON-NEGOTIABLE ASSET CHECK (perform immediately before output):
-- Every entry in assets MUST contain a non-empty literal "source" copied from inventory OR a non-empty English "prompt". Never output an asset that has neither field.
+- Every asset needs an inventory "source", an English "prompt", or a model3d "imageAssets" object referencing at least a front image id.
 - A source is an existing file only. Never invent filenames, URLs or sources.
 - For a generated background, write an explicit prompt, for example: "Empty misty mountain ridge at dawn, wide landscape plate, no spacecraft, no characters, no text." Do not use the asset id as a prompt.
-- For a generated model3d, write only the isolated object/character needed for the GLB: no scenery, no camera move, no duplicate subjects, no text.
+- For a text-to-3D prompt, describe only the isolated object/character needed for the GLB, no scenery, no camera move, no duplicate subjects, no text.
 - For a generated video, write only genuinely moving environment/action that cannot be a static plate. Specify that it contains no controllable GLB hero.
 
 SILENT PLANNING PROCESS:
@@ -705,7 +653,7 @@ OUTPUT CONTRACT:
 - Every custom-layer shot needs one camera layer and at least one visible image, video, model3d or overlay layer. A template shot gets those layers from its selected template.
 - Prefer a narrative template whenever the request is a character, dialogue, reaction, reveal, travel or standard world beat. A template shot has "template", "slots" and "controls" and deliberately omits "layers": HocusPocus compiles its proven editable composition. Use custom "layers" only for a composition that no template can express.
 - Visual layers reference an existing asset id through "asset". Effects use "atmosphere" and no asset. Camera layers use "cameraPreset" and no asset.
-- Asset ids, layer ids and shot names are unique and stable. Every asset needs a source or prompt; source wins when inventory supplies it.
+- Asset ids, layer ids and shot names are unique and stable. An inventory source takes precedence over generation.
 - Within one shot, reference each model3d asset from exactly one model3d layer. Keep sequential movement, turns and pauses on that single layer; never duplicate a persistent object into parallel layers.
 - A top-level layer "clip" selects a rigged skeletal animation. When clip is used, its model3d asset must have rig_profile and include that clip in animations.
 - Do not invent people, vehicles, creatures, text, logos or extra hero objects that the request does not mention. Examples and filenames are format/data only; never copy their content into an unrelated request.
@@ -820,10 +768,6 @@ export function extractJsonObject(text: string): unknown {
     }
   }
   throw new Error('The model did not return a complete recipe JSON object.')
-}
-
-function asString(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : ''
 }
 
 function boundedNumber(value: unknown, fallback: number, minimum: number, maximum: number): number {
@@ -1157,54 +1101,7 @@ export function parseSceneRecipe(value: unknown): SceneRecipe {
   if (raw.version !== 1 && raw.version !== '1') throw new Error('Recipe version must be 1.')
   const name = asString(raw.name) || 'untitled-scene'
   const generationPolicy = parseSceneGenerationPolicy(raw.generationPolicy)
-  if (!Array.isArray(raw.assets)) throw new Error('Recipe assets must be an array.')
-  const assets: SceneRecipeAsset[] = raw.assets.map((item, index) => {
-    if (!item || typeof item !== 'object') throw new Error(`Asset ${index} is invalid.`)
-    const asset = item as Record<string, unknown>
-    const id = asString(asset.id)
-    const kind = asString(asset.kind) as RecipeAssetKind
-    if (!id) throw new Error(`Asset ${index} needs an id.`)
-    if (kind !== 'image' && kind !== 'video' && kind !== 'model3d') {
-      throw new Error(`Asset ${id} kind must be image, video or model3d.`)
-    }
-    const prompt = asString(asset.prompt)
-    const source = asString(asset.source)
-    if (!prompt && !source) throw new Error(`Asset ${id} needs a prompt or an existing source.`)
-    const preset = asString(asset.preset)
-    if (preset && !['eco', 'balanced', 'quality', 'multiview'].includes(preset)) {
-      throw new Error(`Asset ${id} has an unknown Hunyuan preset.`)
-    }
-    const rigProfile = asString(asset.rig_profile) as RecipeRigProfile
-    if (rigProfile && !RECIPE_RIG_PROFILES.includes(rigProfile)) throw new Error(`Asset ${id} has an unknown rig profile.`)
-    const animations = Array.isArray(asset.animations)
-      ? [...new Set(asset.animations.map(entry => asString(entry)).filter(Boolean) as RecipeRigAnimation[])]
-      : []
-    const invalidAnimation = animations.find(animation => !RECIPE_RIG_ANIMATIONS.includes(animation))
-    if (invalidAnimation) throw new Error(`Asset ${id} has an unknown rig animation: ${invalidAnimation}`)
-    if (rigProfile) {
-      const incompatible = animations.find(animation => !supportsRigAnimation(rigProfile, animation))
-      if (incompatible) throw new Error(`Animation "${incompatible}" is not available for rig profile ${rigProfile}.`)
-    }
-    return {
-      id,
-      kind,
-      prompt: prompt || undefined,
-      source: source || undefined,
-      // Identity is a mesh-reuse key, not a general asset label. Discarding it
-      // from plates prevents an LLM from accidentally coupling unrelated media.
-      identity: kind === 'model3d' ? asString(asset.identity) || undefined : undefined,
-      preset: preset || undefined,
-      model: asString(asset.model) || undefined,
-      model_id: asString(asset.model_id) || undefined,
-      rig_profile: rigProfile || undefined,
-      animations: animations.length ? animations : undefined,
-      seamlessHorizontal: asset.seamlessHorizontal === true ? true : undefined,
-    }
-  })
-  const assetIds = assets.map(asset => asset.id)
-  if (new Set(assetIds).size !== assetIds.length) throw new Error('Recipe asset ids must be unique.')
-  const identities = assets.map(asset => asset.identity).filter((identity): identity is string => Boolean(identity))
-  if (new Set(identities).size !== identities.length) throw new Error('Use one model3d asset per identity and reuse its asset id across shots.')
+  const assets = parseRecipeAssets(raw.assets)
   const shots: SceneRecipeShot[] | undefined = Array.isArray(raw.shots)
     ? raw.shots.map((item, index) => {
       if (!item || typeof item !== 'object') throw new Error(`Shot ${index} is invalid.`)
@@ -1238,6 +1135,7 @@ export function parseSceneRecipe(value: unknown): SceneRecipe {
   const assetsById = new Map(assets.map(asset => [asset.id, asset]))
   const clipsByAsset = new Map<string, Set<RecipeRigAnimation>>()
   const audio = parseRecipeAudio(raw.audio)
+  assertSeparateTrackIds(assets, audio)
   const dialogueBeats = parseDialogueBeats(raw.dialogueBeats)
   const audioIds = new Set((audio ?? []).map(track => track.id))
   const dialogueBeatIds = new Set((dialogueBeats ?? []).map(beat => beat.id))
