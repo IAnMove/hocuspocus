@@ -114,3 +114,16 @@ def test_batch_freezes_defaults_and_references_before_first_submission(monkeypat
     params = admitted[1]['input']['params']
     assert params['image_refs'] == ['/api/v1/file/guide.png?workspace=test']
     assert params['video_prompt_type'] == 'VAGI'
+
+
+def test_named_surfaces_validate_all_labels_and_keep_identity_in_a_shorter_batch():
+    call, admitted = _server(set())
+    walls = [{"prompt": side, "resolution": "512x512"} for side in ("left", "right")]
+    for labels in [("left",), ("left", "left"), ("left", "../bad"), ("left", "")]:
+        with pytest.raises(ValueError):
+            generate_batch(call, "demo", walls, "room", labels=labels)
+    assert not admitted
+    generate_batch(call, "demo", walls, "room", labels=("left", "right"))
+    generate_batch(call, "demo", walls[1:], "room", labels=("right",))
+    assert [arg["intent_id"] for arg in admitted] == ["room-left-0", "room-right-0", "room-right-0"]
+    assert admitted[1]["input"] == admitted[2]["input"]

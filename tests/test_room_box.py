@@ -621,3 +621,114 @@ def test_a_superseded_paint_does_not_overwrite_the_newer_look(tmp_path, monkeypa
             assert entry["sha"] == file_sha(root / entry["file"]), f"{surface}: the record names a picture that is no longer on disk"
     leftover = list((root / "rooms" / "kitchen").glob(".paint-*"))
     assert leftover == []
+
+
+def test_room_paint_batches_missing_surfaces_and_changes_only_the_door(tmp_path, monkeypatch):
+    root = _stored(tmp_path, monkeypatch)
+    events = []
+
+    class Recorder(_Model):
+        def __call__(self, name, args):
+            events.append(name)
+            return super().__call__(name, args)
+
+    model = Recorder(root)
+    assert _paint(model, root, {})["status"] == "completed"
+    assert events[:5] == ["media.options"] + ["generation.image"] * 4
+    assert len(model.admitted) == 4
+    next_room = _paint(model, root, {"door": "round porthole on a red door"})
+    assert next_room["status"] == "completed"
+    assert len(model.admitted) == 5
+    assert "red door" in model.admitted[-1]["input"]["params"]["prompt"]
+    assert next_room["reused"] == ["floor", "trim", "walls"]
+    assert next_room["painted"] == ["door"]
+
+
+def test_room_paint_recovers_only_failed_or_replaced_parts_and_a_missing_mesh(tmp_path, monkeypatch):
+    root = _stored(tmp_path, monkeypatch)
+    first = _Model(root, fail=("wall texture",))
+    partial = _paint(first, root, {})
+    assert partial["warnings"][0]["surface"] == "walls"
+    prior = next(row["intent_id"] for row in first.admitted if "wall texture" in row["input"]["params"]["prompt"])
+    model = _Model(root)
+    repaired = _paint(model, root, {})
+    assert not repaired["warnings"] and repaired["painted"] == ["walls"]
+    assert len(model.admitted) == 1 and model.admitted[0]["intent_id"] != prior
+    assert len(_paint(model, root, {})["surfaces"]) == 4 and len(model.admitted) == 1
+    (root / "rooms/kitchen/floor.png").write_bytes(b"synthetic stale file")
+    assert _paint(model, root, {})["painted"] == ["floor"]
+    assert len(model.admitted) == 2
+    mesh = root / "rooms/kitchen.glb"
+    mesh.unlink()
+    recovered = _paint(None, root, {})
+    assert mesh.is_file() and recovered["status"] == "completed" and not recovered.get("cached")
+    assert recovered["reused"] == ["door", "floor", "trim", "walls"]
+
+
+def test_room_paint_rolls_back_the_previous_geometry_and_surfaces_on_publication_error(tmp_path, monkeypatch):
+    from services import room_paint, room_store
+
+    root = _stored(tmp_path, monkeypatch)
+    first = _paint(_Model(root), root, {"style": "blue steel"})
+    paths = [root / "rooms/kitchen.glb", *(root / f"rooms/kitchen/{name}.png" for name in first["painted"])]
+    original = {path: path.read_bytes() for path in paths}
+    replace = room_paint.os.replace
+    broken = []
+
+    def interrupted(source, target):
+        if not broken and str(target).endswith("walls.png") and ".paint-" in str(source):
+            broken.append(True)
+            raise OSError("fixture disk failure")
+        return replace(source, target)
+
+    monkeypatch.setattr(room_paint.os, "replace", interrupted)
+    result = _paint(_Model(root), root, {"style": "brushed copper", "seed": 895})
+    assert result["status"] == "failed" and "fixture disk failure" in result["error"]
+    assert room_store.look_of(room_store.record_of(root, "kitchen")) == first["look"]
+    assert all(path.read_bytes() == contents for path, contents in original.items())
+    assert not list((root / "rooms/kitchen").glob(".paint-*"))
+
+
+def test_room_paint_reuses_pre_upgrade_surfaces_and_keeps_intents_on_lost_replies(tmp_path, monkeypatch):
+    from services import room_store
+
+    class Disconnected(_Model):
+        def __call__(self, name, args):
+            if name == "jobs.wait":
+                raise ConnectionError("lost reply")
+            return super().__call__(name, args)
+
+    root = _stored(tmp_path, monkeypatch)
+    lost = Disconnected(root)
+    assert _paint(lost, root, {})["status"] == "failed"
+    model = _Model(root)
+    done = _paint(model, root, {})
+    assert done["status"] == "completed" and model.admitted == lost.admitted
+    data = room_store.read(root)
+    state = data["rooms"]["kitchen"]["paint"]
+    for key in ["attempt", "buildId", "surfaceRequests", "reused"]:
+        state.pop(key)
+    room_store.write(root, data)
+    assert _paint(None, root, {})["cached"] is True
+
+
+def test_abandoned_worker_cannot_claim_a_later_build_of_the_same_request(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from services import room_paint
+
+    waiting = []
+
+    def queue(target, args, daemon):
+        return SimpleNamespace(start=lambda: waiting.append(lambda: target(*args)))
+
+    root = _stored(tmp_path, monkeypatch)
+    monkeypatch.setattr(room_paint, "threading", SimpleNamespace(Thread=queue))
+    model = _Model(root)
+    assert _paint(model, root, {}, inline=False)["status"] == "queued"
+    assert _paint(model, root, {}, inline=False)["status"] == "queued" and len(waiting) == 1
+    _paint(None, root, {"engine": "procedural"})
+    assert _paint(model, root, {}, inline=False)["status"] == "queued"
+    waiting.pop(0)()
+    assert not model.admitted and room_paint.status(root, "kitchen")["status"] == "queued"
+    waiting.pop(0)()
+    assert len(model.admitted) == 4 and room_paint.status(root, "kitchen")["status"] == "completed"

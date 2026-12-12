@@ -3715,6 +3715,12 @@
         "tests/test_music_production.py",
         "tests/test_production_quality_gate.py"
       ]
+    },
+    {
+      "prefix": "app/services/room_paint_plan.py",
+      "paths": [
+        "tests/test_room_box.py"
+      ]
     }
   ]
 }

@@ -1,6 +1,7 @@
 """Shared local-image batch admission for props and room skins."""
 from __future__ import annotations
 
+import hashlib
 import time
 import uuid
 from types import SimpleNamespace
@@ -76,12 +77,19 @@ def _picture_params(request: dict, model: str, config: dict, seed: int) -> dict:
     return params
 
 
-def _plan_batch(workspace: str, requests: list[dict], intent: str, model: str, config: dict) -> list[tuple[str, dict]]:
+def _plan_batch(workspace: str, requests: list[dict], intent: str, model: str, config: dict,
+                labels: tuple[str, ...] | None = None) -> list[tuple[str, dict]]:
     """Check all native v2 shapes before enqueuing the first job. Runtime capacity is checked on admission."""
+    if labels is not None and (len(labels) != len(requests) or not all(isinstance(s, str) and s.strip() for s in labels)
+                               or len(set(labels)) != len(labels)):
+        raise ValueError("A named batch needs a different label for each picture")
     planned = []
     for index, request in enumerate(requests):
-        tag = validate_output_name(f'{intent}-{index}')
-        params = _picture_params(request, model, config, index + 1)
+        # Named parts keep the same journal identity when a batch is shortened.
+        key = f"{labels[index]}-0" if labels is not None else str(index)
+        tag = validate_output_name(f"{intent}-{key}")
+        seed = int(hashlib.sha256(key.encode()).hexdigest()[:7], 16) if labels is not None else index + 1
+        params = _picture_params(request, model, config, seed)
         frozen = freeze_studio_image_spec({
             'operation': 'generation.image', 'version': 2, 'intent_id': tag,
             'input': {'workspace': workspace, 'params': params},
@@ -93,37 +101,40 @@ def _plan_batch(workspace: str, requests: list[dict], intent: str, model: str, c
 class PictureBatchError(GameToolError):
     """Known terminal failure, with successful job files indexed by the original batch order."""
 
-    def __init__(self, cause: GameToolError, completed: dict[int, list[str]]):
-        super().__init__(cause.code, str(cause))
+    def __init__(self, failures: dict[int, GameToolError], completed: dict[int, list[str]]):
+        first = next(iter(failures.values()))
+        super().__init__(first.code, str(first))
+        self.failures = failures
         self.completed = completed
 
 
-def generate_batch(call, workspace: str, requests: list[dict], intent: str) -> list[dict]:
+def generate_batch(call, workspace: str, requests: list[dict], intent: str, *,
+                   labels: tuple[str, ...] | None = None, config: dict | None = None) -> list[dict]:
     """Admit all pictures before waiting, allowing the shared queue to batch them."""
     if not requests:
         return []
-    config = defaults()
+    config = defaults() if config is None else config
     model = image_model(call, config)
-    planned = _plan_batch(workspace, requests, intent, model, config)
+    planned = _plan_batch(workspace, requests, intent, model, config, labels)
     admitted = []
     for tag, params in planned:
         started = time.monotonic()
         admitted.append((tag, _admit(call, workspace, params, tag), started, params))
     output, completed = [], {}
-    failure = None
+    failures = {}
     for index, (tag, job, started, params) in enumerate(admitted):
         # A transport error leaves admission uncertain. Keep its original intent.
         _, job, result = _wait(call, workspace, params, tag, job)
         try:
             completed[index] = _require_files(result)
         except GameToolError as error:
-            failure = failure or error
+            failures[index] = error
             continue
         output.append({
             'files': completed[index],
             'provenance': {**params, 'model': model, 'job_id': job,
                            'seconds': round(time.monotonic() - started, 3), **_split_clocks(result)},
         })
-    if failure:
-        raise PictureBatchError(failure, completed) from failure
+    if failures:
+        raise PictureBatchError(failures, completed) from next(iter(failures.values()))
     return output
