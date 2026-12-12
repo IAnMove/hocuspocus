@@ -1,5 +1,5 @@
 import * as api from '../api/client'
-import { getModelMode, useStore } from '../stores/useStore'
+import { getModelMode, useStore, type AppState } from '../stores/useStore'
 import { comicId } from '../features/comics/model'
 import type { ComicAsset } from '../features/comics/types'
 import { generationProvenancePayload, type GenerationSubmissionContext } from '../features/studio/generationProvenance'
@@ -153,7 +153,7 @@ export async function findCompletedLocalImage(
 
 async function prepareLocalImageReferences(
   selected: string,
-  maestro: ReturnType<typeof useStore.getState>,
+  maestro: Pick<AppState, 'models' | 'params' | 'modelOptions'>,
   imageParams: Record<string, unknown>,
   references: string[],
   options: LocalImageOptions,
@@ -230,6 +230,7 @@ async function prepareLocalImageReferences(
 }
 
 async function runLocalImage(
+  maestro: AppState,
   prompt: string,
   modelType?: string,
   reference?: string,
@@ -237,7 +238,6 @@ async function runLocalImage(
   options: LocalImageOptions = {},
 ): Promise<ComicAsset> {
   throwIfImageObservationAborted(options.signal)
-  const maestro = useStore.getState()
   const workspace = options.workspace ?? maestro.activeWorkspace
   const selected = modelType || maestro.selectedModelPerMode.image || maestro.params.model_type
   if (!selected) throw new Error('Select an image model in HocusPocus first')
@@ -358,10 +358,11 @@ export async function generateImageAsset(
   negativePrompt = '',
   options?: LocalImageOptions,
 ): Promise<ComicAsset> {
+  const maestro = useStore.getState()
   if (provider === 'minimax') {
     const signal = options?.signal
     throwIfImageObservationAborted(signal)
-    const requestedWorkspace = options?.workspace || useStore.getState().activeWorkspace
+    const requestedWorkspace = options?.workspace || maestro.activeWorkspace
     const providerPrompt = compactProviderPrompt(prompt)
     let job: api.MiniMaxImageJob
     if (options?.existingJobId) {
@@ -429,5 +430,5 @@ export async function generateImageAsset(
       + (job.error || job.message || 'MiniMax image generation failed'),
     )
   }
-  return runLocalImage(prompt, model, reference, negativePrompt, options)
+  return runLocalImage(maestro, prompt, model, reference, negativePrompt, options)
 }
