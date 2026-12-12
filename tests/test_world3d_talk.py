@@ -155,6 +155,7 @@ def test_replacing_one_speakers_audio_preserves_a_longer_object_id():
 
 @pytest.mark.parametrize("count, voices", [(3, 1), (4, 3)])
 def test_suggested_group_publishes_with_the_right_speakers_and_listeners(tmp_path, count, voices):
+    """Publishing a group compiles its real scene template through ui/node_modules/tsx."""
     from services.series_shot3d import build_scene
 
     def call(tool, args):

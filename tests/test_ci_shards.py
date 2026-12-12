@@ -137,6 +137,7 @@ def test_node_dependent_python_tests_share_the_shard_that_installs_ui_deps():
     node_tests = _node_dependent_tests()
     assert "tests/test_video2d_compile.py" in node_tests
     assert "tests/test_world3d_templates.py" in node_tests
+    assert "tests/test_world3d_talk.py" in node_tests
     groups = {owner[path]["id"] for path in node_tests}
     assert len(groups) == 1, f"ui/node_modules tests span shards: {sorted(groups)}"
     workflow = _workflow()
