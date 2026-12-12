@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { useStore } from '../src/stores/useStore.ts'
 import { recipeAudioGenerationParams, resolveRecipeAssets } from '../src/lib/sceneRecipeAssets.ts'
-import { parseSceneRecipe, withResolvedSources } from '../src/lib/sceneRecipe.ts'
+import { compileRecipeShot, parseSceneRecipe, withResolvedSources } from '../src/lib/sceneRecipe.ts'
 
 test('recipe speech uses the proven HocusPocus voice-generation contract', () => {
   const params = recipeAudioGenerationParams({
@@ -322,4 +322,29 @@ test('a known Hunyuan preset keeps its own defaults and a file URL is resolved i
   assert.equal(generated.provider, 'local')
   assert.equal(rig.source, 'object.glb')
   assert.equal(rig.workspace, 'target')
+})
+
+test('one image can drive a shared 3D hero across narrative templates without duplicated layers', async t => {
+  const lab = fakeLab(t)
+  const recipe = parseSceneRecipe({
+    version: 1, name: 'two shots',
+    assets: [
+      { id: 'hero', kind: 'model3d', model_id: 'trellis2', imageAssets: { front: 'design' } },
+      { id: 'design', kind: 'image', prompt: 'A green wooden toy' },
+      { id: 'stage', kind: 'image', source: 'studio.png' },
+    ],
+    scene: { width: 1280, height: 720, fps: 24 },
+    shots: ['hero-arrival', 'character-turntable'].map(template => ({
+      name: template, template, duration: 6, slots: { hero: 'hero', plate: 'stage' },
+    })),
+  })
+  const resolved = await resolveRecipeAssets(recipe, { workspace: 'target' })
+  assert.equal(lab.submissions().length, 2)
+  assert.equal(lab.submissions()[0].resolution, '1024x1024')
+  const stored = parseSceneRecipe(withResolvedSources(recipe, resolved))
+  for (const shot of stored.shots) {
+    const scene = compileRecipeShot(stored, shot, {}, name => name)
+    assert.equal(scene.layers.find(layer => layer.type === 'model3d').source, 'shape.glb')
+    assert.ok(scene.layers.some(layer => layer.source === 'studio.png'))
+  }
 })

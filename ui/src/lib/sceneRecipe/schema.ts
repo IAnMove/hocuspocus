@@ -6,6 +6,7 @@ import { FINISH_PRESETS } from '../scene2d/finish'
 import { SCENE_GENERATION_POLICIES } from '../sceneGenerationPolicy'
 import { NARRATIVE_SCENE_TEMPLATES } from '../sceneNarrative'
 import { RECIPE_ASSETS_SCHEMA, RECIPE_RIG_ANIMATIONS } from './inputs'
+import { CONTROL_OPTIONS, GRADE_OPTIONS } from './shots'
 import { ATMOSPHERE, RECIPE_CAMERA_PRESETS, RECIPE_MOTION_PRESETS } from './presets'
 
 const recipePointSchema = {
@@ -229,10 +230,7 @@ export const SCENE_RECIPE_JSON_SCHEMA: Record<string, unknown> = {
           },
           controls: {
             type: 'object', additionalProperties: false,
-            properties: {
-              mood: { enum: ['calm', 'tense', 'dreamy', 'heroic'] }, intensity: { enum: [1, 2, 3] }, direction: { enum: ['left', 'right'] },
-              camera: { enum: ['restrained', 'push', 'drift'] }, palette: { enum: ['natural', 'cool', 'warm', 'neon'] }, voiceSpace: { enum: ['left', 'right', 'center'] },
-            },
+            properties: CONTROL_OPTIONS,
           },
         },
         required: ['name', 'duration'],
@@ -251,13 +249,11 @@ export const SCENE_RECIPE_JSON_SCHEMA: Record<string, unknown> = {
         height: { type: 'integer', minimum: 256, maximum: 3840 },
         fps: { enum: [24, 30, 60] },
         duration: { type: 'number', minimum: 0.5, maximum: 60 },
-        mood: { enum: ['calm', 'tense', 'dreamy', 'heroic'] },
-        palette: { enum: ['natural', 'cool', 'warm', 'neon'] },
-        intensity: { enum: [1, 2, 3] },
+        ...GRADE_OPTIONS,
         finish: { enum: Object.keys(FINISH_PRESETS) },
         layers: { type: 'array', minItems: 1, maxItems: 24, items: recipeLayerSchema },
       },
-      required: ['width', 'height', 'fps', 'duration', 'layers'],
+      required: ['width', 'height', 'fps', 'duration'],
       additionalProperties: false,
     },
   },

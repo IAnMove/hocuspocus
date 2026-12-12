@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { NARRATIVE_SCENE_TEMPLATES } from '../src/lib/sceneNarrative.ts'
 import {
   EXAMPLE_SAUCER_CRUISE_RECIPE,
   RECIPE_CAMERA_PRESETS,
@@ -753,4 +754,44 @@ test('a visual reference constrains a shared rig clip before a template is compi
   assert.throws(() => parseSceneRecipe(input), /not available for rig profile prop/)
   input.assets[0].rig_profile = 'quadruped'
   assert.deepEqual(parseSceneRecipe(input).assets[0].animations, ['walk'])
+})
+
+test('every narrative template builds an editable fallback without duplicated scene layers', () => {
+  for (const template of NARRATIVE_SCENE_TEMPLATES) {
+    const assets = template.assetSlots.map(slot => ({
+      id: slot.id,
+      kind: slot.types.includes('image') ? 'image' : slot.types[0],
+      source: slot.id + '.png',
+      seamlessHorizontal: slot.id === 'plate',
+    }))
+    const slots = Object.fromEntries(assets.map(asset => [asset.id, asset.id]))
+    const input = {
+      version: 1, name: template.id, assets, scene: { width: 800, height: 600, fps: 24 },
+      shots: [{ name: 'first', template: template.id, duration: 7, slots }],
+    }
+    const recipe = parseSceneRecipe(input)
+    assert.equal(recipe.scene.layers[0].type, 'camera', template.id)
+    assert.equal(recipe.scene.layers[1].asset, 'plate', template.id)
+    assert.deepEqual(Object.keys(input.scene), ['width', 'height', 'fps'])
+    const scene = compileRecipeShot(recipe, recipe.shots[0], {}, name => name)
+    assert.equal(scene.narrative.templateId, template.id)
+    assert.equal(scene.duration, 7, template.id)
+  }
+  assert.ok(!SCENE_RECIPE_JSON_SCHEMA.properties.scene.required.includes('layers'))
+})
+
+test('an explicit bad template or unresolved optional slot cannot silently mount another shot', () => {
+  const shot = {
+    name: 'first', template: 'inner-thought', slots: { hero: 'actor', plate: 'room' },
+    layers: [{ id: 'bg', type: 'image', asset: 'room' }],
+  }
+  const parse = patch => parseSceneRecipe({
+    version: 1,
+    assets: ['actor', 'room'].map(id => ({ id, kind: 'image', source: id + '.png' })),
+    shots: [{ ...shot, ...patch }],
+  })
+  assert.throws(() => parse({ template: 'unknown-preset' }), /unknown narrative template/)
+  assert.throws(() => parse({ slots: { ...shot.slots, prop: 'missing' } }), /unknown asset "missing"/)
+  assert.throws(() => parse({ slots: { hero: 'actor' } }), /needs a plate/)
+  assert.equal(parse({}).scene.layers[1].id, 'bg')
 })

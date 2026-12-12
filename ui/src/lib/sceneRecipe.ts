@@ -3,15 +3,16 @@ import { FINISH_PRESETS } from './scene2d/finish'
 import { kineticTextFields, lyricFields, TEXT_TEMPLATES, textTemplatesFromRecipe, type KineticText, type SceneLyrics } from './kineticText'
 import type { Scene } from '../types'
 import type { SceneGradeIntensity, SceneGradeMood, SceneGradePalette } from './sceneGrade'
-import { createNarrativeScene, getNarrativeTemplate, NARRATIVE_SCENE_TEMPLATES } from './sceneNarrative'
-import type { NarrativeSceneControls, NarrativeSceneId, NarrativeTemplateInput } from './sceneNarrative'
+import { createNarrativeScene, getNarrativeTemplate } from './sceneNarrative'
+import type { NarrativeSceneControls, NarrativeTemplateInput } from './sceneNarrative'
 import { parseSceneGenerationPolicy, sceneGenerationPolicyFields, type SceneGenerationPolicy } from './sceneGenerationPolicy'
 import { canonicalSceneFps } from './sceneFps.ts'
 import {
   asString, assertSeparateTrackIds, boundedNumber, parseRecipeAssets, RECIPE_RIG_ANIMATIONS,
   type RecipeAssetKind, type RecipeRigAnimation, type RecipeRigProfile, type SceneRecipeAsset,
 } from './sceneRecipe/inputs'
-import { parseLayers, validateLayerAssets, validateLayerRelationships, type SceneRecipeLayer } from './sceneRecipe/layers'
+import type { SceneRecipeLayer } from './sceneRecipe/layers'
+import { bindRecipeLayers, parseRecipeGrade, parseRecipeShots, type SceneRecipeShot } from './sceneRecipe/shots'
 import { compileLayers, fileUrl } from './sceneRecipe/compileLayers'
 import {
   compileRecipeAudio, compileRecipeDialogue, parseDialogueBeats, parseRecipeAudio, validateAudioScopes,
@@ -24,26 +25,10 @@ export type { SceneRecipeAudio, SceneRecipeDialogueBeat } from './sceneRecipe/au
 export { RECIPE_CAMERA_PRESETS, RECIPE_MOTION_PRESETS } from './sceneRecipe/presets'
 export type { SceneRecipeLayer } from './sceneRecipe/layers'
 
-const GRADE_MOODS: readonly SceneGradeMood[] = ['calm', 'tense', 'dreamy', 'heroic']
-const GRADE_PALETTES: readonly SceneGradePalette[] = ['natural', 'cool', 'warm', 'neon']
-
 export { RECIPE_RIG_ANIMATIONS, RECIPE_RIG_PROFILES } from './sceneRecipe/inputs'
 export type { SceneRecipeAsset, RecipeRigProfile, RecipeRigAnimation, RecipeAssetKind } from './sceneRecipe/inputs'
 
-export interface SceneRecipeShot {
-  name: string
-  duration?: number
-  /** Explicit per-shot mix. Omitted preserves legacy all-track behaviour; an empty array means silence. */
-  audioTrackIds?: string[]
-  /** Explicit per-shot speaking beats. Omitted preserves legacy all-beat behaviour; an empty array means no dialogue. */
-  dialogueBeatIds?: string[]
-  /** A stable narrative grammar selected by the LLM. It compiles to ordinary editable layers. */
-  template?: NarrativeSceneId
-  slots?: Partial<Record<'hero' | 'plate' | 'prop' | 'foreground', string>>
-  controls?: NarrativeSceneControls
-  /** Custom layer route. Required unless the shot names a narrative template. */
-  layers?: SceneRecipeLayer[]
-}
+export type { SceneRecipeShot } from './sceneRecipe/shots'
 
 export interface SceneRecipe {
   version: 1
@@ -196,61 +181,6 @@ export function extractJsonObject(text: string): unknown {
   throw new Error('The model did not return a complete recipe JSON object.')
 }
 
-function parseScopedIds(value: unknown, label: string, maximum: number): string[] | undefined {
-  if (value === undefined) return undefined
-  if (!Array.isArray(value)) throw new Error(`${label} must be an array.`)
-  if (value.length > maximum) throw new Error(`${label} cannot contain more than ${maximum} ids.`)
-  const ids = value.map(entry => asString(entry))
-  if (ids.some(id => !id)) throw new Error(`${label} must contain non-empty string ids.`)
-  if (new Set(ids).size !== ids.length) throw new Error(`${label} ids must be unique.`)
-  return ids
-}
-
-function parseTemplateSlots(value: unknown): SceneRecipeShot['slots'] | undefined {
-  if (!value || typeof value !== 'object') return undefined
-  const raw = value as Record<string, unknown>
-  const slots = Object.fromEntries(['hero', 'plate', 'prop', 'foreground']
-    .map(slot => [slot, asString(raw[slot]) || undefined])
-    .filter(([, asset]) => Boolean(asset))) as NonNullable<SceneRecipeShot['slots']>
-  return Object.keys(slots).length ? slots : undefined
-}
-
-function parseTemplateControls(value: unknown): NarrativeSceneControls | undefined {
-  if (!value || typeof value !== 'object') return undefined
-  const raw = value as Record<string, unknown>
-  const controls: NarrativeSceneControls = {
-    mood: GRADE_MOODS.includes(raw.mood as SceneGradeMood) ? raw.mood as SceneGradeMood : undefined,
-    intensity: raw.intensity === 1 || raw.intensity === 2 || raw.intensity === 3 ? raw.intensity : undefined,
-    direction: raw.direction === 'left' || raw.direction === 'right' ? raw.direction : undefined,
-    camera: raw.camera === 'restrained' || raw.camera === 'push' || raw.camera === 'drift' ? raw.camera : undefined,
-    palette: GRADE_PALETTES.includes(raw.palette as SceneGradePalette) ? raw.palette as SceneGradePalette : undefined,
-    voiceSpace: raw.voiceSpace === 'left' || raw.voiceSpace === 'right' || raw.voiceSpace === 'center' ? raw.voiceSpace : undefined,
-  }
-  return Object.values(controls).some(value => value !== undefined) ? controls : undefined
-}
-
-function validateTemplateShot(shot: SceneRecipeShot, label: string, assetsById: Map<string, SceneRecipeAsset>) {
-  if (!shot.template) return
-  const template = getNarrativeTemplate(shot.template)
-  if (!template) throw new Error(`${label} has an unknown narrative template.`)
-  const slots = shot.slots ?? {}
-  for (const slot of template.assetSlots) {
-    const assetId = slots[slot.id]
-    if (!assetId && slot.required) throw new Error(`${label} template "${template.id}" needs a ${slot.id} asset.`)
-    if (!assetId) continue
-    const asset = assetsById.get(assetId)
-    if (!asset) throw new Error(`${label} template "${template.id}" references unknown asset "${assetId}".`)
-    const layerType = asset.kind === 'model3d' ? 'model3d' : asset.kind
-    if (!slot.types.includes(layerType)) throw new Error(`${label} template "${template.id}" slot ${slot.id} cannot use ${asset.kind}.`)
-  }
-  if (template.id === 'run-travel-parallax') {
-    const plate = slots.plate ? assetsById.get(slots.plate) : undefined
-    if (!plate?.seamlessHorizontal) {
-      throw new Error(`${label} template "${template.id}" needs a plate explicitly verified as seamlessHorizontal.`)
-    }
-  }
-}
-
 export function parseSceneRecipe(value: unknown): SceneRecipe {
   if (!value || typeof value !== 'object') throw new Error('Recipe must be a JSON object.')
   const raw = value as Record<string, unknown>
@@ -258,55 +188,13 @@ export function parseSceneRecipe(value: unknown): SceneRecipe {
   const name = asString(raw.name) || 'untitled-scene'
   const generationPolicy = parseSceneGenerationPolicy(raw.generationPolicy)
   const assets = parseRecipeAssets(raw.assets)
-  const shots: SceneRecipeShot[] | undefined = Array.isArray(raw.shots)
-    ? raw.shots.map((item, index) => {
-      if (!item || typeof item !== 'object') throw new Error(`Shot ${index} is invalid.`)
-      const shot = item as Record<string, unknown>
-      const templateValue = asString(shot.template)
-      const layers = Array.isArray(shot.layers) && shot.layers.length ? parseLayers(shot.layers, `Shot ${index + 1} layers`) : undefined
-      const template = NARRATIVE_SCENE_TEMPLATES.some(candidate => candidate.id === templateValue) ? templateValue as NarrativeSceneId : undefined
-      if (!template && !layers) throw new Error(`Shot ${index + 1} needs layers or a narrative template.`)
-      return {
-        name: asString(shot.name) || `shot-${index + 1}`,
-        duration: boundedNumber(shot.duration, 5, 0.5, 60),
-        audioTrackIds: parseScopedIds(shot.audioTrackIds, `Shot ${index + 1} audioTrackIds`, 6),
-        dialogueBeatIds: parseScopedIds(shot.dialogueBeatIds, `Shot ${index + 1} dialogueBeatIds`, 48),
-        template,
-        slots: parseTemplateSlots(shot.slots),
-        controls: parseTemplateControls(shot.controls),
-        layers,
-      }
-    })
-    : undefined
-  if (shots?.length) {
-    const shotNames = shots.map(shot => shot.name)
-    if (new Set(shotNames).size !== shotNames.length) throw new Error('Recipe shot names must be unique.')
-  }
+  const shots = parseRecipeShots(raw.shots)
   const sceneRaw = raw.scene && typeof raw.scene === 'object' ? raw.scene as Record<string, unknown> : {}
-  const fallbackLayers = shots?.[0]?.layers
-  const layers = Array.isArray(sceneRaw.layers) && sceneRaw.layers.length
-    ? parseLayers(sceneRaw.layers, 'scene.layers')
-    : fallbackLayers
-  if (!layers?.length) throw new Error('Recipe needs scene.layers or a first shot with layers.')
-  const assetsById = new Map(assets.map(asset => [asset.id, asset]))
-  const clipsByAsset = new Map<string, Set<RecipeRigAnimation>>()
   const audio = parseRecipeAudio(raw.audio)
   assertSeparateTrackIds(assets, audio)
   const dialogueBeats = parseDialogueBeats(raw.dialogueBeats)
   validateAudioScopes(shots, audio, dialogueBeats)
-  validateLayerRelationships(layers, 'Scene')
-  validateLayerAssets(layers, 'Scene', assetsById, clipsByAsset)
-  shots?.forEach((shot, index) => {
-    validateTemplateShot(shot, `Shot ${index + 1}`, assetsById)
-    if (!shot.layers) return
-    validateLayerRelationships(shot.layers, `Shot ${index + 1}`)
-    validateLayerAssets(shot.layers, `Shot ${index + 1}`, assetsById, clipsByAsset)
-  })
-  for (const [assetId, clips] of clipsByAsset) {
-    const asset = assetsById.get(assetId)
-    if (!asset) continue
-    asset.animations = [...new Set([...(asset.animations ?? []), ...clips])]
-  }
+  const layers = bindRecipeLayers(sceneRaw.layers, shots, assets)
   return {
     version: 1,
     name,
@@ -326,11 +214,7 @@ export function parseSceneRecipe(value: unknown): SceneRecipe {
       height: Math.round(boundedNumber(sceneRaw.height, 720, 256, 3840)),
       fps: canonicalSceneFps(sceneRaw.fps),
       duration: boundedNumber(sceneRaw.duration, shots?.[0]?.duration || 5, 0.5, 60),
-      // Unknown values fall through as undefined rather than throwing: a
-      // mistyped mood should cost the grade, not the whole recipe.
-      mood: GRADE_MOODS.includes(sceneRaw.mood as SceneGradeMood) ? sceneRaw.mood as SceneGradeMood : undefined,
-      palette: GRADE_PALETTES.includes(sceneRaw.palette as SceneGradePalette) ? sceneRaw.palette as SceneGradePalette : undefined,
-      intensity: ([1, 2, 3] as const).includes(sceneRaw.intensity as SceneGradeIntensity) ? sceneRaw.intensity as SceneGradeIntensity : undefined,
+      ...parseRecipeGrade(sceneRaw),
       ...recipeFinishId(sceneRaw.finish),
       layers,
     },
@@ -424,7 +308,7 @@ export function compileRecipeShot(
       if (!source) throw new Error(`Template slot ${slot} needs the resolved asset "${id}".`)
       return {
         source: fileUrl(source, fileUrlFor), name: asset.id,
-        type: asset.kind === 'model3d' ? 'model3d' as const : asset.kind,
+        type: asset.kind,
         ...(slot === 'plate' ? { seamlessHorizontal: asset.seamlessHorizontal === true } : {}),
       }
     }

@@ -78,7 +78,7 @@ Do this planning internally. Never output analysis or explanations.
 
 OUTPUT CONTRACT:
 - version=1, record=false and save=false.
-- Always output assets, at least one shot, and scene. For a custom first shot, scene.layers duplicates that shot's layers. For a template first shot, scene.layers is a valid minimal camera-plus-plate fallback; the mounted shot is compiled from its template, slots and controls.
+- Always output assets, at least one shot, and scene. Omit scene.layers when the first shot already supplies layers or a template plate. The editor derives its fallback from that shot.
 - Every custom-layer shot needs one camera layer and at least one visible image, video, model3d or overlay layer. A template shot gets those layers from its selected template.
 - Prefer a narrative template whenever the request is a character, dialogue, reaction, reveal, travel or standard world beat. A template shot has "template", "slots" and "controls" and deliberately omits "layers": HocusPocus compiles its proven editable composition. Use custom "layers" only for a composition that no template can express.
 - Visual layers reference an existing asset id through "asset". Effects use "atmosphere" and no asset. Camera layers use "cameraPreset" and no asset.
