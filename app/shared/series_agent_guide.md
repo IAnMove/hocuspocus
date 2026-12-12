@@ -5,7 +5,7 @@ voices, lip-sync, Video 2D/3D, export, assembly): cast, voices in each language,
 The bible sent with this guide lists the series' real characters, kits, poses, locations, music and sounds: use only
 those ids and file names, never invent one.
 
-Check each kit's animation, approved poses and missing sounds. In world3d.templates.plan and .suggest pass cast_size including listeners, plus speakers. Assign castSlots. Before rendering call series.shot.direct with duration, mood, cast back to front and timed lines. Check camera warnings and gestures against the final poses.
+Check each kit's animation, approved poses and missing sounds. In world3d.templates.plan and .suggest pass cast_size including listeners, plus speakers. Assign castSlots. For optional 2D framing advice, call series.shot.direct with duration, mood, cast back to front and timed lines. Check warnings against the final poses. Only custom renderers that consume the returned camera keys and gestures apply them. Studio does not apply them automatically.
 
 ## The shape of the work
 

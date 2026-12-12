@@ -319,6 +319,10 @@ class EpisodeScript:
             if foreign:
                 problems.append(f"{where}: {foreign}")
             return
+        self._check_scene3d(shot, where)
+
+    def _check_scene3d(self, shot: dict, where: str) -> None:
+        problems = self.checker.problems
         from services.series_room_box import shot_problems
         from services.series_sets import script_scene3d
         location = self._room_location(shot)
@@ -326,20 +330,11 @@ class EpisodeScript:
         if raw is not None and not isinstance(raw, dict):
             problems.append(f"{where}: scene3d must be an object")
             return
-        problems += [f"{where}: {item}" for item in shot_problems(shot, self.series, self.checker.root, self._room_location(shot))]
+        problems += [f"{where}: {item}" for item in shot_problems(shot, self.series, self.checker.root, location)]
         from services.series_room_box import plate_warnings
         self.warnings.extend({**warning, "shot": where} for warning in plate_warnings(shot, self.series, self.checker.root))
         resolved = script_scene3d(shot, location, series=self.series, root=self.checker.root)
-        # Check before room inheritance can merge duplicate ids or normalization can discard bad entries.
-        issues = cast_problems(raw or {})
-        if resolved != raw:
-            issues.extend(cast_problems(resolved))
-        if location.get("set3d"):
-            ids = [str(_cast_entry(item).get("characterId") or "") for item in shot.get("cast") or []]
-            for index, cid in enumerate(ids):
-                if cid and cid in ids[:index]:
-                    issues.append(f"room cast[{index}] repeats characterId {cid}")
-        problems += [f"{where}: {problem}" for problem in dict.fromkeys(issues)]
+        self._check_room_cast(shot, where, location, raw, resolved)
         config = normalize_scene3d(resolved)
         if not config:
             problems.append(f"{where}: a 3d shot needs scene3d with a template or a saved scene and its cast")
@@ -351,6 +346,18 @@ class EpisodeScript:
             if location.get("set3d") and not config.get("scene") and len(config["cast"]) > 2:
                 problems.append(f"{where}: the location's room has two cast slots, split this shot or use a group scene")
         problems += [f"{where}: {problem}" for problem in scene3d_problems(shot.get("scene3d"), self.checker.root)]
+
+    def _check_room_cast(self, shot: dict, where: str, location: dict, raw: dict | None, resolved: dict) -> None:
+        # Check before room inheritance can merge duplicate ids or normalization can discard bad entries.
+        issues = cast_problems(raw or {})
+        if resolved != raw:
+            issues.extend(cast_problems(resolved))
+        if location.get("set3d"):
+            ids = [str(_cast_entry(item).get("characterId") or "") for item in shot.get("cast") or []]
+            for index, cid in enumerate(ids):
+                if cid and cid in ids[:index]:
+                    issues.append(f"room cast[{index}] repeats characterId {cid}")
+        self.checker.problems += [f"{where}: {problem}" for problem in dict.fromkeys(issues)]
 
     def _check_transition(self, shot: dict[str, Any], where: str) -> None:
         raw = shot.get("transitionIn")
@@ -445,12 +452,12 @@ class EpisodeScript:
         layout.update(series_stop_motion.layout_fields(shot))
         return layout
 
-    def _beats(self, sid: str, lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def _beats(self, sid: str, lines: list[dict[str, Any]], *, is_3d: bool) -> list[dict[str, Any]]:
         return [{"id": f"{sid}_b{n}", "characterId": line["who"], "emotion": line.get("emotion", ""), "delivery": line.get("delivery", ""),
                  "text": _line_text(line, self.original),
                  **({"pauseBefore": line["pauseBefore"]} if isinstance(line.get("pauseBefore"), (int, float)) else {}),
                  **({"voiceRoom": line["voiceRoom"]} if line.get("voiceRoom") is not None else {}),
-                 **({"castIndex": line["castIndex"]} if type(line.get("castIndex")) is int else {})}
+                 **({"castIndex": line["castIndex"]} if not is_3d and type(line.get("castIndex")) is int else {})}
                 for n, line in enumerate(lines)]
 
     def _shot(self, index: int, shot: dict[str, Any]) -> dict[str, Any]:
@@ -460,7 +467,7 @@ class EpisodeScript:
                 "productionMethod": METHODS.get(shot.get("kind"), "animation_2d"),
                 "framing": shot.get("framing", "wide"), "camera": shot.get("camera", "static"),
                 "visibleCharacterIds": [entry["characterId"] for entry in self.screen_cast(shot)],
-                "speakingCharacterIds": sorted({line["who"] for line in lines}), "dialogueBeats": self._beats(sid, lines),
+                "speakingCharacterIds": sorted({line["who"] for line in lines}), "dialogueBeats": self._beats(sid, lines, is_3d=shot.get("kind") == "3d"),
                 "layout2d": self._layout(shot)}
         variant = shot.get("variant") or (None if shot.get("location") else scene.get("variant"))
         if variant:

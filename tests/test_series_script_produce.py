@@ -1074,3 +1074,18 @@ def test_cast_index_cannot_redirect_a_line_to_another_character():
         apply_script(tools, tools.read, KITS, FILES, "cast",
                      {"scenes": [{"id": "a", "location": "garage"}], "shots": [shot]}, check_only=True)
     assert tools.calls == []
+
+
+def test_legacy_3d_cast_index_warns_and_dialogue_uses_the_named_speaker():
+    tools = Series()
+    shot = {"scene": "a", "kind": "3d", "cast": [["kevin"], ["gary"]],
+            "scene3d": {"template": "two-shot", "cast": [
+                {"characterId": "gary", "objectId": "subject_1"},
+                {"characterId": "kevin", "objectId": "subject_2"}]},
+            "lines": [{"who": "kevin", "es": "Hola", "castIndex": 0}]}
+    script = {"scenes": [{"id": "a", "location": "garage"}], "shots": [shot]}
+    result = apply_script(tools, tools.read, KITS, FILES, "cast", script)
+    assert any(w["code"] == "legacy_cast_index" for w in result["warnings"])
+    beat = tools.calls[1][1]["episode"]["shots"][0]["dialogueBeats"][0]
+    assert beat["characterId"] == "kevin" and "castIndex" not in beat
+    assert shot["lines"][0]["castIndex"] == 0

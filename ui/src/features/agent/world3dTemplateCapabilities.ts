@@ -78,9 +78,7 @@ export interface AgentWorld3DTemplatesAction {
 const operations = new Set<string>(WORLD3D_TEMPLATE_OPERATIONS)
 const registrars = new WeakSet<object>()
 
-export function world3dTemplateMessage(body: { status?: string; result?: Record<string, unknown> }): string {
-  const result = body.result || {}
-  if (Array.isArray(result.plan)) return world3dPlanMessage(result)
+function templateSummary(result: Record<string, unknown>, status?: string) {
   const cards = (Array.isArray(result.candidates) ? result.candidates : Array.isArray(result.templates) ? result.templates
     : result.card ? [result.card] : []) as Array<Record<string, unknown>>
   const summary = cards.slice(0, 8).map(card => {
@@ -88,14 +86,20 @@ export function world3dTemplateMessage(body: { status?: string; result?: Record<
     return [card.id, card.title, card.titleEs, card.titleEn, card.format, card.duration && `${card.duration}s`,
       card.authoredFor, slots, card.reason || card.why || card.lineEs].filter(Boolean).join(' | ')
   })
-  if (!cards.length && (Array.isArray(result.templates) || body.status === 'not_found' || result.status === 'not_found')) {
+  if (!cards.length && (Array.isArray(result.templates) || status === 'not_found' || result.status === 'not_found')) {
     summary.push(i18n.t('wizard:replies.world3dNone'))
   }
   if (Array.isArray(result.unknown_words) && result.unknown_words.length) {
     summary.push(i18n.t('wizard:replies.world3dUnknown', { words: result.unknown_words.join(', ') }))
   }
   if (Array.isArray(result.notes)) summary.push(...result.notes.filter((note): note is string => typeof note === 'string'))
-  const lines = summary.join('\n')
+  return summary.join('\n')
+}
+
+export function world3dTemplateMessage(body: { status?: string; result?: Record<string, unknown> }): string {
+  const result = body.result || {}
+  if (Array.isArray(result.plan)) return world3dPlanMessage(result)
+  const lines = templateSummary(result, body.status)
   const scene = result.scene as { sceneId?: string; revision?: number } | undefined
   const chosen = typeof result.chosenId === 'string' ? result.chosenId : ''
   if (body.status === 'needs_choice' || result.status === 'needs_choice') return i18n.t('wizard:replies.world3dChooseId', { lines })

@@ -9,7 +9,7 @@
       "id": "python-a",
       "job": "python-tests-a",
       "name": "Python tests A",
-      "weight": 5100,
+      "weight": 5112,
       "paths": [
         "tests/characterization/test_jobs_and_tasks.py",
         "tests/characterization/test_outpaint_blend.py",
@@ -330,6 +330,7 @@
         "tests/test_dev_tools.py",
         "tests/test_series_directional.py",
         "tests/test_model_licences.py",
+        "tests/test_shot_direction.py",
         "tests/test_shot_lipsync_redo.py",
         "tests/test_glb_bounds.py",
         "tests/test_world3d_scene_fit.py",
@@ -3099,6 +3100,14 @@
       "prefix": "tests/fixtures/directional_walk_sectors.json",
       "paths": [
         "tests/test_series_directional.py"
+      ]
+    },
+    {
+      "prefix": "app/services/shot_direction.py",
+      "paths": [
+        "tests/test_shot_direction.py",
+        "tests/test_series_commands.py",
+        "tests/test_mcp_coverage.py"
       ]
     },
     {

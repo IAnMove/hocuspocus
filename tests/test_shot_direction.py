@@ -25,6 +25,12 @@ def test_read_only_agent_cameras_and_reactions(tmp_path):
     assert not list(tmp_path.iterdir())
 
 
+def test_offscreen_narration_does_not_target_an_absent_cast_member(tmp_path):
+    result = direct({**SHOT, "lines": [{"who": "narrator", "start": 0.5, "end": 2}]}, tmp_path)
+    assert result["gestures"] and all(g["lookAt"] is None for g in result["gestures"])
+    assert result["focus"] in result["positions"]
+
+
 def test_occlusion_uses_real_alpha_and_restaging_is_optional(tmp_path):
     art = Image.new("RGBA", (90, 120))
     ImageDraw.Draw(art).ellipse((10, 4, 80, 107), fill="red")

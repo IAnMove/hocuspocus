@@ -70,14 +70,14 @@ def _listener_slots(shot: dict) -> set[str]:
 
 def _art_warnings(episode: Any) -> list[dict]:
     """Check only the visible pose, and only ask for mouth drawings on the copy delivering the line."""
-    from services.world3d_talk import pose_facts
     warnings = []
     for index, shot in enumerate(episode.script.get("shots") or []):
         if not isinstance(shot, dict) or shot.get("kind") not in (None, "2d", "3d"):
             continue
         cast = episode.screen_cast(shot)
         ids = [str(entry.get("characterId") or "") for entry in cast]
-        speakers = {line.get("castIndex", ids.index(line["who"])) for line in shot.get("lines") or []
+        speakers = {ids.index(line["who"]) if shot.get("kind") == "3d" else line.get("castIndex", ids.index(line["who"]))
+                    for line in shot.get("lines") or []
                     if isinstance(line, dict) and line.get("who") in ids and type(line.get("castIndex", 0)) is int}
         standalone = shot.get("kind") == "3d" and not episode._room_location(shot).get("set3d")
         listeners = _listener_slots(shot) if standalone else set()
@@ -85,30 +85,36 @@ def _art_warnings(episode: Any) -> list[dict]:
         for position, entry in enumerate(cast):
             cid, pose = ids[position], str(entry.get("poseId") or "base")
             kit = episode.checker.kits.get(_kit_id(episode, cid)) or {}
-            asset = kit.get("base") if pose == "base" else (kit.get("poses") or {}).get(pose)
             # A silent 3D slot may already contain an animated model.
             if standalone and position not in speakers and entry.get("objectId") not in listeners:
                 continue
-            subject = f"{cid}/{pose}"
-            if not asset:
-                if pose == "base" and (kit.get("version") or kit.get("speech3d")):
-                    group_warning(warnings, "pose_not_ready", subject, shot_id, "missing base cutout, choose an approved pose")
-                continue
-            facts = pose_facts(kit, pose)
-            if not facts["approved"]:
-                group_warning(warnings, "pose_not_ready", subject, shot_id, "review and approve this pose before rendering")
-                continue
-            if facts.get("alphaStatus") == "opaque":
-                group_warning(warnings, "opaque_cutout", subject, shot_id, "remove the opaque background before layering this character")
-            if position not in speakers:
-                continue
-            if not facts["mouths"]:
-                group_warning(warnings, "mouths_not_ready", subject, shot_id, "prepare and approve mouths for this pose before dialogue")
-            elif facts["missingSounds"]:
-                group_warning(warnings, "mouth_coverage", subject, shot_id, "missing mouth sounds " + ", ".join(facts["missingSounds"]))
-            if facts["mouths"] and not facts["mouthAnchor"]:
-                group_warning(warnings, "mouth_anchor_default", subject, shot_id, "preview the default mouth position and calibrate it")
+            _pose_warnings(warnings, shot_id, kit, cid, pose, position in speakers)
     return warnings
+
+
+def _pose_warnings(warnings, shot_id, kit, cid, pose, speaking):
+    from services.world3d_talk import pose_facts
+
+    asset = kit.get("base") if pose == "base" else (kit.get("poses") or {}).get(pose)
+    subject = f"{cid}/{pose}"
+    if not asset:
+        if pose == "base" and (kit.get("version") or kit.get("speech3d")):
+            group_warning(warnings, "pose_not_ready", subject, shot_id, "missing base cutout, choose an approved pose")
+        return
+    facts = pose_facts(kit, pose)
+    if not facts["approved"]:
+        group_warning(warnings, "pose_not_ready", subject, shot_id, "review and approve this pose before rendering")
+        return
+    if facts.get("alphaStatus") == "opaque":
+        group_warning(warnings, "opaque_cutout", subject, shot_id, "remove the opaque background before layering this character")
+    if not speaking:
+        return
+    if not facts["mouths"]:
+        group_warning(warnings, "mouths_not_ready", subject, shot_id, "prepare and approve mouths for this pose before dialogue")
+    elif facts["missingSounds"]:
+        group_warning(warnings, "mouth_coverage", subject, shot_id, "missing mouth sounds " + ", ".join(facts["missingSounds"]))
+    if facts["mouths"] and not facts["mouthAnchor"]:
+        group_warning(warnings, "mouth_anchor_default", subject, shot_id, "preview the default mouth position and calibrate it")
 
 
 def _kit_id(episode: Any, character_id: str) -> str:
@@ -268,14 +274,18 @@ def _cast_indexes(episode: Any) -> None:
         if not isinstance(shot, dict):
             continue
         cast = _cast_ids(shot)
+        is_3d = shot.get("kind") == "3d"
+        if is_3d and not cast:
+            cast = [entry["characterId"] for entry in episode.screen_cast(shot)]
         where = f"shot {index} ({episode.shot_id(index)})"
         for line_index, line in enumerate(shot.get("lines") or []):
             if not isinstance(line, dict) or "castIndex" not in line:
                 continue
             value = line.get("castIndex")
-            if shot.get("kind") == "3d":
-                problems.append(f"{where}: line {line_index} castIndex is 2D only, map who in scene3d.cast")
-            elif type(value) is not int or not 0 <= value < len(cast):
+            if type(value) is not int or not 0 <= value < len(cast):
                 problems.append(f"{where}: line {line_index} castIndex is not in the cast")
             elif cast[value] != line.get("who"):
                 problems.append(f"{where}: line {line_index} castIndex {value} selects {cast[value]}, not {line.get('who')}")
+            elif is_3d:
+                group_warning(episode.warnings, "legacy_cast_index", line["who"], episode.shot_id(index),
+                              "3D dialogue uses who in scene3d.cast. Remove the redundant 2D castIndex.")

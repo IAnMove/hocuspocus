@@ -191,6 +191,18 @@ def suggest_templates(*, line: str = "", speakers: int | None = None, place: str
             filters, pool = group_filters, group_pool
             notes.append("Showing group dialogue layouts for the visible cast. Leave listeners silent.")
     count = cast_size or speakers
+    ranked, unknown, semantic = _rank_cast(query, library, pool, filters, count, cast_size, notes)
+    cards = [_public_card(card, score, match) for score, match, _index, card in ranked[:bounded]]
+    for card in cards:
+        card["castSlots"] = cast_slots(card)
+        card["reason"] = _reason(card)
+        if count and len(card["castSlots"]) > card["subjects"]:
+            card["reason"] += f"; {len(card['castSlots'])} open cast slots"
+    return {"templates": cards, "unknown_words": unknown, "partial": bool(cards) and cards[0]["match"] == "partial",
+            "filters": filters, "semantic": semantic, **({"notes": notes} if notes else {})}
+
+
+def _rank_cast(query, library, pool, filters, count, cast_size, notes):
     # For one or two speakers the subject filter also admits already cast scenes. Only cast_size requires
     # open markers. For larger groups, search the group shots before falling back to smaller compositions.
     available = [card for card in pool if not count or count <= 2 or len(cast_slots(card)) >= count]
@@ -205,14 +217,7 @@ def suggest_templates(*, line: str = "", speakers: int | None = None, place: str
         else:
             ranked.sort(key=lambda item: (-item[0], len(cast_slots(item[3])) < count,
                                           abs(len(cast_slots(item[3])) - count), item[3].get("still") is True))
-    cards = [_public_card(card, score, match) for score, match, _index, card in ranked[:bounded]]
-    for card in cards:
-        card["castSlots"] = cast_slots(card)
-        card["reason"] = _reason(card)
-        if count and len(card["castSlots"]) > card["subjects"]:
-            card["reason"] += f"; {len(card['castSlots'])} open cast slots"
-    return {"templates": cards, "unknown_words": unknown, "partial": bool(cards) and cards[0]["match"] == "partial",
-            "filters": filters, "semantic": semantic, **({"notes": notes} if notes else {})}
+    return ranked, unknown, semantic
 
 
 def _suggest_filters(speakers, beat, format, kind) -> dict:

@@ -26,7 +26,7 @@ En 3D hay **823 plantillas y 30 escenarios**. De las 853 fichas, 642 se diseñar
 | El agente perdía los motivos de selección y las palabras sin coincidencia. | El asistente muestra motivos, huecos, avisos y términos desconocidos. Si se aplica una composición de diálogo a un grupo con una sola voz, lo indica. |
 | El indicador `rigged` podía corresponder a dibujos pendientes o a otra pose. | Usar los datos por pose. Se excluyen parches de otra imagen y se avisa de bocas incompletas, anclaje por defecto, pose pendiente o fondo opaco conocido. |
 | Una vocal fonética podía activar una boca cerrada. | La señal `viseme: "A"` abre la boca. El código Rhubarb `value: "A"` corresponde a labios juntos. Se prueban también E y F. |
-| Una voz podía ir a otra copia del personaje y un oyente podía desaparecer. | `castIndex` debe señalar al personaje que pronuncia la línea 2D. Cambiarlo invalida la toma anterior. En 3D se comprueban identidades duplicadas y se rellenan los huecos pendientes de los oyentes respetando modelos ya colocados. |
+| Una voz podía ir a otra copia del personaje y un oyente podía desaparecer. | `castIndex` debe señalar al personaje que pronuncia la línea 2D. Cambiarlo invalida la toma anterior. En 3D se acepta un índice antiguo válido con un aviso y se guarda el hablante por nombre. Las habitaciones de dos plazas requieren dividir el plano o usar una escena de grupo si hay más personajes. Se comprueban identidades duplicadas y se rellenan los huecos pendientes de los oyentes respetando modelos ya colocados. |
 | Una revisión nueva del personaje podía cambiar el rostro de un episodio anterior. | Comparar `kitRevision` con `kitPins` del episodio. La escena usa la revisión seleccionada y rechaza una revisión ausente. |
 | Al reexportar un modelo se podía reproducir otro movimiento. | Para archivos locales se verifican índice y nombre, también en secuencias. Ante nombres repetidos se exige la pareja exacta. La producción comprueba los movimientos solicitados antes de generar el modelo. |
 | En las letras animadas se superponían palabras de distinto ancho. | El pintor 2D alinea la línea completa, respeta el ancho máximo y coloca el resaltado de karaoke desde el borde izquierdo de cada palabra. Se compararon los mismos fotogramas antes y después. |
@@ -65,7 +65,7 @@ En el catálogo integrado se obtiene `dialogue-triangle`. Usar los identificador
 
 Para varios planos, usar `world3d.templates.plan` con `cast_size` y, si importa el medio original, `authored_for` en cada plano. Revisar los `castSlots` de la primera opción y de cada alternativa. Una habitación recurrente tampoco puede saltarse estos filtros. Si faltan posiciones, separar el grupo en dos planos o mantener una voz fuera de campo.
 
-En 2D, `series.shot.direct` calcula cuatro encuadres sin modificar el proyecto. El reparto se da de fondo a primer término. Las coordenadas de pantalla y el tamaño van en porcentajes. La cara es un rectángulo relativo a la imagen. Los tiempos se miden en segundos.
+En 2D, `series.shot.direct` calcula cuatro encuadres sin modificar el proyecto. La consulta es opcional. El render de ejemplo de Luz de Guardia lee los fotogramas de cámara. Studio no aplica automáticamente esa cámara ni los gestos. El reparto se da de fondo a primer término. Las coordenadas de pantalla y el tamaño van en porcentajes. La cara es un rectángulo relativo a la imagen. Los tiempos se miden en segundos.
 
 ```json
 {"workspace":"luz-de-guardia","duration":3,"mood":"wonder","cast":[
