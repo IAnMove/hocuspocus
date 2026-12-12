@@ -359,3 +359,120 @@ def test_a_failed_surface_write_does_not_publish_a_truncated_picture(tmp_path, m
     assert not list(tmp_path.glob("skin-*.png"))
     assert not list(tmp_path.rglob("*.tmp"))
     assert not list((tmp_path / ".set-skins").rglob("*.json"))
+
+
+class _RoomJournal:
+    """A stable admission receipt remains stable even when its job fails."""
+
+    def __init__(self, root, failures):
+        self.root, self.failures = root, set(failures)
+        self.receipts = {}
+        self.admissions = []
+        self.queries = []
+        self.disconnected = False
+
+    def __call__(self, operation, arguments):
+        data = arguments["input"]
+        if operation == "media.options":
+            return {"local": {"image": [{"id": "qwen_image_21_turbo"}]}}
+        if operation == "generation.image":
+            intent = arguments["intent_id"]
+            self.queries.append(intent)
+            if intent not in self.receipts:
+                self.admissions.append(data["params"])
+                self.receipts[intent] = len(self.admissions)
+            return {"job_id": str(self.receipts[intent])}
+        assert operation == "jobs.wait"
+        if self.disconnected:
+            raise ConnectionError("unknown job outcome")
+        job = int(data["job_id"])
+        if job in self.failures:
+            return {"status": "failed", "error": "fixture failure", "job_id": str(job)}
+        file = f"result-{job}.png"
+        Image.new("RGB", (32, 16), "silver").save(self.root / file)
+        return {"status": "completed", "output_files": [file], "job_id": str(job)}
+
+
+def test_an_explicit_retry_of_a_failed_wall_keeps_its_successful_sibling_and_seed(tmp_path):
+    import pytest
+    from services.game_tools import GameToolError
+
+    queue = _RoomJournal(tmp_path, failures={1, 3})
+
+    def build():
+        return skins.build_skin("despacho", "medium", {
+            "desk_front": {"image": "brass handles"}, "wall_back": {"image": "ice panels"},
+        }, "ink", root=tmp_path, call=queue)
+
+    with pytest.raises(GameToolError, match="fixture failure"):
+        build()
+    assert len(queue.admissions) == 2  # no implicit retry in a failed build
+    with pytest.raises(GameToolError, match="fixture failure"):
+        build()
+    assert len(queue.admissions) == 3
+    assert "image" in build()["wall_back"]
+    assert len(queue.admissions) == len(queue.queries) == 4
+    assert queue.admissions[0] == queue.admissions[2] == queue.admissions[3]
+    assert all("handles" not in file.read_text() and "panels" not in file.read_text()
+               for file in (tmp_path / ".set-skins").rglob("*.json"))
+
+
+def test_a_skin_retry_can_recover_a_single_failed_surface(tmp_path):
+    import pytest
+    from services.game_tools import GameToolError
+
+    queue = _RoomJournal(tmp_path, failures={1})
+    args = ("despacho", "medium", {"wall_back": {"image": "blue"}}, "")
+    with pytest.raises(GameToolError, match="fixture failure"):
+        skins.build_skin(*args, root=tmp_path, call=queue)
+    assert len(queue.admissions) == 1
+    assert "image" in skins.build_skin(*args, root=tmp_path, call=queue)["wall_back"]
+    assert len(queue.admissions) == 2 and queue.queries[0] != queue.queries[1]
+
+
+def test_an_unknown_queue_outcome_keeps_the_same_receipt_on_a_manual_retry(tmp_path):
+    import pytest
+
+    queue = _RoomJournal(tmp_path, failures=set())
+    args = ("despacho", "medium", {"wall_back": {"image": "blue"}}, "")
+    queue.disconnected = True
+    with pytest.raises(ConnectionError):
+        skins.build_skin(*args, root=tmp_path, call=queue)
+    queue.disconnected = False
+    assert "image" in skins.build_skin(*args, root=tmp_path, call=queue)["wall_back"]
+    assert len(queue.admissions) == 1 and queue.queries[0] == queue.queries[1]
+
+
+def test_a_replaced_or_missing_partial_result_is_not_used_when_resuming_a_room(tmp_path):
+    import pytest
+    from services.game_tools import GameToolError
+
+    for damage in ("deleted", "changed"):
+        root = tmp_path / damage
+        queue = _RoomJournal(root, failures={2})
+        args = ("despacho", "medium", {"desk_front": {"image": "brass"}, "wall_back": {"image": "ice"}}, "")
+        with pytest.raises(GameToolError):
+            skins.build_skin(*args, root=root, call=queue)
+        if damage == "deleted":
+            (root / "result-1.png").unlink()
+        else:
+            (root / "result-1.png").write_bytes(b"synthetic stale file")
+        assert "image" in skins.build_skin(*args, root=root, call=queue)["wall_back"]
+        assert queue.admissions[:2] == queue.admissions[2:]
+
+
+def test_an_uncertain_surface_retry_reuses_its_attempt_and_keeps_previous_successes(tmp_path):
+    import pytest
+    from services.game_tools import GameToolError
+
+    queue = _RoomJournal(tmp_path, failures={2})
+    args = ("despacho", "medium", {"desk_front": {"image": "brass"}, "wall_back": {"image": "ice"}}, "")
+    with pytest.raises(GameToolError):
+        skins.build_skin(*args, root=tmp_path, call=queue)
+    queue.disconnected = True
+    with pytest.raises(ConnectionError):
+        skins.build_skin(*args, root=tmp_path, call=queue)
+    queue.disconnected = False
+    assert "image" in skins.build_skin(*args, root=tmp_path, call=queue)["wall_back"]
+    assert queue.queries[2] == queue.queries[3]
+    assert len(queue.admissions) == 3

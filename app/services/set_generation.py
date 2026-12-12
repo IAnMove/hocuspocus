@@ -90,6 +90,14 @@ def _plan_batch(workspace: str, requests: list[dict], intent: str, model: str, c
     return planned
 
 
+class PictureBatchError(GameToolError):
+    """Known terminal failure, with successful job files indexed by the original batch order."""
+
+    def __init__(self, cause: GameToolError, completed: dict[int, list[str]]):
+        super().__init__(cause.code, str(cause))
+        self.completed = completed
+
+
 def generate_batch(call, workspace: str, requests: list[dict], intent: str) -> list[dict]:
     """Admit all pictures before waiting, allowing the shared queue to batch them."""
     if not requests:
@@ -101,12 +109,21 @@ def generate_batch(call, workspace: str, requests: list[dict], intent: str) -> l
     for tag, params in planned:
         started = time.monotonic()
         admitted.append((tag, _admit(call, workspace, params, tag), started, params))
-    output = []
-    for tag, job, started, params in admitted:
+    output, completed = [], {}
+    failure = None
+    for index, (tag, job, started, params) in enumerate(admitted):
+        # A transport error leaves admission uncertain. Keep its original intent.
         _, job, result = _wait(call, workspace, params, tag, job)
+        try:
+            completed[index] = _require_files(result)
+        except GameToolError as error:
+            failure = failure or error
+            continue
         output.append({
-            'files': _require_files(result),
+            'files': completed[index],
             'provenance': {**params, 'model': model, 'job_id': job,
                            'seconds': round(time.monotonic() - started, 3), **_split_clocks(result)},
         })
+    if failure:
+        raise PictureBatchError(failure, completed) from failure
     return output

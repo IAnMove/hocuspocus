@@ -5,11 +5,11 @@ import hashlib
 import json
 import math
 import re
-from tempfile import NamedTemporaryFile
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from urllib.parse import quote, unquote, urlsplit, parse_qs
 
 import numpy as np
@@ -17,7 +17,7 @@ from PIL import Image, ImageOps
 from services.game_tiles import roll_half, seam_mask, seam_error, unroll
 from services.media_publication import file_sha256
 from services.prop_library import atomic_json
-from services.set_generation import generate_batch
+from services.set_generation import PictureBatchError, generate_batch
 from services.set_molds import SHARED, defaults, resolve_mold, surface_sizes
 from services.workspace_store_lock import workspace_store_lock
 
@@ -180,6 +180,52 @@ def _publish_png(picture: Image.Image, destination: Path) -> None:
         temporary.unlink(missing_ok=True)
 
 
+def _retry_state(path: Path, root: Path, workspace: str, count: int) -> tuple[int, dict[int, Path]]:
+    """Only proven outputs of jobs that completed beside a failed sibling can be reused."""
+    if not path.is_file():
+        return 0, {}
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+        attempt = record["attempt"]
+        if type(attempt) is not int or attempt < 1:
+            raise ValueError
+        ready = {}
+        for key, entry in record["completed"].items():
+            index = int(key)
+            if not 0 <= index < count:
+                raise ValueError
+            try:
+                source = asset_path(entry["file"], root, workspace)
+            except ValueError:
+                continue  # This successful output is no longer available.
+            if file_sha256(source) == entry["digest"]:
+                ready[index] = source
+        return attempt, ready
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        raise ValueError("Invalid saved surface job receipts") from error
+
+
+def _draw_surfaces(call, root, workspace, requests, tag):
+    """A subsequent explicit build retries only failed jobs. Partial results never publish a room."""
+    path = root / ".set-skins" / "retries" / f"{tag}.json"
+    attempt, files = _retry_state(path, root, workspace, len(requests))
+    pending = [index for index in range(len(requests)) if index not in files]
+    # The pending indices can change if a successful file has disappeared between attempts.
+    intent = f"{tag}-r{attempt}-{_digest(pending)[:8]}" if attempt else tag
+    try:
+        made = generate_batch(call, workspace, [requests[index] for index in pending], intent)
+    except PictureBatchError as failed:
+        for index, outputs in failed.completed.items():
+            files[pending[index]] = asset_path(outputs[0], root, workspace)
+        saved = {str(i): {"file": file.relative_to(root).as_posix(), "digest": file_sha256(file)}
+                 for i, file in files.items()}
+        atomic_json(path, {"attempt": attempt + 1, "completed": saved})
+        raise
+    for index, row in zip(pending, made, strict=True):
+        files[index] = asset_path(row["files"][0], root, workspace)
+    return [files[index] for index in range(len(requests))]
+
+
 def _heal_pass(picture, request, root, workspace, call, tag, index, cfg):
     guide = root / f"{tag}-guide-{index}.png"
     mask = root / f"{tag}-mask-{index}.png"
@@ -187,8 +233,8 @@ def _heal_pass(picture, request, root, workspace, call, tag, index, cfg):
     _publish_png(roll_half(picture), guide)
     _publish_png(Image.fromarray(seam_mask(*picture.size, band)), mask)
     params = {**request, "guide": _url(guide, root, workspace), "mask": _url(mask, root, workspace)}
-    response = generate_batch(call, workspace, [params], f"{tag}-heal-{index}")
-    with Image.open(asset_path(response[0]['files'][0],root,workspace)) as image:
+    source, = _draw_surfaces(call, root, workspace, [params], f"{tag}-heal-{index}")
+    with Image.open(source) as image:
         return unroll(image.convert('RGB'))
 
 
@@ -252,10 +298,8 @@ def _pictures(requests, builder, tags, provided, cached):
     # generate_batch gives each request an index. A shorter retry must not replay a different index 0.
     key = [tags[name] for name in pending]
     intent = "skin-batch-" + _digest(key)
-    made = generate_batch(builder.call, builder.workspace, list(pending.values()), intent)
-    generated = {name: asset_path(row["files"][0], builder.root, builder.workspace)
-                 for name, row in zip(pending, made, strict=True)}
-    return {**provided, **generated}
+    made = _draw_surfaces(builder.call, builder.root, builder.workspace, list(pending.values()), intent)
+    return {**provided, **dict(zip(pending, made, strict=True))}
 
 
 @dataclass(frozen=True)
