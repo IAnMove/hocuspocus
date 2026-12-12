@@ -1,4 +1,27 @@
 {
+  "portrait": {
+    "title": "Character from photos",
+    "privacy": "Use photos and voices with permission. For children, obtain guardian permission. Only the main photo is used for drawing. Removing a photo from this profile keeps the uploaded file.",
+    "description": "Appearance, clothing and style across scenes",
+    "example": "Brown fringe, round glasses, blue overalls and a canvas backpack.",
+    "add": "Add local photos",
+    "formats": "Use up to 8 PNG, JPEG or WebP photos.",
+    "photo": "Photo {{index}}",
+    "primary": "Main photo",
+    "choose": "Make primary",
+    "remove": "Remove",
+    "needModel": "Install a local image model with reference support.",
+    "draw": "Draw in 2D",
+    "sculpt": "Design for 3D",
+    "candidate": "Character preview",
+    "review": "Saving adds this picture for review as the base or, if one exists, a new pose. Review it before choosing Create GLB to build a mesh.",
+    "mesh": "Create GLB with local Hunyuan3D",
+    "drop": "Discard preview",
+    "meshing": "Creating mesh · {{progress}}",
+    "working": "Working locally…",
+    "link": "Save the character to link {{file}}.",
+    "revert": "Reset photo, description and drawing edits"
+  },
   "sheet": {
     "stillAlt": "Library identity of {{name}}",
     "ttsVoice": "TTS · {{engine}} {{voiceId}}",

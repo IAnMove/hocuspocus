@@ -18,6 +18,40 @@ Face Rig cleanup is a different endpoint).
 
 ---
 
+## Make a recurring character from photos
+
+In Series Lab open a character and choose **Configure in Character Creator**.
+In its definition, give it a name and expand **Character from photos**.
+
+1. Add up to eight local JPEG, PNG or WebP photos. Choose **Make primary**
+   on the clearest front view. Only that picture conditions the next drawing.
+   A full-length view with separated limbs works well for a mesh.
+2. Describe the traits, outfit and palette that should stay consistent from
+   episode to episode. For example, “Short dark curls, round glasses, a blue
+   raincoat with yellow buttons and green boots”. Set the default voice or its
+   language variants in the same editor. To use a reference voice, record or
+   import a clean take and supply its transcript where requested. Save the
+   character to reuse this setup even if no image model is installed.
+3. For an illustration choose an installed local image model with reference
+   support and select **Draw in 2D**. Review the picture before saving. A new
+   kit gets a pending base. An existing base stays intact and the new image
+   becomes a pending pose. Use the existing review and face rig tools to prepare
+   the drawing for animated dialogue.
+4. For a mesh choose **Design for 3D**, review the front-facing design and
+   select **Create GLB with local Hunyuan3D**. The second step requires a
+   working Hunyuan3D 2 Turbo installation and uses the drawing as input.
+   When it completes, save the character to bind the GLB to the same kit.
+   A mesh still needs speech/face preparation or a rig for motion.
+5. Return to Series Lab and reuse the saved kit. Changing the primary photo
+   or appearance clears the unsaved drawing preview. Generated files remain
+   in Outputs. Existing episodes keep their own revision pins.
+
+Use photos and recordings with permission, including guardian permission for
+children. The kit stores local upload URLs in `portraitPhotos` (primary first)
+and the description in `lookNotes`. Removing a reference unlinks it from the
+current definition. Uploaded media, older revisions and outputs can still exist.
+Keep private assets, kit JSON and workspace backups out of public repositories.
+
 ## 1. What this system is
 
 | Tool | Tab | Job |
