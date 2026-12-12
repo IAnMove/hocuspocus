@@ -309,6 +309,8 @@
     "shotLineFailed": "{{line}}: no se pudo grabar ({{error}}).",
     "shotLineRecording": "{{line}}: sigue grabándose en el servidor ({{jobId}}); aparecerá en el inspector del plano.",
     "world3dChooseId": "Varias tomas coinciden. Elige un id exacto.\n{{lines}}",
+    "world3dCast": "Reparto disponible [{{slots}}]",
+    "world3dUnknown": "Palabras sin coincidencia [{{words}}]",
     "world3dNone": "Ninguna toma coincide con la búsqueda.",
     "world3dChosen": "Toma {{id}}. Escena {{scene}} revisión {{revision}}.\n{{lines}}",
     "world3dReady": "Vídeo 3D {{label}}",

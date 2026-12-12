@@ -1006,3 +1006,71 @@ def test_produce_restarts_an_interrupted_assembly(tmp_path):
     done = finished(service, service.start("cast", "uv", "ep2", languages=["spanish"])["jobId"])
     assert done["status"] == "completed" and done["chapters"]["spanish"]["file"] == "spanish.mp4"
     assert [tool for tool, _ in tools.calls].count("series.assembly.start") == 2
+
+
+def test_3d_cast_is_visible_and_checked_even_without_a_2d_cast():
+    project_tools = Series()
+    scene = {"id": "a", "location": "garage"}
+    shot = {"scene": "a", "kind": "3d", "scene3d": {"template": "two-shot", "cast": [
+        {"characterId": "kevin", "objectId": "subject_1", "poseId": "panic"},
+        {"characterId": "gary", "objectId": "subject_2"}]}}
+    script = {"scenes": [scene], "shots": [shot]}
+    apply_script(project_tools, project_tools.read, KITS, FILES, "cast", script)
+    episode = project_tools.calls[1][1]["episode"]
+    assert episode["shots"][0]["visibleCharacterIds"] == ["kevin", "gary"]
+    assert episode["script"][0]["participatingCharacterIds"] == ["gary", "kevin"]
+    bad = [None, "ana", {"characterId": "kevin"}, {"characterId": "unknown", "objectId": "subject_1"},
+           {"characterId": "gary", "objectId": "subject_1", "poseId": "fake"},
+           {"characterId": "gary", "objectId": "subject_2", "poseId": "bad pose"}]
+    project_tools = Series()
+    for cast, expected in [(bad, ["needs a valid", "unknown character unknown", "gary has no pose fake",
+                                   "repeats objectId", "repeats characterId", "invalid poseId"]),
+                           (75, ["must be a list"]), (bad * 2, ["maximum 8"])]:
+        shot["scene3d"]["cast"] = cast
+        with pytest.raises(ScriptError) as error:
+            apply_script(project_tools, project_tools.read, KITS, FILES, "cast", script, check_only=True)
+        for phrase in expected:
+            assert any(phrase in problem for problem in error.value.problems)
+    assert project_tools.calls == []
+
+
+def test_art_warnings_follow_the_speaking_copy_and_skip_voiceover_and_video():
+    tools = Series()
+    asset = {"source": "base.png", "reviewState": "approved", "alphaStatus": "transparent"}
+    kit = {**EN, "base": asset, "poses": {"panic": {**asset, "alphaStatus": "opaque"}, "draft": {"reviewState": "pending"}},
+           "mouth": {"wide": {**asset, "source": "wide.png"}}, "anchors": {"base": {"mouthSources": {"wide": "wide.png"}}}}
+    kits = {**KITS, "kit-kevin": kit}
+    shot = {"scene": "a", "cast": [["kevin", "base"], ["kevin", "panic"]],
+            "lines": [{"who": "kevin", "es": "Hola", "castIndex": 1}]}
+    script = {"scenes": [{"id": "a", "location": "garage"}], "shots": [
+        shot, shot, {"scene": "a", "cast": [["kevin", "draft"]]},
+        {"scene": "a", "lines": [{"who": "kevin", "es": "Fuera"}]},
+        {**shot, "kind": "video"}, {"scene": "a", "kind": "3d", "lines": [{"who": "kevin", "es": "Hola"}],
+            "scene3d": {"template": "speech-portrait", "cast": [{"characterId": "kevin", "objectId": "subject_1"}]}}]}
+    result = apply_script(tools, tools.read, kits, FILES, "cast", script, check_only=True)
+    by_code = {item["code"]: item for item in result["warnings"]}
+    assert by_code["mouths_not_ready"]["shots"] == by_code["opaque_cutout"]["shots"] == ["e2s00", "e2s01"]
+    assert by_code["pose_not_ready"]["shots"] == ["e2s02"]
+    assert by_code["speaker_not_on_screen"]["shots"] == ["e2s03"]
+    assert by_code["mouth_coverage"]["shots"] == by_code["mouth_anchor_default"]["shots"] == ["e2s05"]
+    assert tools.calls == []
+
+
+def test_silent_listener_needs_an_approved_pose_only_for_an_empty_slot():
+    tools = Series()
+    kits = {**KITS, "kit-kevin": {**EN, "base": {"reviewState": "pending", "source": "hero.png"}}}
+    config = {"template": "two-shot", "cast": [{"characterId": "kevin", "objectId": "subject_2"}]}
+    bound = {**config, "objects": [{"objectId": "subject_2", "file": "hero.glb"}]}
+    script = {"scenes": [{"id": "a", "location": "garage"}],
+              "shots": [{"scene": "a", "kind": "3d", "scene3d": scene} for scene in (config, bound)]}
+    result = apply_script(tools, tools.read, kits, FILES, "cast", script, check_only=True)
+    assert [w["shots"] for w in result["warnings"] if w["code"] == "pose_not_ready"] == [["e2s00"]]
+
+
+def test_cast_index_cannot_redirect_a_line_to_another_character():
+    tools = Series()
+    shot = {"scene": "a", "cast": [["kevin"], ["gary"]], "lines": [{"who": "kevin", "es": "Hola", "castIndex": 1}]}
+    with pytest.raises(ScriptError, match="selects gary"):
+        apply_script(tools, tools.read, KITS, FILES, "cast",
+                     {"scenes": [{"id": "a", "location": "garage"}], "shots": [shot]}, check_only=True)
+    assert tools.calls == []

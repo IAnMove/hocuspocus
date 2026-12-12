@@ -43,6 +43,7 @@ LIST_DEFAULT_LIMIT = 50
 LIST_MAX_LIMIT = 50
 SUGGEST_LIMIT = 3
 SUGGEST_MAX_LIMIT = 8
+CAST_MEDIA = ("cutout", "model", "mixed", "none")
 SUGGEST_BEATS = ("dialogue", "reaction", "establishing", "action", "speed", "impact", "reveal", "transition", "title",
                  "music", "product")
 CARD_KEYS = (
@@ -150,8 +151,19 @@ def page_templates(query: str = "", *, category: str | None = None, language: st
             "partial": partial, "unknown_words": unknown, "semantic": semantic}
 
 
+def cast_slots(card: dict) -> list[str]:
+    """Empty, explicitly identified person markers. The group cards store extra people as props."""
+    slots = [slot for slot in card.get("required") or [] if slot.get("id")]
+    # A group's document can start with a background performer. Offer the two lead marks first.
+    leads = [slot["id"] for role in _SUBJECT_ROLES for slot in slots if slot.get("role") == role]
+    extras = [slot["id"] for slot in slots if card.get("source") == "builtin" and slot.get("role") == "prop"
+              and re.fullmatch(r"person_[0-9]+", slot["id"])]
+    return leads + sorted(extras, key=lambda name: int(name.split("_")[1]))
+
+
 def suggest_templates(*, line: str = "", speakers: int | None = None, place: str = "", mood: str = "",
                       beat: str | None = None, format: str | None = None, kind: str | None = None,
+                      cast_size: int | None = None, authored_for: str | None = None,
                       limit: int | None = None, workspace_dir=None, workspace: str | None = None) -> dict:
     """Up to ``limit`` cards for a shot described as a writer would (contract §5). Never instantiates.
 
@@ -161,10 +173,46 @@ def suggest_templates(*, line: str = "", speakers: int | None = None, place: str
     filters = _suggest_filters(speakers, beat, format, kind)
     bounded = _suggest_limit(limit)
     query = " ".join(str(part or "").strip() for part in (line, place, mood) if str(part or "").strip())
-    report = search_report(query, limit=bounded, workspace_dir=workspace_dir, workspace=workspace, **filters)
-    for card in report["templates"]:
+    media = _choice(authored_for, CAST_MEDIA, "authored_for")
+    if media:
+        filters["authored_for"] = media
+    if cast_size is not None:
+        # A listener can be visible and a narrator can be off screen.
+        filters.pop("subjects", None)
+        filters["cast_size"] = cast_size
+    library = _cards(workspace_dir, workspace)
+    pool = _fitting(library, None, None, filters)
+    notes = []
+    if not pool and cast_size and cast_size > 2 and speakers in (0, 1) and not beat:
+        # A silent group or a single speaker addressing listeners can use a group dialogue composition.
+        group_filters = {**filters, "use": "dialogue"}
+        group_pool = _fitting(library, None, None, group_filters)
+        if group_pool:
+            filters, pool = group_filters, group_pool
+            notes.append("Showing group dialogue layouts for the visible cast. Leave listeners silent.")
+    count = cast_size or speakers
+    # For one or two speakers the subject filter also admits already cast scenes. Only cast_size requires
+    # open markers. For larger groups, search the group shots before falling back to smaller compositions.
+    available = [card for card in pool if not count or count <= 2 or len(cast_slots(card)) >= count]
+    ranked, unknown, semantic = _ranked(query, library, available, None, filters.get("format"))
+    if count:
+        # A hard cast_size never offers too few places. A speaker may be heard off screen.
+        if not ranked and not cast_size and len(available) < len(pool):
+            ranked, unknown, semantic = _ranked(query, library, pool, None, filters.get("format"))
+        if (not ranked and cast_size) or (ranked and count > 2 and len(cast_slots(ranked[0][3])) < count):
+            notes.append(f"No matching shot has {count} open cast slots. Split the shot, use off-screen voices "
+                         "or change the filters before assigning the cast.")
+        else:
+            ranked.sort(key=lambda item: (-item[0], len(cast_slots(item[3])) < count,
+                                          abs(len(cast_slots(item[3])) - count), item[3].get("still") is True))
+    cards = [_public_card(card, score, match) for score, match, _index, card in ranked[:bounded]]
+    for card in cards:
+        card["castSlots"] = cast_slots(card)
         card["reason"] = _reason(card)
-    return {**report, "filters": filters}
+        if count and len(card["castSlots"]) > card["subjects"]:
+            card["reason"] += f"; {len(card['castSlots'])} open cast slots"
+    return {"templates": cards, "unknown_words": unknown, "partial": bool(cards) and cards[0]["match"] == "partial",
+            "filters": filters, "semantic": semantic, **({"notes": notes} if notes else {})}
 
 
 def _suggest_filters(speakers, beat, format, kind) -> dict:
@@ -238,6 +286,14 @@ def _fitting(cards: list[dict], roles: list[str] | None, setting: str | None, fi
 def _trait_checks(filters: dict) -> list:
     """One predicate per trait filter given: shot, use, move, format, kind, place, travel (exact) and subjects (at least)."""
     checks = []
+    media = _choice(filters.get("authored_for"), CAST_MEDIA, "authored_for")
+    if media:
+        checks.append(lambda card: card.get("authoredFor") == media)
+    size = filters.get("cast_size")
+    if size is not None:
+        if type(size) is not int or not 1 <= size <= 8:
+            raise World3DTemplateError("invalid_cast_size", "cast_size must be an integer from 1 to 8")
+        checks.append(lambda card: len(cast_slots(card)) >= size)
     for name, allowed, key, exact in (("shot", SHOT_SIZES, "shot", True), ("use", USES, "uses", False),
                                       ("move", MOVES, "moves", False), ("format", FORMATS, "format", True),
                                       ("kind", KINDS, "kind", True)):

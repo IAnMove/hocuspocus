@@ -81,12 +81,24 @@ const registrars = new WeakSet<object>()
 export function world3dTemplateMessage(body: { status?: string; result?: Record<string, unknown> }): string {
   const result = body.result || {}
   if (Array.isArray(result.plan)) return world3dPlanMessage(result)
-  const cards = (Array.isArray(result.candidates) ? result.candidates : Array.isArray(result.templates) ? result.templates : []) as Array<Record<string, unknown>>
-  const lines = cards.slice(0, 8).map(card => `${card.id} | ${card.titleEs} | ${card.titleEn} | ${card.format} | ${card.duration}s`).join('\n')
+  const cards = (Array.isArray(result.candidates) ? result.candidates : Array.isArray(result.templates) ? result.templates
+    : result.card ? [result.card] : []) as Array<Record<string, unknown>>
+  const summary = cards.slice(0, 8).map(card => {
+    const slots = Array.isArray(card.castSlots) ? i18n.t('wizard:replies.world3dCast', { slots: card.castSlots.join(', ') }) : ''
+    return [card.id, card.title, card.titleEs, card.titleEn, card.format, card.duration && `${card.duration}s`,
+      card.authoredFor, slots, card.reason || card.why || card.lineEs].filter(Boolean).join(' | ')
+  })
+  if (!cards.length && (Array.isArray(result.templates) || body.status === 'not_found' || result.status === 'not_found')) {
+    summary.push(i18n.t('wizard:replies.world3dNone'))
+  }
+  if (Array.isArray(result.unknown_words) && result.unknown_words.length) {
+    summary.push(i18n.t('wizard:replies.world3dUnknown', { words: result.unknown_words.join(', ') }))
+  }
+  if (Array.isArray(result.notes)) summary.push(...result.notes.filter((note): note is string => typeof note === 'string'))
+  const lines = summary.join('\n')
   const scene = result.scene as { sceneId?: string; revision?: number } | undefined
   const chosen = typeof result.chosenId === 'string' ? result.chosenId : ''
   if (body.status === 'needs_choice' || result.status === 'needs_choice') return i18n.t('wizard:replies.world3dChooseId', { lines })
-  if (body.status === 'not_found' || result.status === 'not_found') return i18n.t('wizard:replies.world3dNone')
   if (chosen) return i18n.t('wizard:replies.world3dChosen', { id: chosen, scene: scene?.sceneId || '', revision: scene?.revision ?? '', lines })
   if (lines) return lines
   const scenes = (Array.isArray(result.scenes) ? result.scenes : []) as Array<Record<string, unknown>>
@@ -100,7 +112,7 @@ export function registerWorld3DTemplateCapabilities(register: typeof defineCapab
   register<AgentWorld3DTemplatesAction>({
     name: 'world3d_templates',
     title: 'Search and edit Video 3D shots',
-    description: 'Search the existing Video 3D shot library, open an exact id, bind workspace resources by object id, preview the modified revision, and save it. apply_query instantiates only a uniquely top-ranked real id. Never invent a template id.',
+    description: 'Use world3d.templates.suggest with speakers, cast_size (visible people) and optionally authored_for (model or cutout). Read castSlots and notes. Open an exact id, bind workspace resources by object id, preview the modified revision, and save it. apply_query instantiates only a uniquely top-ranked real id. Never invent a template id.',
     useWhen: 'The user asks to find, apply, or adapt a Video 3D shot, camera move, or scenario.',
     parameters: ['operation', 'input'],
     inputSchema: {

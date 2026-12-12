@@ -309,6 +309,8 @@
     "shotLineFailed": "{{line}}: could not record ({{error}}).",
     "shotLineRecording": "{{line}}: still recording on the server ({{jobId}}); it will appear in the shot inspector.",
     "world3dChooseId": "Several shots match. Choose an exact id.\n{{lines}}",
+    "world3dCast": "Available cast slots [{{slots}}]",
+    "world3dUnknown": "Unmatched words [{{words}}]",
     "world3dNone": "No shot matches the search.",
     "world3dChosen": "Shot {{id}}. Scene {{scene}} revision {{revision}}.\n{{lines}}",
     "world3dReady": "Video 3D {{label}}",

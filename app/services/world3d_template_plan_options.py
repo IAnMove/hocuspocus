@@ -142,8 +142,9 @@ def build_options(need: Need, candidates: list[Candidate], group: Group, frame: 
     family = group.family
     if family is None:
         return _best_by_key(options)
-    if family.get("kind") == "stage":
-        # A stage fits every shot of its place; a plain scene of that place only when it fits the cast, so it must be found.
+    # An anchor discovered by place alone must not bypass the cast filters. Compatible
+    # stages are already in the search results when a casting constraint is present.
+    if family.get("kind") == "stage" and not (need.cast_size or need.authored_for):
         options.extend(_expand(_family_candidate(family, frame), need, group.anchors))
     inside = [option for option in options if option.family == family_of(family)]
     return _best_by_key(inside or options)

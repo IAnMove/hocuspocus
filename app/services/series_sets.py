@@ -48,15 +48,17 @@ def script_scene3d(shot,location,*,series=None,root=None):
     if shot.get('set'):
         from services.series_room_box import dress_shot
         return dress_shot(shot,series,root,location)
-    config=copy.deepcopy(shot.get('scene3d') or {})
+    config=copy.deepcopy(shot['scene3d']) if isinstance(shot.get('scene3d'),dict) else {}
     if not location.get('set3d') or shot.get('kind')!='3d': return config
     if not config.get('scene'): config.setdefault('template','two-shot')
     config.setdefault('roomCamera','two_shot')
-    by_character={entry['characterId']:entry for entry in config.get('cast',[])}
-    for index,raw in enumerate(shot.get('cast',[])):
+    cast=config.get('cast') if isinstance(config.get('cast'),list) else []
+    by_character={entry['characterId']:entry for entry in cast
+                  if isinstance(entry,dict) and isinstance(entry.get('characterId'),str)}
+    for index,raw in enumerate(shot.get('cast') or []):
         from services.series_script import _cast_entry
         entry=_cast_entry(raw)
-        if not entry.get('characterId'): continue
+        if not isinstance(entry.get('characterId'),str): continue
         value=by_character.setdefault(entry['characterId'],{'characterId':entry['characterId'],'objectId':f'subject_{index+1}','poseId':entry.get('poseId','base')})
         if entry.get('mark'): value['mark']=entry['mark']
         value.update({key:entry[key] for key in ('heading','walkTo','walkSpeed','walkAt') if key in entry})
@@ -120,8 +122,11 @@ def bind_silent_cast(call,workspace,stem,scene,config,lines,kits,characters):
     (``series_directional``) in any shot: it needs its picture first."""
     from services.series_directional import uses_direction
     placed=config.get('roomSet') or config.get('roomBox')
+    pending={slot['id'] for slot in scene.get('pending',[]) if slot.get('id')}
+    carriers={item['hold']['carrier'] for item in config.get('objects',[]) if item.get('hold')}
     speaking={line['characterId'] for line in lines}
-    listeners=[entry for entry in config.get('cast',[]) if entry['characterId'] not in speaking and (placed or uses_direction(entry))]
+    listeners=[entry for entry in config.get('cast',[]) if entry['characterId'] not in speaking and (placed or uses_direction(entry)
+               or (entry['objectId'] in pending and entry['objectId'] not in carriers))]
     if not listeners: return scene
     from services.set_generation import require_result
     bindings=[_listener_row(entry,config,kits,characters,workspace) for entry in listeners]

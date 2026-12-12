@@ -97,7 +97,9 @@ def mesh_options(model_id: str | None) -> dict:
 def _check_clips(name: str, clips: list | None, rig: str) -> None:
     if clips is not None and (not isinstance(clips, list) or not 0 < len(clips) <= 8 or not all(text(c) for c in clips)):
         raise ModelError(f"models.{name}.animations is a list of 1-8 clip names")
-    if clips and rig != "none":
+    if clips and rig == "none":
+        raise ModelError(f"models.{name}.animations needs a rig. Play an existing GLB clip on the scene slot instead")
+    if clips:
         allowed, _ = rig_catalog("humanoid" if rig == "humanoid" else "procedural", rig)
         invalid = [clip for clip in clips if clip not in allowed]
         if invalid:

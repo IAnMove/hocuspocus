@@ -249,3 +249,31 @@ def test_long_valid_production_and_asset_names_leave_room_for_unique_intents(tmp
         _submit(production, "model3d.generate", f"{production.id}-mesh-{name}-123456789abc", {})
         _submit(production, "model3d.rig", f"{production.id}-rig-{name}-123456789abc", {})
     assert calls[:3] == calls[3:6] and len(set(intent for _, intent in calls)) == 6
+
+
+def test_clip_identity_in_production_sequences_and_reexported_models(tmp_path):
+    def resolve(**options):
+        config = {"template": "dance-stage", "cast": {"subject_1": {"source": "hero.glb", **options}}}
+        return resolve_media(config, stills={}, root=tmp_path, workspace="w")["cast"]["subject_1"]
+
+    glb(tmp_path / "hero.glb", ["Idle", "Idle", "Dance Bounce", "dance_bounce"])
+    with pytest.raises(ValueError, match="multiple clips"):
+        resolve(clip="Idle")
+    assert resolve(clip="dance_bounce")["clip"]["index"] == 3
+    sequence = [{"clip": {"index": 1, "name": "Idle"}, "start": 0}]
+    assert resolve(clips=sequence)["clips"] == sequence
+    glb(tmp_path / "hero.glb", ["Idle", "Wave"])
+    with pytest.raises(ValueError, match="does not match"):
+        resolve(clips=sequence)
+    remote = {"index": 0, "name": "Wave"}
+    assert resolve(source="https://example.org/hero.glb", clip=remote)["clip"] == remote
+
+
+def test_incompatible_body_and_animation_fail_before_model_generation():
+    from services.production_assets.models import PROFILE_CLIPS
+    for rig, clips in PROFILE_CLIPS.items():
+        check_models({"models": {"actor": {"prompt": "an actor", "rig": rig, "animations": clips}}})
+    for rig, clip in [("flying", "walk"), ("quadruped", "wave"), ("vehicle", "dance_side"),
+                      ("humanoid", "imaginary"), ("none", "idle")]:
+        with pytest.raises(ModelError, match="models.actor.animations"):
+            check_models({"models": {"actor": {"prompt": "an actor", "rig": rig, "animations": [clip]}}})

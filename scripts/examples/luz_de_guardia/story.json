@@ -1,0 +1,22 @@
+[
+ ["harbour","wonder",4.9,[]],
+ ["pier","calm",1.3,[["nilo","Una vuelta más, Pipa. Y a dormir."]]],
+ ["alert","tension",1.05,[["pipa","¡Espera! Allí. Algo parpadea en el agua."]]],
+ ["water","tension",1.1,[["nilo","Un destello. Dos... Tres."]]],
+ ["rescue","surprise",0.9,[["nilo","¡Es la señal de auxilio!"]]],
+ ["dive","joy",2.4,[["pipa","¡Voy yo!"]]],
+ ["rise","wonder",2.1,[["pipa","¡Ya la tengo!"]]],
+ ["ouch","surprise",1.05,[["luma","¡Ay! ¡Que eso es una punta, no un asa!"]]],
+ ["three","wonder",1.1,[["pipa","Una estrella... ¿Te has caído del cielo?"]]],
+ ["visitor","tender",1.0,[["luma","No. He venido a buscarte."]]],
+ ["me","surprise",1.5,[["nilo","¿A mí?"]]],
+ ["signal","tender",1.5,[["luma","Llevas cien años diciendo... aquí estoy."],["luma","¿Cuántas veces te han contestado?"]]],
+ ["pause","calm",2.9,[]],
+ ["buoy","tender",1.05,[["nilo","Bueno... Una vez, una boya."]]],
+ ["joke","joy",1.0,[["pipa","Era yo. Tenía hipo."]]],
+ ["up","wonder",1.4,[["luma","Pues mira arriba."]]],
+ ["sky","wonder",6.4,[]],
+ ["answer","wonder",1.9,[["pipa","¡Todo el cielo, Nilo!"]]],
+ ["here","tender",1.7,[["nilo","Diles que estoy aquí."]]],
+ ["coda","calm",6.1,[]]
+]

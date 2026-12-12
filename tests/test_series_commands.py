@@ -388,3 +388,28 @@ def test_plate_people_and_the_location_picture():
     assert location_plate_url(library, picked, "cast") == "/api/v1/file/assets/picked.png?workspace=cast"
     assert location_plate_url(library, {**picked, "scene3d": {"template": "user-mars", "backdrop": {"asset": "loop"}}}, "cast") is None
     assert location_plate_url(library, {"locationId": "plaza", "scene3d": {"template": "user-mars"}}, "cast") is None
+
+
+def test_character_list_reports_usable_per_pose_art_separately_from_voice_and_glb(tmp_path):
+    approved = {"source": "base.png", "reviewState": "approved", "alphaStatus": "transparent", "facing": "left"}
+    kid = {"id": "luna", "name": "Luna", "revision": 8, "base": approved,
+           "provenance": [{"method": "character-style-create", "style": "graphic-novel"},
+                          {"method": "flat-rig", "style": {"mouthStyle": "warp"}},
+                          {"method": "flat-rig", "style": {"mouthStyle": "ink", "screen": True}}],
+           "poses": {"wave": {**approved, "source": "wave.png"}, "draft": {"source": "a", "reviewState": "pending"}},
+           "mouth": {"wide": {**approved, "source": "open.png"}, "closed": {"source": "z", "reviewState": "rejected"}},
+           "anchors": {"base": {"mouthSources": {"wide": "open.png"}}, "wave": {"blink": False}},
+           "eyes": {"blink": approved}, "speech3d": {"model": {"filename": "luna.glb"}, "settings": {"face": {}}}}
+    handlers, _, _, _ = harness(tmp_path, [{"revision": 10, "kits": {"luna": kid, "narrator": {"id": "narrator"}}}])
+    result = call(handlers, "characters.list", {"workspace": "series"})["result"]
+    first, narrator = result["characters"]
+    assert result["revision"] == 10 and first["kitRevision"] == 8
+    assert first["animation"]["stylePreset"] == "graphic-novel"
+    assert first["animation"]["flatRig"] == {"mouthStyle": "ink", "screen": True}
+    art = first["animation"]["cutout"]
+    assert art["base"]["facing"] == "left" and art["base"]["approved"] and art["base"]["blink"]
+    assert art["base"]["mouths"] == ["wide"] and "A" not in art["base"]["missingSounds"]
+    assert not art["draft"]["approved"] and not art["wave"]["blink"] and art["wave"]["mouths"] == []
+    assert first["animation"]["model3d"] == {"filename": "luna.glb", "faceConfigured": True}
+    assert narrator["animation"] == {"cutout": {}, "model3d": None}
+    assert "open.png" not in json.dumps(result)

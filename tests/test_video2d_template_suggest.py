@@ -114,3 +114,12 @@ def test_suggest_is_a_read_only_mcp_operation_next_to_the_catalog():
     with pytest.raises(HTTPException) as refused:
         asyncio.run(handlers[SUGGEST_OPERATION]({"version": 1, "input": {"limit": 99}}))
     assert refused.value.status_code == 422 and refused.value.detail["code"] == "catalog_bad_envelope"
+
+
+def test_group_size_and_wrong_shelf_have_actionable_notes():
+    found = _suggest(speakers=4, format="portrait")
+    assert found["templates"] and all(card["subjects"] == 2 for card in found["templates"])
+    assert "cast_size" in found["notes"][0] and "landscape" in found["notes"][1]
+    result = _suggest(beat="dialogue", format="portrait")
+    assert result["templates"] == [] and "scenes.catalog" in result["notes"][0]
+    assert "landscape" not in result["notes"][0]

@@ -48,8 +48,8 @@ export function video2dTemplateMessage(reply: Video2DReply): string {
   })
   const unknown = Array.isArray(result.unknown_words) ? result.unknown_words.map(text).filter(Boolean) : []
   const missing = unknown.length ? i18n.t('wizard:replies.video2dUnknown', { words: unknown.join(', ') }) : ''
-  if (!lines.length) return i18n.t('wizard:replies.video2dNone', { missing })
-  return `${lines.join('\n')}${missing}`
+  const summary = lines.length ? lines.join('\n') + missing : i18n.t('wizard:replies.video2dNone', { missing })
+  return [summary, ...(Array.isArray(result.notes) ? result.notes.map(text).filter(Boolean) : [])].join('\n')
 }
 
 export async function executeVideo2DTemplates(action: AgentVideo2DTemplatesAction) {

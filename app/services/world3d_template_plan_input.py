@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from services.world3d_template_catalog import World3DTemplateError
+from services.world3d_template_catalog import CAST_MEDIA, World3DTemplateError
 from services.world3d_template_places import read_place
 from services.world3d_template_vocabulary import FORMATS, SHOT_SIZES
 
@@ -30,6 +30,8 @@ class Need:
     moving: bool | None
     place_key: str
     place_words: tuple[str, ...]
+    cast_size: int | None = None
+    authored_for: str | None = None
 
     @property
     def query(self) -> str:
@@ -92,7 +94,15 @@ def _need(shot, seen: set[str]) -> Need:
         raise World3DTemplateError("invalid_moving", "moving must be true or false: whether the shot should move")
     use, subjects = _use_and_subjects(shot)
     place_key, place_words = read_place(text, place)
-    return Need(key, text, use, subjects, _one_of(shot.get("shot"), SHOT_SIZES, "shot"), moving, place_key, place_words)
+    count = shot.get("cast_size")
+    if count is not None:
+        count = _whole(count, "cast_size", 1, 8)
+        # A voice off camera does not need a slot. Keep an explicitly requested subject minimum.
+        if shot.get("subjects") is None:
+            subjects = None
+    medium = _one_of(shot.get("authored_for"), CAST_MEDIA, "authored_for")
+    return Need(key, text, use, subjects, _one_of(shot.get("shot"), SHOT_SIZES, "shot"), moving, place_key, place_words,
+                count, medium)
 
 
 def _avoid(value) -> frozenset[str]:

@@ -251,7 +251,9 @@ def resolve_media(config, *, stills, root, workspace, models=None, sets=None):
     A name is a production model (``spec.models``) or set (``spec.sets``), a stills entry, else a file in the
     workspace. URLs pass unchanged, so a spec that already gives URLs resolves to itself (and keeps its fingerprint).
     """
-    from services.series_shot3d import glb_clip_names
+    from services.model_animation import glb_clip_names
+
+    model_clips = {}
 
     def url(value):
         # A stage dressed before this workspace existed still names the library.
@@ -275,20 +277,34 @@ def resolve_media(config, *, stills, root, workspace, models=None, sets=None):
         raise ValueError(f"scene3d: {value!r} is not a URL, a model, a stills name or a file in the workspace")
 
     def clip(source, value, key, stand_in=False):
-        if not isinstance(value, str):
+        if not isinstance(value, (str, dict)):
             return value
         address = urlparse(source)
         name = unquote(address.path.removeprefix("/api/v1/file/"))
         names = []
-        if address.path.startswith("/api/v1/file/") and parse_qs(address.query).get("workspace") == [workspace]:
+        if source.startswith("/api/v1/file/") and parse_qs(address.query).get("workspace") == [workspace]:
             from services.production_assets.files import workspace_file
             file = workspace_file(root, name)
             if file:
-                names = glb_clip_names(file)
+                if file not in model_clips:
+                    model_clips[file] = glb_clip_names(file)
+                names = model_clips[file]
+        elif isinstance(value, dict):
+            # The renderer can resolve an explicit pair for a remote model.
+            return value
+        if isinstance(value, dict):
+            index = value.get("index")
+            if type(index) is not int or not 0 <= index < len(names) or names[index] != value.get("name"):
+                raise ValueError(f"scene3d.cast.{key}: clip {value!r} does not match the model (clips: {', '.join(names) or 'none'})")
+            return value
         # The rig asks for dance_bounce and bakes "Dance Bounce", or for wobble and bakes its label "Wobble Dance":
         # the rig id, its label or the baked name all name the clip.
         wanted = {_clip_key(value), _clip_key(_rig_labels().get(value, value))}
-        found = [index for index, name in enumerate(names) if _clip_key(name) in wanted]
+        found = [index for index, name in enumerate(names) if name == value]
+        if not found:
+            found = [index for index, name in enumerate(names) if _clip_key(name) in wanted]
+        if len(found) > 1:
+            raise ValueError(f"scene3d.cast.{key}: multiple clips match {value!r}, give {{index, name}}")
         if not found and stand_in and _profile_clip(value, names) is not None:
             found = [_profile_clip(value, names)]
         if not found:

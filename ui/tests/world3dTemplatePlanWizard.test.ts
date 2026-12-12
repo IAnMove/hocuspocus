@@ -108,3 +108,12 @@ test('the plan works wherever the user is: it needs no tab, series or episode', 
     assert.equal(found.blocked.some(entry => entry.name === 'plan_3d_templates'), false)
   }
 })
+
+test('planning keeps visible listeners and shows assignable slots', () => {
+  const shot = { key: 'group', speakers: 1, cast_size: 3, authored_for: 'model' }
+  const action = getCapability('plan_3d_templates')!.resolve({ type: 'plan_3d_templates', shots: [shot] })
+  assert.ok(action && 'shots' in action)
+  assert.deepEqual(action.shots, [shot])
+  const primary = { id: 'group', castSlots: ['subject_1', 'subject_2', 'person_3'], authoredFor: 'model' }
+  assert.match(world3dPlanMessage({ plan: [{ key: 's1', primary }] }), /model.*person_3/)
+})

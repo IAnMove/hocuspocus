@@ -62,6 +62,10 @@ def spread(seed: int, *parts) -> float:
 
 def ladder(need: Need, frame: str | None) -> list[Rung]:
     subject = {"subjects": need.subjects} if need.subjects else {}
+    if need.cast_size:
+        subject["cast_size"] = need.cast_size
+    if need.authored_for:
+        subject["authored_for"] = need.authored_for
     use = {"use": need.use} if need.use else {}
     # A portrait card in a 16:9 production is cropped to fill the frame: without a format the plan stays landscape.
     asked = {"format": frame or DEFAULT_FRAME}

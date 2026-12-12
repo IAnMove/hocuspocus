@@ -156,9 +156,12 @@ def test_the_bible_shows_the_series_episode_format_and_finish_and_the_guide_thei
 
 def test_a_compact_episode_keeps_layout_lines_and_takes():
     ep = episode()
+    ep["kitPins"] = {"hero": 2}
+    ep["shots"][0]["dialogueBeats"][0]["castIndex"] = 0
     ep["shots"][0]["transitionIn"] = {"kind": "fade_black", "seconds": 0.8}
     compact = compact_episode(series(ep), ep)
     shot = compact["shots"][0]
+    assert compact["kitPins"] == {"hero": 2} and shot["dialogueBeats"][0]["castIndex"] == 0
     assert shot["layout2d"]["framing"] == "close" and shot["dialogueBeats"][0]["text"].startswith("¡¿CIEN")
     assert shot["transitionIn"] == {"kind": "fade_black", "seconds": 0.8}
     assert shot["takes"][0] == {"id": "a1", "status": "completed", "language": "spanish", "seconds": 1.71, "sceneFilename": "e2s06.scene.json"}
@@ -229,3 +232,12 @@ def test_the_series_profile_names_real_series_tools():
     assert readonly["series.guide"] is False and readonly["series.episode.get"] is False
     assert readonly["series.location.set3d"] is True
     assert readonly["series.location.set3d.status"] is False
+
+
+def test_bible_separates_unreviewed_rigs_from_usable_character_art():
+    kit = {"revision": 7, "style": "cutout", "base": {"source": "k.png", "reviewState": "approved"},
+           "mouth": {"closed": {"source": "mouth.png", "reviewState": "pending"}}}
+    character = build_bible(series(), {"uv-kevin": kit}, [])["characters"][0]
+    assert character["kitRevision"] == 7 and character["style"] == "cutout"
+    assert character["animation"]["cutout"]["base"]["approved"]
+    assert not character["animation"]["cutout"]["base"]["mouths"]

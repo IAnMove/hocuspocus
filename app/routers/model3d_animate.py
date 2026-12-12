@@ -28,6 +28,8 @@ logger = logging.getLogger(__name__)
 
 
 def command_catalog():
+    from services.humanoid_rig.names import CLIP_IDS
+
     return [{"name": OPERATION, "version": 1, "domain": "model3d", "mutation": True,
              "description": "Add humanoid clips to a GLB that already has the standard Mixamo-named skeleton (from "
                             "model3d.rig engine humanoid). Clips are baked for that body. import.file is a .bvh, .glb or "
@@ -43,7 +45,7 @@ def command_catalog():
                                                       "required": ["workspace", "source"], "properties": {
                                                           "workspace": {"type": "string", "minLength": 1, "maxLength": 120},
                                                           "source": {"type": "string", "minLength": 1, "maxLength": 240},
-                                                          "clips": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+                                                          "clips": {"type": "array", "minItems": 1, "items": {"type": "string", "enum": list(CLIP_IDS)}},
                                                           "bpm": {"type": "number", "minimum": 60, "maximum": 180},
                                                           "import": {"type": "object", "additionalProperties": False,
                                                                      "required": ["file"], "properties": {

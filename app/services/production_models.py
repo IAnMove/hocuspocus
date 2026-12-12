@@ -244,7 +244,7 @@ def _outcome(model: dict) -> str:
 
 
 def make_models(production: Any, spec: dict, *, sleep=time.sleep) -> None:
-    from services.series_shot3d import glb_clip_names
+    from services.model_animation import glb_clip_names
 
     check_models(spec)
     bpm = tempo(spec)

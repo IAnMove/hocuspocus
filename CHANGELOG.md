@@ -6,6 +6,15 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 ## [Unreleased]
 
+**Plan shots for the whole cast.** Video 3D suggestions and multi-shot plans check open positions for listeners as well as speakers. Series checks pose availability, kit revisions and model clips. The read-only `series.shot.direct` command compares camera moves and estimates face visibility before rendering. See the [animation review](docs/development/ANIMATION_AUDIT.md) and [sample episode](scripts/examples/luz_de_guardia/README.md).
+
+Generation documentation adds **Swap character**, Alissonerdx's experimental
+MiniMax H3 Ref2VA LoRA (`body_swap:`): external ComfyUI setup and direct links,
+original announcement notes, optional Head Swap, observed workflow settings and
+an open community comparison log. It also outlines using a 3D performance as a
+guide for a 2D character. Native Studio/pipeline integration and local generation
+validation remain pending. See [Swap character](docs/generation/SWAP_CHARACTER.md).
+
 **Preview and reuse procedural assets.** A `production.run` dry run lists first-pass image, mesh and rig counts plus the shots and template slots using each asset. Productions can select a local mesh engine per model. The runner reuses completed surfaces and meshes when an edit only affects a different stage. A metric room can use `engine: "procedural"` with supplied cutouts. Series keeps the previous room and approved takes if a replacement fails.
 
 **Share references in scene recipes.** A model can take named image views via `imageAssets`. Multiple shots or local mesh engines can share one image. The editor keeps completed sources after a failure, isolates the active workspace and image settings, and avoids a hang when an automatic camera name is already in use. See the [examples and testing guide](docs/development/PROCEDURAL_ASSETS.md).
