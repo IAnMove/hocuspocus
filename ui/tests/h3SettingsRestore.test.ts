@@ -178,3 +178,29 @@ test('late restyle frame cannot replace a manually selected repaint frame', asyn
   await new Promise(resolve => setTimeout(resolve, 0))
   assert.equal(useStore.getState().editRepaintFrameFile, manual)
 })
+
+test('Recast restores the project views and late media cannot override a manual reference', async () => {
+  const { pending, load } = delayedAssets()
+  await load('first', {
+    edit_sub_mode: 'recast',
+    edit_recast_ref_path: 'actor.png',
+    edit_recast_character_mappings: [{
+      target: 'person', ref_image_path: 'actor.png', additional_ref_image_paths: ['profile.png'],
+    }],
+  })
+  const mapping = useStore.getState().editRecastMappings[0]
+  assert.equal(mapping.refUrl, '/api/v1/file/actor.png?workspace=h3-restore')
+  assert.equal(mapping.additionalRefs[0].url, '/api/v1/file/profile.png?workspace=h3-restore')
+  pending.get('actor.png')!.resolve()
+  await new Promise(resolve => setTimeout(resolve, 0))
+  const restored = useStore.getState()
+  assert.equal(restored.editRecastRefFile?.name, 'actor.png')
+  URL.revokeObjectURL(restored.editRecastRefUrl)
+  await load('second', { edit_sub_mode: 'recast', edit_recast_ref_path: 'pending.png' })
+  const manual = new File(['real'], 'manual.png')
+  useStore.getState().setEditRecastRef(manual, 'manual.png', 'blob:manual')
+  pending.get('pending.png')!.resolve()
+  await new Promise(resolve => setTimeout(resolve, 0))
+  assert.equal(useStore.getState().editRecastRefFile, manual)
+  assert.equal(useStore.getState().editRecastMappings[0].refFile, manual)
+})
