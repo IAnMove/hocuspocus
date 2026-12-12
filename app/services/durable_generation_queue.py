@@ -26,7 +26,6 @@ class DurableGenerationQueue:
     def __init__(self, path: str):
         self.path = os.path.realpath(path)
         self._lock = threading.RLock()
-
         self.warning: dict | None = None
 
     @staticmethod
@@ -51,10 +50,15 @@ class DurableGenerationQueue:
                 if handle.read() != raw:
                     raise OSError("Queue backup differs from the original")
         else:
-            with os.fdopen(fd, "wb") as handle:
-                handle.write(raw)
-                handle.flush()
-                os.fsync(handle.fileno())
+            try:
+                with os.fdopen(fd, "wb") as handle:
+                    handle.write(raw)
+                    handle.flush()
+                    os.fsync(handle.fileno())
+            except OSError:
+                # A short write must not block a retry after space is freed.
+                os.unlink(filename)
+                raise
         self.warning = {"code": "damaged_queue", "backup": os.path.basename(filename)}
 
     def _load_records(self, raw: bytes) -> list[dict]:

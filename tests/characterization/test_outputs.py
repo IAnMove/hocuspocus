@@ -440,6 +440,10 @@ def test_partial_join_is_explicit_scoped_and_atomic(server, monkeypatch):
     assert client.post(endpoint, json=body).status_code == 409
     assert not calls
     body["confirm_partial"]["missing_indices"] = [1]
+    # The active workspace now has all shots. Stale consent must not start a different edit.
+    complete = {**body, "workspace": "default"}
+    assert client.post(endpoint, json=complete).status_code == 409
+    assert not calls
     results = [client.post(endpoint, json=body).json() for _ in range(2)]
     assert results[0]["filename"] != results[1]["filename"]
     for result in results:

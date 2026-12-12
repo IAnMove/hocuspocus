@@ -173,7 +173,8 @@ export const createOutputRestoreSlice: SliceCreator<OutputRestoreSlice, OutputRe
     const modeUnchanged = watchInputs(get, 'generationMode')
     await get().loadModelOptions(modelType)
     if (!restore.isCurrent() || !inputsUnchanged() || !modeUnchanged()) return false
-    const assets = videoAssetRestore(get, set, restore, modelType)
+    const editSubMode = (p.edit_sub_mode as string) || ''
+    const assets = videoAssetRestore(get, set, restore, modelType, editSubMode ? 'avatar' : get().generationMode)
 
     // Detect I2V: if image_start was used or image_prompt_type contains "S"
     const hadStartImage = !!(p.image_start || (p.image_prompt_type as string || '').includes('S'))
@@ -509,23 +510,14 @@ export const createOutputRestoreSlice: SliceCreator<OutputRestoreSlice, OutputRe
     // sub-mode-specific controls. The standard restore above already set
     // generationMode from the model family, so we override here when the
     // sidecar tag is authoritative.
-    const editSubMode = (p.edit_sub_mode as string) || ''
     if (editSubMode) {
       set({
         generationMode: 'avatar',
         editSubMode: editSubMode as 'retake' | 'inpaint' | 'restyle' | 'outpaint' | 'edit_anything' | 'recast',
       })
 
-      // Re-link the source video. The sidecar stores either edit_video_path
-      // (preferred — set by the new endpoints) or falls back to retake_video.
-      // We fetch the file by URL so the EditVideoUpload UI shows the same
-      // clip the user originally edited.
-      const editVideoPath = legacyEditingPath(p, 'edit_video_path', String(p.retake_video || ''))
-      if (editVideoPath) {
-        const fname = editVideoPath.replace(/\\/g, '/').split('/').pop() || ''
-        if (fname) void assets.video(editVideoPath, fname, p)
-      }
-
+      // An older edit must not supply a source while its replacement is loading.
+      if (modelType !== 'viggle_animate') get().clearEditVideo()
       // Trim range — applies to retake, inpaint, edit_anything, outpaint.
       const trimStart = (p.edit_start_time as number) ?? (p.outpaint_trim_start as number)
       const trimEnd = (p.edit_end_time as number) ?? (p.outpaint_trim_end as number)
@@ -536,6 +528,16 @@ export const createOutputRestoreSlice: SliceCreator<OutputRestoreSlice, OutputRe
       if (trimEnd != null && trimEnd > 0) {
         set({ editEndTime: trimEnd })
         if (editSubMode === 'outpaint') set({ outpaintTrimEnd: trimEnd })
+      }
+
+      // Re-link the source video. The sidecar stores either edit_video_path
+      // (preferred — set by the new endpoints) or falls back to retake_video.
+      // We fetch the file by URL so the EditVideoUpload UI shows the same
+      // clip the user originally edited.
+      const editVideoPath = legacyEditingPath(p, 'edit_video_path', String(p.retake_video || ''))
+      if (editVideoPath) {
+        const fname = editVideoPath.replace(/\\/g, '/').split('/').pop() || ''
+        if (fname) void assets.video(editVideoPath, fname, p)
       }
 
       // Sub-mode-specific knobs

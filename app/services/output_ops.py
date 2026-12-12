@@ -450,6 +450,8 @@ def rejoin_clips(body: dict):
     expected = {"total": total, "missing_indices": missing}
     if missing and body.get("confirm_partial") != expected:
         raise HTTPException(409, {"code": "incomplete_clip_group", **expected})
+    if not missing and "confirm_partial" in body:
+        raise HTTPException(409, "The group is now complete. Refresh before joining.")
     if len(inputs) < 2:
         raise HTTPException(400, "Need at least 2 clips to rejoin")
     return _publish_rejoin(root, inputs, *_clip_audio(entries, body.get("audio_file")))

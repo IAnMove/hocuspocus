@@ -168,11 +168,13 @@ test('manual selection, clearing an end frame and switching workspaces win over 
 })
 
 test('late restyle frame cannot replace a manually selected repaint frame', async () => {
-  const { pending, load } = delayedAssets()
+  const { pending, load, finish } = delayedAssets()
   await load('first', { edit_sub_mode: 'restyle', edit_repaint_target_frame: 'mask.png' })
   const manual = new File(['real'], 'selected.png')
   useStore.getState().setEditRepaintFrame(manual, 'selected.png', 'blob:selected')
   pending.get('mask.png')!.resolve()
+  await finish('first')
+  assert.equal(useStore.getState().startImage?.name, 'first.png')
   await new Promise(resolve => setTimeout(resolve, 0))
   assert.equal(useStore.getState().editRepaintFrameFile, manual)
 })

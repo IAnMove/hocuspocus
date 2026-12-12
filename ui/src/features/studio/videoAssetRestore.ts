@@ -13,9 +13,9 @@ export function watchInputs(get: Get, ...fields: (keyof AppState)[]) {
 /** Capture each destination before starting IO. Independent downloads may
  * finish in any order, but a manual edit or a newer restore owns its field. */
 export function videoAssetRestore(
-  get: Get, set: (patch: Partial<AppState>) => void, restore: Restore, modelType: string,
+  get: Get, set: (patch: Partial<AppState>) => void, restore: Restore, modelType: string, mode: AppState['generationMode'],
 ) {
-  const current = () => restore.isCurrent() && get().params.model_type === modelType
+  const current = () => restore.isCurrent() && get().params.model_type === modelType && get().generationMode === mode
 
   async function file(path: string, name: string, type = 'image/png') {
     try {
@@ -29,7 +29,7 @@ export function videoAssetRestore(
   }
 
   async function frame(key: 'startImage' | 'endImage', path: unknown, name: string) {
-    const unchanged = watchInputs(get, key, 'generationMode')
+    const unchanged = watchInputs(get, key)
     const field = key === 'startImage' ? 'image_start' : 'image_end'
     const original = get().params[field]
     const image = await file(typeof path === 'string' && path ? path : name, name)
@@ -43,7 +43,7 @@ export function videoAssetRestore(
   }
 
   async function references(paths: string[]) {
-    const unchanged = watchInputs(get, 'imageRefs', 'imageRefRows', 'imageRefType', 'generationMode')
+    const unchanged = watchInputs(get, 'imageRefs', 'imageRefRows', 'imageRefType')
     const files = await Promise.all(paths.map(path => {
       const name = path.replace(/\\/g, '/').split('/').pop()
       return name ? file(path, name) : null
@@ -64,16 +64,15 @@ export function videoAssetRestore(
   }
 
   async function video(path: string, name: string, params: Record<string, unknown>) {
-    const unchanged = watchInputs(get, 'editVideoFile', 'editVideoPath', 'editVideoUrl', 'editSubMode')
+    const unchanged = watchInputs(get, 'editVideoFile', 'editVideoPath', 'editVideoUrl', 'editSubMode', 'editStartTime', 'editEndTime')
     const source = await file(path, name, 'video/mp4')
     if (!source || !current() || !unchanged()) return
     const url = URL.createObjectURL(source)
     const probe = document.createElement('video')
-    const stillOwned = watchInputs(get, 'editVideoFile', 'editVideoPath', 'editVideoUrl', 'editSubMode', 'editStartTime', 'editEndTime')
     const release = () => URL.revokeObjectURL(url)
     probe.onerror = release
     probe.onloadedmetadata = () => {
-      if (!current() || !stillOwned()) return release()
+      if (!current() || !unchanged()) return release()
       const duration = Number.isFinite(probe.duration) ? probe.duration : 0
       get().setEditVideo(source, path, url, duration, String(probe.videoWidth) + 'x' + probe.videoHeight)
       set(restoredEditingTrim(params, duration))
