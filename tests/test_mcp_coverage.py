@@ -9,6 +9,7 @@ updates fails this test.
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 
@@ -129,10 +130,14 @@ def test_shared_json_catalogs_are_exposed_by_a_catalog_operation():
         "scenes.catalog",
         "world3d.templates.catalog",
     ]
+    # Pinokio can install a separate virtual environment inside each model service.
+    sources = []
+    for folder, dirs, files in os.walk(ROOT / "app"):
+        dirs[:] = [name for name in dirs if name not in {"env", ".venv", "site-packages"}]
+        sources.extend((Path(folder) / name).read_text(encoding="utf-8") for name in files if name.endswith(".py"))
     for path in _catalog_files():
-        readers = [item for item in (ROOT / "app").rglob("*.py") if path.name in item.read_text(encoding="utf-8")]
-        assert readers, path.name
-        blob = "\n".join(item.read_text(encoding="utf-8") for item in readers)
+        blob = "\n".join(source for source in sources if path.name in source)
+        assert blob, path.name
         assert any(operation["name"] in blob for operation in operations), path.name
 
 

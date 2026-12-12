@@ -5,7 +5,7 @@ import copy
 from pathlib import Path
 from urllib.parse import quote
 from services.set_molds import defaults, resolve_mold, validate_mold
-from services.set_skins import build_skin, image_requests, skin_warnings, validate_skin
+from services.set_skins import asset_path, build_skin, image_requests, skin_warnings, source_files, validate_skin
 from services.prop_library import get_prop
 from services.scene3d_items import change_items
 from services.set_generation import image_model
@@ -61,15 +61,23 @@ def prop_objects(entry,root):
     return rows
 
 
-def picture_jobs(production,name,entry,look,choice):
-    mold=resolve_mold(entry['mold'],entry.get('size','medium'))
-    requests=image_requests(mold,entry.get('skin',{}),look)
-    record=production.state['sets'][name];record.update(entry=copy.deepcopy(entry),style=look)
-    if not requests:
-        build(production,name,record);production.save();return {}
-    model=image_model(production.mcp)
-    return {f'set:{name}:{surface}':production.image(f'set-{name}-{surface}',asked['prompt'],None,asked['resolution'],index+1,model,defaults()['imageParams'][model]['num_inference_steps'],production._attempt('set_attempts',name))
-            for index,(surface,asked) in enumerate(requests.items())}
+def room_source_files(entry, objects, root, workspace, location_image=None):
+    """The same checks apply to a production set and to a Series location."""
+    files = source_files(entry.get("skin", {}), location_image, {}, root, workspace)
+    for item in objects:
+        files[f"prop:{item['objectId']}"] = asset_path(item["file"], root, workspace)
+    return files
+
+
+def picture_parts(entry, look):
+    mold = resolve_mold(entry['mold'], entry.get('size', 'medium'))
+    requests = image_requests(mold, entry.get('skin', {}), look)
+    return {name: (request['prompt'], request['resolution']) for name, request in requests.items()}
+
+
+def image_choice(production):
+    model = image_model(production.mcp)
+    return model, defaults()['imageParams'][model]['num_inference_steps']
 
 
 def build(production,name,record):
@@ -87,7 +95,10 @@ def build(production,name,record):
     if not record['warnings']: record.pop('warnings')
     production.log(f'set {name}: room {entry["mold"]}')
     for warning in record.get('warnings',[]):
-        production.log(f"set {name}: seam_fallback {warning['surface']} (seam {warning['seam_error']} > {warning['limit']}): painted once, not tiled")
+        if warning['code'] == 'seam_fallback':
+            production.log(f"set {name}: seam_fallback {warning['surface']} (seam {warning['seam_error']} > {warning['limit']}): painted once, not tiled")
+        else:
+            production.log(f"set {name}: {warning['code']} ({warning['message']})")
 
 
 def set_warnings(state):
@@ -152,19 +163,22 @@ def resolve_background(resolved,sets,workspace):
 
 
 def dry_run_images(spec):
-    from services.room_box import image_count, is_box_room
-    entries=(spec.get('sets') or {}) if isinstance(spec,dict) else {}
+    from services.production_room_box import image_counts
+    from services.room_box import is_box_room
+    entries = spec.get('sets') if isinstance(spec, dict) else None
+    if not isinstance(entries, dict):
+        return {}
     molds={name:entry for name,entry in entries.items() if is_room(entry) and not is_box_room(entry)}
     boxes={name:entry for name,entry in entries.items() if is_box_room(entry)}
     result={}
     if molds:
         counts={}
         for name,entry in molds.items():
-            try: counts[name]=len(image_requests(resolve_mold(entry['mold'],entry.get('size','medium')),entry.get('skin',{}),''))
-            except (ValueError,KeyError): counts[name]=0
+            try: counts[name]=len(picture_parts(entry, ''))
+            except (ValueError, KeyError, TypeError, AttributeError): counts[name]=0
         result={'room_skin_images':sum(counts.values()),'room_sets':counts}
     if boxes:
-        counted={name:image_count(entry) for name,entry in boxes.items()}
+        counted={name:image_counts(entry) for name,entry in boxes.items()}
         result['room_box_images']=sum(counted.values())
         result['room_box_sets']=counted
     return result

@@ -7,12 +7,14 @@ tests still run. The full suite stays a separate, explicit step.
 
 ``--quick`` skips characterization and the code-health ratchet.
 ``--ui`` adds the UI checks. It does not install or build.
+``--procedural`` runs only the synthetic scene, image, model and set suites on both sides.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -48,6 +50,26 @@ FIXTURES = (
     "tests/fixtures/route_table.json",
     "tests/fixtures/architecture_wire_inventory.json",
     "tests/fixtures/route_table_runtime.json",
+)
+# This cross-language regression suite deliberately uses test doubles and synthetic files.
+# List the modules explicitly to keep new studio or media acceptance runs opt-in.
+PROCEDURAL_PYTHON = (
+    "tests/test_production_models.py", "tests/test_production_sets.py",
+    "tests/test_production_model_reuse.py", "tests/test_set_generation.py",
+    "tests/test_set_skins.py", "tests/test_room_integration.py",
+    "tests/test_production_dry_run.py", "tests/test_production_quality_gate.py",
+    "tests/test_production_scene3d.py", "tests/test_diorama_set.py",
+    "tests/test_prop_library.py", "tests/test_splat_sets.py",
+    "tests/test_room_box.py", "tests/test_model3d_external.py",
+)
+PROCEDURAL_UI = (
+    "tests/sceneRecipe.test.mjs", "tests/sceneRecipeAssets.test.mjs",
+    "tests/sceneRecipePolicyPanel.test.tsx", "tests/programmaticVideoPanel.test.tsx",
+    "tests/sceneGenerationPolicy.test.mjs", "tests/sceneNarrative.test.mjs",
+    "tests/imageGenerationIdentity.test.mjs", "tests/generationJobState.test.mjs",
+    "tests/model3dInputState.test.ts", "tests/roomBox.test.ts",
+    "tests/roomPatternsViews.test.ts", "tests/roomIntegration.test.ts",
+    "tests/roomSet.test.ts", "tests/scene3dParallaxSet.test.mjs",
 )
 UI_SOURCE_SUFFIXES = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"}
 
@@ -112,12 +134,29 @@ def _skip(name: str, reason: str) -> dict:
 
 
 def _pytest(name: str, paths: list[str]) -> dict:
-    command = [
-        "nice", "-n", "10",
-        sys.executable, "-m", "pytest", "-q", "--tb=line", "-p", "no:cacheprovider",
-        *paths,
-    ]
+    priority = ["nice", "-n", "10"] if shutil.which("nice") else []
+    command = [*priority, sys.executable, "-m", "pytest", "-q", "--tb=line", "-p", "no:cacheprovider", *paths]
     return _command_gate(name, command)
+
+
+def _tsx() -> str | None:
+    binary = ROOT / "ui" / "node_modules" / ".bin" / ("tsx.cmd" if os.name == "nt" else "tsx")
+    return str(binary) if binary.is_file() and shutil.which("node") else None
+
+
+def _procedural_gates() -> list[dict]:
+    results = [_pytest("procedural-python", list(PROCEDURAL_PYTHON))]
+    runner = _tsx()
+    if runner:
+        command = [
+            runner, "--tsconfig", "tsconfig.app.json", "--import", "./tests/setupI18n.ts",
+            "--test", "--test-concurrency=2", *PROCEDURAL_UI,
+        ]
+        results.append(_command_gate("procedural-ui", command, ROOT / "ui"))
+    else:
+        why = "The UI tests require Node and the local tsx runner. Install ui dependencies with npm ci."
+        results.append(_result("procedural-ui", "FAIL", 0, why, [why]))
+    return results
 
 
 def _changed(base: str) -> list[str]:
@@ -276,8 +315,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base", default="origin/development")
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--ui", action="store_true")
+    parser.add_argument("--procedural", action="store_true", help="run the synthetic procedural Python and UI tests only")
     args = parser.parse_args(argv)
-    results = _collect(args.base, args.quick, args.ui)
+    if args.procedural and (args.quick or args.ui):
+        parser.error("--procedural already selects its own Python and UI tests. Run it separately from --quick and --ui.")
+    results = _procedural_gates() if args.procedural else _collect(args.base, args.quick, args.ui)
     sys.stdout.write(format_summary(results))
     return gate_exit_code(results)
 

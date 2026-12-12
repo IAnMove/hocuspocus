@@ -17,7 +17,7 @@ from fastapi import HTTPException
 
 from services import core_workspace
 from services.mcp_intent import IntentConflict, check_intent_id, intent_digest, load_intent, store_intent
-from services.production_splat import LICENCE, SUFFIXES
+from services.production_splat import LICENCE, workspace_splat
 from services.world3d_scenes import World3DSceneError, inspect_scene, patch_scene
 
 APPLY = "scene3d.splat.apply"
@@ -101,9 +101,8 @@ def _record(root: Path, workspace: str, name: str, data: dict) -> dict:
         raise ValueError("give exactly one of file, image or prompt")
     if sources[0] != "file":
         raise ValueError(LICENCE)
-    relative = _relative(data.get("file"))
-    path = root / relative if relative else None
-    if relative is None or Path(relative).suffix.lower() not in SUFFIXES or path is None or not path.is_file():
+    relative = workspace_splat(root, data.get("file"))
+    if relative is None:
         raise ValueError("file is a .ply or .spz inside the workspace")
     floor_y = _number(data.get("floorY", 0), -50, 50, "floorY")
     scale = _number(data.get("scale", 1), 0.05, 100, "scale")
@@ -140,11 +139,6 @@ def _write(root: Path, name: str, record: dict) -> None:
         sets = {}
     sets[name] = record
     path.write_text(json.dumps({"sets": sets}, indent=2), encoding="utf-8")
-
-
-def _relative(value: Any) -> str | None:
-    from services.production_models import workspace_rel
-    return workspace_rel(value) if isinstance(value, str) else None
 
 
 def _number(value: Any, low: float, high: float, label: str) -> float:

@@ -96,7 +96,7 @@ def _spellings(word: str) -> list[str]:
 
 
 def _rig_label(word: str) -> str | None:
-    from services.rig_service import ANIMATIONS
+    from services.rigging.catalog import ANIMATIONS
     return next((item["label"] for item in ANIMATIONS if item["id"] == word or key(item["id"]) == key(word)), None)
 
 

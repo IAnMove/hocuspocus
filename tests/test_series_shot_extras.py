@@ -494,6 +494,14 @@ def test_a_3d_object_plays_a_clip_sequence_rides_in_a_hand_and_materializes(tmp_
     refused("unknown_carrier", by_nobody, tools_class=World3DWithSlots)
 
 
+def test_invalid_single_clips_are_reported_before_normalization():
+    problems = series_shot3d.scene3d_problems({"objects": [
+        {"objectId": "actor", "clip": {"index": -1, "name": "Idle"}},
+        {"objectId": "poster", "media": "image", "clip": "Wave"}]})
+    assert problems == ["scene3d object actor: clip must be a name or {index, name}",
+                        "scene3d object poster: clip plays on a 3D model (media model3d)"]
+
+
 def test_scene3d_problems_name_bad_holds_sequences_and_appearances_without_a_workspace():
     problems = series_shot3d.scene3d_problems({"template": "user-plaza", "objects": [
         {"objectId": "gun", "hold": {"carrier": "hero", "hand": "right", "rotation": [0, 9, 0]}},
@@ -688,3 +696,42 @@ def test_a_3d_shot_takes_the_same_defaults_and_its_scene_accepts_every_one():
     assert checked >= 200
     shot = series_shot3d.shot_effects([_cue("anime_aura")])[0]
     assert (shot["id"], shot["size"], shot["end"]) == ("shot-fx-0", 178, 5.99), "the default halo covers a 3D frame too"
+
+
+def test_glb_checks_index_and_name_together_and_disambiguates_repeated_names(tmp_path):
+    _glb(tmp_path / "actor.glb", ["Idle", "Wave", "Wave"])
+    def check(clip):
+        return series_shot3d.scene3d_problems({"objects": [{"objectId": "actor", "file": "actor.glb",
+                                             "clips": [{"clip": clip, "start": 0}]}]}, str(tmp_path))
+    assert "multiple clips" in check("Wave")[0]
+    assert "clip 0 is not" in check({"index": 0, "name": "Wave"})[0]
+    assert "clip 9 is not" in check({"index": 9, "name": "Wave"})[0]
+    assert not check({"index": 2, "name": "Wave"})
+
+
+def test_cast_index_changes_the_take_fingerprint_even_when_the_kit_is_the_same():
+    shot = {"productionMethod": "animation_2d", "dialogueBeats": [{"id": "line", "text": "Hi", "characterId": "a"}]}
+    def digest(index):
+        return render_inputs({}, {**shot, "dialogueBeats": [{**shot["dialogueBeats"][0], "castIndex": index}]}, {})
+    assert digest(0) != digest(1)
+
+
+def test_3d_listener_fills_an_empty_marker_without_replacing_a_finished_model():
+    class Markers(World3D):
+        def __call__(self, tool, arguments):
+            reply = super().__call__(tool, arguments)
+            if tool == "world3d.scene.patch":
+                reply["result"]["scene"]["pending"] = [{"id": "listener"}]
+            return reply
+    tools = Markers()
+    shot = {"id": "s1", "scene3d": {"template": "dialogue-triangle", "cast": [
+        {"characterId": "ana", "objectId": "subject_1"}, {"characterId": "bea", "objectId": "listener"},
+        {"characterId": "model", "objectId": "finished"}]}}
+    kits = {"a": {"revision": 4}, "b": {"base": {"source": "listen.png", "reviewState": "approved"}}}
+    series_shot3d.build_scene(tools, "cast", "job", shot, [{"characterId": "ana", "start": 0, "filename": "line.wav"}],
+                              5, kits, {"ana": "a", "bea": "b"}, NativeRenderError)
+    patches = [args["input"] for name, args in tools.calls if name == "world3d.scene.patch"]
+    assert [item["object_id"] for patch in patches for item in patch.get("bindings", [])] == ["listener", "subject_1"]
+    assert patches[1]["bindings"][0]["source_url"].endswith("listen.png?workspace=cast")
+    talk = next(args["input"] for name, args in tools.calls if name == "world3d.scene.talk")
+    assert talk["kit_revision"] == 4

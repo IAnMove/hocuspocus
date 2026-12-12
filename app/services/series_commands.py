@@ -17,6 +17,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable
 
+from services.shot_direction import DESCRIPTION as DIRECTION_DESCRIPTION, INPUT as DIRECTION_INPUT
 from services.command_input_errors import field_error as _field_error, reject_input as _reject_input  # noqa: F401 (tests)
 
 WORKSPACE = {"type": "string", "minLength": 1, "maxLength": 120}
@@ -44,7 +45,10 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
     "characters.list": (
         {"workspace": WORKSPACE}, ["workspace"], False,
         "List Character Kits in a workspace: id, name, poses, mouth states, default voice and voices by language, "
-        "plus the library revision that characters.save needs.",
+        "plus the library revision that characters.save needs. animation reports stylePreset and flatRig when "
+        "recorded, cutout poses with approval, facing, "
+        "alpha, per-pose mouths, missing sounds after fallbacks, blink and the separate GLB face settings. "
+        "Choose an approved pose with mouth coverage for dialogue. A GLB alone cannot supply a talking cutout.",
     ),
     "characters.get": (
         {"workspace": WORKSPACE, "character_id": ID}, ["workspace", "character_id"], False,
@@ -232,11 +236,12 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
         "as the episode's next script revision (scriptRevision; read it with series.episode.script.get). "
         "Optional number (integer >= 1), only when there is no episode_id: a number taken in the first season (where "
         "the episode goes) is 409 episode_number_taken with the holder's id. "
-        "warnings ({code, subject, shots, message}) lists speaker_not_on_screen, location_differs_from_scene, "
+        "Check warnings ({code, subject, shots, message}) for pose_not_ready, opaque_cutout, mouths_not_ready, "
+        "mouth_coverage, mouth_anchor_default, speaker_not_on_screen, location_differs_from_scene, "
         "template_backdrop_other_location, document_text_too_long, video_budget and imported_video_not_allowed (video shots on a series "
         "that does not allow imported_video: writing the script adds it) and does not block, even with check: true. scene3d.backdrop is template (the default, omitted), "
         "location (the shot location's plate) or {asset: id}. "
-        "castIndex on a line (0-based) binds it to that cast copy when the same kit is in the shot twice; without it the "
+        "castIndex on a 2D line (0-based) must point to a copy of who in the cast. Without it the "
         "first cast member who is that character speaks. "
         "A kit with lines and no voice for the episode language fails the check (lines of kind video or generated shots are not voiced). "
         "estimate is the planned length in seconds: each speaker's approved-take pace, else 2.6 Spanish or 2.8 English words per second.",
@@ -294,7 +299,8 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
     "series.guide": (
         {"workspace": WORKSPACE, "series_id": ID}, ["workspace"], False,
         "Start here. How to make an episode with these tools (steps, shot format, conventions, pitfalls) and, with "
-        "series_id, the series bible: characters with their kit, poses (facing: which way each looks) and voices, "
+        "series_id, the series bible: characters with their current kitRevision, animation.cutout per pose "
+        "(approval, facing, mouth coverage, blink), animation.model3d and voices, "
         "locations with variants and anchors, "
         "the music and sound files in the workspace, the episodes so far and the id prefix for the next one.",
     ),
@@ -491,6 +497,7 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
         {"workspace": WORKSPACE, "job_id": ID}, ["workspace", "job_id"], False,
         "Read an episode assembly job: stage, progress, error and the chapter output when finished.",
     ),
+    "series.shot.direct": (DIRECTION_INPUT, ["workspace", "duration", "cast"], False, DIRECTION_DESCRIPTION),
     "series.shot.get": (
         {"workspace": WORKSPACE, "series_id": ID, "episode_id": ID, "shot": _SHOT}, ["workspace", "series_id", "episode_id", "shot"],
         False,
@@ -582,12 +589,17 @@ def _quote(value: str) -> str:
 
 
 def _kit_summary(kit: dict[str, Any]) -> dict[str, Any]:
+    from services.character_kit_library import kit_revision
+    from services.world3d_talk import kit_animation
+
     def label(voice: Any) -> str | None:
         if not isinstance(voice, dict):
             return None
         return voice.get("name") or voice.get("voiceId")
+    animation = kit_animation(kit)
+    poses = list(animation["cutout"])
     return {"id": kit.get("id"), "name": kit.get("name"), "style": kit.get("style"),
-            "poses": ["base", *sorted(kit.get("poses") or {})] if kit.get("base") else sorted(kit.get("poses") or {}),
+            "poses": poses, "kitRevision": kit_revision(kit), "animation": animation,
             "mouths": sorted(kit.get("mouth") or {}), "voice": label(kit.get("voice")),
             "voicesByLanguage": {language: label(voice) for language, voice in (kit.get("voicesByLanguage") or {}).items()}}
 
@@ -1041,6 +1053,14 @@ _RUNNERS.update(_FACE_RUNNERS)
 
 
 def _run_operation(name: str, data: dict[str, Any], request: Callable[..., Any], workspace_file: Callable[[str, str], Path], uploads_dir: Callable[[], str], workspace_dir: Callable[[str], str] | None = None) -> Any:
+    if name == "series.shot.direct":
+        from services.shot_direction import direct
+        if not workspace_dir:
+            raise SeriesCommandError("The workspace is not ready", status=503)
+        try:
+            return direct(data, workspace_dir(data["workspace"]))
+        except ValueError as error:
+            raise SeriesCommandError(str(error)) from error
     if name == "series.asset.import":
         return _import_asset(data, request, workspace_file=workspace_file, uploads_dir=uploads_dir)
     if name in ("series.episode.kits.pin", "series.episode.kits.update"):

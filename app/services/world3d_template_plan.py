@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-from services.world3d_template_catalog import search_pool
+from services.world3d_template_catalog import cast_slots, search_pool
 from services.world3d_template_compact import compact_card
 from services.world3d_template_plan_assign import State, choose
 from services.world3d_template_plan_input import Need, Request, read_request
@@ -39,6 +39,8 @@ def _entry(option: Option, need: Need, request: Request) -> dict:
     entry = compact_card(option.card, language=request.language, shot=option.shot, moves=list(option.moves),
                          why=why(option, need))
     entry["scene3d"] = fragment(option, request.format)
+    if need.cast_size or need.authored_for:
+        entry.update(castSlots=cast_slots(option.card), authoredFor=option.card.get("authoredFor"))
     if option.adapted:
         entry.update({"adapted": True, "note": PORTRAIT_NOTE})
     return entry
@@ -59,6 +61,8 @@ def plan_templates(data: dict, search: Search = search_pool) -> dict:
         group = groups.get(need.place_key) or Group(1, Anchors(), False)
         options = build_options(need, gather(need, request, search), group, request.format)
         primary, alternates, warnings = choose(options, need, state, request, group.size)
+        if primary is None and need.cast_size:
+            warnings.append(f"Need {need.cast_size} open cast slots. Split the shot or change the filters.")
         if primary is not None:
             state.add(primary, need)
             primaries.append(primary)

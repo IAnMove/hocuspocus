@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Luz de guardia · La respuesta</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#091425;color:#f8edd5;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1420px,94%);margin:0 auto 2rem}
+header,.details{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header{margin:24px 0}
+h1{font:600 clamp(28px,4vw,48px)/1.1 Georgia,serif;margin:0}
+small, a{color:#ffcf80}
+small{font-size:12px;letter-spacing:2px;font-weight:650}
+p{margin:6px 0 0;color:#c0d0e7}
+.grid{display:grid;grid-template-columns: minmax(0,1fr) 294px;gap:24px}
+video{display:block;width:100%;aspect-ratio:16/9;border-radius:12px;background:#020916}
+nav{display:grid;gap:3px;overflow:auto;max-height:min(65vh,680px);align-content:start;scrollbar-color:#466081 transparent}
+button{color:#c2d6e8;border:none;background:transparent;display:flex;align-items:center;gap:12px;text-align:left;font:inherit;cursor:pointer;border-radius:6px;padding:10px 12px}
+button b{font:12px monospace;opacity:.76}
+button:hover{background:#1b324c}button[aria-current=true]{background:#ffd183;color:#1b2031;font-weight:650}
+.details{padding-top:18px}
+h2{font:600 26px Georgia,serif;margin:0}
+#direction{font-size:14px;color:#90dcd5}
+#subtitle{min-height:2em}
+@media(max-width:850px){.grid{grid-template-columns:1fr}nav{max-height:34vh}header{margin:15px 0}main{width:93%}}
+</style>
+<main>
+<header><div><small>HOCUSPOCUS &nbsp; / &nbsp; CAPÍTULO 01</small><h1>Luz de guardia</h1></div>
+<div><strong>La respuesta</strong><p><a href="Luz-de-guardia.mp4" download>Vídeo</a> &nbsp;·&nbsp; <a href="Luz-de-guardia.srt" download>Subtítulos</a> &nbsp;·&nbsp; <a href="Direccion.json" download>Dirección</a></p></div></header>
+<div class="grid"><section><video id="film" controls playsinline preload="metadata" poster="Portada.png" src="Luz-de-guardia.mp4"></video>
+<div class="details"><h2 id="now"></h2><span id="direction"></span></div>
+<p id="subtitle"></p><p id="note"></p></section>
+<nav aria-label="Ir al plano"></nav></div>
+</main>
+<script>
+const shots=/*CUTS*/[]
+const labels=['La isla','La última vuelta','Un aviso','Tres destellos','La señal','El salto','El rescate','Una punta','El encuentro','La visita','¿A mí?','Cien años','El silencio','Una boya','El hipo','Mira arriba','La respuesta','Todo el cielo','Aquí estoy','El faro']
+const moves={rise:'Ascenso',pull:'Retroceso',push:'Acercamiento',safe:'Plano abierto',arc:'Arco',static:'Cámara fija',drift:'Desplazamiento suave',close:'Primer plano'}
+const el=id=>document.getElementById(id), v=el('film')
+const nav=document.querySelector('nav')
+const names={nilo:'Nilo',pipa:'Pipa',luma:'Luma'}
+const captions=v.addTextTrack('captions','Español','es')
+captions.mode='hidden'
+shots.forEach((s,i)=>{
+ const b=document.createElement('button')
+ const stamp=new Date(Math.round(s.at*1000)).toISOString().slice(14,19)
+ const index=document.createElement('b')
+ index.textContent=stamp
+ b.append(index,labels[i])
+ b.onclick=()=>{v.currentTime=s.at+.008;v.play().catch(()=>{})}
+ nav.append(b)
+ for(const line of s.lines)captions.addCue(new VTTCue(s.at+line.start,s.at+line.end,line.text))
+})
+let current=-1
+function update(){
+ const i=Math.max(0,shots.findLastIndex(s=>s.at<=v.currentTime+.001))
+ const s=shots[i],d=s.direction
+ const line=s.lines.find(l=>s.at+l.start<=v.currentTime&&s.at+l.end>=v.currentTime)
+ el('subtitle').textContent=line?names[line.who]+'  ·  '+line.text:''
+ if(i===current)return
+ current=i
+ for(const [k,b] of [...nav.children].entries())b.setAttribute('aria-current',String(i===k))
+ const b=nav.children[i]
+ if(b.offsetTop-nav.children[0].offsetTop< nav.scrollTop||b.offsetTop-nav.children[0].offsetTop+b.offsetHeight>nav.scrollTop+nav.clientHeight)
+    nav.scrollTop=b.offsetTop-nav.children[0].offsetTop-nav.clientHeight/2
+ el('now').textContent=(i+1)+' / 20   ·   '+labels[i]
+ el('direction').textContent=d?moves[d.camera.move]+'   ·   '+s.cast.map(c=>names[c.id]).join(', '):i===3?'Inserto 2D':'Órbita 3D   ·   Faro.glb'
+ el('note').textContent=d?'El Director comparó cuatro encuadres con '+d.sampleCount+' muestras por cámara. '+(d.camera.warnings.length?'Se mantuvo el recorte de cuerpo para enfatizar la reacción de Nilo.':'') : i===3?'Las tres luces marcan el motivo musical que vuelve al final.':'El faro de Video 3D se combina con el mar, las luces y el cielo animados en Video 2D.'
+}
+v.ontimeupdate=update
+v.onseeked=update
+update()
+</script>
+</html>

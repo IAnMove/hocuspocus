@@ -14,28 +14,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-EXTERNAL_MODELS = [
-    {
-        "id": "trellis2", "label": "TRELLIS.2 · Official Microsoft 4B", "engine": "trellis2", "provider": "trellis2",
-        "official": True, "optional": True, "minimum_vram_gb": 24, "supported_platforms": ["linux"],
-        "repo": "microsoft/TRELLIS.2-4B", "subfolder": "", "parameters": "4B",
-        "multiview": False, "supports_text": False, "turbo": False,
-        "recommended_vram_gb": 24,
-        "description": "Single-image geometry and native PBR materials; isolated Linux/CUDA runtime.",
-        "resolutions": [512, 1024, 1536], "supports_low_vram": False,
-        "supports_camera_fov": False, "multiview_reason": "single_image",
-    },
-    {
-        "id": "pixal3d", "label": "Pixal3D", "engine": "pixal3d", "provider": "pixal3d",
-        "repo": "TencentARC/Pixal3D", "subfolder": "", "parameters": "—",
-        "multiview": False, "supports_text": False, "turbo": False,
-        "recommended_vram_gb": None,
-        "description": "Pixel-aligned image-to-3D with PBR. Multi-view camera contracts are not integrated yet.",
-        "resolutions": [1024, 1536], "supports_low_vram": True,
-        "supports_camera_fov": True, "multiview_reason": "camera_contract",
-    },
-]
-EXTERNAL_IDS = frozenset(model["id"] for model in EXTERNAL_MODELS)
+from .model3d_catalog import EXTERNAL_IDS, EXTERNAL_MODELS as EXTERNAL_MODELS
+
 WORKER = Path(__file__).resolve().parent / "hunyuan3d" / "external_worker.py"
 
 

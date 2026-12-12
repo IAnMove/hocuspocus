@@ -47,3 +47,27 @@ def test_parse_media_ref_passthrough_plain_filename():
     path, workspace = parse_media_ref("opening.mp4")
     assert path == "opening.mp4"
     assert workspace is None
+
+
+def test_canonical_mesh_input_preserves_folders_with_same_named_files(tmp_path, monkeypatch):
+    from services.kernel.paths import safe_join
+    from services.model3d_input_path import resolve_model3d_input_path
+
+    monkeypatch.chdir(tmp_path)
+    root = tmp_path / "outputs" / "studio"
+    nested = root / "keepers" / "front view.png"
+    nested.parent.mkdir(parents=True)
+    (tmp_path / "uploads").mkdir()
+    for path in (nested, root / nested.name, tmp_path / "uploads" / nested.name):
+        path.touch()
+
+    def resolve(value):
+        return resolve_model3d_input_path(value, "studio", safe_join=safe_join,
+                                          workspace_dir=lambda name: str(tmp_path / "outputs" / name),
+                                          save_path=lambda: str(tmp_path / "outputs"))
+
+    assert resolve("/api/v1/file/keepers%2Ffront%20view.png?workspace=studio") == str(nested)
+    assert resolve("/api/v1/file/front%20view.png") == str(root / nested.name)
+    assert resolve("/api/v1/uploads/front%20view.png") == str(tmp_path / "uploads" / nested.name)
+    assert resolve("/api/v1/file/..%2Ffront%20view.png") is None
+    assert resolve("/api/v1/uploads/..%2Ffront%20view.png") is None

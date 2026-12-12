@@ -21,6 +21,7 @@ from services.game_generators.base import (
 from services.game_library import game_warning
 from services.game_prompts import build
 from services.game_tools import GameToolError, image, model3d, orbit, resolve_path, rig
+from services.rigging.catalog import rig_catalog
 
 _STAGING = "single object, three-quarter view, neutral pose, plain light grey background, no shadow"
 _CHARACTER_STAGING = "T-pose, front view, arms horizontal, plain light grey background"
@@ -219,18 +220,6 @@ def _clip_key(name) -> str:
     return " ".join(str(name).replace("_", " ").replace("-", " ").lower().split())
 
 
-def _rig_catalog(engine: str, profile: str) -> tuple[set[str], dict[str, str]]:
-    """Clip ids the engine accepts for ``profile``, and the glTF animation name of each id."""
-    if engine == "humanoid":
-        from services.humanoid_rig.names import CLIP_IDS, CLIP_LABELS
-
-        return set(CLIP_IDS), dict(CLIP_LABELS)
-    from services.rig_service import ANIMATIONS, RIG_PROFILES_BY_ID
-
-    allowed = (RIG_PROFILES_BY_ID.get(profile) or {}).get("allowed_animations") or ()
-    return set(allowed), {item["id"]: item["label"] for item in ANIMATIONS}
-
-
 def _clip_plan(ctx: GenContext, engine: str, profile: str) -> tuple[list[str], list[str], dict[str, str]]:
     """``(wanted, sent, labels)``. ``spec.clips`` replaces the role clips.
 
@@ -241,7 +230,7 @@ def _clip_plan(ctx: GenContext, engine: str, profile: str) -> tuple[list[str], l
     requested = listed or clips_for(_role(ctx.game, ctx.asset))
     aliases = _CLIP_ALIASES.get(engine, {})
     wanted = list(dict.fromkeys(aliases.get(clip, clip) for clip in requested))
-    allowed, labels = _rig_catalog(engine, profile)
+    allowed, labels = rig_catalog(engine, profile)
     sent = [clip for clip in wanted if clip in allowed] or ["idle"]
     return wanted, sent, labels
 

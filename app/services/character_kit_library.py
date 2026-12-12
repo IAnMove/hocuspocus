@@ -404,12 +404,14 @@ def kit_revision_path(workspace_dir: str, kit_id: str, revision: int, library_fi
 
 def read_kit_revision(workspace_dir: str, kit_id: str, revision: int) -> dict[str, Any] | None:
     """One stored kit document. Missing history is absence, not the live kit."""
+    if not isinstance(kit_id, str) or not _ID.fullmatch(kit_id) or type(revision) is not int or revision < 0:
+        return None
     path = kit_revision_path(workspace_dir, kit_id, revision)
     if not os.path.isfile(path):
         return None
     with open(path, encoding="utf-8") as handle:
         document = json.load(handle)
-    return document if isinstance(document, dict) else None
+    return document if isinstance(document, dict) and document.get("id") == kit_id and kit_revision(document) == revision else None
 
 
 def _highest_kept(workspace_dir: str, kit_id: str, library_filename: str) -> int:

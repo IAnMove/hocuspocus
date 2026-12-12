@@ -18,6 +18,8 @@ export interface PlanShotInput {
   text?: string
   speakers?: number
   subjects?: number
+  cast_size?: number
+  authored_for?: 'model' | 'cutout' | 'mixed' | 'none'
   place?: string
   shot?: typeof SHOT_SIZES[number]
   moving?: boolean
@@ -41,11 +43,15 @@ function planShot(raw: unknown, index: number): PlanShotInput | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const item = raw as Record<string, unknown>
   const [speakers, subjects] = [whole(item.speakers, 0, 4), whole(item.subjects, 0, 2)]
+  const count = whole(item.cast_size, 1, 8)
+  const medium = (['model', 'cutout', 'mixed', 'none'] as const).find(v => v === item.authored_for)
+  if ((item.cast_size !== undefined && count === undefined) || (item.authored_for !== undefined && !medium)) return null
   const [line, place] = [text(item.text, 400), text(item.place, 120)]
   const size = SHOT_SIZES.find(name => name === item.shot)
   return {
     key: text(item.key, 80) || `s${index + 1}`,
     ...(line ? { text: line } : {}), ...(speakers !== undefined ? { speakers } : {}), ...(subjects !== undefined ? { subjects } : {}),
+    ...(count !== undefined ? { cast_size: count } : {}), ...(medium ? { authored_for: medium } : {}),
     ...(place ? { place } : {}), ...(size ? { shot: size } : {}), ...(typeof item.moving === 'boolean' ? { moving: item.moving } : {}),
   }
 }
@@ -64,7 +70,8 @@ export function world3dPlanMessage(result: Record<string, unknown>): string {
   const plan = (Array.isArray(result.plan) ? result.plan : []) as Array<Record<string, unknown>>
   const lines = plan.map(entry => {
     const primary = entry.primary as Card | null
-    return primary ? [entry.key, primary.id, primary.title, primary.shot, primary.why].map(part => String(part ?? '')).join(' | ') : `${entry.key} | -`
+    return primary ? [entry.key, primary.id, primary.title, primary.shot, primary.why,
+      ...(Array.isArray(primary.castSlots) ? [primary.authoredFor, primary.castSlots.join(', ')] : [])].map(part => String(part ?? '')).join(' | ') : `${entry.key} | -`
   })
   const warnings = plan.flatMap(entry => (Array.isArray(entry.warnings) ? entry.warnings : [])
     .map(warning => i18n.t('wizard:replies.world3dPlanWarning', { key: String(entry.key), warning: String(warning) })))
@@ -78,7 +85,7 @@ export function registerWorld3DTemplatePlanCapabilities(register: typeof defineC
   register<AgentPlan3DTemplatesAction>({
     name: 'plan_3d_templates',
     title: 'Choose the Video 3D cards of every shot of a video at once',
-    description: 'Read-only. Call it ONCE with every shot of the video instead of searching shot by shot: shots [{key, text, speakers, subjects, place, shot, moving}] (text is the shot as a writer phrases it; speakers 0 an establishing shot, 1 a talk shot, 2 or more a dialogue; subjects the subject slots the cast needs; omit what you do not know). The server ranks every shot with the shot library search, then chooses down the list: no card twice in a row, none more than twice, shot sizes and camera moves alternating, shots at one place keeping one stage or world with another camera each time, avoid ids never taken. format portrait takes portrait cards and, when too few fit, landscape cards marked adapted. Each shot gets a primary and alternates (per_shot 1 to 3) with the scene3d keys to copy (template, roomCamera, world). A different seed gives another valid plan. Use world3d_templates only to look at or replace one shot afterwards; never invent a template id.',
+    description: 'Read-only. Call it ONCE with every shot of the video instead of searching shot by shot: shots [{key, text, speakers, cast_size, authored_for, subjects, place, shot, moving}] (cast_size counts visible actors including listeners) (text is the shot as a writer phrases it; speakers 0 an establishing shot, 1 a talk shot, 2 or more a dialogue; subjects the subject slots the cast needs; omit what you do not know). The server ranks every shot with the shot library search, then chooses down the list: no card twice in a row, none more than twice, shot sizes and camera moves alternating, shots at one place keeping one stage or world with another camera each time, avoid ids never taken. format portrait takes portrait cards and, when too few fit, landscape cards marked adapted. Each shot gets a primary and alternates (per_shot 1 to 3) with the scene3d keys to copy (template, roomCamera, world). A different seed gives another valid plan. Use world3d_templates only to look at or replace one shot afterwards; never invent a template id.',
     useWhen: 'The user wants Video 3D cards for several or all the shots of a video, a shot list, a script or a Series episode, or asks for variety across shots ("elige las plantillas 3D de los doce planos", "cambia el plan para que no se repita").',
     parameters: ['shots', 'format', 'avoid', 'per_shot', 'seed'],
     inputSchema: {
@@ -91,6 +98,7 @@ export function registerWorld3DTemplatePlanCapabilities(register: typeof defineC
             type: 'object', additionalProperties: false, required: ['key'],
             properties: {
               key: { type: 'string', maxLength: 80 }, text: { type: 'string', maxLength: 400 },
+              cast_size: { type: 'integer', minimum: 1, maximum: 8 }, authored_for: { enum: ['model', 'cutout', 'mixed', 'none'] },
               speakers: { type: 'integer', minimum: 0, maximum: 4 }, subjects: { type: 'integer', minimum: 0, maximum: 2 },
               place: { type: 'string', maxLength: 120 }, shot: { enum: [...SHOT_SIZES] }, moving: { type: 'boolean' },
             },
