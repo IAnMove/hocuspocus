@@ -53,7 +53,7 @@
   "src/features/comics/ComicWorkflowPanels.tsx": 31,
   "src/features/comics/actions.ts": 15,
   "src/features/comics/export.ts": 13,
-  "src/features/comics/generateArtwork.ts": 13,
+  "src/features/comics/generateArtwork.ts": 8,
   "src/features/game-assets/GameAssetsPanel.tsx": 1,
   "src/features/game-assets/GameListPanel.tsx": 1,
   "src/features/game-assets/gameCharacterEditor.ts": 7,
