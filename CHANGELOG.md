@@ -6,6 +6,8 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 ## [Unreleased]
 
+**Series Lab episode videos.** Review can play and download previous exports and imported masters, including subtitled versions and short edits. Agents can label each finished video with `reference_role: "episode-master"` on `series.asset.import`. Failed copies and library saves clean up new media from Series and Story imports.
+
 **Gallery search and selection.** Search song descriptions, lyrics and H3 window prompts. Updated or deleted prompts leave the search index on the next scan. Broken metadata no longer hides the gallery. The selected file keeps its settings through reorders, and replacements load their own settings. The Multi-clip tab now shows sliding-window finals with ordinary filenames.
 
 **Studio and gallery recovery.** Late media downloads respect the current video and manual edits. Favorites and clip groups follow the visible workspace. Filtered searches keep only matching outputs and cached pages refresh file sizes for visible rows. Rejoining a group asks before skipping shots and publishes each completed cut separately. Queue recovery keeps a copy of damaged data and reports it in Studio and MCP.

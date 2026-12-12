@@ -413,3 +413,37 @@ def test_character_list_reports_usable_per_pose_art_separately_from_voice_and_gl
     assert first["animation"]["model3d"] == {"filename": "luna.glb", "faceConfigured": True}
     assert narrator["animation"] == {"cutout": {}, "model3d": None}
     assert "open.png" not in json.dumps(result)
+
+
+def test_episode_master_import_forwards_the_name_and_role(tmp_path):
+    handlers, calls, workspace, uploads = harness(tmp_path, [{"asset": {"id": "a1"}, "series": {"revision": 8}}])
+    (workspace / "final.mp4").write_bytes(b"movie")
+    result = call(handlers, "series.asset.import", {
+        "workspace": "series", "series_id": "uv", "file": "final.mp4", "owner_type": "episode",
+        "owner_id": "ep1", "kind": "video", "name": "With captions", "reference_role": "episode-master",
+    })
+    body = calls[0][2]
+    assert body["referenceRole"] == "episode-master" and body["name"] == "With captions"
+    assert body["asTake"] is False
+    assert result["result"]["asset"]["id"] == "a1"
+    assert not list(uploads.rglob("*.mp4"))
+
+
+def test_interrupted_upload_copy_never_leaves_a_partial_master(tmp_path, monkeypatch):
+    import shutil
+    handlers, calls, workspace, uploads = harness(tmp_path, [])
+    source = workspace / "final.mp4"
+    source.write_bytes(b"original")
+
+    def interrupted(_source, target):
+        target.write_bytes(b"part")
+        raise OSError("copy failed")
+
+    monkeypatch.setattr(shutil, "copy2", interrupted)
+    with pytest.raises(OSError, match="copy failed"):
+        call(handlers, "series.asset.import", {
+            "workspace": "series", "series_id": "uv", "file": source.name, "owner_type": "episode",
+            "owner_id": "ep1", "kind": "video", "reference_role": "episode-master",
+        })
+    assert not calls and not list(uploads.rglob("*.mp4"))
+    assert source.read_bytes() == b"original"

@@ -447,6 +447,8 @@ export type SeriesScoreCue = ({ fromShotId: string; toShotId?: string; sceneId?:
 }
 
 export interface SeriesEpisode {
+  /** Optional delivery brief from an external edit. Only local asset IDs are used for playback. */
+  delivery?: { masters?: Array<{ assetId: string; role?: string }> }
   /** Music laid under runs of shots at assembly; no take depends on it. */
   score?: SeriesScoreCue[]
   /** Character Kit revisions this episode renders. Absent means the latest kit. */
