@@ -124,6 +124,13 @@ def image_params(prompt: str, refs: list[str] | None, resolution: str, seed: int
     return params
 
 
+def production_intent(value: str) -> str:
+    """Keep normal journal keys unchanged, including the attempt number in the hash for long keys."""
+    if len(value) <= 160:
+        return value
+    return f"{value[:127]}-{hashlib.sha256(value.encode()).hexdigest()[:32]}"
+
+
 def fingerprint(*inputs) -> str:
     return hashlib.sha256(json.dumps(inputs, sort_keys=True, allow_nan=False).encode()).hexdigest()[:16]
 

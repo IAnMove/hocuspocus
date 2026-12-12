@@ -6,7 +6,7 @@ from pathlib import Path
 from services import production_splat as splat
 from services.production_assets import ModelError
 from services.production_assets.files import glb_file
-from services.production_assets.models import cast_ids, check_model_entries, requested_clips, rig_of
+from services.production_assets.models import cast_ids, check_model_entries, mesh_options, requested_clips, rig_of
 from services.production_assets.pictures import PICTURE_SIZE, effective_choice, validate_seed
 from services.production_assets.sets import check_sets, picture_parts, set_kind, supplied_inputs
 from services.production_template_fit import model_bindings, scene_uses, template_id
@@ -78,6 +78,7 @@ def _model_row(entry: dict, style: dict, cast: set) -> dict:
     row = {"source": source, "rig": rig, "uses": []}
     if source != "glb":
         row.update(resolution=PICTURE_SIZE, **_choice(entry, style))
+        row["mesh"] = {"provider": "profile", **mesh_options(entry.get("model_id"))}
     if rig != "none":
         row["animations"] = requested_clips(entry, rig)
     return row

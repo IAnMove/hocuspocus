@@ -37,7 +37,8 @@ from services.production_structure import require_direction
 from services.production_quality import expand_quality
 from services.production_review import review_for_status
 from services.production_scene3d import export_scene3d_clips, validate_scene3d_shot
-from services.production_assets.pictures import image_params
+from services.production_assets.models import MODEL_SCHEMA
+from services.production_assets.pictures import image_params, production_intent
 from services.production_image_defaults import DEFAULT_IMAGE_MODEL
 from services.production_style_presets import expand_style_preset
 from services.production_video_model import DEFAULT_MODEL as DEFAULT_VIDEO_MODEL, VIDEO_MODELS, check_video
@@ -104,8 +105,12 @@ SPEC_SCHEMA: dict[str, Any] = {
                                                         "group": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 4,
                                                                   "description": "ids of other cast entries: one reference image with their portraits side by side (no sheet_prompt needed)"}}}},
         "stills": {"type": "object", "description": "name -> durable media URL"},
-        "sets": {"type": "object", "description": "name -> {prompt, seed, staging}: painted sets for scene3d background, in the same image batch as the models. staging floor (default): eye-level with an open empty floor and nobody in it, for the projected floor; backdrop: a far view with a clear horizon and nobody in it, no floor asked for; none: the prompt and the look as written (people may appear). dry_run shows each prompt and the look sentences left out"},
-        "models": {"type": "object", "description": "name -> {from (cast id, stills name or picture URL) or prompt, rig (humanoid, prop, vehicle, quadruped, flying, serpentine, none; humanoid for a cast id), animations [clip names], seed}: textured Hunyuan3D GLBs, rigged with clips on the song's tempo, made in one batch after cast. A scene3d cast entry uses the name."},
+        "sets": {"type": "object", "maxProperties": 12,
+                 "description": "Painted sets (staging floor, backdrop or none), dioramas, parallax layers, room molds, "
+                                "metric rooms (engine ai or procedural) or supplied splat files. dry_run lists the pictures and template uses."},
+        "models": {"type": "object", "maxProperties": 40, "additionalProperties": MODEL_SCHEMA,
+                   "description": "Named scene3d assets. Up to 12 generated meshes and 40 models including supplied GLBs. "
+                                  "A dry run shows first-pass counts and which shot uses each asset in procedural_assets."},
         "shots": {"anyOf": [{"type": "string", "const": "auto"}, {"type": "array", "maxItems": 60, "items": {"type": "object", "required": ["key", "kind"], "properties": {
             "key": {"type": "string"}, "kind": {"enum": ["h3", "still", "clip", "screen", "scene3d", "scene2d"]}, "line": {"type": "integer"}, "span": {"type": "integer"},
             "t0": {"type": "number"}, "after": {"type": "integer"}, "cast": {"type": "array"}, "sing": {"type": "boolean"},
@@ -434,8 +439,9 @@ class Production:
     def image(self, key: str, prompt: str, refs: list[str] | None, res: str, seed: int,
               model: str = DEFAULT_IMAGE_MODEL, steps: int | None = None, attempt: int = 0) -> str | None:
         params = image_params(prompt, refs, res, seed, model, steps)
-        r = self.mcp("generation.image", {"version": 2, "intent_id": f"{self.id}-{key}-{seed}" + (f"-r{attempt}" if attempt else ""),
-                                                 "input": {"workspace": self.ws, "params": params}})       # the journal answers a repeated intent with the old (maybe failed) job
+        intent = f"{self.id}-{key}-{seed}" + (f"-r{attempt}" if attempt else "")
+        r = self.mcp("generation.image", {"version": 2, "intent_id": production_intent(intent),
+                                          "input": {"workspace": self.ws, "params": params}})
         return ((r.get("receipt") or {}).get("result") or {}).get("job_id")
 
     # steps

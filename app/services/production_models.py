@@ -1,9 +1,11 @@
 """Textured, rigged 3D models for a production, made once and in one batch before the frames.
 
-``spec.models`` maps a name to ``{from, prompt, rig, animations, seed}``:
+``spec.models`` maps a name to a source, optional image and mesh selectors, and rig settings.
 
 - ``from`` is a cast id (its plain portrait is used), a ``stills`` name or a picture URL; an object with no
   picture gives a ``prompt`` instead and gets one from the production's image model.
+- ``model_id`` selects a local engine. An omitted selector retains the profile's default 3D provider.
+  ``image_model`` and ``image_steps`` override the production style for this picture.
 - A character (``rig: "humanoid"``, the default for a cast id) is first redrawn in a T-pose from its portrait,
   because the humanoid rig needs one; a rigged model's clips follow the song's tempo.
 - ``rig`` is ``humanoid``, a procedural profile (prop, vehicle, quadruped, flying, serpentine) or ``none``.
@@ -22,7 +24,7 @@ clear horizon and nobody in it; ``none`` sends the prompt and the look as writte
 out the look's sentences that put people in the picture; dry_run lists them (``set_report``).
 ``{kind: "diorama", ...}`` is a set built in 3D instead (``production_diorama``).
 
-Every picture (sets included), then every Hunyuan3D mesh, then every rig is submitted together, so each model
+Every picture (sets included), then every generated mesh, then every rig is submitted together, so each model
 loads once. A scene3d ``cast`` entry names a model, and a ``background`` a set, by its name
 (``production_scene3d.resolve_media``).
 """
@@ -36,9 +38,9 @@ from typing import Any, Callable
 from services.media_publication import file_sha256
 from services.production_assets import ModelError
 from services.production_assets.files import glb_file as _glb_file, workspace_file, workspace_rel
-from services.production_assets.models import MESH_PRESET, ModelPlan, check_model_entries, plan_models, rig_of, tempo
+from services.production_assets.models import ModelPlan, check_model_entries, plan_models, rig_of, tempo
 from services.production_assets.pictures import (
-    RECIPE, SET_LEAD, SET_STAGING, legacy_fingerprint as _fingerprint, scenery_look, scenery_parts, set_prompt,
+    RECIPE, SET_LEAD, SET_STAGING, legacy_fingerprint as _fingerprint, production_intent, scenery_look, scenery_parts, set_prompt,
 )
 from services.production_assets.sets import assemble, check_sets, set_jobs as _set_jobs, set_report
 from services.glb_cleanup import CLEANUP as GLB_CLEANUP
@@ -66,7 +68,8 @@ def _job(reply: dict) -> dict:
 
 def _submit(production: Any, operation: str, intent: str, payload: dict) -> tuple[str | None, str | None]:
     """(job id, None), or (None, why it was not admitted): a refusal, a tool error or an uninstalled engine."""
-    reply = production.mcp(operation, {"version": 1, "intent_id": intent, "input": {"workspace": production.ws, **payload}})
+    reply = production.mcp(operation, {"version": 1, "intent_id": production_intent(intent),
+                                       "input": {"workspace": production.ws, **payload}})
     job = None if reply.get("status") == "failed" or reply.get("_is_error") else _job(reply).get("job_id")
     if job:
         return job, None
@@ -96,13 +99,28 @@ def _await(production: Any, operation: str, jobs: dict[str, tuple[str | None, st
     return done
 
 
-def _picture_jobs(production: Any, todo: dict[str, ModelPlan], made: dict) -> dict[str, str | None]:
+def _picture_jobs(production: Any, todo: dict[str, ModelPlan], made: dict, pictures: dict) -> dict[str, str | None]:
     jobs = {}
     for name, plan in todo.items():
-        if plan.picture and not made[name].get("mesh"):
-            attempt = production._attempt("model_picture_attempts", name)
-            jobs[name] = plan.picture.submit(production, f"model-{name}", attempt)
+        record = made[name]
+        if not plan.picture or record.get("mesh"):
+            continue
+        if record.get("picture_file"):
+            pictures[name] = record["picture"] = _picture_url(production, record)
+            continue
+        attempt = production._attempt("model_picture_attempts", name)
+        jobs[name] = plan.picture.submit(production, f"model-{name}", attempt)
     return jobs
+
+
+def _picture_url(production, record: dict) -> str:
+    """Preserve the exact URL for journal replay, or re-upload the staged workspace file if the copy expired."""
+    url = record.get("picture") or ""
+    if url.startswith("/api/v1/uploads/"):
+        name = url.removeprefix("/api/v1/uploads/")
+        if not hasattr(production, "uploads") or (name in production.state.get("uploads", []) and workspace_file(production.uploads, name)):
+            return url
+    return production.upload(record["picture_file"])[1]
 
 
 def _collect_pictures(production: Any, jobs: dict, made: dict, sets: dict, pictures: dict) -> None:
@@ -110,7 +128,7 @@ def _collect_pictures(production: Any, jobs: dict, made: dict, sets: dict, pictu
         is_set = name.startswith("set:")
         set_name, _, part = name[4:].partition(":")
         record = sets[set_name] if is_set else made[name]
-        if not file:
+        if not file or not workspace_file(production.root, file):
             record["error"] = f"picture failed ({production.failures.get(name, 'no output')})"
         elif part:
             record.setdefault("pictures", {})[part] = file
@@ -118,6 +136,7 @@ def _collect_pictures(production: Any, jobs: dict, made: dict, sets: dict, pictu
             record["url"] = production.upload(file)[1]
         else:
             pictures[name] = production.upload(file)[1]
+            record.update(picture=pictures[name], picture_file=file)
     for name in sorted({key.split(":")[1] for key in jobs if key.startswith("set:")}):
         assemble(production, name, sets[name])
     production.save()
@@ -132,16 +151,15 @@ def _in_waves(production: Any, status: str, requests: dict[str, Callable[[], tup
     return done
 
 
-def _mesh_job(production: Any, name: str, picture: str, record: dict) -> Callable:
+def _mesh_job(production: Any, name: str, picture: str, record: dict, plan: ModelPlan) -> Callable:
     key = _digest(json.dumps([picture, record["fingerprint"], record.get("mesh_attempt", 0)]))
     intent = f"{production.id}-mesh-{name}-{key}"
-    return lambda: _submit(production, "model3d.generate", intent, {"image_path": picture, "preset": MESH_PRESET})
+    return lambda: _submit(production, "model3d.generate", intent, plan.mesh_request(picture))
 
 
-def _land_meshes(production, made: dict, pictures: dict, sleep) -> None:
-    jobs = {name: _mesh_job(production, name, picture, made[name]) for name, picture in pictures.items()}
+def _land_meshes(production, todo: dict[str, ModelPlan], made: dict, pictures: dict, sleep) -> None:
+    jobs = {name: _mesh_job(production, name, picture, made[name], todo[name]) for name, picture in pictures.items()}
     for name, record in _in_waves(production, "model3d.status", jobs, sleep).items():
-        made[name]["picture"] = pictures[name]
         output = record.get("filename")
         if record.get("status") != "completed" or not workspace_file(production.root, output):
             made[name]["error"] = f"mesh {record.get('status')}: {str(record.get('error') or 'missing output')[:120]}"
@@ -150,7 +168,7 @@ def _land_meshes(production, made: dict, pictures: dict, sleep) -> None:
 
 
 def _meshes_and_rigs(production: Any, bpm: int, todo: dict[str, ModelPlan], pictures: dict, made: dict, sleep) -> None:
-    _land_meshes(production, made, pictures, sleep)
+    _land_meshes(production, todo, made, pictures, sleep)
     rigs = {}
     for name, plan in todo.items():
         record = made[name]
@@ -243,7 +261,7 @@ def make_models(production: Any, spec: dict, *, sleep=time.sleep) -> None:
         return
     production.state["models"] = made
     pictures = {}
-    jobs = _picture_jobs(production, todo, made)
+    jobs = _picture_jobs(production, todo, made, pictures)
     _collect_pictures(production, {**jobs, **set_jobs}, made, sets, pictures)
     _meshes_and_rigs(production, bpm, todo, pictures, made, sleep)
     for name in todo:

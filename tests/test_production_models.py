@@ -654,7 +654,7 @@ def test_deleted_rig_uses_its_mesh_and_deleted_mesh_needs_a_new_job(tmp_path):
     (tmp_path / 'boat-rigged.glb').unlink()
     (tmp_path / 'kite-mesh.glb').unlink()
     make_models(production, SPEC)
-    assert [r['key'] for r in production.images] == ['model-kite']
+    assert production.images == [], "a deleted mesh can be rebuilt from the stored picture"
     assert [r['source'] for r in submitted(production, 'model3d.rig')] == ['boat-mesh.glb']
     assert [r['image_path'] for r in submitted(production, 'model3d.generate')] == ['/api/v1/uploads/kite.png']
 
@@ -799,3 +799,87 @@ def test_a_mixed_box_uses_cutouts_in_the_right_slots_without_repainting_them(tmp
     assert [row["key"] for row in production.images] == ["set-studio-floor", "set-studio-walls", "set-studio-prop-2"]
     with pytest.raises(ModelError, match="props"):
         check_models({"sets": {"studio": {**box, "engine": "procedural"}}})
+
+
+@pytest.mark.parametrize("model_id,preset", [
+    ("hunyuan3d-2-turbo", "balanced"), ("hunyuan3d-2.1", "quality"),
+    ("hunyuan3d-2mv-turbo", "multiview"), ("trellis2", "native"), ("pixal3d", "native"),
+])
+def test_explicit_local_models_follow_the_real_native_request_contract(tmp_path, model_id, preset):
+    from services import model3d_service
+    production = Production(tmp_path)
+    entry = {"prompt": "paper boat", "model_id": model_id, "seed": 17}
+    make_models(production, {"models": {"boat": entry}})
+    request, = submitted(production, "model3d.generate")
+    assert request["provider"] == "local" and request["model_id"] == model_id
+    native = model3d_service._prepare_request(request, {"front": request["image_path"]})
+    assert native["preset"] == preset and native["settings"]["seed"] == 17
+    assert native["model"]["id"] == model_id and native["settings"]["output_format"] == "glb"
+    if preset == "native":
+        assert "preset" not in request and native["settings"]["texture_mode"] == "native-pbr"
+
+
+def test_changing_only_a_local_mesh_engine_keeps_the_staged_picture(tmp_path):
+    production = Production(tmp_path)
+    entry = {"prompt": "folded boat", "rig": "vehicle", "image_model": "local-art", "image_steps": 12}
+    for model_id in ("trellis2", "pixal3d", "pixal3d"):
+        make_models(production, {"models": {"boat": {**entry, "model_id": model_id}}})
+    assert [(image["key"], image["model"]) for image in production.images] == [("model-boat", "local-art")]
+    assert [r["model_id"] for r in submitted(production, "model3d.generate")] == ["trellis2", "pixal3d"]
+    assert len(submitted(production, "model3d.rig")) == 2
+    for operation in ("model3d.generate", "model3d.rig"):
+        assert len({args["intent_id"] for op, args in production.calls if op == operation}) == 2
+
+
+def test_invalid_local_engine_choices_do_not_fall_through_to_the_active_provider(tmp_path):
+    for bad in ({"prompt": "a", "model_id": "unavailable"}, {"prompt": "a", "model_id": "meshy"},
+                {"prompt": "a", "model_id": []}, {"prompt": "a", "image_steps": True},
+                {"prompt": "a", "image_model": ""}, {"glb": "b.glb", "model_id": "trellis2"}):
+        production = Production(tmp_path)
+        with pytest.raises(ModelError, match="late"):
+            make_models(production, {"models": {"first": {"prompt": "bird"}, "late": bad}})
+        assert not production.calls and not production.images
+
+
+def test_resume_between_picture_and_mesh_replays_the_same_intent_and_no_image(tmp_path):
+    import copy
+    production = Production(tmp_path)
+    snapshots = []
+    production.save = lambda: snapshots.append(copy.deepcopy(production.state))
+    make_models(production, SPEC)
+    saved = snapshots[0]
+    assert all(record.get("picture_file") and "mesh" not in record for record in saved["models"].values())
+    resumed = Production(tmp_path)
+    resumed.state = saved
+    make_models(resumed, SPEC)
+    assert not resumed.images
+    def intents(p):
+        return [args["intent_id"] for op, args in p.calls if op == "model3d.generate"]
+    assert len(intents(resumed)) == 3 and intents(resumed) == intents(production)
+
+
+def test_catalog_exposes_the_selectors_the_model_stage_actually_accepts():
+    from services.model3d_catalog import MODEL_BY_ID
+    from services.music_production import SPEC_SCHEMA
+    models = SPEC_SCHEMA["properties"]["models"]["additionalProperties"]
+    assert set(models["properties"]["model_id"]["enum"]) == set(MODEL_BY_ID)
+    assert {"glb", "from", "prompt", "image_steps", "image_model", "height"} <= set(models["properties"])
+
+
+def test_long_valid_production_and_asset_names_leave_room_for_unique_intents(tmp_path):
+    from services.mcp_intent import check_intent_id
+    from services.music_production import Production as RealProduction
+    from services.production_models import _submit
+
+    calls = []
+    def capture(operation, args):
+        calls.append((operation, check_intent_id(args["intent_id"])))
+        return {"result": {"job_id": "job"}}
+    production = RealProduction("studio", "p" * 80, workspace_dir=lambda _: str(tmp_path),
+                                uploads_dir=lambda: str(tmp_path), mcp=capture)
+    for ending in ("a", "a", "b"):
+        name = "n" * 63 + ending
+        production.image(f"set-{name}-wall_back", "studio", None, "1024x1024", 2**31 - 1, attempt=100)
+        _submit(production, "model3d.generate", f"{production.id}-mesh-{name}-123456789abc", {})
+        _submit(production, "model3d.rig", f"{production.id}-rig-{name}-123456789abc", {})
+    assert calls[:3] == calls[3:6] and len(set(intent for _, intent in calls)) == 6
