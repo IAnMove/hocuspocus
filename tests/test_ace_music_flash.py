@@ -6,7 +6,7 @@ import wave
 
 import pytest
 
-from models.TTS.ace_music_flash_handler import family_handler
+from services.ace_music_flash_handler import family_handler
 from services import ace_music_flash as flash
 from tests.test_studio_music_preparation import frozen_params, invoke
 
