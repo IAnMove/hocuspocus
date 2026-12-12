@@ -83,6 +83,25 @@ def list_outputs(response: Response, limit: int = 0, offset: int = 0, favorites_
     audio_exts = {".wav", ".mp3", ".flac"}
     model3d_exts = {".glb", ".gltf", ".obj", ".ply", ".stl", ".usdz", ".zip"}
 
+    def valid_clip_info(value):
+        if not isinstance(value, dict) or not isinstance(value.get("group_id"), str):
+            return None
+        index, total = value.get("index"), value.get("total")
+        if type(index) is not int or type(total) is not int or not 0 <= index < total:
+            return None
+        return value
+
+    def completion_time(meta):
+        import math
+        for key in ("completed_at", "finished_at", "created_at"):
+            value = meta.get(key)
+            if type(value) in (float, int) and 0 < value < math.inf:
+                try:
+                    return float(value)
+                except OverflowError:
+                    continue
+        return None
+
     def model3d_thumbnail_url(name: str, params: dict) -> str | None:
         """Return a cheap static image preview for a 3D output card.
 
@@ -204,12 +223,14 @@ def list_outputs(response: Response, limit: int = 0, offset: int = 0, favorites_
                     meta = json.load(mf)
             except Exception:
                 continue
+            if not isinstance(meta, dict):
+                continue
             params = meta.get("params") if isinstance(meta.get("params"), dict) else {}
             sidecar_cache[name] = {
                 "origin": output_origin(meta),
                 "mode": meta.get("generation_mode"),
                 "edit_sub_mode": params.get("edit_sub_mode"),
-                "multi_clip_info": params.get("multi_clip_info"),
+                "multi_clip_info": valid_clip_info(params.get("multi_clip_info")),
                 "resolution": params.get("resolution"),
                 "result_kind": classify_output_result_kind(name, params, meta) or production_result_kind(name, params, cuts),
                 "thumbnail_url": model3d_thumbnail_url(name, params) if ext in model3d_exts else None,
@@ -218,11 +239,7 @@ def list_outputs(response: Response, limit: int = 0, offset: int = 0, favorites_
                 # therefore represents completion time, despite the old name.
                 # Prefer an explicit completion field when newer producers
                 # provide one and retain mtime as the legacy/import fallback.
-                "completed_at": next((
-                    float(meta[key])
-                    for key in ("completed_at", "finished_at", "created_at")
-                    if isinstance(meta.get(key), (int, float)) and float(meta[key]) > 0
-                ), None),
+                "completed_at": completion_time(meta),
             }
             mci = sidecar_cache[name]["multi_clip_info"]
             if mci and mci.get("group_id"):
@@ -383,6 +400,9 @@ def list_outputs(response: Response, limit: int = 0, offset: int = 0, favorites_
                 if time_span < 7200:
                     largest = max(group_files, key=lambda f: f["size"])
                     print(f"[Multiclip] SW group '{group_key[:60]}': {len(group_files)} files, span={time_span:.0f}s, largest={largest['name'][:60]}")
+                    # The client also filters its visible rows. This final
+                    # has a regular seed filename with no "multiclip" marker.
+                    largest["sliding_window_final"] = True
                     sw_finals.append(largest)
                 else:
                     print(f"[Multiclip] SW group '{group_key[:60]}': {len(group_files)} files, SKIPPED (time span {time_span:.0f}s > 7200)")
@@ -392,7 +412,8 @@ def list_outputs(response: Response, limit: int = 0, offset: int = 0, favorites_
     if search:
         from services.search_index import get_search_index
         idx = get_search_index()
-        matching_names = idx.search(search, out_dir)
+        scan_time = cached_snapshot["created_at"] if cache_is_fresh else now
+        matching_names = idx.search(search, out_dir, snapshot=scan_time)
         # Combine index results with filename fallback (in case index missed
         # a file that was created between index builds)
         query_lower = search.lower()

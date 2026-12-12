@@ -182,7 +182,9 @@ Live Director tagging (`result_kind_for_pipeline`): `production_kind == "trailer
 | Capítulos | `result_kind=series_episode` | `series_episode` **or** `chapter` |
 | Multi-clip | `multiclip_only=true` | filename `multiclip` + sliding-window seed groups |
 
-When `result_kind`, `favorites_only`, or `multiclip_only` is set, the server returns **all** matches and **bypasses pagination**.
+Combine `search` with any of the tabs. For example, `GET /api/v1/outputs?workspace=film&favorites_only=true&search=guitarra` finds favorites with that word in the filename or metadata. Search includes song descriptions, lyrics and individual H3 window prompts. Metadata searches match word prefixes and ignore accents. In-place metadata edits can take up to five seconds to appear while a directory scan is cached.
+
+Search and the `result_kind`, `edits_only`, `favorites_only` and `multiclip_only` filters return all matches. In the Multi-clip tab, `sliding_window_final=true` marks a final selected from a group with ordinary seed filenames.
 
 `workspace=__uploads__` lists the uploads folder without changing the active workspace.
 

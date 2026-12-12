@@ -60,7 +60,7 @@ def install_delete_stubs(monkeypatch) -> None:
     win.safe_delete = safe_delete
     monkeypatch.setitem(sys.modules, "services.win_safe_files", win)
     search = types.ModuleType("services.search_index")
-    search.get_search_index = lambda: types.SimpleNamespace(remove_file=lambda _name: None)
+    search.get_search_index = lambda: types.SimpleNamespace(remove_file=lambda _name, _root: None)
     monkeypatch.setitem(sys.modules, "services.search_index", search)
 
 
