@@ -7,105 +7,61 @@ import type { SceneRecipe, SceneRecipeAsset, SceneRecipeAudio } from './sceneRec
 import { aspectRatioForScene, h3FramesForDuration, h3ResolutionForScene, recipeAssetDuration, recipeAudioDuration } from './sceneRecipe'
 import { assertSceneRecipeGenerationAllowed, effectiveSceneGenerationPolicy } from './sceneGenerationPolicy'
 import type { SceneGenerationPolicy } from './sceneGenerationPolicy'
+import { referenceImageResolution } from './imageResolution'
+import { pollUntil, report, throwIfAborted, waitForGpuIdle, withTimeout, type JobObserver } from './sceneRecipeJobs'
 
-const wait = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms))
+export { waitForGpuIdle } from './sceneRecipeJobs'
 
-async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
-  let timer = 0
-  const timeout = new Promise<T>((_, reject) => {
-    timer = window.setTimeout(() => reject(new Error(`${label} timed out after ${Math.round(ms / 1000)}s. Lab may have crashed — restart it and retry.`)), ms)
-  })
-  try {
-    return await Promise.race([promise, timeout])
-  } finally {
-    window.clearTimeout(timer)
+type RecipeRun = JobObserver & {
+  workspace: string
+  provider: 'minimax' | 'maestro'
+  profileModel?: string
+  defaultModel?: string
+  spokenLanguage: string
+}
+
+function snapshotRun({ workspace, onStatus, signal }: JobObserver & { workspace: string }): RecipeRun {
+  const { productionProfile, selectedModelPerMode, params } = useStore.getState()
+  return {
+    workspace, onStatus, signal,
+    provider: productionProfile.image.provider === 'minimax' ? 'minimax' : 'maestro',
+    profileModel: productionProfile.image.model,
+    defaultModel: selectedModelPerMode.image || params.model_type,
+    spokenLanguage: contentLanguageForUi().spokenLanguage,
   }
 }
 
-function throwIfAborted(signal?: AbortSignal) {
-  if (signal?.aborted) throw new Error('Recipe cancelled.')
-}
-
-export async function waitForGpuIdle(onStatus?: (message: string) => void, signal?: AbortSignal): Promise<void> {
-  const started = Date.now()
-  for (;;) {
-    throwIfAborted(signal)
-    let jobs: Awaited<ReturnType<typeof api.fetchActiveJobs>>['jobs'] = []
-    let hunyuanBusy = false
-    try {
-      const [queue, hunyuan] = await withTimeout(Promise.all([
-        api.fetchActiveJobs(),
-        api.fetchHunyuan3DCapabilities().catch(() => ({ active_jobs: 0 })),
-      ]), 8000, 'Checking GPU jobs')
-      jobs = queue.jobs
-      hunyuanBusy = hunyuan.active_jobs > 0
-    } catch (error) {
-      throw new Error(error instanceof Error ? error.message : 'Lab is not responding.')
-    }
-    const busy = jobs.filter(job => ['queued', 'waiting_resource', 'running', 'cancelling'].includes(job.status))
-    if (!busy.length && !hunyuanBusy) return
-    if (Date.now() - started > 20 * 60 * 1000) {
-      throw new Error('Timed out waiting for the GPU to become idle.')
-    }
-    const elapsed = Math.round((Date.now() - started) / 1000)
-    onStatus?.(
-      hunyuanBusy
-        ? `Waiting for Hunyuan3D (${elapsed}s)…`
-        : `Waiting for ${busy.length} GPU job${busy.length === 1 ? '' : 's'} (${elapsed}s)…`,
-    )
-    await wait(2000)
-  }
-}
-
-async function pollUntil<T extends { status: string; error?: string | null; message?: string; phase?: string }>(
-  label: string,
-  load: () => Promise<T>,
-  isDone: (value: T) => string | null,
-  onStatus?: (message: string) => void,
-  signal?: AbortSignal,
-  timeoutMs = 15 * 60 * 1000,
-): Promise<T> {
-  const started = Date.now()
-  for (;;) {
-    throwIfAborted(signal)
-    const value = await withTimeout(load(), 12000, label)
-    onStatus?.(`${label}: ${value.message || value.phase || value.status} (${Math.round((Date.now() - started) / 1000)}s)`)
-    if (value.status === 'failed' || value.status === 'cancelled') {
-      throw new Error(value.error || value.message || `${label} ${value.status}`)
-    }
-    const done = isDone(value)
-    if (done) return value
-    if (Date.now() - started > timeoutMs) throw new Error(`${label} timed out.`)
-    await wait(2000)
-  }
-}
-
-async function resolveImage(asset: SceneRecipeAsset, recipe: SceneRecipe, onStatus?: (message: string) => void, signal?: AbortSignal): Promise<string> {
+async function resolveImage(asset: SceneRecipeAsset, recipe: SceneRecipe, run: RecipeRun): Promise<string> {
   if (asset.source) return asset.source
-  throwIfAborted(signal)
-  onStatus?.(`Generating image plate “${asset.id}”…`)
+  report(run, `Generating image plate “${asset.id}”…`)
   const width = recipe.scene.width || 1280
   const height = recipe.scene.height || 720
-  const profile = useStore.getState().productionProfile
-  const imageProvider = profile.image.provider === 'minimax' ? 'minimax' : 'maestro'
-  const imageModel = profile.image.model || asset.model
-  const result = await withTimeout(generateImageAsset(imageProvider, asset.prompt || asset.id, imageModel, undefined, '', {
+  const model = run.profileModel || asset.model || run.defaultModel
+  if (run.provider === 'maestro' && !model) throw new Error('Select an image model in HocusPocus first')
+  const result = await withTimeout(signal => generateImageAsset(run.provider, asset.prompt || asset.id, model, undefined, '', {
+    workspace: run.workspace,
+    signal,
+    cleanModelDefaults: true,
+    comicPanel: false,
+    resolution: referenceImageResolution(width, height, '720p', model),
     aspectRatio: aspectRatioForScene(width, height),
-  }), 8 * 60 * 1000, `Image “${asset.id}”`)
+  }), 8 * 60 * 1000, `Image “${asset.id}”`, run.signal)
   return result.source || result.name
 }
 
-async function resolveVideo(asset: SceneRecipeAsset, recipe: SceneRecipe, onStatus?: (message: string) => void, signal?: AbortSignal): Promise<string> {
+async function resolveVideo(asset: SceneRecipeAsset, recipe: SceneRecipe, run: RecipeRun): Promise<string> {
+  const { workspace, onStatus, signal } = run
   if (asset.source) return asset.source
   await waitForGpuIdle(onStatus, signal)
-  onStatus?.(`Generating H3 plate “${asset.id}”…`)
+  report(run, `Generating H3 plate “${asset.id}”…`)
   const started = await api.submitGeneration({
     prompt: asset.prompt,
     model_type: asset.model || 'minimax_h3_legacy',
     resolution: h3ResolutionForScene(recipe.scene.width || 1280, recipe.scene.height || 720),
     video_length: h3FramesForDuration(recipeAssetDuration(recipe, asset.id)),
     generation_mode: 'video',
-    spoken_language: contentLanguageForUi().spokenLanguage,
+    spoken_language: run.spokenLanguage,
+    workspace,
   })
   const status = await pollUntil(
     `H3 “${asset.id}”`,
@@ -119,11 +75,12 @@ async function resolveVideo(asset: SceneRecipeAsset, recipe: SceneRecipe, onStat
   return file
 }
 
-async function resolveModel(asset: SceneRecipeAsset, workspace: string, onStatus?: (message: string) => void, signal?: AbortSignal): Promise<string> {
+async function resolveModel(asset: SceneRecipeAsset, run: RecipeRun): Promise<string> {
+  const { workspace, onStatus, signal } = run
   let glb = asset.source
   if (!glb) {
     await waitForGpuIdle(onStatus, signal)
-    onStatus?.(`Generating 3D mesh “${asset.id}”…`)
+    report(run, `Generating 3D mesh “${asset.id}”…`)
     const job = await api.startHunyuan3DJob({
       operation: 'generate',
       preset: asset.preset || 'balanced',
@@ -148,9 +105,10 @@ async function resolveModel(asset: SceneRecipeAsset, workspace: string, onStatus
   }
   if (asset.rig_profile) {
     await waitForGpuIdle(onStatus, signal)
-    onStatus?.(`Rigging “${asset.id}” as ${asset.rig_profile}…`)
+    report(run, `Rigging “${asset.id}” as ${asset.rig_profile}…`)
     const rig = await api.startRigJob({
       source: glb,
+      workspace,
       engine: 'procedural',
       rig_profile: asset.rig_profile,
       animations: asset.animations?.length ? asset.animations : undefined,
@@ -208,16 +166,11 @@ export function recipeAudioGenerationParams(
   return { ...common, _music_description: prompt }
 }
 
-async function resolveAudio(
-  track: SceneRecipeAudio,
-  recipe: SceneRecipe,
-  workspace: string,
-  onStatus?: (message: string) => void,
-  signal?: AbortSignal,
-): Promise<string> {
+async function resolveAudio(track: SceneRecipeAudio, recipe: SceneRecipe, run: RecipeRun): Promise<string> {
+  const { workspace, onStatus, signal } = run
   if (track.source) return track.source
   await waitForGpuIdle(onStatus, signal)
-  onStatus?.(`Generating ${track.kind} “${track.id}”…`)
+  report(run, `Generating ${track.kind} “${track.id}”…`)
   const started = await api.submitGeneration(recipeAudioGenerationParams(track, recipeAudioDuration(recipe, track.id), workspace))
   const status = await pollUntil(
     `${track.kind === 'speech' ? 'Voice' : track.kind === 'sfx' ? 'SFX' : 'Music'} “${track.id}”`,
@@ -251,11 +204,12 @@ export async function resolveRecipeAssets(
   )
   throwIfAborted(options.signal)
   assertSceneRecipeGenerationAllowed(recipe, policy)
+  const run = snapshotRun(options)
   const resolved: Record<string, string> = {}
   const byIdentity = new Map<string, string>()
 
   for (const asset of recipe.assets) {
-    throwIfAborted(options.signal)
+    throwIfAborted(run.signal)
     if (asset.identity && byIdentity.has(asset.identity)) {
       resolved[asset.id] = byIdentity.get(asset.identity) as string
       continue
@@ -267,16 +221,17 @@ export async function resolveRecipeAssets(
       continue
     }
     const value = asset.kind === 'image'
-      ? await resolveImage(asset, recipe, options.onStatus, options.signal)
+      ? await resolveImage(asset, recipe, run)
       : asset.kind === 'video'
-        ? await resolveVideo(asset, recipe, options.onStatus, options.signal)
-        : await resolveModel(asset, options.workspace, options.onStatus, options.signal)
+        ? await resolveVideo(asset, recipe, run)
+        : await resolveModel(asset, run)
     resolved[asset.id] = value
     if (asset.identity) byIdentity.set(asset.identity, value)
   }
   for (const track of recipe.audio ?? []) {
-    throwIfAborted(options.signal)
-    resolved[track.id] = await resolveAudio(track, recipe, options.workspace, options.onStatus, options.signal)
+    throwIfAborted(run.signal)
+    resolved[track.id] = await resolveAudio(track, recipe, run)
   }
+  throwIfAborted(run.signal)
   return resolved
 }

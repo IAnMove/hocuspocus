@@ -381,3 +381,40 @@ test('Example cannot restore the previous mounted recipe', async () => {
     cleanup()
   }
 })
+
+test('changing workspace while a recipe is preparing an image prevents submission and mounting', async t => {
+  const { render, screen, fireEvent, waitFor, cleanup, setUiLanguage, SceneRecipePanel } = await panelModules()
+  const { act } = await import('@testing-library/react')
+  const { useStore } = await import('../src/stores/useStore.ts')
+  const previous = useStore.getState()
+  await setUiLanguage('en')
+  useStore.setState({
+    activeWorkspace: 'first',
+    productionProfile: { ...previous.productionProfile, image: { ...previous.productionProfile.image, provider: 'local', model: 'qwen_image_21_turbo' } },
+  })
+  let finish!: (response: Response) => void
+  const defaults = new Promise<Response>(resolve => { finish = resolve })
+  const requests: string[] = []
+  let mounted = 0
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    requests.push(url)
+    if (url.startsWith('/api/v1/defaults/')) return defaults
+    throw new Error('unexpected network request')
+  })
+  try {
+    render(<SceneRecipePanel outputs={[]} onApply={async () => { mounted++ }} />)
+    const input = JSON.stringify(policyRecipe({ includeVideo: false }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Recipe JSON' }), { target: { value: input } })
+    fireEvent.click(screen.getByRole('button', { name: 'Generate + compose' }))
+    await waitFor(() => assert.equal(requests.length, 1))
+    act(() => useStore.setState({ activeWorkspace: 'second' }))
+    await act(async () => { finish(Response.json({})); await defaults })
+    await waitFor(() => assert.equal((screen.getByRole('button', { name: 'Generate + compose' }) as HTMLButtonElement).disabled, false))
+    assert.deepEqual(requests, ['/api/v1/defaults/qwen_image_21_turbo'])
+    assert.equal(mounted, 0)
+    assert.equal((screen.getByRole('textbox', { name: 'Recipe JSON' }) as HTMLTextAreaElement).value, input)
+  } finally {
+    cleanup()
+    useStore.setState(previous, true)
+  }
+})

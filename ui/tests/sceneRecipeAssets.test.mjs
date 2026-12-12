@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { recipeAudioGenerationParams } from '../src/lib/sceneRecipeAssets.ts'
+import { useStore } from '../src/stores/useStore.ts'
+import { recipeAudioGenerationParams, resolveRecipeAssets } from '../src/lib/sceneRecipeAssets.ts'
 import { withResolvedSources } from '../src/lib/sceneRecipe.ts'
 
 test('recipe speech uses the proven HocusPocus voice-generation contract', () => {
@@ -52,4 +53,143 @@ test('recipe audio generation refuses an unresolved silent prompt', () => {
     () => recipeAudioGenerationParams({ id: 'voice', kind: 'speech' }, 3, 'default'),
     /needs a prompt or an existing source/,
   )
+})
+
+function fixtureRecipe(assets, audio = []) {
+  return {
+    version: 1, name: 'fixture', assets, audio,
+    scene: { width: 720, height: 1280, duration: 3, layers: [] },
+  }
+}
+
+function fakeLab(t, intercept) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  const state = useStore.getState()
+  const requests = []
+  const loads = []
+  const model = 'qwen_image_21_turbo'
+  const profile = { ...state.productionProfile, image: { provider: 'local', model } }
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: {
+    setTimeout: (callback, ms) => setTimeout(callback, ms < 8000 ? 0 : ms),
+    clearTimeout, localStorage: { getItem: () => null, setItem() {} }, dispatchEvent() {},
+  } })
+  t.after(() => {
+    useStore.setState(state, true)
+    if (previous) Object.defineProperty(globalThis, 'window', previous)
+    else Reflect.deleteProperty(globalThis, 'window')
+  })
+  useStore.setState({
+    productionProfile: profile,
+    activeWorkspace: 'studio',
+    models: [],
+    params: { model_type: 'unrelated', image_mask: 'studio-mask', seed: 123 },
+    savedParamsPerMode: { image: { image_refs: ['studio-reference'], resolution: '512x512' } },
+    loadOutputs: () => loads.push(useStore.getState().activeWorkspace),
+  })
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const body = init?.body && JSON.parse(init.body)
+    requests.push({ url, body })
+    const custom = intercept?.(url, body)
+    if (custom) return custom
+    if (url === '/api/v1/jobs') return Response.json({ jobs: [] })
+    if (url === '/api/v1/model3d/capabilities') return Response.json({ active_jobs: 0 })
+    if (url === '/api/v1/defaults/' + model) return Response.json({ num_inference_steps: 6 })
+    if (url === '/api/v1/generate') return Response.json({ job_id: body.generation_mode, status: 'queued' })
+    if (url === '/api/v1/model3d/generate') return Response.json({ job_id: 'mesh' })
+    if (url === '/api/v1/rig/generate') return Response.json({ job_id: 'rig' })
+    if (url === '/api/v1/comics/generate/minimax/jobs') {
+      return Response.json({ jobId: 'mini', status: 'completed', result: { asset: {
+        name: 'mini.png', source: '/api/v1/file/mini.png',
+      } } })
+    }
+    const filename = {
+      '/api/v1/status/image': 'plate.png', '/api/v1/status/video': 'clip.mp4', '/api/v1/status/audio': 'line.wav',
+      '/api/v1/model3d/status/mesh': 'shape.glb', '/api/v1/rig/status/rig': 'rigged.glb',
+    }[url]
+    if (filename) return Response.json({ status: 'completed', output_files: [filename], filename })
+    throw new Error('Unexpected fake route ' + url)
+  })
+  return { requests, loads, model, profile, submissions: () => requests.flatMap(row => row.body ? [row.body] : []) }
+}
+
+test('scene images use clean model defaults, scene proportions and only the recipe workspace', async t => {
+  const lab = fakeLab(t)
+  const recipe = fixtureRecipe([{ id: 'bg', kind: 'image', prompt: 'fixture' }])
+  const result = await resolveRecipeAssets(recipe, { workspace: 'target' })
+  const [submitted] = lab.submissions()
+  assert.equal(submitted.image_mask, undefined)
+  assert.equal(submitted.image_refs, undefined)
+  assert.equal(submitted.seed, undefined)
+  assert.equal(submitted.num_inference_steps, 6)
+  assert.equal(submitted.model_type, lab.model)
+  assert.equal(submitted.comic_panel, false)
+  assert.equal(submitted.resolution, '768x1376')
+  assert.equal(submitted.workspace, 'target')
+  assert.equal(result.bg, '/api/v1/file/plate.png?workspace=target')
+  assert.deepEqual(lab.loads, [])
+})
+
+test('all jobs keep one workspace and image provider across status callbacks and tab changes', async t => {
+  const lab = fakeLab(t)
+  const recipe = fixtureRecipe([
+    { id: 'first', kind: 'image', prompt: 'color' },
+    { id: 'second', kind: 'image', prompt: 'shape' },
+    { id: 'move', kind: 'video', prompt: 'test' },
+    { id: 'actor', kind: 'model3d', prompt: 'cube', rig_profile: 'prop' },
+  ], [{ id: 'voice', kind: 'speech', prompt: 'hello' }])
+  const options = {
+    workspace: 'episode',
+    onStatus() {
+      options.workspace = 'edited'
+      useStore.setState({ activeWorkspace: 'changed', productionProfile: { ...lab.profile, image: { provider: 'minimax' } } })
+    },
+  }
+  const resolved = await resolveRecipeAssets(recipe, options)
+  assert.deepEqual(lab.submissions().map(item => item.workspace), Array(6).fill('episode'))
+  assert.deepEqual(lab.submissions().slice(0, 2).map(item => item.model_type), [lab.model, lab.model])
+  assert.equal(resolved.actor, 'rigged.glb')
+  assert.equal(resolved.voice, 'line.wav')
+  assert.deepEqual(lab.loads, [])
+})
+
+for (const kind of ['image', 'video', 'model3d', 'speech']) {
+  test('cancellation in the last status callback prevents the ' + kind + ' submission', async t => {
+    const lab = fakeLab(t)
+    const abort = new AbortController()
+    const item = { id: 'one', kind, prompt: 'fixture' }
+    const input = kind === 'speech' ? fixtureRecipe([], [item]) : fixtureRecipe([item])
+    await assert.rejects(resolveRecipeAssets(input, {
+      workspace: 'episode', signal: abort.signal, onStatus: () => abort.abort(),
+    }), /cancel|abort/i)
+    assert.deepEqual(lab.submissions(), [])
+  })
+}
+
+test('cancellation during the final queue check never starts a rig', async t => {
+  const abort = new AbortController()
+  const lab = fakeLab(t, url => {
+    if (url === '/api/v1/jobs') abort.abort()
+  })
+  const input = fixtureRecipe([{ id: 'box', kind: 'model3d', source: 'box.glb', rig_profile: 'prop' }])
+  await assert.rejects(resolveRecipeAssets(input, { workspace: 'episode', signal: abort.signal }), /cancel|abort/i)
+  assert.deepEqual(lab.submissions(), [])
+})
+
+test('image timeout leaves no background loop that can enqueue work later', async t => {
+  let resume
+  const defaults = new Promise(resolve => { resume = resolve })
+  const lab = fakeLab(t, url => url.startsWith('/api/v1/defaults/') && defaults)
+  window.setTimeout = callback => setTimeout(callback, 0)
+  const recipe = fixtureRecipe([{ id: 'bg', kind: 'image', prompt: 'fixture' }])
+  await assert.rejects(resolveRecipeAssets(recipe, { workspace: 'target' }), /timed out/)
+  resume(Response.json({}))
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(lab.submissions(), [])
+})
+
+test('an image in the current workspace still refreshes the gallery', async t => {
+  const lab = fakeLab(t)
+  const recipe = fixtureRecipe([{ id: 'bg', kind: 'image', prompt: 'fixture' }])
+  await resolveRecipeAssets(recipe, { workspace: 'studio' })
+  assert.deepEqual(lab.loads, ['studio'])
 })

@@ -184,3 +184,46 @@ test('MiniMax keeps the captured workspace when the active UI workspace changes 
     dom.window.close()
   }
 })
+
+test('MiniMax observation respects cancellation before submit and after admission without retrying', async t => {
+  const dom = createDom()
+  t.after(() => dom.window.close())
+  const { generateImageAsset } = await import('../src/lib/imageGeneration.ts')
+  const calls = []
+  const submitted = []
+  const retries = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push(init?.method || 'GET')
+    return jsonResponse({ jobId: 'mini', status: init?.method === 'POST' ? 'running' : 'failed' })
+  })
+  for (const before of [true, false]) {
+    const controller = new AbortController()
+    if (before) controller.abort()
+    await assert.rejects(generateImageAsset('minimax', 'fixture', undefined, undefined, '', {
+      workspace: 'target', signal: controller.signal,
+      onJobSubmitted: id => { submitted.push(id); controller.abort() },
+      onPollRetry: () => retries.push(true),
+    }), { name: 'AbortError' })
+  }
+  assert.deepEqual(calls, ['POST'])
+  assert.deepEqual(submitted, ['mini'])
+  assert.deepEqual(retries, [])
+})
+
+test('aborting a running MiniMax status check stops observation with no new request', async t => {
+  const dom = createDom()
+  t.after(() => dom.window.close())
+  const { generateImageAsset } = await import('../src/lib/imageGeneration.ts')
+  const controller = new AbortController()
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++
+    if (calls === 2) controller.abort()
+    return jsonResponse({ jobId: 'saved', status: calls === 1 ? 'running' : 'failed' })
+  })
+  await assert.rejects(generateImageAsset('minimax', 'fixture', undefined, undefined, '', {
+    workspace: 'target', signal: controller.signal, existingJobId: 'saved',
+    onPollRetry: () => assert.fail('an abort is not a network error'),
+  }), { name: 'AbortError' })
+  assert.equal(calls, 2)
+})

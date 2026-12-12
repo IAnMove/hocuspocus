@@ -182,6 +182,7 @@ async function prepareLocalImageReferences(
           const response = await fetch(source, { signal: options.signal })
           if (!response.ok) throw new Error('The selected identity reference is no longer available')
           const blob = await response.blob()
+          throwIfImageObservationAborted(options.signal)
           const uploaded = await api.uploadImage(new File(
             [blob], fileName(decodeURIComponent(source)) || 'story-reference.png',
             { type: blob.type || 'image/png' },
@@ -313,14 +314,19 @@ async function runLocalImage(
       const path = status.output_files.find(value => /\.(png|jpe?g|webp)$/i.test(value))
       if (!path) throw new Error('Image job completed without an image')
       const name = fileName(path)
-      maestro.loadOutputs()
+      if (workspace === useStore.getState().activeWorkspace) maestro.loadOutputs()
       return localAsset(name, prompt, selected, identity, workspace)
     }
   }
 }
 
 /** MiniMax only accepts workspace files, uploads, data URLs or public http(s). Bundled /examples stills are uploaded first. */
-export async function persistMiniMaxSubjectReference(reference: string | undefined, workspace: string): Promise<string | undefined> {
+export async function persistMiniMaxSubjectReference(
+  reference: string | undefined,
+  workspace: string,
+  signal?: AbortSignal,
+): Promise<string | undefined> {
+  throwIfImageObservationAborted(signal)
   if (!reference) return undefined
   if (reference.startsWith('/api/v1/file/')) {
     const url = new URL(reference, 'http://reference.invalid')
@@ -333,9 +339,10 @@ export async function persistMiniMaxSubjectReference(reference: string | undefin
   if (reference.startsWith('/api/v1/uploads/') || reference.startsWith('data:image/') || /^https?:\/\//.test(reference)) {
     return reference
   }
-  const response = await fetch(reference)
+  const response = await fetch(reference, { signal })
   if (!response.ok) throw new Error('The selected identity reference is no longer available')
   const blob = await response.blob()
+  throwIfImageObservationAborted(signal)
   const uploaded = await api.uploadImage(new File(
     [blob], fileName(decodeURIComponent(reference)) || 'identity.png',
     { type: blob.type || 'image/png' },
@@ -352,13 +359,16 @@ export async function generateImageAsset(
   options?: LocalImageOptions,
 ): Promise<ComicAsset> {
   if (provider === 'minimax') {
+    const signal = options?.signal
+    throwIfImageObservationAborted(signal)
     const requestedWorkspace = options?.workspace || useStore.getState().activeWorkspace
-    const subjectReference = await persistMiniMaxSubjectReference(reference, requestedWorkspace)
     const providerPrompt = compactProviderPrompt(prompt)
     let job: api.MiniMaxImageJob
     if (options?.existingJobId) {
-      job = await api.fetchMiniMaxImageJob(options.existingJobId)
+      job = await observeImageRequest(api.fetchMiniMaxImageJob(options.existingJobId), signal)
     } else {
+      const subjectReference = await observeImageRequest(persistMiniMaxSubjectReference(reference, requestedWorkspace, signal), signal)
+      throwIfImageObservationAborted(signal)
       job = await api.startMiniMaxImageJob({
         prompt: providerPrompt,
         aspect_ratio: options?.aspectRatio || '1:1',
@@ -367,6 +377,7 @@ export async function generateImageAsset(
       })
       options?.onJobSubmitted?.(job.jobId)
     }
+    throwIfImageObservationAborted(signal)
     let identity: ImageTaskIdentity = {
       jobId: job.jobId,
       taskId: job.taskId,
@@ -374,9 +385,11 @@ export async function generateImageAsset(
     }
     let pollFailures = 0
     while (!['completed', 'failed', 'cancelled'].includes(job.status)) {
-      await wait(pollFailures ? Math.min(10000, 1500 * pollFailures) : 1000)
+      await observeImageRequest(wait(pollFailures ? Math.min(10000, 1500 * pollFailures) : 1000), signal)
       try {
-        job = await api.fetchMiniMaxImageJob(job.jobId)
+        throwIfImageObservationAborted(signal)
+        job = await observeImageRequest(api.fetchMiniMaxImageJob(job.jobId), signal)
+        throwIfImageObservationAborted(signal)
         identity = mergeTaskIdentity(identity, {
           jobId: job.jobId,
           taskId: job.taskId,
@@ -384,6 +397,7 @@ export async function generateImageAsset(
         })
         pollFailures = 0
       } catch (error) {
+        throwIfImageObservationAborted(signal)
         pollFailures += 1
         options?.onPollRetry?.(pollFailures, (error as Error).message)
         if (pollFailures >= 20) {

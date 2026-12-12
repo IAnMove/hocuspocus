@@ -216,6 +216,7 @@ export async function fetchRigCapabilities(): Promise<RigCapabilities> {
 
 export async function startRigJob(params: {
   source: string
+  workspace?: string
   engine?: string
   rig_profile?: RigProfileId
   animations?: string[]

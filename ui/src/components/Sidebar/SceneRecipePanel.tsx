@@ -264,6 +264,9 @@ export function SceneRecipePanel({
   disabledRef.current = Boolean(disabled)
   translationRef.current = t
 
+  // A result from a previous workspace must never replace the current scene.
+  useEffect(() => () => abortRef.current?.abort(), [workspace])
+
   const gallery = useMemo(() => {
     const images = outputs.filter(item => item.type === 'image' || item.type === 'video')
     const models = outputs.filter(item => item.type === 'model3d' && /\.glb$/i.test(item.name))
@@ -522,6 +525,7 @@ export function SceneRecipePanel({
         generateMissing: mode === 'auto',
         policy: callerPolicy,
       })
+      if (abort.signal.aborted || workspaceRef.current !== workspace) return
       const stored = withSceneGenerationPolicy(withResolvedSources(recipe, resolved), callerPolicy)
       setRecipeText(JSON.stringify(stored, null, 2))
       setPlannedRecipe(stored)
@@ -529,12 +533,15 @@ export function SceneRecipePanel({
       setShots(nextShots)
       setActiveShot(0)
       await applyShot(stored, nextShots[0], resolved)
-      setStatus(t('recipe.mounted', { name: nextShots[0].name }))
+      if (!abort.signal.aborted && workspaceRef.current === workspace) setStatus(t('recipe.mounted', { name: nextShots[0].name }))
     } catch (reason) {
-      setError(recipeErrorMessage(reason, t))
+      if (workspaceRef.current === workspace && abortRef.current === abort) setError(recipeErrorMessage(reason, t))
     } finally {
-      if (abortRef.current === abort) abortRef.current = null
-      setPanelBusy(null)
+      if (abortRef.current === abort) {
+        abortRef.current = null
+        if (abort.signal.aborted) setStatus(null)
+        setPanelBusy(null)
+      }
     }
   }
 
