@@ -332,3 +332,14 @@ def test_a_missing_glb_blocks_a_new_production_before_song_or_cast(tmp_path, mon
     assert error.value.status_code == 422 and error.value.detail["code"] == "quality_gate"
     assert error.value.detail["problems"][0]["code"] == "invalid_asset"
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("invalid", [{"rig": []}, {"animations": 2}, {"animations": [{}]}])
+def test_bad_rig_declarations_do_not_hide_an_independent_clip_problem(invalid):
+    scene = {"kind": "scene3d", "key": "flight", "scene3d": {
+        "template": "dance-stage", "cast": {"birds": {"sources": ["tern", "jay"], "clip": "walk"}}}}
+    spec = {"models": {"tern": {"prompt": "bird", "rig": "flying", **invalid},
+                       "jay": {"prompt": "jay", "rig": "flying"}}, "shots": [scene]}
+    problems = blocking_problems(spec)
+    assert [row["code"] for row in problems] == ["invalid_asset", "clip_not_baked"]
+    assert problems[1]["shots"] == ["flight:birds_2 walk"]

@@ -159,8 +159,8 @@ def blocking_problems(spec: dict, root: Any = None, *, workspace: str | None = N
     spec = _named(spec)
     shots = _shots(spec)
     problems = _reused_stills(shots) + _too_static(spec, shots)
-    assets = asset_problems(spec, root, workspace)
-    problems += assets or _unbaked_clips(spec, shots, root)
+    problems += asset_problems(spec, root, workspace)
+    problems += _unbaked_clips(spec, shots, root)
     problems += [{**item, "message": _camera_message(item)} for item in unknown_cameras(spec)]
     problems += _hidden_by_titles(shots)
     return problems + fit_problems(spec, shots)
@@ -236,11 +236,16 @@ def _camera_message(problem: dict) -> str:
 def _baked(entry: dict, rig: str, root: Any = None) -> list[str] | None:
     """The clips a spec model's rig bakes, or None when the gate cannot tell. A GLB played as it is (rig none) has
     the clips it brought, read from the file when the workspace is known."""
-    from services.production_assets.models import requested_clips
+    from services.production_assets.models import RIGS, requested_clips
+    if entry.get("rig", rig) not in RIGS:
+        return None
     if rig == "none":
         return _brought(entry, root)
     # A humanoid with a fallback either bakes its animations (the rig takes the body) or stands any of them in
     # with the profile's clips (it does not): a clip outside its animations is baked in neither case.
+    animations = entry.get("animations")
+    if animations is not None and (not isinstance(animations, list) or not all(isinstance(s, str) for s in animations)):
+        return None
     return requested_clips(entry, rig)
 
 
@@ -261,22 +266,36 @@ def _brought(entry: dict, root: Any) -> list[str] | None:
         return None
 
 
+def _asked_clips(entry: dict) -> list[str]:
+    cues = entry.get("clips")
+    asked = [entry.get("clip")]
+    if isinstance(cues, list):
+        asked.extend(cue.get("clip") for cue in cues if isinstance(cue, dict))
+    return [clip for clip in asked if isinstance(clip, str)]
+
+
 def _unbaked_clips(spec: dict, shots: list[dict], root: Any = None) -> list[dict]:
-    """A cast clip its model will not have: «Grepdalf» asked Lia to wave and failed at the last 3D shot."""
+    """Report clip errors independently, even if a separate model or set declaration is invalid."""
     from services.production_assets.models import cast_ids, rig_of
     from services.production_scene3d import _clip_key, _rig_labels
-    models, cast, labels = spec.get("models") or {}, cast_ids(spec), _rig_labels()
-    missing = []
+    models = spec.get("models")
+    if not isinstance(models, dict) or not models:
+        return []
+    cast, labels = cast_ids(spec), _rig_labels()
+    checked, missing = {}, []
     for key, config in scene_uses(spec, shots):
         for role, entry in model_bindings(config):
-            model = models.get(entry.get("source")) if isinstance(models, dict) else None
-            baked = _baked(model, rig_of(model, cast), root) if isinstance(model, dict) else None
-            if baked is None:
+            source, asked = entry.get("source"), _asked_clips(entry)
+            if not asked or not isinstance(source, str) or not isinstance(models.get(source), dict):
                 continue
-            known = {_clip_key(clip) for clip in baked} | {_clip_key(labels.get(clip, clip)) for clip in baked}
-            asked = [entry.get("clip")] + [cue.get("clip") for cue in entry.get("clips") or [] if isinstance(cue, dict)]
-            missing += [(key, role, str(entry.get("source")), clip, baked)
-                        for clip in asked if isinstance(clip, str) and _clip_key(clip) not in known]
+            if source not in checked:
+                model = models[source]
+                baked = _baked(model, rig_of(model, cast), root)
+                known = {_clip_key(name) for clip in baked or [] for name in (clip, labels.get(clip, clip))}
+                checked[source] = baked, known
+            baked, known = checked[source]
+            if baked is not None:
+                missing.extend((key, role, source, clip, baked) for clip in asked if _clip_key(clip) not in known)
     if not missing:
         return []
     return [{"code": "clip_not_baked", "shots": [f"{key}:{role} {clip}" for key, role, _model, clip, _baked in missing],
