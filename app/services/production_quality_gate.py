@@ -274,9 +274,17 @@ def _asked_clips(entry: dict) -> list[str]:
     return [clip for clip in asked if isinstance(clip, str)]
 
 
+def _clip_inventory(model: dict, cast: set, root: Any, labels: dict) -> tuple[list[str] | None, set[str]]:
+    from services.production_assets.models import rig_of
+    from services.production_scene3d import _clip_key
+    baked = _baked(model, rig_of(model, cast), root)
+    known = {_clip_key(name) for clip in baked or [] for name in (clip, labels.get(clip, clip))}
+    return baked, known
+
+
 def _unbaked_clips(spec: dict, shots: list[dict], root: Any = None) -> list[dict]:
     """Report clip errors independently, even if a separate model or set declaration is invalid."""
-    from services.production_assets.models import cast_ids, rig_of
+    from services.production_assets.models import cast_ids
     from services.production_scene3d import _clip_key, _rig_labels
     models = spec.get("models")
     if not isinstance(models, dict) or not models:
@@ -289,10 +297,7 @@ def _unbaked_clips(spec: dict, shots: list[dict], root: Any = None) -> list[dict
             if not asked or not isinstance(source, str) or not isinstance(models.get(source), dict):
                 continue
             if source not in checked:
-                model = models[source]
-                baked = _baked(model, rig_of(model, cast), root)
-                known = {_clip_key(name) for clip in baked or [] for name in (clip, labels.get(clip, clip))}
-                checked[source] = baked, known
+                checked[source] = _clip_inventory(models[source], cast, root, labels)
             baked, known = checked[source]
             if baked is not None:
                 missing.extend((key, role, source, clip, baked) for clip in asked if _clip_key(clip) not in known)

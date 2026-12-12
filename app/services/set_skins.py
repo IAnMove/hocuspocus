@@ -21,22 +21,34 @@ ELEVATION = 'Straight-on elevation of {description}, flat, no perspective, edges
 TEXTURE = 'Seamless tileable surface texture of {description}, straight-on orthographic view, flat even light, edge to edge, no perspective, no objects, no people'
 
 
+_SURFACE_KINDS = {"color", "texture", "image", "video"}
+
+
+def _validate_source(surface, kind, source, allow_location):
+    if kind == "color":
+        if not re.fullmatch(r"#[a-fA-F0-9]{6}", str(source)):
+            raise ValueError(f"{surface}: invalid color")
+        return
+    if isinstance(source, dict) and isinstance(source.get("asset"), str) and source["asset"].strip():
+        return
+    if kind == "video" or not isinstance(source, str) or not source.strip():
+        raise ValueError(f"{surface}: asset or prompt required")
+    if source == "location" and (kind != "image" or not allow_location):
+        raise ValueError("location image is only available in Series")
+
+
 def validate_skin(mold, skin, *, allow_location=True):
-    if not isinstance(skin, dict) or set(skin)-set(mold['surfaces']):
-        raise ValueError('skin names unknown surfaces')
+    if not isinstance(skin, dict) or set(skin) - set(mold["surfaces"]):
+        raise ValueError("skin names unknown surfaces")
     for surface, value in skin.items():
-        if not isinstance(value, dict) or len(set(value)&{'color','texture','image','video'}) != 1 or set(value)-{'color','texture','image','video','tile_m'}:
-            raise ValueError(f'{surface}: choose color, texture, image or video')
-        if 'color' in value and not re.fullmatch(r'#[a-fA-F0-9]{6}', str(value['color'])):
-            raise ValueError(f'{surface}: invalid color')
-        if 'tile_m' in value and (type(value['tile_m']) not in (int,float) or not 0 < value['tile_m'] <= 30):
-            raise ValueError(f'{surface}: invalid tile_m')
-        for key in ('texture','image','video'):
-            if key not in value: continue
-            source = value[key]
-            if isinstance(source, dict) and isinstance(source.get('asset'), str) and source['asset'].strip(): continue
-            if key == 'video' or not isinstance(source, str) or not source.strip(): raise ValueError(f'{surface}: asset or prompt required')
-            if source == 'location' and (key != 'image' or not allow_location): raise ValueError('location image is only available in Series')
+        kinds = _SURFACE_KINDS.intersection(value) if isinstance(value, dict) else set()
+        if len(kinds) != 1 or set(value) - kinds - {"tile_m"}:
+            raise ValueError(f"{surface}: choose color, texture, image or video")
+        kind = kinds.pop()
+        _validate_source(surface, kind, value[kind], allow_location)
+        tile = value.get("tile_m", 1)
+        if type(tile) not in (int, float) or not 0 < tile <= 30:
+            raise ValueError(f"{surface}: invalid tile_m")
 
 
 def wall_resolution(width, height):

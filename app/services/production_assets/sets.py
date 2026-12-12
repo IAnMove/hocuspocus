@@ -199,6 +199,19 @@ def _reuse_parts(production, record: dict, kept: dict, pictures: dict[str, Pictu
     return {part: picture for part, picture in pictures.items() if part not in reused}
 
 
+def _reuse_set(production, kind, kept: dict, key: str, recipe: dict, inputs: dict, spec: dict) -> dict | None:
+    if kept.get("error"):
+        return None
+    built = kind.is_built(kept) if kind else bool(kept.get("url"))
+    if not built or not _outputs_available(production, kept):
+        return None
+    if kept.get("fingerprint") == key:
+        return kept
+    if not inputs and kept.get("fingerprint") == legacy_fingerprint(recipe, None, spec):
+        return {**kept, "fingerprint": key}
+    return None
+
+
 def _plan_set(production, name: str, entry: dict, spec: dict, kept: dict, room_choice: Callable) -> tuple[dict, dict | None]:
     """Return a fresh record and pending jobs. None means a fully built set can be reused."""
     style = spec.get("style") or {}
@@ -214,12 +227,8 @@ def _plan_set(production, name: str, entry: dict, spec: dict, kept: dict, room_c
     if not parts:
         seed = None
     key = fingerprint("set", RECIPE, recipe, list(parts.items()), seed, choice, inputs)
-    built = kind.is_built(kept) if kind else bool(kept.get("url"))
-    if built and not kept.get("error") and _outputs_available(production, kept):
-        if kept.get("fingerprint") == key:
-            return kept, None
-        if not inputs and kept.get("fingerprint") == legacy_fingerprint(recipe, None, spec):
-            return {**kept, "fingerprint": key}, None
+    if reused := _reuse_set(production, kind, kept, key, recipe, inputs, spec):
+        return reused, None
     record = _record(kind, entry, look, key)
     if not parts:
         return record, {}
@@ -238,10 +247,9 @@ def assemble(production, name: str, record: dict) -> None:
         kind.build(production, name, record)
 
 
-def set_jobs(production, spec: dict) -> dict[str, str | None]:
-    """Validate all named sets before mutating reusable state or submitting the first image."""
+def _check_splats(production, spec, records):
+    """Report unlicensed or missing splats even when other sets are valid."""
     entries = spec.get("sets") or {}
-    records = dict(production.state.get("sets") or {})
     splats = {name: splat.file_record(production, name, entry)
               for name, entry in entries.items() if splat.is_splat(entry)}
     if blocked := splat.refusal_error(spec, splats):
@@ -249,6 +257,14 @@ def set_jobs(production, spec: dict) -> dict[str, str | None]:
         production.state["sets"] = records
         production.save()
         raise ModelError(blocked)
+    return splats
+
+
+def set_jobs(production, spec: dict) -> dict[str, str | None]:
+    """Plan all sets before submitting any images. Assemble sets with no pending pictures first."""
+    entries = spec.get("sets") or {}
+    records = dict(production.state.get("sets") or {})
+    splats = _check_splats(production, spec, records)
     records.update(splats)
     room_choice = cache(lambda: rooms.image_choice(production))
     todo = {}
