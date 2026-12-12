@@ -619,7 +619,7 @@ def delete_output(name: str, workspace: str | None = None):
     # Remove from search index
     try:
         from services.search_index import get_search_index
-        get_search_index().remove_file(name)
+        get_search_index().remove_file(name, out_dir)
     except Exception:
         pass
 

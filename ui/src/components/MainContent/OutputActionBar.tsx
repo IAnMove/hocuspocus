@@ -9,7 +9,7 @@ import { VideoExtraInfoDialog } from './VideoExtraInfoDialog'
 import { MediaMoveDialog } from './MediaMoveDialog'
 import { ConfirmDialog } from '../common/ConfirmDialog'
 import { useUiTranslation } from '../../i18n'
-import { galleryWorkspaceName } from '../../stores/gallerySlice'
+import { editGalleryOutputs, galleryWorkspaceEpoch, galleryWorkspaceName } from '../../stores/gallerySlice'
 import { useStore } from '../../stores/useStore'
 import { fetchOutputMetadata, moveOutput, uploadImage, selectPipelineClipVideo } from '../../api/client'
 import type { OutputFile } from '../../types'
@@ -233,16 +233,15 @@ function useOutputActions({ file, index, params: providedParams, getVideoElement
   }
 
   const handleMove = async (targetWs: string) => {
+    const epoch = galleryWorkspaceEpoch()
     setMoving(true)
     setShowMoveMenu(false)
     try {
       await moveOutput(file.name, targetWs, outputWorkspace)
-      onBeforeRemove?.()
-      // Immediately remove from local state (source may still exist during deferred cleanup)
       const store = useStore.getState()
-      if (galleryWorkspaceName(store) !== outputWorkspace) return
-      const filtered = store.outputs.filter(o => o.name !== file.name)
-      useStore.setState({ outputs: filtered, selectedOutput: Math.min(store.selectedOutput, Math.max(0, filtered.length - 1)) })
+      if (epoch !== galleryWorkspaceEpoch() || galleryWorkspaceName(store) !== outputWorkspace) return
+      onBeforeRemove?.()
+      editGalleryOutputs(store, useStore.setState, item => item.name === file.name ? null : item)
     } catch (e) {
       console.error('Move failed:', e)
     } finally {

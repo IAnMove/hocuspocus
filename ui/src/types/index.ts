@@ -447,6 +447,8 @@ export interface OutputFile {
   completion_time_source?: 'metadata' | 'file'
   /** Static preview for 3D output cards; never a live model viewer. */
   thumbnail_url?: string | null
+  /** A sliding-window final selected by the server, even without a multiclip suffix. */
+  sliding_window_final?: boolean
   /** Assembled production result, never a component clip. */
   result_kind?: VideoResultKind | null
   /** Who asked for it, from its sidecar: an MCP agent or the Wizard (absent for a person's work). */

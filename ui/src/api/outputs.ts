@@ -37,6 +37,7 @@ export interface ApiOutput {
    *  introduced it. Optional so the type compiles even when the
    *  backend hasn't been updated to emit this yet. */
   edit_sub_mode?: string | null
+  sliding_window_final?: boolean
   result_kind?: 'music_video' | 'trailer' | 'series_episode' | 'chapter' | null
   /** A title to show instead of the one derived from the file name (a working scene in an Open dialog). */
   display_title?: string
