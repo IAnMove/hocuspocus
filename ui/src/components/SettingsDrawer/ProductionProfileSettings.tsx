@@ -240,7 +240,7 @@ export function ProductionProfileSettings() {
               options={productionProfile.music.provider === 'minimax'
                 ? MINIMAX_MUSIC_MODELS
                 : downloadedModelOptions(installedModels, ['tts']).filter(option =>
-                  option.id.startsWith('ace_step') || option.id.startsWith('heartmula') || option.id === 'minimax_music3')}
+                  option.id.startsWith('ace_step') || option.id.startsWith('heartmula') || option.id === 'minimax_music3' || option.id === 'ace_music_v1_flash')}
               disabled={productionProfileLoading} title={controlReason(productionProfileLoading, 'disabled.profileLoading')}
               onChange={value => setProductionProfile({
                 ...productionProfile,

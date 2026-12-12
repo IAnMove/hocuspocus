@@ -70,7 +70,7 @@ const audioSubFamilies: ModelFamily[] = [
 // Keep local MiniMax Music3 in the same direct-audio family as ACE-Step. It
 // does not share the ace_step prefix, so without this explicit entry it is
 // available to Story Lab but disappears from Studio → Audio → Music.
-const musicModelTypes = new Set<string>(['minimax_music3', 'yue2'])
+const musicModelTypes = new Set<string>(['ace_music_v1_flash', 'minimax_music3', 'yue2'])
 const musicModelPrefixes = ['ace_step', 'heartmula']
 
 export function isMusicModelType(modelType: string): boolean {

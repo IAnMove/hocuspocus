@@ -1,0 +1,12 @@
+{
+  "model": {
+    "name": "ACE Music V1 Flash",
+    "architecture": "ace_music_v1_flash",
+    "description": "48 kHz stereo songs from style and lyrics. Open the official local ACE Music app or run acemusic service start, then refresh. Community License.",
+    "URLs": []
+  },
+  "duration_seconds": 120,
+  "num_inference_steps": 15,
+  "guidance_scale": 1.0,
+  "prompt_enhancer": ""
+}

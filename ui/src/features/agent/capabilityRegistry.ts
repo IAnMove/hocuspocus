@@ -36,7 +36,7 @@ import type {
 } from './agentActions'
 import { useStore } from '../../stores/useStore'
 import { isPaidMinimaxMusicModel } from '../../lib/musicGenerationSpec'
-import { isLocalStoryMusicModel, paidMusicDisabledError } from '../stories/musicModel'
+import { isLocalStoryMusicModel, LOCAL_STORY_MUSIC_MODELS, paidMusicDisabledError, storyMusicDurationMax } from '../stories/musicModel'
 import type { AgentExecutionReport } from './agentContract'
 import type { AgentExecutionTarget } from './agentContract'
 import { executionKey, executionReport } from './agentContract'
@@ -1045,8 +1045,8 @@ defineCapability<AgentConfigureStorySongAction>({
       write_lyrics: { type: 'boolean' },
       lyrics_language: { type: 'string', maxLength: 120 },
       instrumental: { type: 'boolean' },
-      model_type: { type: 'string', enum: ['ace_step_v1_5_xl_sft_lm_4b', 'minimax_music3'] },
-      target_duration_seconds: { type: 'number', minimum: 20, maximum: 360 },
+      model_type: { type: 'string', enum: [...LOCAL_STORY_MUSIC_MODELS] },
+      target_duration_seconds: { type: 'number', minimum: 20, maximum: 600 },
     },
     required: ['type', 'music_style', 'instrumental'],
   },
@@ -1073,7 +1073,7 @@ defineCapability<AgentConfigureStorySongAction>({
       ...(isLocalStoryMusicModel(model) ? { model } : {}),
       ...(isPaidMinimaxMusicModel(model) ? { refusedPaidModel: model } : {}),
       durationSeconds: raw.target_duration_seconds === undefined ? undefined : boundedNumber(
-        raw.target_duration_seconds, 20, model === 'minimax_music3' ? 300 : 360, 90,
+        raw.target_duration_seconds, 20, storyMusicDurationMax(model), 90,
       ),
     }
   },
@@ -1088,7 +1088,7 @@ defineCapability<AgentConfigureStorySongAction>({
 
 defineCapability<AgentGenerateStorySongAction>({
   name: 'generate_story_song', title: 'Generate the configured Story song',
-  description: 'Generate the exact configured Story Lab song with ACE-Step and select the verified audio candidate in the music form.',
+  description: 'Generate the configured Story Lab song with the selected local model and select the verified audio candidate in the music form.',
   useWhen: 'The user explicitly asks to generate, execute or launch the Story Lab song after its draft is filled.',
   parameters: ['target_story_id', 'target_story_title', 'cue_id', 'cue_title', 'confirm'],
   inputSchema: {

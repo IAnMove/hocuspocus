@@ -67,6 +67,9 @@ def _scan_defaults_by_arch() -> dict:
         except Exception:
             continue
         arch = (jd.get("model") or {}).get("architecture")
+        # Flash belongs to an external local service and takes no checkpoint overrides.
+        if arch == "ace_music_v1_flash":
+            continue
         if not arch:
             continue
         model_type = os.path.basename(path)[:-5]

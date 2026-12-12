@@ -19,8 +19,12 @@ def music_command_catalog():
             "through the canonical generation queue. input.params.model_type "
             "must be one of "
             + ", ".join(schema["music_model_types"])
-            + " (ACE-Step, MiniMax-Music3 local, YuE2) and that model must "
-            "already be installed; retries reuse the same intent receipt."
+            + ". Check media.options for availability. Reuse intent_id for retries. "
+            "ACE Music V1 Flash (ace_music_v1_flash) needs the local acemusic service ready. "
+            "Write alt_prompt in English with genre, voice, instruments, mood, mix and BPM. "
+            "Put literal sung lines in prompt under [Verse 1] and [Chorus - Full Band], "
+            "repeating the words, or send [Instrumental]. Limit both fields together to "
+            "4096 characters. Set duration_seconds (1–600) and optional seed. No reference audio."
         ),
         "musicModelTypes": list(schema["music_model_types"]),
         "guideRevision": schema["guide_revision"],

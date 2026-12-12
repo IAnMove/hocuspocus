@@ -14,6 +14,7 @@ from typing import Any, Mapping
 
 from fastapi import HTTPException
 
+from services import ace_music_flash as flash
 from services.image_generation_commands import command_error
 from services.music_model_contract import (
     ACE_DEFAULT,
@@ -31,6 +32,7 @@ from services.studio_music_spec import STUDIO_MUSIC_MODEL_TYPES
 
 
 _MODEL_DEFAULTS: dict[str, dict[str, Any]] = {
+    flash.MODEL_ID: flash.DEFAULTS,
     YUE2_LOCAL: {
         "duration_seconds": 120.0, "num_inference_steps": 32,
         "guidance_scale": 1.0, "guidance_phases": 1,
@@ -99,6 +101,8 @@ def _validate_model(model_type: str, definition: dict[str, Any], model_downloade
     if definition.get("audio_only") is not True or definition.get("image_outputs"):
         raise ValueError("The selected model is not an audio-only music model")
     architecture = definition.get("architecture")
+    if model_type == flash.MODEL_ID and architecture != flash.MODEL_ID:
+        raise ValueError("The selected model definition does not match ACE Music V1 Flash")
     if model_type == YUE2_LOCAL and architecture != YUE2_LOCAL:
         raise ValueError("The selected model definition does not match YuE2")
     if model_type == MUSIC3_LOCAL and architecture not in (None, MUSIC3_LOCAL):
@@ -106,6 +110,8 @@ def _validate_model(model_type: str, definition: dict[str, Any], model_downloade
     if model_type == ACE_DEFAULT and architecture is not None and "ace_step" not in str(architecture):
         raise ValueError("The selected model definition does not match ACE-Step")
     if not callable(model_downloaded) or not model_downloaded(model_type):
+        if model_type == flash.MODEL_ID:
+            raise command_error(409, "model_unavailable", flash.SETUP)
         raise command_error(409, "model_unavailable", "Required music model files are not installed; install them before submitting")
 
 
@@ -279,6 +285,11 @@ def _validate_audio_references(working: dict[str, Any], model_type: str,
     mode = working.get("audio_prompt_type") or ""
     refs = {field: working.get(field) for field in _AUDIO_REFERENCE_FIELDS}
     active = {field: value for field, value in refs.items() if value not in (None, "")}
+    if model_type == flash.MODEL_ID:
+        if mode or active:
+            raise ValueError("ACE Music V1 Flash does not support reference audio in Studio")
+        flash.song_request(working)
+        return
     if model_type == YUE2_LOCAL:
         if mode or active:
             raise ValueError("YuE2 supports lyrics/style generation without reference audio")

@@ -379,6 +379,8 @@ function ModelVisibilitySection() {
                               their files fetch on first SFX generation. */}
                           {m.is_downloaded ? (
                             <Check size={10} className="text-indicator-success shrink-0" />
+                          ) : m.model_type === 'ace_music_v1_flash' ? (
+                            <span className="text-[10px] text-text-muted" title={tSettings('system.flashSetup')}>○</span>
                           ) : downloading.has(m.model_type) ? (
                             <Loader2 size={10} className="text-accent-blue shrink-0 animate-spin" />
                           ) : m.architecture === 'mmaudio' ? (
@@ -412,7 +414,7 @@ function ModelVisibilitySection() {
                           )}
                         </label>
                         {/* Delete button — only for downloaded models; a remote model has no files */}
-                        {m.is_downloaded && !isRemoteModel(m) && (
+                        {m.is_downloaded && m.model_type !== 'ace_music_v1_flash' && !isRemoteModel(m) && (
                           <button
                             onClick={() => handleDelete(m.model_type)}
                             disabled={deleting === m.model_type}
