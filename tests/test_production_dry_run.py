@@ -405,3 +405,17 @@ def test_documented_production_example_is_runnable_and_previews_only_first_pass_
     assert plan["sets"]["study"]["images"] == {"wall_back": "1536x768"}
     assert calls == [] and not list(tmp_path.iterdir())
     validate_spec(args["input"]["spec"])
+
+
+def test_line_span_cost_is_limited_to_the_lyrics_even_for_an_overlong_last_shot(monkeypatch):
+    from services import production_dry_run as preview
+
+    def bounded_range(*args):
+        span = range(*args)
+        assert len(span) <= 3, "the preview should never allocate lines outside the song"
+        return span
+
+    monkeypatch.setattr(preview, "range", bounded_range, raising=False)
+    spec = _spec(shots=[{"key": "last", "kind": "still", "line": 1, "span": 10**12, "still": "k"}])
+    spec["song"]["lyrics"] = "opening\nverse\nending"
+    assert dry_run(spec)["lines_without_shot"] == [{"index": 0, "text": "opening"}]

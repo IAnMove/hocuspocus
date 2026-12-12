@@ -34,7 +34,7 @@ from services.production_spec import ProductionError, prepare_plan
 from services.production_preview import preview_extras
 from services.production_quality_gate import gate, plan_warnings
 from services.production_quality import profile_of
-from services.production_treatment import treatment_warnings
+from services.production_treatment import shot_lines, treatment_warnings
 from services.production_rooms import dry_run_images
 from services.song_analysis import lyric_lines
 
@@ -230,19 +230,13 @@ def _scene2d_rows(rows: list[dict], windows: list[dict], spec: dict, root: Any, 
     return found
 
 
-def _covered(shots: list[dict]) -> set[int]:
+def _uncovered(texts: list[str], shots: list[dict]) -> list[dict]:
+    """Clamp each span to the real lyrics, as shot_windows does when timing a shot."""
     covered: set[int] = set()
     for shot in shots:
-        if not isinstance(shot.get("line"), int):
-            continue
-        span = shot.get("span", 1)
-        width = span if isinstance(span, int) and span > 0 else 1
-        covered.update(range(shot["line"], shot["line"] + width))
-    return covered
-
-
-def _uncovered(texts: list[str], shots: list[dict]) -> list[dict]:
-    covered = _covered(shots)
+        if span := shot_lines(shot):
+            first, last = span
+            covered.update(range(max(0, first), min(last + 1, len(texts))))
     return [{"index": index, "text": text} for index, text in enumerate(texts) if index not in covered]
 
 
