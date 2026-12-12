@@ -449,3 +449,10 @@ test('Flash keeps Spanish lyrics verbatim and counts Unicode points across both 
   assert.throws(() => createStudioMusicGenerationCommand({ ...song, prompt: song.prompt + 'á' }, 'too-long'), /4096/)
   assert.throws(() => createStudioMusicGenerationCommand({ ...song, alt_prompt: '' }, 'no-caption'), /alt_prompt/)
 })
+
+test('Flash leaves leftover lyrics out of the limit when the instrumental flag is on', () => {
+  // The server sends no lyrics for an instrumental, so they must not count here either.
+  const song = { ...nativeParams(), model_type: 'ace_music_v1_flash', alt_prompt: 'Bossa nova', prompt: 'la '.repeat(2000), _music_instrumental: true }
+  assert.doesNotThrow(() => createStudioMusicGenerationCommand(song, 'flash-instrumental'))
+  assert.throws(() => createStudioMusicGenerationCommand({ ...song, _music_instrumental: false }, 'flash-vocals'), /4096/)
+})

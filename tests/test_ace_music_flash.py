@@ -38,6 +38,18 @@ def test_instrumental_and_unicode_boundary():
     assert song["lyrics"] == "" and song["seed"] == 0 and song["steps"] == 15
 
 
+@pytest.mark.parametrize("lyrics", ["[Verse]\nVuela, vuela", "", "[Instrumental]"])
+def test_instrumental_flag_wins_over_leftover_lyrics(lyrics):
+    # Wizard and MCP set music_instrumental with whatever prompt the agent wrote.
+    song = flash.song_request({"prompt": lyrics, "alt_prompt": "Bossa nova", "_music_instrumental": True})
+    assert song["lyrics"] == "" and song["caption"] == "Bossa nova"
+
+
+def test_instrumental_flag_still_needs_a_style():
+    with pytest.raises(ValueError):
+        flash.song_request({"prompt": "", "alt_prompt": " ", "_music_instrumental": True})
+
+
 def test_unrelated_or_warming_service_is_unavailable(monkeypatch):
     for service, readiness in (("elsewhere", "ready"), ("acemusic", "warming")):
         monkeypatch.setattr(flash, "_json", lambda *a, **k: {"service": service, "readiness": readiness})

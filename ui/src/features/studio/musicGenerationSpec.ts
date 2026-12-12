@@ -350,7 +350,7 @@ function assertMusicParams(value: unknown): asserts value is StudioMusicParams {
   requiredText(value.model_type, 'input.params.model_type', MAX_WORKSPACE_LENGTH)
   if (value.model_type === FLASH_MODEL) {
     const lyrics = String(value.prompt).trim()
-    const words = lyrics.toLowerCase() === '[instrumental]' ? '' : lyrics
+    const words = value._music_instrumental === true || lyrics.toLowerCase() === '[instrumental]' ? '' : lyrics
     if (Array.from(String(value.alt_prompt).trim() + words).length > FLASH_LIMIT) {
       throw new Error('ACE Music style and lyrics together must fit 4096 characters.')
     }

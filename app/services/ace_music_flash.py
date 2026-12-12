@@ -20,14 +20,17 @@ DEFAULTS = {"duration_seconds": 120, "num_inference_steps": 15, "guidance_scale"
 
 
 def song_request(params):
-    """Studio lyrics are literal. A tag-only instrumental has no external lyrics."""
+    """Studio lyrics are literal. An instrumental, by flag or by tag, has no external lyrics."""
     caption = str(params.get("alt_prompt") or "").strip()
     lyrics = str(params.get("prompt") or "").strip()
-    if not caption or not lyrics:
+    # The flag wins over leftover lyrics, as in compile_backend_request: the Wizard
+    # and MCP send music_instrumental with or without a [Instrumental] prompt.
+    instrumental = bool(params.get("_music_instrumental")) or lyrics.lower() == "[instrumental]"
+    if not caption or not (lyrics or instrumental):
         raise ValueError("ACE Music needs alt_prompt (style) and prompt (lyrics or [Instrumental]).")
-    if lyrics.lower() == "[instrumental]":
+    if instrumental:
         lyrics = ""
-    elif params.get("_music_instrumental") or not re.sub(r"\[[^\]]*\]", "", lyrics).strip():
+    elif not re.sub(r"\[[^\]]*\]", "", lyrics).strip():
         raise ValueError("Use sung words for vocals or exactly [Instrumental] for an instrumental.")
     if len(caption) + len(lyrics) > TEXT_LIMIT:
         raise ValueError("ACE Music style and lyrics together must fit 4096 characters.")
