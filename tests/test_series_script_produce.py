@@ -1089,3 +1089,13 @@ def test_legacy_3d_cast_index_warns_and_dialogue_uses_the_named_speaker():
     beat = tools.calls[1][1]["episode"]["shots"][0]["dialogueBeats"][0]
     assert beat["characterId"] == "kevin" and "castIndex" not in beat
     assert shot["lines"][0]["castIndex"] == 0
+
+
+def test_inherited_two_slot_room_rejects_a_third_character_before_render():
+    tools = Series()
+    tools.series["locations"][0]["set3d"] = {"mold": "despacho"}
+    shot = {"scene": "a", "kind": "3d", "cast": [["kevin"], ["gary"], ["elon"]]}
+    script = {"scenes": [{"id": "a", "location": "garage"}], "shots": [shot]}
+    with pytest.raises(ScriptError, match="two cast slots"):
+        apply_script(tools, tools.read, KITS, FILES, "cast", script, check_only=True)
+    assert tools.calls == []
