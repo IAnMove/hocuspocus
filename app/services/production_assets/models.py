@@ -7,8 +7,7 @@ from typing import Any
 
 from services.glb_cleanup import CLEANUP as GLB_CLEANUP
 from services.media_publication import file_sha256
-from services.model3d_catalog import MODEL_BY_ID
-from services.model3d_external import EXTERNAL_IDS
+from services.model3d_catalog import DEFAULT_PRESETS, MODEL_BY_ID
 from services.production_assets import ModelError
 from services.production_assets.files import glb_file, glb_name, workspace_file
 from services.production_assets.pictures import (
@@ -90,9 +89,8 @@ def mesh_options(model_id: str | None) -> dict:
     if not model_id:
         return {"preset": MESH_PRESET}
     result = {"provider": "local", "model_id": model_id}
-    if model_id not in EXTERNAL_IDS:
-        model = MODEL_BY_ID[model_id]
-        result["preset"] = "quality" if model["engine"] == "v21" else "multiview" if model["multiview"] else MESH_PRESET
+    if model_id in DEFAULT_PRESETS:
+        result["preset"] = DEFAULT_PRESETS[model_id]
     return result
 
 

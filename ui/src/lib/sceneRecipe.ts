@@ -1,3 +1,4 @@
+import rigCatalog from '../../../app/shared/rig_profiles.json' with { type: 'json' }
 import atmospheres from '../../../app/shared/atmospheres.json' with { type: 'json' }
 import fontCatalog from '../../../app/shared/fonts.json' with { type: 'json' }
 import motionPresets from '../../../app/shared/motion_presets.json' with { type: 'json' }
@@ -95,22 +96,14 @@ const parallaxForDepth = (rank: number, count: number): number => {
 
 export type RecipeAssetKind = 'image' | 'video' | 'model3d'
 
-export const RECIPE_RIG_PROFILES = ['prop', 'vehicle', 'humanoid', 'quadruped', 'flying', 'serpentine'] as const
-export const RECIPE_RIG_ANIMATIONS = [
-  'idle', 'breathe', 'hover', 'alert', 'walk', 'run', 'strafe', 'jump',
-  'attack', 'hit', 'roll', 'charge', 'victory', 'bounce', 'spin', 'wobble',
-] as const
+export type RecipeRigProfile = keyof typeof rigCatalog.profiles
+export type RecipeRigAnimation = keyof typeof rigCatalog.animations
 
-export type RecipeRigProfile = typeof RECIPE_RIG_PROFILES[number]
-export type RecipeRigAnimation = typeof RECIPE_RIG_ANIMATIONS[number]
+export const RECIPE_RIG_PROFILES = Object.keys(rigCatalog.profiles) as RecipeRigProfile[]
+export const RECIPE_RIG_ANIMATIONS = Object.keys(rigCatalog.animations) as RecipeRigAnimation[]
 
-const RIG_PROFILE_ANIMATIONS: Record<RecipeRigProfile, ReadonlySet<RecipeRigAnimation>> = {
-  prop: new Set<RecipeRigAnimation>(['idle', 'breathe', 'hover', 'alert', 'jump', 'attack', 'hit', 'roll', 'charge', 'victory', 'bounce', 'spin', 'wobble']),
-  vehicle: new Set<RecipeRigAnimation>(['idle', 'hover', 'alert', 'strafe', 'jump', 'attack', 'hit', 'roll', 'charge', 'victory', 'bounce', 'spin', 'wobble']),
-  humanoid: new Set<RecipeRigAnimation>(RECIPE_RIG_ANIMATIONS),
-  quadruped: new Set<RecipeRigAnimation>(['idle', 'breathe', 'alert', 'walk', 'run', 'jump', 'attack', 'hit', 'roll', 'charge', 'victory', 'bounce', 'spin', 'wobble']),
-  flying: new Set<RecipeRigAnimation>(['idle', 'breathe', 'hover', 'alert', 'strafe', 'jump', 'attack', 'hit', 'roll', 'charge', 'victory', 'bounce', 'spin', 'wobble']),
-  serpentine: new Set<RecipeRigAnimation>(['idle', 'breathe', 'hover', 'alert', 'strafe', 'attack', 'hit', 'roll', 'charge', 'victory', 'bounce', 'spin', 'wobble']),
+function supportsRigAnimation(profile: RecipeRigProfile, clip: RecipeRigAnimation): boolean {
+  return rigCatalog.profiles[profile].allowed_animations.includes(clip)
 }
 
 export interface SceneRecipeAsset {
@@ -1080,7 +1073,7 @@ function validateLayerAssets(
     if (!asset.rig_profile && !asset.animations?.length) {
       throw new Error(`${label} layer ${layer.id} uses clip "${layer.clip}" but asset "${asset.id}" is not rigged.`)
     }
-    if (asset.rig_profile && !RIG_PROFILE_ANIMATIONS[asset.rig_profile].has(layer.clip)) {
+    if (asset.rig_profile && !supportsRigAnimation(asset.rig_profile, layer.clip)) {
       throw new Error(`Clip "${layer.clip}" is not available for rig profile ${asset.rig_profile}.`)
     }
     const clips = clipsByAsset.get(asset.id) ?? new Set<RecipeRigAnimation>()
@@ -1189,7 +1182,7 @@ export function parseSceneRecipe(value: unknown): SceneRecipe {
     const invalidAnimation = animations.find(animation => !RECIPE_RIG_ANIMATIONS.includes(animation))
     if (invalidAnimation) throw new Error(`Asset ${id} has an unknown rig animation: ${invalidAnimation}`)
     if (rigProfile) {
-      const incompatible = animations.find(animation => !RIG_PROFILE_ANIMATIONS[rigProfile].has(animation))
+      const incompatible = animations.find(animation => !supportsRigAnimation(rigProfile, animation))
       if (incompatible) throw new Error(`Animation "${incompatible}" is not available for rig profile ${rigProfile}.`)
     }
     return {

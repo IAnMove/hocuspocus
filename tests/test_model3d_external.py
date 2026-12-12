@@ -438,3 +438,29 @@ def test_simulated_job_publishes_selected_engine_identity(monkeypatch, tmp_path,
         assert loaded["generation"]["parameters"]["model_repo"] == repo
     finally:
         service._jobs.pop(job_id, None)
+
+
+def test_catalog_presets_are_accepted_by_the_native_contract_for_every_mesh_engine():
+    from services.model3d_catalog import DEFAULT_PRESETS, EXTERNAL_IDS, MODEL_BY_ID, MODELS, PRESETS
+    from services.model3d_service import _prepare_request
+    from services.production_assets.models import mesh_options
+
+    assert len(MODEL_BY_ID) == len(MODELS)
+    assert set(DEFAULT_PRESETS).isdisjoint(EXTERNAL_IDS)
+    assert set(DEFAULT_PRESETS) | EXTERNAL_IDS == set(MODEL_BY_ID)
+    assert all(row["model_id"] in MODEL_BY_ID for row in PRESETS.values())
+    for name in MODEL_BY_ID:
+        request = _prepare_request(mesh_options(name), {"front": "reference.png"})
+        assert request["model"]["id"] == name
+        assert request["preset"] == DEFAULT_PRESETS.get(name, "native")
+
+
+def test_shared_rig_profiles_have_valid_recommendations_and_default_clips():
+    from services.production_assets.models import PROFILE_CLIPS, RIGS
+    from services.rigging.catalog import ANIMATION_IDS, RIG_PROFILES_BY_ID, rig_catalog
+
+    assert set(RIGS) - {"none"} == set(RIG_PROFILES_BY_ID)
+    for name, profile in RIG_PROFILES_BY_ID.items():
+        allowed, labels = rig_catalog("procedural", name)
+        assert set(profile["recommended_animations"]) <= allowed <= ANIMATION_IDS
+        assert set(PROFILE_CLIPS.get(name, ())) <= allowed <= set(labels)

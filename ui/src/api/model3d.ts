@@ -1,3 +1,4 @@
+import type rigCatalog from '../../../app/shared/rig_profiles.json'
 import { randomUuid } from '../lib/uuid'
 import { BASE, httpError } from './http'
 
@@ -144,7 +145,7 @@ export interface RigAnimation {
   beats?: number
 }
 
-export type RigProfileId = 'prop' | 'vehicle' | 'humanoid' | 'quadruped' | 'flying' | 'serpentine'
+export type RigProfileId = keyof typeof rigCatalog.profiles
 
 export interface RigProfile {
   id: RigProfileId
