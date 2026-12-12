@@ -21,12 +21,19 @@ def test_surface_images_join_one_batch_and_dry_run_counts(monkeypatch,tmp_path):
     from services import production_rooms
     monkeypatch.setattr(production_rooms,'image_model',lambda call:'qwen_image_21_turbo')
     requests=[]
-    p=SimpleNamespace(state={},mcp=lambda *a:None,image=lambda *args:requests.append(args) or f'job-{len(requests)}',_attempt=lambda *a:1)
-    jobs=_set_jobs(p,{'sets':{'office':ROOM},'style':{'image':'cut paper layers'}})
+    p = SimpleNamespace(state={}, root=tmp_path, ws='test', mcp=lambda *a: None,
+                        image=lambda *args: requests.append(args) or f'job-{len(requests)}', _attempt=lambda *a: 1)
+    spec = {'sets': {'office': ROOM}, 'style': {'image': 'cut paper layers'}}
+    jobs = _set_jobs(p, spec)
     assert len(requests)==2 and set(jobs)=={'set:office:wall_back','set:office:floor'}
     assert all('paper' in args[1] and args[5]=='qwen_image_21_turbo' for args in requests)
-    p.state['sets']['office']['room']={'cached':True}
-    assert _set_jobs(p,{'sets':{'office':ROOM},'style':{'image':'cut paper layers'}})=={}
+    mold = resolve_mold(ROOM['mold'])
+    skin = {name: {'color': '#aabbcc'} for name in mold['surfaces']}
+    p.state['sets']['office']['room'] = {'mold': mold, 'skin': skin}
+    assert _set_jobs(p, spec) == {}
+    # A cached room is complete only while every surface is usable.
+    skin['wall_back'] = {'image': {'asset': '/api/v1/file/lost.png?workspace=test'}}
+    assert set(_set_jobs(p, spec)) == set(jobs)
 
 
 def test_series_location_skin_build_once_and_inheritance(tmp_path,monkeypatch):

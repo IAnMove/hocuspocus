@@ -133,7 +133,7 @@ def _collect_pictures(production: Any, jobs: dict, made: dict, sets: dict, pictu
         elif part:
             record.setdefault("pictures", {})[part] = file
         elif is_set:
-            record["url"] = production.upload(file)[1]
+            record.update(picture_file=file, url=production.upload(file)[1])
         else:
             pictures[name] = production.upload(file)[1]
             record.update(picture=pictures[name], picture_file=file)

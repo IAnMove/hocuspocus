@@ -216,23 +216,28 @@ def _auto_color(resolved,requested,mold_defaults,root,workspace):
     if 'floor' in resolved and 'floor' not in requested and 'floor' not in mold_defaults: resolved['floor']={'color':_hex(tone*defaults()['skin']['floorShade'])}
 
 
-def _cached_skin(cache, root, workspace, surfaces):
-    if not cache.is_file():
-        return None
+def skin_available(result, root, workspace, surfaces):
+    """Check both the persisted skin cache and rooms embedded in a production."""
     try:
-        result = json.loads(cache.read_text(encoding='utf-8'))
         if not isinstance(result, dict) or set(result) != set(surfaces):
-            return None
+            return False
         for value in result.values():
             if not isinstance(value, dict) or not value.keys() & {'image', 'texture', 'video', 'color', 'pattern', 'view'}:
-                return None
+                return False
             for kind in ('image', 'texture', 'video'):
                 if kind in value:
                     asset_path(value[kind]['asset'], root, workspace)
-        return result
-    except (OSError, ValueError, TypeError, KeyError, AttributeError):
-        # A stale or incomplete cache is recoverable from the recipe.
+        return True
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError):
+        return False
+
+
+def _cached_skin(cache, root, workspace, surfaces):
+    try:
+        result = json.loads(cache.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
         return None
+    return result if skin_available(result, root, workspace, surfaces) else None
 
 
 def build_skin(mold, size, skin, style, *, location_image=None, root=None, workspace='default', call=None, provided=None):

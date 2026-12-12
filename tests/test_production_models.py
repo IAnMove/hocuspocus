@@ -920,3 +920,64 @@ def test_a_missing_reference_cannot_start_a_sibling_set_or_model(tmp_path):
     assert not production.images and not production.calls
     assert not production.uploads.exists()
     assert "models" not in production.state
+
+
+def test_a_lost_set_upload_is_restored_from_the_workspace_without_a_new_draw(tmp_path):
+    from services.music_production import Production as RealProduction
+
+    production = Production(tmp_path)
+    production.uploads = tmp_path / "uploads"
+    production.upload = RealProduction.upload.__get__(production)
+    spec = {"sets": {"stage": {"prompt": "plain backdrop"}}}
+    make_models(production, spec)
+    first, = production.uploads.iterdir()
+    first.unlink()
+    make_models(production, spec)
+    second, = production.uploads.iterdir()
+    record = production.state["sets"]["stage"]
+    assert record["url"] == f"/api/v1/uploads/{second.name}"
+    assert len(production.images) == 1
+    second.unlink()
+    (tmp_path / record["picture_file"]).unlink()
+    make_models(production, spec)
+    assert len(production.images) == 2
+
+
+@pytest.mark.parametrize("bad", [
+    {"source": "/api/v1/file/set-piece-plaza-house-1.glb?workspace=another"},
+    {"source": "https://example.test/invalid.glb"}, {}, None,
+])
+def test_bad_cached_geometry_metadata_only_rebuilds_the_assembly(tmp_path, bad):
+    production = Production(tmp_path)
+    painting(production)
+    spec = {"sets": {"plaza": DIORAMA}}
+    make_models(production, spec)
+    houses = production.state["sets"]["plaza"]["houses"]
+    before = houses[0]
+    houses[0] = bad
+    production.images.clear()
+    make_models(production, spec)
+    assert production.state["sets"]["plaza"]["houses"][0] == before
+    assert not production.images
+
+
+def test_a_room_needs_the_actual_approved_prop_file_before_any_jobs_start(tmp_path):
+    from services.prop_library import update_library
+    from services.set_molds import resolve_mold
+
+    row = dict(id="cup", name="Cup", description="cup", file="cup.png", heightM=.15, style="paper",
+               anchor="bottom", facing="front", approved=True, provenance={})
+    update_library(tmp_path, lambda rows: rows.append(row))
+    anchor = resolve_mold("despacho", "medium")["propAnchors"][0]["id"]
+    entry = {"kind": "room", "mold": "despacho", "props": [{"prop": "cup", "anchor": anchor}]}
+    production = Production(tmp_path)
+    with pytest.raises(ModelError, match="office"):
+        make_models(production, {"sets": {"first": {"prompt": "a hall"}, "office": entry}})
+    assert not production.images and not production.calls
+    versions = []
+    for version in (b"one", b"one", b"two"):
+        (tmp_path / "cup.png").write_bytes(version)
+        make_models(production, {"sets": {"office": entry}})
+        versions.append(production.state["sets"]["office"]["fingerprint"])
+    assert versions[0] == versions[1] and versions[1] != versions[2]
+    assert not production.images

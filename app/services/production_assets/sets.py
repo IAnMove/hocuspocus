@@ -5,7 +5,7 @@ import copy
 from dataclasses import dataclass
 from functools import cache
 from typing import Any, Callable
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from fastapi import HTTPException
 
@@ -24,7 +24,7 @@ from services.production_assets.pictures import (
 from services.production_seeds import default_seed
 from services.room_box import is_box_room
 from services.media_publication import file_sha256
-from services.set_skins import source_files
+from services.set_skins import asset_path, skin_available, source_files
 
 Parts = dict[str, tuple[str, str]]
 
@@ -137,10 +137,12 @@ def supplied_inputs(kind: SetKind | None, name: str, entry: dict, root, workspac
         if kind and kind.name == "room":
             files = source_files(entry.get("skin", {}), None, {}, root, workspace)
             objects = rooms.prop_objects(entry, root) if entry.get("props") else []
+            for item in objects:
+                files[f"prop:{item['objectId']}"] = asset_path(item["file"], root, workspace)
             return files, objects
         if kind and kind.name == "room_box":
             return box.supplied_files(entry, root), []
-    except (HTTPException, OSError, ValueError, TypeError, KeyError) as error:
+    except (HTTPException, OSError, ValueError, TypeError, KeyError, RuntimeError) as error:
         raise ModelError(f"sets.{name}: {error}") from error
     return {}, []
 
@@ -154,23 +156,41 @@ def _inputs(production, kind, name: str, entry: dict) -> dict:
 
 
 def _outputs_available(production, record: dict) -> bool:
-    """Check local results too. A saved URL alone can outlive its generated file."""
-    if record.get("file") and not workspace_file(production.root, record["file"]):
+    """A missing file or malformed cached composition can be rebuilt from the surviving parts."""
+    try:
+        if record.get("file") and not workspace_file(production.root, record["file"]):
+            return False
+        if "room" in record:
+            room = record["room"]
+            return skin_available(room["skin"], production.root, production.ws, room["mold"]["surfaces"])
+        urls = [record[key] for key in ("url", "sky") if key in record]
+        if "ground" in record and "style" not in record["ground"]:
+            urls.append(record["ground"]["source"])
+        for field in ("houses", "layers"):
+            urls.extend(part["source"] for part in record.get(field, []))
+        managed = "part_files" in record or "picture_file" in record
+        return all(_available(production, url, managed) for url in urls)
+    except (TypeError, KeyError, ValueError, AttributeError):
         return False
-    urls = [record.get("url"), record.get("sky"), (record.get("ground") or {}).get("source")]
-    for field in ("houses", "layers"):
-        urls.extend(part.get("source") for part in record.get(field, []))
-    for value in (record.get("room") or {}).get("skin", {}).values():
-        urls.extend(value[field]["asset"] for field in ("texture", "image", "video") if field in value)
-    return all(_available(production, url) for url in urls if url)
 
 
-def _available(production, url: str) -> bool:
-    path = urlsplit(url).path
-    if path.startswith("/api/v1/file/"):
-        return bool(workspace_file(production.root, unquote(path.removeprefix("/api/v1/file/"))))
-    # Upload URLs are opaque. Older productions keep them without a corresponding workspace file.
-    return True
+def _available(production, url: str, managed: bool) -> bool:
+    if not isinstance(url, str):
+        return False
+    parsed = urlsplit(url)
+    if parsed.scheme or parsed.netloc or parsed.fragment:
+        return False
+    if parsed.path.startswith("/api/v1/file/"):
+        query = parse_qs(parsed.query, keep_blank_values=True)
+        if query and query != {"workspace": [production.ws]}:
+            return False
+        return bool(workspace_file(production.root, unquote(parsed.path.removeprefix("/api/v1/file/"))))
+    if not parsed.path.startswith("/api/v1/uploads/") or parsed.query:
+        return False
+    # Legacy sets kept opaque upload URLs only, without local source metadata.
+    if not managed or not hasattr(production, "uploads"):
+        return True
+    return bool(workspace_file(production.uploads, unquote(parsed.path.removeprefix("/api/v1/uploads/"))))
 
 
 def _record(kind: SetKind | None, entry: dict, look: str, key: str) -> dict:
@@ -191,8 +211,10 @@ def _reuse_parts(production, record: dict, kept: dict, pictures: dict[str, Pictu
     if not record.get("kind") or not pictures:
         return pictures
     keys = {part: fingerprint(record["kind"], part, picture.params()) for part, picture in pictures.items()}
-    files = kept.get("part_files") or {}
-    previous = kept.get("part_keys") or {}
+    files = kept.get("part_files")
+    previous = kept.get("part_keys")
+    if not isinstance(files, dict) or not isinstance(previous, dict):
+        files, previous = {}, {}
     reused = {part: files[part] for part, key in keys.items()
               if key == previous.get(part) and files.get(part) and workspace_file(production.root, files[part])}
     record.update(part_keys=keys, pictures=reused)
@@ -232,6 +254,8 @@ def _plan_set(production, name: str, entry: dict, spec: dict, kept: dict, room_c
     record = _record(kind, entry, look, key)
     if not parts:
         return record, {}
+    if not kind and kept.get("fingerprint") == key and workspace_file(production.root, kept.get("picture_file")):
+        return {**record, "picture_file": kept["picture_file"]}, {}
     pictures = part_pictures(name, parts, seed, choice or room_choice(), getattr(production, "ws", "default"))
     return record, _reuse_parts(production, record, kept, pictures)
 
@@ -239,6 +263,8 @@ def _plan_set(production, name: str, entry: dict, spec: dict, kept: dict, room_c
 def assemble(production, name: str, record: dict) -> None:
     """Build only the current batch, retaining references to successful parts for the next run."""
     kind = _BY_NAME.get(record.get("kind"))
+    if not kind and record.get("picture_file") and not record.get("url"):
+        record["url"] = production.upload(record["picture_file"])[1]
     if not kind or not kind.build:
         return
     if record.get("pictures"):
@@ -271,7 +297,8 @@ def set_jobs(production, spec: dict) -> dict[str, str | None]:
     for name, entry in entries.items():
         if name in splats:
             continue
-        records[name], pending = _plan_set(production, name, entry, spec, records.get(name) or {}, room_choice)
+        kept = records.get(name)
+        records[name], pending = _plan_set(production, name, entry, spec, kept if isinstance(kept, dict) else {}, room_choice)
         if pending is not None:
             todo[name] = pending
     production.state["sets"] = records
