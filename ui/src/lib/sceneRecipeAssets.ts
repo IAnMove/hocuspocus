@@ -12,7 +12,7 @@ import { meshSettings } from './sceneRecipe/inputs'
 import type { RecipeRigHistory } from './sceneRecipe/rigHistory'
 import { local3DInput, meshViews, planRecipeAssets } from './sceneRecipe/assetPlan'
 import { referenceImageResolution } from './imageResolution'
-import { pollUntil, report, throwIfAborted, waitForGpuIdle, withTimeout, type JobObserver } from './sceneRecipe/jobs'
+import { waitForCompletion, report, throwIfAborted, waitForGpuIdle, withTimeout, type JobObserver } from './sceneRecipe/jobs'
 
 export { waitForGpuIdle } from './sceneRecipe/jobs'
 
@@ -88,10 +88,9 @@ async function resolveVideo(asset: SceneRecipeAsset, recipe: SceneRecipe, run: R
     spoken_language: run.spokenLanguage,
     workspace,
   })
-  const status = await pollUntil(
+  const status = await waitForCompletion(
     `H3 “${asset.id}”`,
     () => api.fetchJobStatus(started.job_id),
-    job => job.status === 'completed' ? (job.output_files?.[0] || 'missing') : null,
     onStatus,
     signal,
   )
@@ -109,10 +108,9 @@ async function generateMesh(asset: SceneRecipeAsset, run: RecipeRun, resolved: R
   const job = await api.startHunyuan3DJob({
     ...settings, images, operation: 'generate', workspace, output_format: 'glb',
   })
-  const finished = await pollUntil(
+  const finished = await waitForCompletion(
     `3D mesh “${asset.id}”`,
     () => api.fetchHunyuan3DJob(job.job_id),
-    value => value.status === 'completed' ? (value.filename || 'missing') : null,
     onStatus,
     signal,
     20 * 60 * 1000,
@@ -132,10 +130,9 @@ async function generateRig(asset: SceneRecipeAsset, glb: string, run: RecipeRun)
     rig_profile: asset.rig_profile,
     animations: asset.animations?.length ? asset.animations : undefined,
   })
-  const rigged = await pollUntil(
+  const rigged = await waitForCompletion(
     `Rig “${asset.id}”`,
     () => api.fetchRigJob(rig.job_id),
-    value => value.status === 'completed' ? (value.filename || 'missing') : null,
     onStatus,
     signal,
   )
@@ -202,10 +199,9 @@ async function resolveAudio(track: SceneRecipeAudio, recipe: SceneRecipe, run: R
   await waitForGpuIdle(onStatus, signal)
   report(run, `Generating ${track.kind} “${track.id}”…`)
   const started = await api.submitGeneration(recipeAudioGenerationParams(track, recipeAudioDuration(recipe, track.id), workspace))
-  const status = await pollUntil(
+  const status = await waitForCompletion(
     `${track.kind === 'speech' ? 'Voice' : track.kind === 'sfx' ? 'SFX' : 'Music'} “${track.id}”`,
     () => api.fetchJobStatus(started.job_id),
-    job => job.status === 'completed' ? (job.output_files?.find(file => /\.(wav|mp3|m4a|aac|flac|ogg)$/i.test(file)) || job.output_files?.[0] || 'missing') : null,
     onStatus,
     signal,
     20 * 60 * 1000,

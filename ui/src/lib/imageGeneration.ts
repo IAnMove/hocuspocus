@@ -1,5 +1,6 @@
 /** Submit one Studio or MiniMax image request and observe its original job. */
 import * as api from '../api/client'
+import { isGenerationJobSettled } from './generationJobState'
 import { getModelMode, useStore, type AppState } from '../stores/useStore'
 import { comicId } from '../features/comics/model'
 import type { ComicAsset } from '../features/comics/types'
@@ -317,7 +318,7 @@ async function watchLocalImage(initial: ImageTaskIdentity, options: LocalImageOp
     })
     options.onStatus?.(status)
     throwIfImageObservationAborted(options.signal)
-    if (status.status === 'failed' || status.status === 'cancelled') {
+    if (isGenerationJobSettled(status.status)) {
       throw new Error(status.error || status.message || 'Local image generation failed')
     }
     if (status.status === 'completed') {

@@ -422,3 +422,21 @@ test('a failed audio job leaves completed sources for the next run', async t => 
   assert.equal(partial.assets[0].source, 'clip.mp4')
   assert.equal(partial.audio[0].source, undefined)
 })
+
+for (const [kind, status] of [['image', 'interrupted'], ['video', 'leftover'], ['audio', 'interrupted']]) {
+  test(kind + ' stops at a recovery entry and surfaces the resume instruction once', async t => {
+    let polls = 0
+    const lab = fakeLab(t, url => {
+      if (url !== '/api/v1/status/' + kind) return
+      polls++
+      return Response.json(polls === 1
+        ? { status, message: 'Resume this job from Recovery.' }
+        : { status: 'failed', error: 'polled a stopped job again' })
+    })
+    const asset = { id: 'media', kind, prompt: 'fixture' }
+    const recipe = kind === 'audio' ? fixtureRecipe([], [asset]) : fixtureRecipe([asset])
+    await assert.rejects(resolveRecipeAssets(recipe, { workspace: 'target' }), /Resume this job from Recovery/)
+    assert.equal(polls, 1)
+    assert.equal(lab.submissions().length, 1)
+  })
+}

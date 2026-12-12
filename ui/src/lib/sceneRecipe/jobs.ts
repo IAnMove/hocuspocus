@@ -1,5 +1,6 @@
 /** Watch admitted jobs with cancellation, deadlines and a GPU idle check. */
 import * as api from '../../api/client'
+import { isGenerationJobActive, isGenerationJobSettled } from '../generationJobState'
 
 export type JobObserver = {
   onStatus?: (message: string) => void
@@ -76,7 +77,7 @@ export async function waitForGpuIdle(onStatus?: (message: string) => void, signa
     } catch (error) {
       throw new Error(error instanceof Error ? error.message : 'Lab is not responding.')
     }
-    const busy = jobs.filter(job => ['queued', 'waiting_resource', 'running', 'cancelling'].includes(job.status))
+    const busy = jobs.filter(job => isGenerationJobActive(job.status))
     if (!busy.length && !hunyuanBusy) return
     if (Date.now() - started > 20 * 60 * 1000) {
       throw new Error('Timed out waiting for the GPU to become idle.')
@@ -91,10 +92,9 @@ export async function waitForGpuIdle(onStatus?: (message: string) => void, signa
   }
 }
 
-export async function pollUntil<T extends { status: string; error?: string | null; message?: string; phase?: string }>(
+export async function waitForCompletion<T extends { status: string; error?: string | null; message?: string; phase?: string }>(
   label: string,
   load: () => Promise<T>,
-  isDone: (value: T) => string | null,
   onStatus?: (message: string) => void,
   signal?: AbortSignal,
   timeoutMs = 15 * 60 * 1000,
@@ -104,11 +104,10 @@ export async function pollUntil<T extends { status: string; error?: string | nul
     throwIfAborted(signal)
     const value = await withTimeout(load, 12000, label, signal)
     report({ signal, onStatus }, `${label}: ${value.message || value.phase || value.status} (${Math.round((Date.now() - started) / 1000)}s)`)
-    if (value.status === 'failed' || value.status === 'cancelled') {
+    if (isGenerationJobSettled(value.status)) {
       throw new Error(value.error || value.message || `${label} ${value.status}`)
     }
-    const done = isDone(value)
-    if (done) return value
+    if (value.status === 'completed') return value
     if (Date.now() - started > timeoutMs) throw new Error(`${label} timed out.`)
     await wait(2000, signal)
   }
