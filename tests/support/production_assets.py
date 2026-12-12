@@ -40,10 +40,9 @@ class Production:
         return f"job-{key}-{attempt}"
 
     def wait(self, jobs):
-        names = {}
-        for name, job in jobs.items():
-            (self.root / f"{name}.png").write_bytes(b"png")
-            names[name] = f"{name}.png"
+        names = {key: key.replace(":", "-") + ".png" for key in jobs}
+        for filename in names.values():
+            (self.root / filename).write_bytes(b"png")
         return names
 
     def upload(self, name):

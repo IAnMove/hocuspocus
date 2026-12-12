@@ -50,13 +50,14 @@ DIORAMA = {"kind": "diorama", "prompt": "a village square on a summer night", "s
 
 
 def painting(production):
-    """Real pictures: a diorama set's pieces are built from them."""
+    """Give the geometry builder small, solid-color test inputs."""
     from PIL import Image
 
     def wait(jobs):
-        for name in jobs:
-            Image.new("RGB", (48, 64), (200, 110, 60)).save(production.root / f"{name}.png")
-        return {name: f"{name}.png" for name in jobs}
+        names = {key: key.replace(":", "-") + ".png" for key in jobs}
+        for filename in names.values():
+            Image.new("RGB", (48, 64), (200, 110, 60)).save(production.root / filename)
+        return names
     production.wait = wait
 
 
@@ -302,7 +303,7 @@ def test_a_mixed_box_uses_cutouts_in_the_right_slots_without_repainting_them(tmp
         return actual(target, spec, textures)
     monkeypatch.setattr(production_room_box, "build_room", build)
     make_models(production, spec)
-    assert [path.name for path in seen] == ["supplied.png", "set:studio:prop-2.png"]
+    assert [path.name for path in seen] == ["supplied.png", "set-studio-prop-2.png"]
     assert [row["key"] for row in production.images] == ["set-studio-floor", "set-studio-walls", "set-studio-prop-2"]
     with pytest.raises(ModelError, match="props"):
         check_models({"sets": {"studio": {**box, "engine": "procedural"}}})
@@ -367,3 +368,25 @@ def test_a_room_needs_the_actual_approved_prop_file_before_any_jobs_start(tmp_pa
         versions.append(production.state["sets"]["office"]["fingerprint"])
     assert versions[0] == versions[1] and versions[1] != versions[2]
     assert not production.images
+
+
+def test_production_room_plans_only_the_missing_paint_next_to_procedural_materials(tmp_path, monkeypatch):
+    from services.production_dry_run import dry_run
+    from services import production_rooms
+    monkeypatch.setattr(production_rooms, "image_model", lambda call: "qwen_image_21_turbo")
+    production = Production(tmp_path)
+    painting(production)
+    skin = {"floor": {"pattern": "carpet", "color": "#264152"},
+            "window_view": {"view": "night_window"},
+            "wall_left": {"image": "a blank wall"}}
+    spec = {"sets": {"study": {"kind": "room", "mold": "despacho", "skin": skin}}}
+    preview = dry_run(spec, root=tmp_path, workspace="w")
+    plan = preview["procedural_assets"]
+    assert plan["first_pass"] == {"images": 1, "meshes": 0, "rigs": 0}
+    assert set(plan["sets"]["study"]["images"]) == {"wall_left"}
+    make_models(production, spec)
+    assert len(production.images) == 1
+    skin["floor"] = {"pattern": "wood"}
+    make_models(production, spec)
+    assert len(production.images) == 1
+    assert production.state["sets"]["study"]["room"]["skin"]["floor"] == {"pattern": "wood"}

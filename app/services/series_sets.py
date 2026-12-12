@@ -227,7 +227,10 @@ class SeriesSets:
 
 def command_catalog():
     fields={key:{'type':'string'} for key in ('workspace','series_id','location_id','mold','size')}
-    fields.update(skin={'type':'object'},props={'type':'array','items':{'type':'object'}},
+    fields.update(skin={'type': 'object', 'description': 'Surface overrides. Use pattern with optional color and tile_m, '
+                                                         'or view on a window with optional speed_mps, for procedural art. '
+                                                         'An image or texture may instead use a prompt or a supplied asset.'},
+                  props={'type':'array','items':{'type':'object'}},
                   light={'type':'string','description':'Optional light preset of the mold kind: interior office_day, bar_warm, studio, clinical, cabin; exterior daylight, dusk, night_sky.'})
     output=[]
     for status in (False,True):

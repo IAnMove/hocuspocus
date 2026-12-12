@@ -3657,6 +3657,37 @@
         "tests/test_splat_sets.py",
         "tests/test_production_models.py"
       ]
+    },
+    {
+      "prefix": "app/shared/room_patterns_views.json",
+      "paths": [
+        "tests/test_set_skins.py",
+        "tests/test_room_integration.py",
+        "tests/test_production_sets.py",
+        "tests/test_set_molds.py"
+      ]
+    },
+    {
+      "prefix": "app/services/series_sets.py",
+      "paths": [
+        "tests/test_room_integration.py",
+        "tests/test_set_skins.py",
+        "tests/test_set_agent_guide.py",
+        "tests/test_series_agent_fixes.py",
+        "tests/test_series_directional.py",
+        "tests/test_room_box.py"
+      ]
+    },
+    {
+      "prefix": "app/services/set_molds.py",
+      "paths": [
+        "tests/test_set_molds.py",
+        "tests/test_set_molds_catalog.py",
+        "tests/test_set_molds_shapes.py",
+        "tests/test_set_skins.py",
+        "tests/test_room_integration.py",
+        "tests/test_production_sets.py"
+      ]
     }
   ]
 }

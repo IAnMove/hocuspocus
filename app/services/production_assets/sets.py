@@ -162,7 +162,7 @@ def _outputs_available(production, record: dict) -> bool:
             return False
         if "room" in record:
             room = record["room"]
-            return skin_available(room["skin"], production.root, production.ws, room["mold"]["surfaces"])
+            return skin_available(room["skin"], production.root, production.ws, room["mold"])
         urls = [record[key] for key in ("url", "sky") if key in record]
         if "ground" in record and "style" not in record["ground"]:
             urls.append(record["ground"]["source"])

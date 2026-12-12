@@ -163,10 +163,12 @@ def test_actual_room_compiler_persists_all_seven_templates(tmp_path):
         return {'result':put_user_template('test',lambda _:str(tmp_path),args['input'])}
     service=SeriesSets(lambda _:str(tmp_path),lambda *a:series,lambda ws,sid,fn:fn(series),call,inline=True)
     args={'version':1,'intent_id':'actual-room','input':{'workspace':'test','series_id':'s','location_id':'office','mold':'despacho'}}
+    args['input']['skin'] = {'floor': {'pattern': 'tile'}, 'window_view': {'view': 'road_night', 'speed_mps': 9}}
     service.execute('series.location.set3d',args)
     loc=series['locations'][0]
     assert loc['set3dStatus']['status']=='completed',loc['set3dStatus']
     assert len(loc['set3dBuilt']['templates'])==7
+    assert loc['set3dBuilt']['room']['skin']['window_view'] == args['input']['skin']['window_view']
     assert 'approvedAttemptId' not in stored and content_digest(stored)!=before
 
 

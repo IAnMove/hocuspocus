@@ -160,3 +160,51 @@ def test_incomplete_or_corrupt_cache_is_rebuilt_from_the_recipe(tmp_path):
     for broken in ('{', '{}', '{"wall_back": {}}'):
         cache.write_text(broken, encoding='utf-8')
         assert build() == expected
+
+
+def test_custom_patterns_and_window_views_round_trip_without_picture_jobs(tmp_path, monkeypatch):
+    from services.set_molds import resolve_mold
+
+    def unexpected(*args):
+        raise AssertionError("this skin does not need a picture")
+
+    monkeypatch.setattr(skins, "generate_batch", unexpected)
+    room = resolve_mold("despacho", "medium")
+    custom = {
+        "floor": {"pattern": "wood", "color": "#7f5737", "tile_m": 1.4, "seed": 11},
+        "window_view": {"view": "road_dawn", "speed_mps": 8, "seed": 9},
+        "wall_left": {"pattern": "plaster"},
+    }
+    assert skins.image_requests(room, custom, "") == {}
+    first = skins.build_skin("despacho", "medium", custom, "", root=tmp_path)
+    assert {key: first[key] for key in custom} == custom
+    assert skins.build_skin("despacho", "medium", custom, "", root=tmp_path) == first
+    assert not list(tmp_path.glob("*.png"))
+
+
+def test_all_shipped_procedural_room_materials_are_also_valid_overrides():
+    from services.set_molds import catalog, resolve_mold
+    for mold in catalog():
+        room = resolve_mold(mold["id"], "medium")
+        skins.validate_skin(room, room["defaultSkin"])
+        assert skins.image_requests(room, room["defaultSkin"], "") == {}
+
+
+def test_invalid_procedural_material_is_refused_before_any_other_surface(tmp_path, monkeypatch):
+    import pytest
+    monkeypatch.setattr(skins, "generate_batch", lambda *args: pytest.fail("unexpected image job"))
+    for name, value in [
+        ("window_view", {"view": "fog_bank"}),
+        ("floor", {"view": "road_night"}),
+        ("window_view", {"view": "road_day", "speed_mps": float("inf")}),
+        ("window_view", {"view": "space", "speed_mps": True}),
+        ("window_view", {"view": "day_window", "image": "landscape"}),
+        ("floor", {"pattern": "unknown"}),
+        ("floor", {"pattern": "tile", "texture": "tiles"}),
+        ("floor", {"pattern": "wood", "seed": False}),
+        ("floor", {"pattern": "fabric", "tile_m": 0}),
+        ("floor", {"pattern": "fabric", "color": "white"}),
+    ]:
+        with pytest.raises(ValueError, match=name):
+            skins.build_skin("despacho", "medium", {"wall_left": {"image": "wall"}, name: value},
+                             "", root=tmp_path, call=object())

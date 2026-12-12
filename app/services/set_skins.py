@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import threading
+from functools import cache
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit, parse_qs
 
@@ -14,7 +15,7 @@ from services.game_tiles import roll_half, seam_mask, seam_error, unroll
 from services.media_publication import file_sha256
 from services.prop_library import atomic_json
 from services.set_generation import generate_batch
-from services.set_molds import defaults, resolve_mold, surface_sizes
+from services.set_molds import SHARED, defaults, resolve_mold, surface_sizes
 
 _LOCK = threading.RLock()
 ELEVATION = 'Straight-on elevation of {description}, flat, no perspective, edges are the wall\'s corners, no floor, no ceiling, no people'
@@ -37,18 +38,61 @@ def _validate_source(surface, kind, source, allow_location):
         raise ValueError("location image is only available in Series")
 
 
+@cache
+def _paint_catalog():
+    return json.loads((SHARED / "room_patterns_views.json").read_text(encoding="utf-8"))
+
+
+def _validate_pattern(surface, value):
+    name = value["pattern"]
+    if not isinstance(name, str) or name not in _paint_catalog()["patternTileMeters"]:
+        raise ValueError(f"{surface}: unknown room pattern")
+    if set(value) - {"pattern", "color", "tile_m", "seed"}:
+        raise ValueError(f"{surface}: a pattern only takes color, tile_m and seed")
+    if "color" in value:
+        _validate_source(surface, "color", value["color"], False)
+
+
+def _validate_view(surface, value, mold):
+    name = value["view"]
+    if not isinstance(name, str) or name not in _paint_catalog()["views"]:
+        raise ValueError(f"{surface}: unknown room view")
+    windows = {slot.get("surface", "window_view") for slot in mold["openings"] if slot["kind"] == "window"}
+    if surface not in windows:
+        raise ValueError(f"{surface}: a view needs a window in this mold")
+    if set(value) - {"view", "speed_mps", "seed"}:
+        raise ValueError(f"{surface}: a window view only takes speed_mps and seed")
+    speed = value.get("speed_mps", _paint_catalog()["defaultSpeedMps"])
+    if type(speed) not in (int, float) or not 0 <= speed <= 2**53 - 1:
+        raise ValueError(f"{surface}: invalid speed_mps")
+
+
+def _validate_material(mold, surface, value, allow_location):
+    if not isinstance(value, dict):
+        raise ValueError(f"{surface}: expected a material")
+    if "pattern" in value:
+        _validate_pattern(surface, value)
+    elif "view" in value:
+        _validate_view(surface, value, mold)
+    else:
+        kinds = _SURFACE_KINDS.intersection(value)
+        if len(kinds) != 1 or set(value) - kinds - {"tile_m"}:
+            raise ValueError(f"{surface}: choose color, pattern, view, texture, image or video")
+        kind = kinds.pop()
+        _validate_source(surface, kind, value[kind], allow_location)
+    seed = value.get("seed", 0)
+    if type(seed) is not int or abs(seed) >= 2**53:
+        raise ValueError(f"{surface}: seed must be a safe integer")
+    tile = value.get("tile_m", 1)
+    if type(tile) not in (int, float) or not 0 < tile <= 30:
+        raise ValueError(f"{surface}: invalid tile_m")
+
+
 def validate_skin(mold, skin, *, allow_location=True):
     if not isinstance(skin, dict) or set(skin) - set(mold["surfaces"]):
         raise ValueError("skin names unknown surfaces")
     for surface, value in skin.items():
-        kinds = _SURFACE_KINDS.intersection(value) if isinstance(value, dict) else set()
-        if len(kinds) != 1 or set(value) - kinds - {"tile_m"}:
-            raise ValueError(f"{surface}: choose color, texture, image or video")
-        kind = kinds.pop()
-        _validate_source(surface, kind, value[kind], allow_location)
-        tile = value.get("tile_m", 1)
-        if type(tile) not in (int, float) or not 0 < tile <= 30:
-            raise ValueError(f"{surface}: invalid tile_m")
+        _validate_material(mold, surface, value, allow_location)
 
 
 def wall_resolution(width, height):
@@ -216,28 +260,27 @@ def _auto_color(resolved,requested,mold_defaults,root,workspace):
     if 'floor' in resolved and 'floor' not in requested and 'floor' not in mold_defaults: resolved['floor']={'color':_hex(tone*defaults()['skin']['floorShade'])}
 
 
-def skin_available(result, root, workspace, surfaces):
+def skin_available(result, root, workspace, mold):
     """Check both the persisted skin cache and rooms embedded in a production."""
     try:
-        if not isinstance(result, dict) or set(result) != set(surfaces):
+        if not isinstance(result, dict) or set(result) != set(mold["surfaces"]):
             return False
-        for value in result.values():
-            if not isinstance(value, dict) or not value.keys() & {'image', 'texture', 'video', 'color', 'pattern', 'view'}:
-                return False
-            for kind in ('image', 'texture', 'video'):
+        for name, value in result.items():
+            _validate_material(mold, name, {key: item for key, item in value.items() if key != "metrics"}, False)
+            for kind in ("image", "texture", "video"):
                 if kind in value:
-                    asset_path(value[kind]['asset'], root, workspace)
+                    asset_path(value[kind]["asset"], root, workspace)
         return True
     except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError):
         return False
 
 
-def _cached_skin(cache, root, workspace, surfaces):
+def _cached_skin(cache, root, workspace, mold):
     try:
         result = json.loads(cache.read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return None
-    return result if skin_available(result, root, workspace, surfaces) else None
+    return result if skin_available(result, root, workspace, mold) else None
 
 
 def build_skin(mold, size, skin, style, *, location_image=None, root=None, workspace='default', call=None, provided=None):
@@ -253,7 +296,7 @@ def build_skin(mold, size, skin, style, *, location_image=None, root=None, works
     tag = 'skin-' + _identity(room, skin, style, files)[:24]
     cache = root / '.set-skins' / f'{tag}.json'
     with _LOCK:
-        cached = _cached_skin(cache, root, workspace, room['surfaces'])
+        cached = _cached_skin(cache, root, workspace, room)
         if cached is not None:
             return cached
         requests, sources = _pictures(room, skin, style, workspace, call, tag, provided)

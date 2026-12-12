@@ -107,7 +107,9 @@ SPEC_SCHEMA: dict[str, Any] = {
         "stills": {"type": "object", "description": "name -> durable media URL"},
         "sets": {"type": "object", "maxProperties": 12,
                  "description": "Painted sets (staging floor, backdrop or none), dioramas, parallax layers, room molds, "
-                                "metric rooms (engine ai or procedural) or supplied splat files. dry_run lists the pictures and template uses."},
+                                "metric rooms (engine ai or procedural) or supplied splat files. A mold skin can use pattern with "
+                                "optional color or a window view with speed_mps. Both render without image jobs. "
+                                "dry_run lists the pictures and template uses."},
         "models": {"type": "object", "maxProperties": 40, "additionalProperties": MODEL_SCHEMA,
                    "description": "Named scene3d assets. Up to 12 generated meshes and 40 models including supplied GLBs. "
                                   "A dry run shows first-pass counts and which shot uses each asset in procedural_assets."},
