@@ -301,6 +301,9 @@ def suggest_pool(entries: list[dict], request: dict) -> tuple[list[dict], dict, 
     speakers = request["speakers"]
     if speakers:
         filters["subjects"] = min(speakers, MAX_SUBJECTS)
+        if speakers > MAX_SUBJECTS:
+            notes.append(f"Requested {speakers} people. Music cards have at most {MAX_SUBJECTS} subject slots. "
+                         "Split the cast across shots or use world3d.templates.suggest with cast_size.")
     if request["beat"]:
         filters["use"] = request["beat"]
     subject_fit = _subject_fit(speakers)
@@ -310,9 +313,12 @@ def suggest_pool(entries: list[dict], request: dict) -> tuple[list[dict], dict, 
     if wanted and any(traits_of(entry.get("id")).get("format") == wanted for entry in pool):
         filters["format"] = wanted
         pool = [entry for entry in pool if traits_of(entry.get("id")).get("format") == wanted]
-    elif wanted:
+    elif wanted and pool:
         notes.append(f"no music card is authored for {wanted}: these are landscape cards; they compile at {wanted} "
                      "with their paths in percent of the frame")
+    if not pool and request["beat"]:
+        notes.append("No music card fits this cast and beat. Search scenes.catalog with kind templates for other "
+                     "2D families or world3d.templates.suggest for a narrative production shot.")
     return pool, filters, notes
 
 

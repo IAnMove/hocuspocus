@@ -17,6 +17,8 @@ from typing import Any, Callable
 from services.pose_facing import kit_facings
 from services.series_duration_estimate import estimate_episode
 from services.series_finish import series_choice
+from services.world3d_talk import kit_animation
+from services.character_kit_library import kit_revision
 
 GUIDE_PATH = Path(__file__).resolve().parents[1] / "shared" / "series_agent_guide.md"
 AUDIO = (".wav", ".mp3", ".flac", ".ogg", ".m4a")
@@ -50,6 +52,8 @@ def _character(character: dict[str, Any], kits: dict[str, Any], root: str | None
         entry["facing"] = facing
     if not ref or not kit:
         entry["missing"] = "no Character Kit yet: make one before rendering a shot with this character"
+    else:
+        entry.update(animation=kit_animation(kit), kitRevision=kit_revision(kit), style=kit.get("style"))
     return entry
 
 
@@ -134,7 +138,8 @@ def _take(assets: dict[str, Any], attempt: dict[str, Any]) -> dict[str, Any]:
 
 def _compact_shot(assets: dict[str, Any], shot: dict[str, Any]) -> dict[str, Any]:
     entry = {key: shot[key] for key in SHOT_FIELDS if key in shot}
-    entry["dialogueBeats"] = [{"id": beat.get("id"), "characterId": beat.get("characterId"), "text": beat.get("text")}
+    entry["dialogueBeats"] = [{"id": beat.get("id"), "characterId": beat.get("characterId"), "text": beat.get("text"),
+                               **({"castIndex": beat["castIndex"]} if type(beat.get("castIndex")) is int else {})}
                               for beat in shot.get("dialogueBeats") or []]
     entry["takes"] = [_take(assets, attempt) for attempt in shot.get("attempts") or [] if attempt.get("status") == "completed"][-4:]
     return entry
@@ -149,6 +154,7 @@ def compact_episode(series: dict[str, Any], episode: dict[str, Any]) -> dict[str
     shots = episode.get("shots") or []
     return {"id": episode["id"], "number": episode.get("number"), "title": episode.get("title"), "premise": episode.get("premise"),
             "status": episode.get("status"), "script": script, "shots": [_compact_shot(assets, shot) for shot in shots],
+            **({"kitPins": episode["kitPins"]} if episode.get("kitPins") else {}),
             "languageVersions": versions, "latestAssemblyAssetId": episode.get("latestAssemblyAssetId"),
             "estimate": estimate_episode(series, shots),
             **({"score": episode["score"]} if episode.get("score") else {}), **_review(episode)}

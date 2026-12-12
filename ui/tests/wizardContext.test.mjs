@@ -3,6 +3,32 @@ import test from 'node:test'
 
 const context = await import('../src/features/agent/wizardContext.ts')
 
+test('active kit distinguishes approved poses, mouth coverage and a model without sending artwork', async () => {
+  const { rememberCharacterKitLibrary } = await import('../src/features/agent/wizardLabSession.ts')
+  const asset = id => ({ source: id + '.png', reviewState: 'approved' })
+  const states = ['closed', 'small', 'wide', 'round']
+  const kit = {
+    id: 'hero', name: 'Actor', style: 'cutout', base: asset('main'),
+    poses: { wave: asset('wave'), rough: { ...asset('draft'), reviewState: 'pending' } },
+    mouth: Object.fromEntries(states.map(id => [id, asset(id)])), eyes: {},
+    anchors: { base: { mouthSources: Object.fromEntries(states.map(id => [id, asset(id).source])) } },
+    speech3d: { model: { filename: 'private.glb' } },
+  }
+  rememberCharacterKitLibrary({ activeId: 'hero', kits: { hero: kit } })
+  try {
+    const labs = context.buildWizardLabSnapshots()
+    const result = context.normalizeWizardContextSnapshot({ labs }).labs.character_kit
+    assert.deepEqual(result.animation, {
+      style: 'cutout', approved_poses: ['wave', 'base'], full_mouth_coverage: ['base'], has_model3d: true,
+    })
+    assert.doesNotMatch(JSON.stringify(result), /\.png|\.glb/)
+    kit.mouth.round.reviewState = 'rejected'
+    assert.deepEqual(context.buildWizardLabSnapshots().character_kit.animation.full_mouth_coverage, [])
+  } finally {
+    rememberCharacterKitLibrary(null)
+  }
+})
+
 test('normalizes a versioned context without turning labels into identities', () => {
   const snapshot = context.normalizeWizardContextSnapshot({
     schema: 'old.schema',

@@ -1,3 +1,4 @@
+import type rigCatalog from '../../../app/shared/rig_profiles.json'
 import { randomUuid } from '../lib/uuid'
 import { BASE, httpError } from './http'
 
@@ -109,8 +110,8 @@ export async function startHunyuan3DJob(params: {
   return res.json()
 }
 
-export async function fetchHunyuan3DJob(jobId: string): Promise<Hunyuan3DJob> {
-  const res = await fetch(`${BASE}/api/v1/model3d/status/${encodeURIComponent(jobId)}`)
+export async function fetchHunyuan3DJob(jobId: string, signal?: AbortSignal): Promise<Hunyuan3DJob> {
+  const res = await fetch(`${BASE}/api/v1/model3d/status/${encodeURIComponent(jobId)}`, { signal })
   // A 404 means the job registry no longer knows this id (the backend
   // restarted mid-generation); callers use the status to stop polling.
   if (!res.ok) throw await httpError(res, res.status === 404 ? 'Hunyuan3D job not found' : 'Failed to fetch Hunyuan3D job')
@@ -144,7 +145,7 @@ export interface RigAnimation {
   beats?: number
 }
 
-export type RigProfileId = 'prop' | 'vehicle' | 'humanoid' | 'quadruped' | 'flying' | 'serpentine'
+export type RigProfileId = keyof typeof rigCatalog.profiles
 
 export interface RigProfile {
   id: RigProfileId
@@ -216,6 +217,7 @@ export async function fetchRigCapabilities(): Promise<RigCapabilities> {
 
 export async function startRigJob(params: {
   source: string
+  workspace?: string
   engine?: string
   rig_profile?: RigProfileId
   animations?: string[]

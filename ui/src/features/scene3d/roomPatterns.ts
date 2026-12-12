@@ -1,21 +1,23 @@
 /** Materials a room paints for itself: a skin entry `{pattern: "leather", color: "#3a2a22", tile_m: 0.4}` needs no picture.
  *  Every pattern is a tileable greyscale 256 px canvas (mean about 0.8) that the surface's `color` tints, so one pattern serves any colour. */
+import catalog from '../../../../app/shared/room_patterns_views.json' with { type: 'json' }
 import { CanvasTexture, SRGBColorSpace, type Texture } from 'three'
 import { hash2, tileNoise } from './atmos/noise.ts'
 import { canvasTexture } from './atmos/textures.ts'
 
-/** Tiles repeat every `tile_m` metres. */
-export const TILE_PATTERNS = ['leather', 'fabric', 'plastic', 'quilt', 'carpet', 'metal', 'wood', 'plaster', 'tile'] as const
-/** Faces are painted once over the whole face they skin (an instrument cluster, a radio), so they ignore `tile_m`. */
-export const FACE_PATTERNS = ['dials', 'radio', 'books'] as const
-export const ROOM_PATTERNS = [...TILE_PATTERNS, ...FACE_PATTERNS] as const
-export type TilePattern = (typeof TILE_PATTERNS)[number]
-export type RoomPattern = (typeof ROOM_PATTERNS)[number]
-/** The metres one repeat covers when a skin gives no `tile_m`. */
-export const PATTERN_TILE_M: Record<TilePattern, number> = { leather: 0.35, fabric: 0.3, plastic: 0.5, quilt: 0.45, carpet: 0.3, metal: 0.8, wood: 0.9, plaster: 1.2, tile: 0.8 }
-export const isFacePattern = (pattern: string): pattern is (typeof FACE_PATTERNS)[number] => (FACE_PATTERNS as readonly string[]).includes(pattern)
+// A null repeat length means one illustration covers the entire face.
+const meters = catalog.patternTileMeters
+export type RoomPattern = keyof typeof meters
+export type TilePattern = { [K in RoomPattern]: typeof meters[K] extends number ? K : never }[RoomPattern]
+type FacePattern = Exclude<RoomPattern, TilePattern>
 
-export const isRoomPattern = (value: unknown): value is RoomPattern => typeof value === 'string' && (ROOM_PATTERNS as readonly string[]).includes(value)
+export const ROOM_PATTERNS = Object.keys(meters) as RoomPattern[]
+export const TILE_PATTERNS = ROOM_PATTERNS.filter((name): name is TilePattern => meters[name] !== null)
+export const FACE_PATTERNS = ROOM_PATTERNS.filter((name): name is FacePattern => meters[name] === null)
+export const PATTERN_TILE_M = Object.fromEntries(TILE_PATTERNS.map(name => [name, meters[name]])) as Record<TilePattern, number>
+
+export const isRoomPattern = (value: unknown): value is RoomPattern => typeof value === 'string' && Object.hasOwn(meters, value)
+export const isFacePattern = (pattern: string): pattern is FacePattern => isRoomPattern(pattern) && meters[pattern] === null
 
 const SIZE = 256
 const grey = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)))

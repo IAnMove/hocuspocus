@@ -23,6 +23,14 @@ the first five test ids (or the first error line) and the log in `.dev-gates/`. 
 code 1 on any failure. Raw pytest output stays in the log. Changed files that
 `scripts/select_local_tests.py` cannot map are not expanded to the full suite.
 
+For scene recipe, room, template and model work, run both synthetic suites together.
+This focused command works without a Git base. It uses the installed UI dependencies,
+leaves the architecture fixtures alone and reports both Python and UI results.
+
+```bash
+$PY scripts/dev/gates.py --procedural
+```
+
 When `origin/development` moves, merge it and resolve the usual conflicts:
 
 ```bash
@@ -36,9 +44,16 @@ dated sentence. Fixtures are regenerated and staged. Any other conflict is liste
 left untouched (exit 2). A file-count gap over 5 or a weight ratio over 1.25 fails (exit 1).
 
 ```bash
+$PY scripts/dev/architecture_map.py --find production_assets
+$PY scripts/dev/architecture_map.py --find sceneRecipe
 $PY scripts/dev/architecture_map.py
 $PY scripts/dev/architecture_map.py --check
 ```
+
+Use `--find` with part of a path to see matching services, routers, shared catalogs and
+UI sources with up to three related tests. The search is read-only. UI results can include
+tests of a direct importer. [Procedural assets](development/PROCEDURAL_ASSETS.md)
+walks through both scene pipelines.
 
 Regenerate the map after a router, service package or UI slice is added. `--check` reports
 drift. It is not a CI job. The Story Lab graph is `docs/development/ARCHITECTURE_MAP.md`.

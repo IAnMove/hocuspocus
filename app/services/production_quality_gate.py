@@ -31,7 +31,9 @@ from urllib.parse import unquote, urlparse
 
 from services.production_camera import unknown_cameras
 from services.production_quality import DEFAULT, PROFILES, profile_of
-from services.production_template_fit import camera_key, consecutive_runs, fit_problems, fit_warnings, repeated_templates, template_id
+from services.production_template_fit import (
+    camera_key, consecutive_runs, fit_problems, fit_warnings, model_bindings, repeated_templates, scene_uses, template_id,
+)
 from services.video2d_catalogs import CATALOGS
 from services.video2d_preset_catalog import camera_presets
 
@@ -94,11 +96,11 @@ def _still_time(spec: dict, shots: list[dict]) -> tuple[float, float, list[str]]
     return sum(seconds for seconds, _ in held), duration, [str(shot.get("key")) for _, shot in held]
 
 
-def gate_run(state: dict, spec: dict, root: Any = None, *, allow_thin: bool = False) -> list[dict]:
+def gate_run(state: dict, spec: dict, root: Any = None, *, workspace: str | None = None, allow_thin: bool = False) -> list[dict]:
     """production.run's check (``refuse_thin_plan``) against the saved spec. A new or changed spec also replaces
     ``state["allow_thin"]``, the shots and checks the flag let through; a resume keeps the record of its spec."""
     stored = state.get("spec")
-    allowed = refuse_thin_plan(spec, stored, root, allow_thin=allow_thin)
+    allowed = refuse_thin_plan(spec, stored, root, workspace=workspace, allow_thin=allow_thin)
     if spec != stored:
         state.pop(ALLOW_THIN, None)
         if allowed:
@@ -112,14 +114,14 @@ def allow_thin_status(state: dict) -> dict:
     return {ALLOW_THIN: record} if isinstance(record, list) and record else {}
 
 
-def refuse_thin_plan(spec: dict, stored: Any, root: Any = None, *, allow_thin: bool = False) -> list[dict]:
+def refuse_thin_plan(spec: dict, stored: Any, root: Any = None, *, workspace: str | None = None, allow_thin: bool = False) -> list[dict]:
     """production.run: a new or changed spec that would look thin is HTTP 422 quality_gate; a resume never is.
 
     With ``allow_thin`` the thin checks are returned as warnings instead; a clip or camera that does not exist is
     refused all the same."""
     if spec == stored:
         return []
-    refused, allowed = gate(spec, root, allow_thin=allow_thin)
+    refused, allowed = gate(spec, root, workspace=workspace, allow_thin=allow_thin)
     if refused:
         from fastapi import HTTPException
         raise HTTPException(422, {"code": "quality_gate", "message": refusal_message(refused), "problems": refused,
@@ -127,10 +129,10 @@ def refuse_thin_plan(spec: dict, stored: Any, root: Any = None, *, allow_thin: b
     return allowed
 
 
-def gate(spec: dict, root: Any = None, *, allow_thin: bool = False) -> tuple[list[dict], list[dict]]:
+def gate(spec: dict, root: Any = None, *, workspace: str | None = None, allow_thin: bool = False) -> tuple[list[dict], list[dict]]:
     """``(refused, allowed)``: what production.run refuses, and the thin checks ``allow_thin`` lets through as
     warnings (each marked ``allowed_by: "allow_thin"``). The dry run and the run both read this."""
-    problems = blocking_problems(spec, root)
+    problems = blocking_problems(spec, root, workspace=workspace)
     if not allow_thin:
         return problems, []
     return ([item for item in problems if item["code"] not in THIN_CODES],
@@ -152,10 +154,12 @@ def refusal_message(problems: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def blocking_problems(spec: dict, root: Any = None) -> list[dict]:
+def blocking_problems(spec: dict, root: Any = None, *, workspace: str | None = None) -> list[dict]:
+    from services.production_assets.report import asset_problems
     spec = _named(spec)
     shots = _shots(spec)
     problems = _reused_stills(shots) + _too_static(spec, shots)
+    problems += asset_problems(spec, root, workspace)
     problems += _unbaked_clips(spec, shots, root)
     problems += [{**item, "message": _camera_message(item)} for item in unknown_cameras(spec)]
     problems += _hidden_by_titles(shots)
@@ -232,12 +236,17 @@ def _camera_message(problem: dict) -> str:
 def _baked(entry: dict, rig: str, root: Any = None) -> list[str] | None:
     """The clips a spec model's rig bakes, or None when the gate cannot tell. A GLB played as it is (rig none) has
     the clips it brought, read from the file when the workspace is known."""
-    from services.production_models import HUMANOID_CLIPS, PROFILE_CLIPS
+    from services.production_assets.models import RIGS, requested_clips
+    if entry.get("rig", rig) not in RIGS:
+        return None
     if rig == "none":
         return _brought(entry, root)
     # A humanoid with a fallback either bakes its animations (the rig takes the body) or stands any of them in
     # with the profile's clips (it does not): a clip outside its animations is baked in neither case.
-    return list(entry.get("animations") or (HUMANOID_CLIPS if rig == "humanoid" else PROFILE_CLIPS.get(rig, [])))
+    animations = entry.get("animations")
+    if animations is not None and (not isinstance(animations, list) or not all(isinstance(s, str) for s in animations)):
+        return None
+    return requested_clips(entry, rig)
 
 
 def _brought(entry: dict, root: Any) -> list[str] | None:
@@ -246,34 +255,52 @@ def _brought(entry: dict, root: Any) -> list[str] | None:
         return []
     if root is None:
         return None
-    from services.production_models import workspace_rel
+    from services.production_assets.files import workspace_file
     from services.series_shot3d import glb_clip_names
-    relative = workspace_rel(entry["glb"])
-    if relative is None:
+    file = workspace_file(root, entry["glb"])
+    if file is None:
         return None
     try:
-        return glb_clip_names(Path(root) / relative)
+        return glb_clip_names(file)
     except (OSError, ValueError):
         return None
 
 
+def _asked_clips(entry: dict) -> list[str]:
+    cues = entry.get("clips")
+    asked = [entry.get("clip")]
+    if isinstance(cues, list):
+        asked.extend(cue.get("clip") for cue in cues if isinstance(cue, dict))
+    return [clip for clip in asked if isinstance(clip, str)]
+
+
+def _clip_inventory(model: dict, cast: set, root: Any, labels: dict) -> tuple[list[str] | None, set[str]]:
+    from services.production_assets.models import rig_of
+    from services.production_scene3d import _clip_key
+    baked = _baked(model, rig_of(model, cast), root)
+    known = {_clip_key(name) for clip in baked or [] for name in (clip, labels.get(clip, clip))}
+    return baked, known
+
+
 def _unbaked_clips(spec: dict, shots: list[dict], root: Any = None) -> list[dict]:
-    """A cast clip its model will not have: «Grepdalf» asked Lia to wave and failed at the last 3D shot."""
-    from services.production_models import _cast_ids, rig_of
+    """Report clip errors independently, even if a separate model or set declaration is invalid."""
+    from services.production_assets.models import cast_ids
     from services.production_scene3d import _clip_key, _rig_labels
-    models, cast, labels = spec.get("models") or {}, _cast_ids(spec), _rig_labels()
-    missing = []
-    for shot in shots:
-        config = shot.get("scene3d") if shot.get("kind") == "scene3d" and isinstance(shot.get("scene3d"), dict) else {}
-        for role, entry in _sources(config):
-            model = models.get(entry.get("source")) if isinstance(models, dict) else None
-            baked = _baked(model, rig_of(model, cast), root) if isinstance(model, dict) else None
-            if baked is None:
+    models = spec.get("models")
+    if not isinstance(models, dict) or not models:
+        return []
+    cast, labels = cast_ids(spec), _rig_labels()
+    checked, missing = {}, []
+    for key, config in scene_uses(spec, shots):
+        for role, entry in model_bindings(config):
+            source, asked = entry.get("source"), _asked_clips(entry)
+            if not asked or not isinstance(source, str) or not isinstance(models.get(source), dict):
                 continue
-            known = {_clip_key(clip) for clip in baked} | {_clip_key(labels.get(clip, clip)) for clip in baked}
-            asked = [entry.get("clip")] + [cue.get("clip") for cue in entry.get("clips") or [] if isinstance(cue, dict)]
-            missing += [(str(shot.get("key")), role, str(entry.get("source")), clip, baked)
-                        for clip in asked if isinstance(clip, str) and _clip_key(clip) not in known]
+            if source not in checked:
+                checked[source] = _clip_inventory(models[source], cast, root, labels)
+            baked, known = checked[source]
+            if baked is not None:
+                missing.extend((key, role, source, clip, baked) for clip in asked if _clip_key(clip) not in known)
     if not missing:
         return []
     return [{"code": "clip_not_baked", "shots": [f"{key}:{role} {clip}" for key, role, _model, clip, _baked in missing],
@@ -336,18 +363,6 @@ def _castless_h3(spec: dict, shots: list[dict]) -> list[dict]:
     return []
 
 
-def _sources(config: dict) -> list[tuple[str, dict]]:
-    entries = []
-    if isinstance(config.get("subject"), str):
-        entries.append(("subject_1", {"source": config["subject"], "clip": config.get("clip")}))
-    for key, value in (config.get("cast") or {}).items():
-        entries.append((key, value if isinstance(value, dict) else {"source": value}))
-    for slot in (config.get("slots") or []) + ((config.get("document") or {}).get("slots") or []):
-        if isinstance(slot, dict) and slot.get("media", "model3d") == "model3d" and slot.get("sourceUrl"):
-            entries.append((str(slot.get("id")), {"source": slot["sourceUrl"], "clip": slot.get("clip"), "clips": slot.get("clips")}))
-    return entries
-
-
 def _workspace_file(source: str) -> str | None:
     address = urlparse(source)
     if address.path.startswith("/api/v1/file/"):
@@ -356,8 +371,11 @@ def _workspace_file(source: str) -> str | None:
 
 
 def _procedural(root: Path, name: str) -> bool:
-    meta = root / Path(name).with_suffix(".meta.json")
+    from services.production_assets.files import workspace_file
     try:
+        meta = workspace_file(root, str(Path(name).with_suffix(".meta.json")))
+        if meta is None:
+            return False
         data = json.loads(meta.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
@@ -365,9 +383,10 @@ def _procedural(root: Path, name: str) -> bool:
 
 
 def _rigged_models(spec: dict) -> set[str]:
-    from services.production_models import rig_of
-    cast = {entry.get("id") for entry in spec.get("cast") or [] if isinstance(entry, dict)}
-    return {name for name, entry in (spec.get("models") or {}).items() if isinstance(entry, dict) and rig_of(entry, cast) != "none"}
+    from services.production_assets.models import cast_ids, rig_of
+    cast = cast_ids(spec)
+    models = spec.get("models") if isinstance(spec.get("models"), dict) else {}
+    return {name for name, entry in models.items() if isinstance(entry, dict) and rig_of(entry, cast) != "none"}
 
 
 def _scene3d_warnings(spec: dict, shots: list[dict], root: Any) -> list[dict]:
@@ -417,14 +436,14 @@ def _still_template_shot(config: dict) -> bool:
         return False
     if any(config.get(key) for key in _LIVELY_KEYS):
         return False
-    return not any(entry.get("clip") or entry.get("clips") for _role, entry in _sources(config))
+    return not any(entry.get("clip") or entry.get("clips") for _role, entry in model_bindings(config))
 
 
 def _scan_scene3d(key: str, config: dict, root: Any, rigged: set, templates: dict, boxes: dict, still: list) -> None:
     template = config.get("template") or (config.get("document") or {}).get("templateId")
     if template:
         templates.setdefault(str(template), []).append(key)
-    for role, entry in _sources(config):
+    for role, entry in model_bindings(config):
         source = str(entry.get("source") or "")
         name = _workspace_file(source)
         if root and name and _procedural(Path(root), name):

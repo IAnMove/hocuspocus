@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
-import { FACE_PATTERNS, isRoomPattern, patternLevel, ROOM_PATTERNS, TILE_PATTERNS } from '../src/features/scene3d/roomPatterns.ts'
-import { HORIZON, isRoomView, ROOM_VIEWS, viewRole, viewSize } from '../src/features/scene3d/roomViews.ts'
+import { FACE_PATTERNS, PATTERN_TILE_M, isRoomPattern, patternLevel, ROOM_PATTERNS, TILE_PATTERNS } from '../src/features/scene3d/roomPatterns.ts'
+import { DEFAULT_SPEED_MPS, HORIZON, isRoomView, isWallView, ROOM_VIEWS, viewRole, viewSize } from '../src/features/scene3d/roomViews.ts'
 import { roomPanels, type RoomMold } from '../src/features/scene3d/roomSet.ts'
 
 type AuthoredMold = RoomMold & { sizes: { medium: RoomMold['dimensions'] } }
@@ -24,12 +24,22 @@ test('every tile pattern paints the same grey for the same pixel, inside 0..1, a
     assert(total / (37 * 52) > 0.45, `${pattern} is too dark to tint`)
   }
   assert.deepEqual([...ROOM_PATTERNS], [...TILE_PATTERNS, ...FACE_PATTERNS])
+  assert.deepEqual(FACE_PATTERNS, ['dials', 'radio', 'books'])
+  assert.deepEqual(PATTERN_TILE_M, {
+    leather: 0.35, fabric: 0.3, plastic: 0.5, quilt: 0.45, carpet: 0.3,
+    metal: 0.8, wood: 0.9, plaster: 1.2, tile: 0.8,
+  })
+  assert.equal(isRoomPattern('constructor'), false)
   assert(isRoomPattern('leather') && isRoomPattern('dials') && !isRoomPattern('lava'))
 })
 
 test('a window view names its wall: the road comes toward the front, leaves through the rear, and the side walls run opposite ways', () => {
   assert.deepEqual(['back', 'front', 'left', 'right'].map(viewRole), ['front', 'rear', 'left', 'right'])
   assert(ROOM_VIEWS.every(isRoomView) && !isRoomView('mars'))
+  assert.deepEqual(ROOM_VIEWS.filter(isWallView), ['road_night', 'road_day', 'road_dawn', 'space'])
+  assert.deepEqual(ROOM_VIEWS.filter(view => !isWallView(view)), ['night_window', 'day_window'])
+  assert.equal(isWallView('unknown'), false)
+  assert.equal(DEFAULT_SPEED_MPS, 15)
   assert.deepEqual(viewSize(3, 1.45), [1024, 495])
   assert(HORIZON > 0 && HORIZON < 0.5)
 })

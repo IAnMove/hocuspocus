@@ -232,7 +232,8 @@ def build_patch(series: dict[str, Any], episode: dict[str, Any], shot: dict[str,
                 kits: dict[str, Any], files: set[str], root: str | None) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     """Check the merged shot like a script shot; return the stored-shot patch (only what changed) and each language
     version's new texts for this shot."""
-    one = _OneShot(series, episode, shot, merged, kits, files, root)
+    from services.series_kit_pins import kits_for_episode
+    one = _OneShot(series, episode, shot, merged, kits_for_episode(kits, episode, root), files, root)
     languages = one.languages
     # A version's missing voice is checked when the lines change, not when an effect is added to the shot.
     one.languages = languages if "lines" in changed else languages[:1]
@@ -243,8 +244,8 @@ def build_patch(series: dict[str, Any], episode: dict[str, Any], shot: dict[str,
     one.languages = languages
     built = one.shots()[0]
     patch: dict[str, Any] = {"id": shot["id"], **_layout_patch(shot, built, changed)}
-    if "cast" in changed:
-        patch["visibleCharacterIds"] = [_cast_entry(raw)["characterId"] for raw in merged.get("cast") or []]
+    if set(changed) & {"cast", "scene3d", "kind"}:
+        patch["visibleCharacterIds"] = built["visibleCharacterIds"]
     if "lines" in changed:
         patch.update(dialogueBeats=built["dialogueBeats"], speakingCharacterIds=built["speakingCharacterIds"])
     if set(changed) & {"scene", "location", "variant"}:

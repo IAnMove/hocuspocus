@@ -2,17 +2,18 @@
  *  The picture is a pure function of the scene second painted on a canvas, so the drive is as smooth as the frame rate asks for (no 24 fps
  *  clip resampled to 30), never jumps where a clip would loop, and every streak carries the blur of a 1/60 s shutter. One canvas covers a whole
  *  wall, so the two side windows of a car show one continuous roadside with the pillar between them. */
+import catalog from '../../../../app/shared/room_patterns_views.json' with { type: 'json' }
 import { hash2 } from './atmos/noise.ts'
 
-export const ROOM_VIEWS = ['road_night', 'road_day', 'road_dawn', 'space', 'night_window', 'day_window'] as const
-export type RoomView = (typeof ROOM_VIEWS)[number]
+export type RoomView = keyof typeof catalog.views
+export const ROOM_VIEWS = Object.keys(catalog.views) as RoomView[]
 /** `front` looks along the way (the road comes toward us), `rear` back along it; `left` and `right` are the side walls seen from inside. */
 export type ViewRole = 'front' | 'rear' | 'left' | 'right'
 
-export const isRoomView = (value: unknown): value is RoomView => typeof value === 'string' && (ROOM_VIEWS as readonly string[]).includes(value)
+export const isRoomView = (value: unknown): value is RoomView => typeof value === 'string' && Object.hasOwn(catalog.views, value)
 /** A road or space view is one picture along the whole wall (the windows of a side share it); a house window is its own picture inside each opening. */
-export const isWallView = (view: string): boolean => view !== 'night_window' && view !== 'day_window'
-export const DEFAULT_SPEED_MPS = 15
+export const isWallView = (view: string): boolean => isRoomView(view) && catalog.views[view] === 'wall'
+export const DEFAULT_SPEED_MPS = catalog.defaultSpeedMps
 export const VIEW_WIDTH = 1024
 /** The horizon sits this far down the wall (the eye of a seated person, 1.05 m of a 1.45 m cabin). */
 export const HORIZON = 0.3

@@ -113,7 +113,7 @@ def test_suggest_is_a_read_only_tool_with_the_same_answer_over_http_and_mcp(tmp_
     tool = next(item for item in command_catalog() if item["name"] == OPERATION)
     assert tool["mutation"] is False and "reason" in tool["description"] and "never instantiates" in tool["description"]
     fields = tool["inputSchema"]["properties"]["input"]["properties"]
-    assert set(fields) == {"workspace", "line", "speakers", "place", "mood", "beat", "format", "kind", "limit", "compact"}
+    assert set(fields) == {"workspace", "line", "speakers", "place", "mood", "beat", "format", "kind", "limit", "compact", "cast_size", "authored_for"}
     assert fields["speakers"] == {"type": "integer", "minimum": 0, "maximum": 4, "description": fields["speakers"]["description"]}
     assert fields["beat"]["enum"] == list(SUGGEST_BEATS) and fields["format"]["enum"] == list(FORMATS) and fields["kind"]["enum"] == list(KINDS)
     assert fields["limit"] == {"type": "integer", "minimum": 1, "maximum": 8}
@@ -135,3 +135,48 @@ def test_suggest_is_a_read_only_tool_with_the_same_answer_over_http_and_mcp(tmp_
                       "input": {"workspace": "studio", "speakers": 7}})
     assert bad.status_code == 422 and bad.json()["detail"]["code"] == "invalid_speakers"
     assert not (tmp_path / "studio").exists()                               # nothing was instantiated or journaled
+
+
+def test_group_suggestions_rank_real_person_markers_before_limiting():
+    for count, phrase, expected in [(3, "tres personas hablando", "dialogue-triangle"),
+                                    (4, "four people talking", "group-line-four")]:
+        found = suggest_templates(speakers=count, line=phrase, format="landscape", limit=1)
+        assert ids(found) == [expected]
+        card = found["templates"][0]
+        assert len(card["castSlots"]) == count and "person_3" in card["castSlots"]
+        assert "background" not in card["castSlots"]
+        assert f"{count} open cast slots" in card["reason"]
+    assert ids(suggest_templates(speakers=3, cast_size=3, format="portrait", limit=1)) == ["vertical-dialogue-trio"]
+    assert ids(suggest_templates(speakers=3, cast_size=3, format="portrait", limit=1)) == ["vertical-dialogue-trio"]
+    assert ids(suggest_templates(speakers=4, limit=1)) == ["group-line-four"]
+    assert "3 open cast slots" in suggest_templates(speakers=3, place="cocina")["notes"][0]
+
+
+def test_group_suggestions_can_include_silent_listeners_but_never_override_a_requested_beat():
+    for voices in (0, 1):
+        found = suggest_templates(speakers=voices, cast_size=4)
+        assert found["templates"][0]["castSlots"] == ["subject_1", "subject_2", "person_3", "person_4"]
+        assert found["filters"]["use"] == "dialogue" and found["notes"]
+    assert not suggest_templates(speakers=1, cast_size=4, beat="establishing")["templates"]
+
+
+def test_cast_size_counts_listeners_excludes_baked_in_actors_and_respects_media(tmp_path):
+    found = suggest_templates(speakers=1, cast_size=2, place="cocina")
+    assert ids(found) == ["stage-cocina"] and found["filters"] == {"use": "talk", "cast_size": 2}
+    rooftop = ids(suggest_templates(speakers=2, cast_size=2, place="azotea"))
+    assert rooftop[0] == "stage-azotea" and "voxel-talk" not in rooftop
+    empty = suggest_templates(speakers=1, cast_size=3, place="cocina")
+    assert empty["templates"] == [] and empty["notes"]
+    for bad in [0, -1, True, 9, "2"]:
+        with pytest.raises(World3DTemplateError) as error:
+            suggest_templates(cast_size=bad)
+        assert error.value.code == "invalid_cast_size"
+    with pytest.raises(World3DTemplateError) as error:
+        suggest_templates(authored_for="guess")
+    assert error.value.code == "invalid_authored_for"
+    client = client_for(tmp_path)
+    for mcp in (True, False):
+        result = call(client, {"cast_size": 1, "authored_for": "cutout", "kind": "scene"}, mcp=mcp)["result"]
+        assert result["templates"] and all(card["authoredFor"] == "cutout" and card["castSlots"] for card in result["templates"])
+        compact = call(client, {"cast_size": 3, "speakers": 1, "compact": True}, mcp=mcp)["result"]
+        assert compact["templates"] and all(len(card["castSlots"]) >= 3 for card in compact["templates"])

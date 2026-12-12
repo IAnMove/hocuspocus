@@ -71,6 +71,7 @@ decisión; no se actualiza). El estado general está en [`CHANGELOG.md`](../../C
 
 ## Producción: videoclips, tráilers y episodios
 
+- [Escenas procedurales, imágenes y modelos 3D](PROCEDURAL_ASSETS.md) — guía de código con dos recetas probadas, caché por etapas y pruebas sin GPU.
 - [UNIFIED_PRODUCTIONS.md](UNIFIED_PRODUCTIONS.md) — contrato · una obra de vídeo con proyecto, producción y ejecuciones.
 - [PRODUCTION_PACKAGE_EVALUATION.md](PRODUCTION_PACKAGE_EVALUATION.md) — contrato · evaluación offline de paquetes de producción.
 - [PRODUCTION_QUALITY_ANALYSIS_2026-09-29.md](PRODUCTION_QUALITY_ANALYSIS_2026-09-29.md) — histórico · por qué bajó la calidad de los videoclips y qué se cambió.

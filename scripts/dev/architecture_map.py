@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import ast
 import re
+import posixpath
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,6 +21,10 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts.select_local_tests import load_manifest, match_rule_paths  # noqa: E402
+
+UI_SOURCE = re.compile(r"""["'`](?:(?:\.\./)*(?:ui/)?src/|@/)([\w./-]+)["'`]""")
+UI_RELATIVE_IMPORT = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(\s*)["'](\.\.?/[\w./-]+)["']""")
 MAX_LINES = 400
 DOC_LIMIT = 90
 OUTPUT = ROOT / "docs" / "ARCHITECTURE_MAP.md"
@@ -30,8 +35,9 @@ ALWAYS_TABLE = {
     "services/generation_worker",
     "services/generation",
     "services/engine",
+    "services/production_assets",
 }
-NAMED_PACKAGES = ("kernel", "generation_worker", "generation", "engine")
+NAMED_PACKAGES = ("kernel", "generation_worker", "generation", "engine", "production_assets")
 TOKEN = re.compile(r"(?<![\w.])((?:app\.)?(?:routers|services)(?:[./][\w]+)+)")
 FROM_IMPORT = re.compile(r"^from\s+([\w.]+)\s+import\s+(\([^)]*\)|[^\n#]+)", re.M)
 ABSOLUTE = re.compile(r"(?:/mnt/|/home/|[A-Za-z]:\\)\S+")
@@ -45,14 +51,16 @@ Agent map of this tree. Regenerate with `python scripts/dev/architecture_map.py`
 
 From `docs/development/ARCHITECTURE_FOUNDATION.md`, `docs/development/CODE_HEALTH.md`, `scripts/size_ceilings.json` and `app/_launch_runtime.py`.
 
-- `app/_launch_runtime.py` is the full server and `app/core_runtime.py` is the core server. They compose imports, `api.include_router(...)` and one keyword-only `bind(...)` per moved module. Ceilings in `scripts/size_ceilings.json` (3028 and 580) only go down.
+- `app/_launch_runtime.py` is the full server and `app/core_runtime.py` is the core server. They compose imports, `api.include_router(...)` and one keyword-only `bind(...)` per moved module. The [line limits](../scripts/size_ceilings.json) can only decrease.
 - HTTP routes live in `app/routers/*`. Static order is `tests/fixtures/route_table.json`. Served order is `tests/fixtures/route_table_runtime.json`. Refresh with `scripts/architecture_contracts.py --write`.
 - Logic lives in `app/services/*`. The shared kernel is `app/services/kernel/`. A service does not import a router. WanGP stays behind `app/services/generation/` (`bind_wgp`, `get_wgp()`).
 - Names a module needs from launch arrive through that one `bind(**names)`, called once from launch and stored as plain module globals. No proxies and no `sys.modules` lookups.
-- `ui/src/stores/useStore.ts` (ceiling 116) only composes slices in `ui/src/stores/` and `ui/src/features/*/store`. UI tests are node:test via tsx.
+- `ui/src/stores/useStore.ts` only composes slices in `ui/src/stores/` and `ui/src/features/*/store`. UI tests are node:test via tsx.
 - `app/wgp.py` and `app/models/**` are upstream WanGP.
 
-Mount is `launch`, `core`, `both`, or `ui` when `useStore.ts` imports the slice. Tests lists up to three files that mention the module path. Sections that do not fit stay indexed as `path (lines mount)`.
+Run `python scripts/dev/architecture_map.py --find sceneRecipe` to find modules and related tests, including UI tests of a direct importer. The search is read-only. See [Procedural assets](development/PROCEDURAL_ASSETS.md) for the staging and recovery flow.
+
+Mount is `launch`, `core`, `both`, or `ui` when `useStore.ts` imports the slice. Tests lists up to three matches from source references or the local test selector. Sections that do not fit stay indexed as `path (lines mount)`.
 """
 
 
@@ -185,34 +193,32 @@ def _test_index(corpus: list[tuple[str, str]]) -> dict[str, list[str]]:
     return index
 
 
-def _tests_cell(keys: list[str], index: dict[str, list[str]]) -> str:
-    hits: list[str] = []
-    seen: set[str] = set()
-    for key in keys:
-        for rel in index.get(key, []):
-            if rel in seen:
-                continue
-            seen.add(rel)
-            hits.append(rel)
-            if len(hits) == 3:
-                return ", ".join(hits)
-    return ", ".join(hits) if hits else "—"
+def _test_cell(paths: list[str], module: str = "") -> str:
+    related = list(dict.fromkeys(paths))
+    if module:
+        related.sort(key=lambda rel: Path(rel).name.split(".test.")[0] != Path(module).name)
+    return ", ".join(related[:3]) or "—"
 
 
-def _py_rows(root: Path, folder: Path, launch: tuple, core: tuple, index: dict[str, list[str]]) -> list[Row]:
+def _py_rows(root: Path, folder: Path, launch: tuple, core: tuple, index: dict[str, list[str]],
+             manifest: dict, query: str = "") -> list[Row]:
     rows: list[Row] = []
     paths = [path for path in folder.rglob("*.py") if "__pycache__" not in path.parts]
     paths.sort(key=lambda item: item.relative_to(root).as_posix())
     for path in paths:
         rel = path.relative_to(root).as_posix()
+        if query and query not in rel.casefold():
+            continue
         text = _read(path)
         dotted = _dotted(rel)
+        mapped = match_rule_paths(rel, manifest) or []
+        related = [*mapped, *index.get(dotted, [])]
         rows.append(Row(
             rel,
             _py_doc(text),
             _line_count(text),
             _mount_py(dotted, launch, core),
-            _tests_cell([dotted], index),
+            _test_cell(related),
         ))
     return rows
 
@@ -234,46 +240,77 @@ def _ui_mounted(rel: str, store_text: str) -> bool:
     return stem not in {"store", "index"} and stem in store_text
 
 
-def _ui_tests(rel: str, corpus: list[tuple[str, str]]) -> str:
-    marker = rel[len("ui/"):] if rel.startswith("ui/") else rel
-    stem = Path(rel).stem
-    hits: list[str] = []
-    for path, text in corpus:
-        mentioned = marker in text or (stem not in {"store", "index"} and stem in text)
-        if not mentioned:
+def _ui_test_index(root: Path) -> dict[str, list[str]]:
+    """Match exact source paths in static imports, dynamic imports and source scans."""
+    index: dict[str, list[str]] = {}
+    for file in sorted((root / "ui" / "tests").rglob("*.test.*")):
+        if file.suffix not in {".ts", ".tsx", ".mjs", ".js"} or not file.is_file():
             continue
-        hits.append(path)
-        if len(hits) == 3:
-            break
-    return ", ".join(hits) if hits else "—"
+        paths = {re.sub(r"\.(?:[jt]sx?|mjs)$", "", path) for path in UI_SOURCE.findall(_read(file))}
+        for path in paths:
+            index.setdefault(f"ui/src/{path}", []).append(file.relative_to(root).as_posix())
+    return index
 
 
-def _ui_rows(root: Path, store_text: str, corpus: list[tuple[str, str]]) -> list[Row]:
-    found: list[Path] = []
-    for folder in (root / "ui" / "src" / "stores", root / "ui" / "src" / "features"):
-        if not folder.is_dir():
+def _ui_related(sources: list[Path], root: Path, direct: dict[str, list[str]]) -> dict[str, list[str]]:
+    """Use tests of a direct importer when a module is exercised through a public entry point."""
+    nearby: dict[str, list[str]] = {}
+    for path in sources:
+        name = path.relative_to(root).with_suffix("").as_posix()
+        if name not in direct:
             continue
-        found.extend(path for path in folder.rglob("*") if path.is_file() and _is_slice(path))
-    found.sort(key=lambda item: item.relative_to(root).as_posix())
+        tests = sorted(direct[name], key=lambda rel: Path(rel).name.split(".test.")[0] != path.stem)
+        for link in UI_RELATIVE_IMPORT.findall(_read(path)):
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(name), link))
+            key = re.sub(r"\.[jt]sx?$", "", target)
+            if key not in direct:
+                nearby.setdefault(key, []).extend(tests)
+    return {**nearby, **direct}
+
+
+def _ui_rows(root: Path, store_text: str, query: str = "") -> tuple[list[Row], dict[str, list[str]]]:
+    sources = sorted(
+        path for path in (root / "ui" / "src").rglob("*")
+        if path.suffix in {".ts", ".tsx"} and path.is_file()
+    )
+    index = _ui_test_index(root)
+    if query:
+        index = _ui_related(sources, root, index)
     rows: list[Row] = []
-    for path in found:
+    for path in sources:
         rel = path.relative_to(root).as_posix()
+        if not (query in rel.casefold() if query else _is_slice(path)):
+            continue
         text = _read(path)
-        mount = "ui" if _ui_mounted(rel, store_text) else "—"
-        rows.append(Row(rel, _ts_doc(text), _line_count(text), mount, _ui_tests(rel, corpus)))
+        mount = "ui" if _is_slice(path) and _ui_mounted(rel, store_text) else "—"
+        key = rel.rsplit(".", 1)[0]
+        rows.append(Row(rel, _ts_doc(text), _line_count(text), mount, _test_cell(index.get(key, []), key)))
+    return rows, index
+
+
+def _shared_rows(root: Path, query: str, manifest: dict, ui_tests: dict[str, list[str]]) -> list[Row]:
+    rows = []
+    for path in sorted((root / "app" / "shared").rglob("*.json")):
+        rel = path.relative_to(root).as_posix()
+        if query in rel.casefold() and path.is_file():
+            python = match_rule_paths(rel, manifest) or []
+            frontend = ui_tests.get(rel, [])
+            tests = _test_cell([*python[:2], *frontend, *python[2:]])
+            rows.append(Row(rel, "Shared data", _line_count(_read(path)), "—", tests))
     return rows
 
 
-def _sections(root: Path) -> list[tuple[str, list[Row]]]:
+def _sections(root: Path, query: str = "") -> list[tuple[str, list[Row]]]:
     launch = _scan_imports(_read(root / "app" / "_launch_runtime.py"))
     core = _scan_imports(_read(root / "app" / "core_runtime.py"))
     store_text = _read(root / "ui" / "src" / "stores" / "useStore.ts")
-    corpus = _corpus(root)
-    index = _test_index(corpus)
+    manifest_path = root / "scripts" / "ci_test_groups.json"
+    manifest = load_manifest(manifest_path) if manifest_path.is_file() else {}
+    index = _test_index(_corpus(root))
     sections: list[tuple[str, list[Row]]] = [
-        ("Routers", _py_rows(root, root / "app" / "routers", launch, core, index)),
+        ("Routers", _py_rows(root, root / "app" / "routers", launch, core, index, manifest, query)),
     ]
-    services = _py_rows(root, root / "app" / "services", launch, core, index)
+    services = _py_rows(root, root / "app" / "services", launch, core, index, manifest, query)
     grouped: dict[str, list[Row]] = {}
     for row in services:
         parts = row.path.split("/")
@@ -284,7 +321,10 @@ def _sections(root: Path) -> list[tuple[str, list[Row]]]:
         sections.append((title, grouped.pop(title, [])))
     for title in sorted(key for key in grouped if key != "services"):
         sections.append((title, grouped[title]))
-    sections.append(("UI slices", _ui_rows(root, store_text, corpus)))
+    ui_rows, ui_tests = _ui_rows(root, store_text, query)
+    if query:
+        sections.append(("Shared catalogs", _shared_rows(root, query, manifest, ui_tests)))
+    sections.append(("UI" if query else "UI slices", ui_rows))
     sections.append(("services", grouped.get("services", [])))
     return sections
 
@@ -377,12 +417,30 @@ def composition_line_count() -> int:
     return len(body.strip("\n").splitlines())
 
 
+def _find(root: Path, query: str) -> int:
+    term = query.strip().replace("\\", "/").casefold()
+    if not term:
+        print("Supply part of a source path.")
+        return 1
+    sections = _sections(root, term)
+    lines = [line for title, rows in sections if rows for line in _table(title, rows)]
+    if not lines:
+        print("No matching source paths.")
+        return 1
+    print("\n".join(lines))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="exit 1 when the committed map is stale")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--find", metavar="PATH", help="print matching routers, services, shared catalogs and UI modules without writing a file")
+    mode.add_argument("--check", action="store_true", help="exit 1 when the committed map is stale")
     parser.add_argument("--output", type=Path, default=OUTPUT)
     parser.add_argument("--root", type=Path, default=ROOT)
     args = parser.parse_args(argv)
+    if args.find is not None:
+        return _find(args.root, args.find)
     expected = render(args.root)
     output = args.output
     if args.check:

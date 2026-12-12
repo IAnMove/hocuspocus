@@ -81,3 +81,8 @@ test('catalog pages and one card read as lines, and the Wizard knows how to writ
   assert.match(HOCUSPOCUS_AGENT_SYSTEM_PROMPT, /Only music-\* cards play in production/)
   assert.doesNotMatch(HOCUSPOCUS_AGENT_SYSTEM_PROMPT, /scenes\.catalog and particle rain are not these shots/)
 })
+
+test('cast and format limitations are visible even on an empty search', () => {
+  const message = video2dTemplateMessage({ result: { templates: [], notes: ['Split the cast', 'Landscape only'] } })
+  assert.match(message, /No 2D card matches\.\nSplit the cast\nLandscape only/)
+})

@@ -26,20 +26,20 @@ exports with ``scenes.world3d.export`` and imports the MP4 as the shot's take.
 from __future__ import annotations
 
 import hashlib
-import json
 import math
 import re
-import struct
 from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import quote
 
+from services.model_animation import glb_clip_names
 from services.series_scene_inputs import audio_content, document_digest, scene_source_digest
 from services.series_stop_motion import KEYS as STOP_MOTION_KEYS, read_fields
 
 QUALITIES = ("draft", "final")
 OBJECT_MEDIA = ("model3d", "image")
 MAX_OBJECTS = 12
+MAX_CAST = 8
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$")
 _SCENE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,200}\.scene\.json$")
 
@@ -52,8 +52,9 @@ def normalize_scene3d(value: Any) -> dict[str, Any] | None:
               and (_ID if key == "template" else _SCENE).match(value[key])}
     if len(source) != 1:
         return None
-    cast = [entry for entry in (_cast_entry(item) for item in value.get("cast") or []) if entry]
-    return {**source, "cast": cast[:8], **_extras(value), "quality": value.get("quality") if value.get("quality") in QUALITIES else "draft"}
+    cast = value.get("cast") if isinstance(value.get("cast"), list) else []
+    return {**source, "cast": [entry for item in cast if (entry := _cast_entry(item))][:MAX_CAST],
+            **_extras(value), "quality": value.get("quality") if value.get("quality") in QUALITIES else "draft"}
 
 
 def _extras(value: dict[str, Any]) -> dict[str, Any]:
@@ -134,6 +135,27 @@ def _placed(entry: dict[str, Any]) -> dict[str, Any]:
     from services.series_directional import cast_fields
     kept.update(cast_fields(entry))
     return kept
+
+
+def cast_problems(config: dict) -> list[str]:
+    """Report input that normalization would drop, or that would overwrite a face or play a line twice."""
+    cast = config.get("cast", [])
+    if not isinstance(cast, list):
+        return ["scene3d.cast must be a list of {characterId, objectId, poseId?}"]
+    problems = [f"scene3d.cast has {len(cast)} entries, maximum {MAX_CAST}"] if len(cast) > MAX_CAST else []
+    seen = {"objectId": set(), "characterId": set()}
+    for index, raw in enumerate(cast):
+        entry = _cast_entry(raw)
+        if not entry:
+            problems.append(f"scene3d.cast[{index}] needs a valid characterId and objectId")
+            continue
+        if raw.get("poseId") is not None and "poseId" not in entry:
+            problems.append(f"scene3d.cast[{index}] has an invalid poseId")
+        for key, used in seen.items():
+            if entry[key] in used:
+                problems.append(f"scene3d.cast[{index}] repeats {key} {entry[key]}")
+            used.add(entry[key])
+    return problems
 
 
 def _number(value: Any, low: float, high: float) -> float | None:
@@ -267,6 +289,11 @@ def scene3d_problems(value: Any, root: str | None = None) -> list[str]:
 
 def _entry_problems(entry: dict[str, Any], images: set[str], root: str | None) -> list[str]:
     problems: list[str] = []
+    if entry.get("clip") is not None:
+        if entry.get("media") == "image":
+            problems.append("clip plays on a 3D model (media model3d)")
+        elif _clip(entry["clip"]) is None:
+            problems.append("clip must be a name or {index, name}")
     for key in SLOT_FIELDS:
         try:
             if entry.get(key) is not None:
@@ -309,25 +336,6 @@ def _clip_fields(entry: dict[str, Any]) -> dict[str, Any]:
     return {**fields, **({"clipPlayback": kept} if kept else {})}
 
 
-def glb_clip_names(path: Path) -> list[str]:
-    """The animation names of a .glb (or .gltf), in the order the renderer indexes them."""
-    try:
-        with path.open("rb") as handle:
-            if path.suffix.lower() == ".gltf":
-                data = json.loads(handle.read(64 * 1024 * 1024))
-            else:
-                header = handle.read(20)
-                if len(header) < 20 or header[:4] != b"glTF":
-                    return []
-                length, kind = struct.unpack("<I4s", header[12:20])
-                if kind != b"JSON" or length > 64 * 1024 * 1024:
-                    return []
-                data = json.loads(handle.read(length))
-    except (OSError, ValueError):
-        return []
-    return [str(item.get("name") or "") for item in data.get("animations") or [] if isinstance(item, dict)]
-
-
 def _model_clip_names(root: str | None, entry: dict[str, Any]) -> list[str]:
     if not (root and entry.get("file")):
         return []
@@ -343,13 +351,22 @@ def _clip_resolver(root: str | None, entry: dict[str, Any], error: Callable[...,
 
     def resolve(clip: Any) -> dict[str, Any]:
         nonlocal names
-        if isinstance(clip, dict):
+        # An editor can open an offline scene by index. The script check separately reports missing files.
+        if isinstance(clip, dict) and not (root and entry.get("file") and (Path(root) / entry["file"]).is_file()):
             return clip
         if names is None:
             names = _model_clip_names(root, entry)
+        if isinstance(clip, dict):
+            index = clip["index"]
+            if index >= len(names) or names[index] != clip["name"]:
+                raise error("unknown_clip", f"{entry['objectId']}: clip {index} is not {clip['name']!r} in "
+                            f"{entry['file']} (clips: {', '.join(names) or 'none'})", 400)
+            return clip
         if clip not in names:
             where = entry.get("file") or "its model (give the object its file, or the clip as {index, name})"
             raise error("unknown_clip", f"{entry['objectId']}: no clip {clip!r} in {where} (clips: {', '.join(names) or 'none'})", 400)
+        if names.count(clip) > 1:
+            raise error("ambiguous_clip", f"{entry['objectId']}: multiple clips named {clip!r}, give {{index, name}}", 400)
         return {"index": names.index(clip), "name": clip}
     return resolve
 
@@ -487,7 +504,7 @@ def _direct(call: Callable, workspace: str, stem: str, scene_id: str, revision: 
 
 
 def _talk(call: Callable, workspace: str, stem: str, scene_id: str, revision: int, entry: dict[str, str], kit_id: str,
-          spoken: list[dict[str, Any]], error: Callable[..., Exception]) -> int:
+          spoken: list[dict[str, Any]], error: Callable[..., Exception], kit_revision: int | None = None) -> int:
     """One cast object speaks its lines as its Character Kit; returns the new scene revision."""
     payload = [{"start": line["start"], "cues": line.get("cues") or [], "audio": f"/api/v1/file/{quote(line['filename'])}?workspace={quote(workspace)}"}
                for line in spoken]
@@ -498,6 +515,7 @@ def _talk(call: Callable, workspace: str, stem: str, scene_id: str, revision: in
         "bindings": [{"object_id": entry["objectId"], "media": "image", **cutout_scale(entry)}]}}), f"prepare {entry['objectId']}", error)["scene"]["revision"]
     talked = _ok(call("world3d.scene.talk", {"version": 1, "intent_id": f"{stem}-talk-{entry['objectId']}", "input": {
         "workspace": workspace, "scene_id": scene_id, "base_revision": revision, "object_id": entry["objectId"], "kit_id": kit_id,
+        **({"kit_revision": kit_revision} if kit_revision is not None else {}),
         "pose": entry.get("poseId") or "base", "lines": payload}}), f"make {entry['characterId']} talk", error)
     return talked["scene"]["revision"]
 
@@ -561,6 +579,9 @@ def build_scene(call: Callable, workspace: str, job_id: str, shot: dict[str, Any
     config = normalize_scene3d(shot.get("scene3d")) or {}
     from services.series_directional import directional_bindings
     directed = directional_bindings(config, kits, series_characters, speech or {}, workspace)
+    from services.character_kit_library import kit_revision
+    revisions = {kid: kit_revision(kits[kid]) for entry in config.get("cast") or []
+                 if (kid := series_characters.get(entry["characterId"])) in kits}
     sound = scene_sound(workspace, tracks)
     # Intents carry a digest of what was asked: a resumed job replays them, a changed take gets new ones.
     effects = _shot_effects(screen_fx)
@@ -568,7 +589,7 @@ def build_scene(call: Callable, workspace: str, job_id: str, shot: dict[str, Any
     source = scene_source_digest(config, root)
     audio = audio_content(root, (line["filename"] for line in [*lines, *(tracks or [])]))
     held = read_fields(shot)
-    asked = (config, template_id, source, round(duration, 3), lines, audio, sound, effects, *[extra for extra in (plate, directed) if extra])
+    asked = (config, template_id, source, round(duration, 3), lines, audio, sound, effects, *[extra for extra in (plate, directed, revisions) if extra])
     digest = hashlib.sha1(repr((*asked, tuple(sorted(held.items()))) if held else asked).encode()).hexdigest()[:10]
     stem = f"{job_id}-{shot['id']}-{digest}"
     scene = open_shot_scene(call, workspace, stem, shot, duration, error, root=root, sound=sound, effects=effects, lines=lines,
@@ -580,7 +601,7 @@ def build_scene(call: Callable, workspace: str, job_id: str, shot: dict[str, Any
         spoken = [line for line in lines if line["characterId"] == entry["characterId"]]
         kit_id = series_characters.get(entry["characterId"])
         if spoken and kit_id:
-            revision = _talk(call, workspace, stem, scene_id, revision, entry, kit_id, spoken, error)
+            revision = _talk(call, workspace, stem, scene_id, revision, entry, kit_id, spoken, error, revisions.get(kit_id))
     revision = _direct(call, workspace, stem, scene_id, revision, directed, error)
     published = _ok(call("world3d.scene.publish", {"version": 1, "intent_id": f"{stem}-publish-{revision}", "input": {
         "workspace": workspace, "scene_id": scene_id}}), "publish 3D scene", error)["scene"]

@@ -41,7 +41,10 @@ def _approved(asset: Any) -> bool:
 
 def kit_state(sound: str, mapping: dict[str, str] | None, mouths: dict[str, str]) -> str:
     """The kit drawing for a cue: its own mapping first, then the standard one, then a basic mouth it has."""
-    phonetic = RHUBARB.get(sound, sound)
+    return _phonetic_state(RHUBARB.get(sound, sound), mapping, mouths)
+
+
+def _phonetic_state(phonetic: str, mapping: dict | None, mouths: dict[str, str]) -> str:
     state = (mapping or {}).get(phonetic) or PHONETIC.get(phonetic) or "closed"
     if state in mouths:
         return state
@@ -78,7 +81,7 @@ def _line_cues(line: dict, index: int, mapping: dict | None, mouths: dict[str, s
         begin, end = _number(cue.get("start"), f"{label}.start"), _number(cue.get("end"), f"{label}.end")
         if end < begin:
             raise TalkError("invalid_cue", f"{label} ends ({end:g} s) before it starts ({begin:g} s); {CUE_DOC}")
-        state = kit_state(sound, mapping, mouths)
+        state = (_phonetic_state if "viseme" in cue and "value" not in cue and "shape" not in cue else kit_state)(sound, mapping, mouths)
         if state and end > begin:          # a kit without that drawing, or a zero-length cue, shows the mouth before it
             cues.append({"start": round(start + begin, 3), "end": round(start + end, 3), "state": state})
     return cues
@@ -102,6 +105,11 @@ def pose_mouth_source(kit: dict, pose: str, state: str) -> str | None:
     mouths are cut from each pose's own drawing (``anchors.<pose>.mouthSources``) and the kit's mouth holds the base
     pose's: while it does, each pose shows its own and a pose without any shows none, never another pose's face."""
     item = (kit.get("mouth") or {}).get(state) or {}
+    patch = item.get("facePatch")
+    if patch:
+        asset = kit.get("base") if pose == "base" else (kit.get("poses") or {}).get(pose)
+        if patch.get("poseId") != pose or patch.get("poseSource") != (asset or {}).get("source"):
+            return None
     anchors = kit.get("anchors") or {}
     rigged = ((anchors.get("base") or {}).get("mouthSources") or {}).get(state)
     if rigged != item.get("source") or pose == "base":
@@ -109,13 +117,61 @@ def pose_mouth_source(kit: dict, pose: str, state: str) -> str | None:
     return ((anchors.get(pose) or {}).get("mouthSources") or {}).get(state)
 
 
+def approved_mouths(kit: dict, pose: str) -> dict[str, str]:
+    """Resolve the actual drawings for this pose, including pose-specific warp mouths."""
+    return {state: source for state, item in (kit.get("mouth") or {}).items()
+            if _approved(item) and (source := pose_mouth_source(kit, pose, state))}
+
+
+def pose_facts(kit: dict, pose: str) -> dict:
+    """The same art checks used at playback, without exposing asset URLs or claiming a voice is ready."""
+    asset = (kit.get("base") if pose == "base" else (kit.get("poses") or {}).get(pose)) or {}
+    anchors = (kit.get("anchors") or {}).get(pose) or (kit.get("anchors") or {}).get("base") or {}
+    mouths = approved_mouths(kit, pose)
+    return {**{key: asset[key] for key in ("reviewState", "facing", "alphaStatus", "width", "height") if key in asset},
+            "approved": _approved(asset), "mouths": sorted(mouths),
+            "mouthAnchor": bool(anchors.get("mouth")),
+            "missingSounds": [sound for sound in PHONETIC if not _phonetic_state(sound, kit.get("mouthMapping"), mouths)],
+            "blink": _approved((kit.get("eyes") or {}).get("blink")) and anchors.get("blink") is not False}
+
+
+def kit_animation(kit: dict) -> dict:
+    """Summarize cutouts and the independent GLB definition for both workspace and series agents."""
+    # Older servers returned an array of pose records.
+    if isinstance(kit.get("poses"), list):
+        kit = {**kit, "poses": {item["id"]: item for item in kit["poses"] if isinstance(item, dict) and item.get("id")}}
+    poses = (["base"] if kit.get("base") else []) + sorted(set(kit.get("poses") or {}) - {"base"})
+    speech = kit.get("speech3d") or {}
+    return {**_recorded_style(kit), "cutout": {pose: pose_facts(kit, pose) for pose in poses},
+            "model3d": ({"filename": speech["model"]["filename"], "faceConfigured": bool(speech.get("settings"))}
+                        if speech.get("model") else None)}
+
+
+def _recorded_style(kit: dict) -> dict:
+    """The creation preset and last flat rig are separate decisions. Never infer them from a filename."""
+    from services.character_styles import style_catalog
+    result = {}
+    for row in reversed(kit.get("provenance") or []):
+        if not isinstance(row, dict):
+            continue
+        style = row.get("style")
+        if row.get("method") == "character-style-create":
+            if any(item["id"] == style for item in style_catalog()["styles"]):
+                result["stylePreset"] = style
+            break
+        if row.get("method") == "flat-rig" and "flatRig" not in result and isinstance(style, dict):
+            from services.flat_rig_look import MOUTH_STYLES
+            if style.get("mouthStyle") in MOUTH_STYLES:
+                result["flatRig"] = {"mouthStyle": style["mouthStyle"], "screen": style.get("screen") is True}
+    return result
+
+
 def _ready_art(kit: dict, pose: str) -> tuple[dict, dict[str, str]]:
     """The approved pose asset and the approved mouth drawings by state, each the pose's own when it has them."""
     asset = kit.get("base") if pose == "base" else (kit.get("poses") or {}).get(pose)
     if not _approved(asset):
         raise TalkError("pose_not_ready", f"Character Kit {kit.get('name') or kit.get('id')} has no approved {pose} pose")
-    mouths = {state: pose_mouth_source(kit, pose, state) for state, item in (kit.get("mouth") or {}).items() if _approved(item)}
-    mouths = {state: source for state, source in mouths.items() if source}
+    mouths = approved_mouths(kit, pose)
     if not mouths:
         raise TalkError("mouths_not_ready", "Approve the kit's mouth drawings in the Face Rig before making it talk")
     return asset, mouths
@@ -176,7 +232,11 @@ def _bind_screen(slot: dict, kit: dict, talk: dict) -> None:
 
 def _replace_tracks(document: dict, prefix: str, lines: list[dict], workspace: str) -> list[str]:
     """This object's line audio replaces its previous tracks; other tracks stay."""
-    tracks = [track for track in document.get("soundtrack") or [] if not str(track.get("id", "")).startswith(prefix)]
+    def belongs_to_object(track: dict) -> bool:
+        key = str(track.get("id", ""))
+        return key.startswith(prefix) and key[len(prefix):].isdigit()
+
+    tracks = [track for track in document.get("soundtrack") or [] if not belongs_to_object(track)]
     added = []
     for index, line in enumerate(lines):
         audio = _audio(line, index, workspace)

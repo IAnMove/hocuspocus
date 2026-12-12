@@ -1,7 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
-import { Lock } from 'lucide-react'
+import { Lock, RefreshCw } from 'lucide-react'
 import { useUiTranslation } from '../../i18n'
 import { useComicStore } from './store'
+import { useRegenerateDialog } from './regenerateStore'
 import type {
   ComicElement,
   ComicImageElement,
@@ -339,6 +340,12 @@ function PanelFrame({ panel, pageId, children, readOnly = false }: {
 }) {
   const { t } = useUiTranslation('comics')
   const selected = useComicStore(state => !readOnly && state.selectedId === panel.id)
+  // The panel or one of its pictures is the thing the owner clicked.
+  const pictureSelected = useComicStore(state => !readOnly && children.some(child =>
+    child.type === 'image' && child.id === state.selectedId))
+  const hasPlan = useComicStore(state => Boolean(state.project.director))
+  const selectedElementId = useComicStore(state => state.selectedId)
+  const openRegenerate = useRegenerateDialog(state => state.open)
   const zoom = useComicStore(state => state.zoom)
   const update = useComicStore(state => state.updateElement)
   const vertexDrag = useRef<{
@@ -419,6 +426,20 @@ function PanelFrame({ panel, pageId, children, readOnly = false }: {
             borderRadius: panel.borderRadius,
           }}
         />
+      )}
+      {(selected || pictureSelected) && hasPlan && selectedElementId && (
+        <button
+          className="absolute right-2 top-2 z-[1150] inline-flex items-center gap-1 rounded-md border border-white/70 bg-accent-blue px-2 py-1 text-[11px] font-medium text-white shadow-lg hover:brightness-110"
+          style={{ transform: `scale(${1 / Math.max(0.2, zoom)})`, transformOrigin: 'top right' }}
+          title={t('regenerate.floatingTitle')}
+          onPointerDown={event => event.stopPropagation()}
+          onClick={event => {
+            event.stopPropagation()
+            openRegenerate(pageId, selectedElementId)
+          }}
+        >
+          <RefreshCw size={12} /> {t('regenerate.floating')}
+        </button>
       )}
       {selected && panel.points?.map(([x, y], index) => (
         <button

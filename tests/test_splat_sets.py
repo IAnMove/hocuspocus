@@ -236,3 +236,27 @@ def test_the_compiler_stands_the_subject_on_the_splat_floor_and_keeps_the_orbit(
     assert slots["set-splat"]["sourceUrl"].endswith("hall.ply?workspace=test") and slots["set-splat"]["scale"] == 2
     assert document["dressing"] == "none" and document["environment"]["floorStyle"] == "none"
     assert abs(document["camera"].get("orbitTurns", 0)) > 0.5, "a splat keeps the template orbit; a painted plate would clamp it"
+
+
+def test_a_splat_symlink_cannot_escape_and_a_removed_file_is_checked_on_resume(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    target = root / "room.ply"
+    ply(target)
+    spec = {"sets": {"hall": {"kind": "splat", "file": "room.ply"}}}
+    production = Production(root)
+    make_models(production, spec)
+    target.unlink()
+    with pytest.raises(ModelError, match="inside the workspace"):
+        make_models(production, spec)
+    outside = tmp_path / "outside.ply"
+    ply(outside)
+    try:
+        target.symlink_to(outside)
+    except OSError:
+        pytest.skip("symlinks unavailable")
+    with pytest.raises(ModelError, match="inside the workspace"):
+        make_models(production, spec)
+    from services.splat_commands import _record
+    with pytest.raises(ValueError, match="inside the workspace"):
+        _record(root, "w", "hall", {"file": "room.ply"})

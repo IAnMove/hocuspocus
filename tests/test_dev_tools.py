@@ -179,3 +179,84 @@ def test_architecture_check_detects_staleness_on_a_temp_copy(tmp_path: Path):
     assert map_main(["--check", "--output", str(target), "--root", str(ROOT)]) == 0
     target.write_text(target.read_text(encoding="utf-8") + "stale line\n", encoding="utf-8")
     assert map_main(["--check", "--output", str(target), "--root", str(ROOT)]) == 1
+
+
+def test_map_find_is_read_only_and_uses_the_mapped_python_tests(tmp_path, capsys):
+    target = tmp_path / "map.md"
+    target.write_text("unchanged", encoding="utf-8")
+    assert map_main(["--find", "production_assets/models", "--output", str(target)]) == 0
+    output = capsys.readouterr().out
+    assert "app/services/production_assets/models.py" in output
+    assert "tests/test_production_model_reuse.py" in output
+    assert "app/services/production_assets/sets.py" not in output
+    assert target.read_text(encoding="utf-8") == "unchanged"
+
+
+def test_map_find_includes_ui_modules_and_ignores_non_source_folders(tmp_path, capsys):
+    for name in ("app/_launch_runtime.py", "app/core_runtime.py", "ui/src/stores/useStore.ts",
+                 "ui/src/lib/SceneRecipe.ts", "ui/src/lib/SceneRecipeAssets.ts", "outputs/SceneRecipe.ts"):
+        file = tmp_path / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("", encoding="utf-8")
+    tests = tmp_path / "ui/tests"
+    tests.mkdir()
+    internal = tmp_path / "ui/src/lib/recipe/evaluate.ts"
+    internal.parent.mkdir()
+    internal.write_text("export function evaluate() {}", encoding="utf-8")
+    (tmp_path / "ui/src/lib/SceneRecipe.ts").write_text("export { evaluate } from './recipe/evaluate'", encoding="utf-8")
+    (tests / "recipe.test.mjs").write_text("import { parse } from '../src/lib/SceneRecipe.ts'", encoding="utf-8")
+    (tests / "assets.test.ts").write_text("await import('../src/lib/SceneRecipeAssets')", encoding="utf-8")
+    args = ["--root", str(tmp_path), "--output", str(tmp_path / "untouched.md")]
+    assert map_main([*args, "--find", "scenerecipe.ts"]) == 0
+    output = capsys.readouterr().out
+    assert "ui/src/lib/SceneRecipe.ts" in output and "ui/tests/recipe.test.mjs" in output
+    assert "outputs/" not in output and "assets.test.ts" not in output
+    assert map_main([*args, "--find", "evaluate.ts"]) == 0
+    assert "ui/tests/recipe.test.mjs" in capsys.readouterr().out
+    assert map_main([*args, "--find", "missing_module"]) == 1
+    assert not (tmp_path / "untouched.md").exists()
+
+
+def test_catalog_search_shows_both_sides_of_the_data_contract(capsys):
+    assert map_main(["--find", "room_patterns_views.json"]) == 0
+    output = capsys.readouterr().out
+    assert "tests/test_set_skins.py" in output
+    assert "ui/tests/roomPatternsViews.test.ts" in output
+
+
+def test_procedural_gate_runs_both_synthetic_suites_without_git_or_a_build(monkeypatch, tmp_path, capsys):
+    from scripts.dev import gates
+
+    commands = []
+    monkeypatch.setattr(gates, "LOG_DIR", tmp_path)
+    monkeypatch.setattr(gates, "_git", lambda *_args: pytest.fail("the focused gate needs no branch"))
+    monkeypatch.setattr(gates, "_run", lambda command, cwd: (commands.append((command, cwd)) or (0, "", 0.1)))
+    monkeypatch.setattr(gates, "_tsx", lambda: "tsx-local")
+    assert gates.main(["--procedural"]) == 0
+    assert len(commands) == 2
+    python, editor = commands
+    assert python[1] == ROOT and editor[1] == ROOT / "ui"
+    assert "pytest" in python[0] and "tests/test_production_model_reuse.py" in python[0]
+    assert editor[0][0] == "tsx-local" and "tests/sceneRecipePolicyPanel.test.tsx" in editor[0]
+    for command, root in commands:
+        paths = [item for item in command if item.startswith("tests/")]
+        assert paths and all((root / path).is_file() for path in paths)
+        assert all("anthem-fixture" not in option for option in command)
+    out = capsys.readouterr().out
+    assert "PASS procedural-python" in out and "PASS procedural-ui" in out
+
+
+def test_procedural_gate_reports_missing_ui_tools_and_still_runs_python(monkeypatch, tmp_path, capsys):
+    from scripts.dev import gates
+
+    monkeypatch.setattr(gates, "LOG_DIR", tmp_path)
+    monkeypatch.setattr(gates, "_tsx", lambda: None)
+    monkeypatch.setattr(gates, "_run", lambda command, cwd: (0, "", 0.1))
+    assert gates.main(["--procedural"]) == 1
+    out = capsys.readouterr().out
+    assert "PASS procedural-python" in out and "FAIL procedural-ui" in out and "tsx" in out
+
+
+def test_failure_details_show_node_test_names_instead_of_the_first_passing_test():
+    assert failure_details("✔ passed (5ms)\n✖ failed setup (0ms)\n✖ failing tests:\n✖ failed setup (0ms)") == ["failed setup"]
+    assert failure_details("TAP version 13\nok 1 - fine\nnot ok 2 - missing wall") == ["missing wall"]

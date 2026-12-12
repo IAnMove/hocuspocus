@@ -21,7 +21,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from services.production_seeds import default_seed
 
 FACADE_SIZE = "768x1024"
 GROUND_SIZE = "1024x1024"
@@ -65,7 +64,6 @@ def is_built(record: dict) -> bool:
     return bool(record.get("houses") and record.get("sky"))
 
 
-
 def ground_style(entry: dict) -> str | None:
     """A ground written as one of the scene's ground styles (grass, meadow, sand...), else None: a ground to paint."""
     from services.world3d_modifiers import GROUND_STYLES
@@ -73,20 +71,20 @@ def ground_style(entry: dict) -> str | None:
     return word if word in GROUND_STYLES else None
 
 
-def picture_jobs(production: Any, name: str, entry: dict, look: str, choice: tuple) -> dict[str, str | None]:
-    """Image jobs for the set's facades, ground and sky, keyed ``set:<name>:<part>``."""
-    seed = entry.get("seed", default_seed(production, 11))
-    attempt = production._attempt("set_attempts", name)
+def add_ground(parts: dict, entry: dict) -> None:
+    if ground_style(entry) is None:
+        description = entry["ground"].rstrip(". ")
+        parts["ground"] = (f"A seamless tileable texture seen from straight above: {description}. {GROUND_STAGING}", GROUND_SIZE)
+
+
+def picture_parts(entry: dict, look: str) -> dict[str, tuple[str, str]]:
+    """Ordered prompts and resolutions. The order fixes seed offsets for this recipe."""
     place = entry["prompt"].rstrip(". ")
     parts = {f"house-{index + 1}": (f"The front wall of {house.rstrip('. ')}, in {place}. {look} {FACADE_STAGING}", FACADE_SIZE)
              for index, house in enumerate(entry["houses"])}
-    if ground_style(entry) is None:
-        parts["ground"] = (f"A seamless tileable texture seen from straight above: {entry['ground'].rstrip('. ')}. {GROUND_STAGING}", GROUND_SIZE)
-    else:   # a named ground style is drawn by the scene: no picture, no slab
-        production.state["sets"][name]["ground"] = {"style": ground_style(entry)}
+    add_ground(parts, entry)
     parts["sky"] = (f"The open sky and nothing else: {entry['sky'].rstrip('. ')}. {SKY_STAGING}", SKY_SIZE)
-    return {f"set:{name}:{part}": production.image(f"set-{name}-{part}", prompt, None, size, seed + index, *choice, attempt)
-            for index, (part, (prompt, size)) in enumerate(parts.items())}
+    return parts
 
 
 def build(production: Any, name: str, record: dict) -> None:

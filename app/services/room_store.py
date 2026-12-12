@@ -12,9 +12,11 @@ import os
 import threading
 from pathlib import Path
 
+from services.kernel.paths import safe_join
+from services.media_publication import publication_transaction
 from services.prop_library import atomic_json
 from services.room_box import build_room
-from services.room_surfaces import default_entries, look_fingerprint, textures_of
+from services.room_surfaces import default_entries, file_sha, look_fingerprint, prop_hashes, textures_of
 
 STORE = "scene3d-rooms.json"
 LOCK = threading.RLock()
@@ -50,7 +52,7 @@ def look_of(record: dict) -> str:
     paint = record.get("paint")
     if isinstance(paint, dict) and isinstance(paint.get("look"), str):
         return paint["look"]
-    return look_fingerprint(record["spec"], surfaces_of(record))
+    return look_fingerprint(record["spec"], surfaces_of(record), record.get("propImages"))
 
 
 def rebuild(root: Path, name: str, spec: dict, entries: dict) -> str:
@@ -67,16 +69,62 @@ def rebuild(root: Path, name: str, spec: dict, entries: dict) -> str:
     return file
 
 
-def new_record(root: Path, name: str, spec: dict) -> dict:
-    """A room with the procedural look its words choose, and its GLB written."""
+def _publish(root: Path, name: str, painted: dict) -> dict:
+    """Move each staged picture onto ``rooms/<name>/<surface>.png`` once this request still owns the room."""
+    published = {}
+    for surface, entry in painted.items():
+        canonical = f"rooms/{name}/{surface}.png"
+        source = root / entry["file"]
+        if not source.is_file():
+            raise FileNotFoundError(f"staged {surface} picture is missing")
+        os.replace(source, root / canonical)
+        published[surface] = {**entry, "file": canonical, "sha": file_sha(root / canonical)}
+    return published
+
+
+def published(root: Path, name: str, record: dict, props: dict) -> bool:
+    file = f"rooms/{name}.glb"
+    return (record.get("file") == file and record.get("propImages", {}) == props
+            and bool(safe_join(str(root), file)) and (root / file).is_file())
+
+
+def publish(root: Path, name: str, library: dict, record: dict, *, staged: dict | None = None) -> dict:
+    """Under LOCK, restore the previous GLB and surface files if the library cannot be saved."""
+    staged = staged or {}
+    spec, prior = record["spec"], record["surfaces"]
+    props = prop_hashes(root, spec)
+    targets = [root / "rooms" / f"{name}.glb", *(root / "rooms" / name / f"{key}.png" for key in staged)]
+    if not all(safe_join(str(root), path.relative_to(root).as_posix()) for path in targets):
+        raise ValueError("room files must stay in the workspace")
+    targets[0].parent.mkdir(parents=True, exist_ok=True)
+    with publication_transaction(targets):
+        file = rebuild(root, name, spec, {**prior, **staged})
+        entries = {**prior, **_publish(root, name, staged)}
+        paint = {**record["paint"], "look": look_fingerprint(spec, entries, props)}
+        result = {**record, "file": file, "surfaces": entries, "paint": paint}
+        if props:
+            result["propImages"] = props
+        else:
+            result.pop("propImages", None)
+        library["rooms"][name] = result
+        write(root, library)
+    return result
+
+
+def put(root: Path, name: str, spec: dict) -> dict:
+    """Rebuild a missing mesh from its current look. Recheck supplied pictures even when their names stay the same."""
+    library = read(root)
+    record = library["rooms"].get(name)
+    if not isinstance(record, dict) or record.get("spec") != spec or not record.get("surfaces"):
+        record = {"spec": spec, "surfaces": default_entries(spec) if not spec.get("plate") else {},
+                  "paint": {"status": "not_painted"}}
+    intact = published(root, name, record, prop_hashes(root, spec))
     if spec.get("plate"):
         from services.room_plate_commands import entries_of
         entries = entries_of(root, spec)
-    else:
-        entries = default_entries(spec)
-    file = rebuild(root, name, spec, entries)
-    return {"spec": spec, "file": file, "surfaces": entries,
-            "paint": {"status": "not_painted", "look": look_fingerprint(spec, entries)}}
+        intact = intact and entries == record["surfaces"]
+        record = {**record, "surfaces": entries}
+    return record if intact else publish(root, name, library, record)
 
 
 def summary(record: dict) -> dict:

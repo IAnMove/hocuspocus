@@ -1,6 +1,9 @@
 """MCP access to native UniRig/procedural jobs, without a second GPU queue."""
 from starlette.concurrency import run_in_threadpool
 
+from services.rigging.catalog import RIG_PROFILES_BY_ID, ANIMATION_IDS
+from services.humanoid_rig.names import CLIP_IDS
+
 from services.model3d_commands import command_catalog as model_catalog, command_handlers as model_handlers
 
 LIBRARY_OPERATION = "model3d.meshy.animations"
@@ -50,10 +53,10 @@ def command_catalog() -> list[dict]:
                               "engine": {"enum": ["unirig", "procedural", "humanoid", "mia", "meshy"]},
                               "pose": {"enum": ["auto", "t", "a"], "description": "Ignored hint; the humanoid engine detects the pose."},
                               "animations": {"type": "array", "minItems": 1, "items": {"type": ["string", "integer"]},
-                                             "description": "Clip ids for the local engines; for meshy, library action ids or keys (max 10)."},
+                                             "description": "Local clip ids include " + ", ".join(sorted(set(CLIP_IDS) | ANIMATION_IDS)) + ". For Meshy, library action ids or keys (max 10)."},
                               "height_meters": {"type": "number", "minimum": 0.1, "maximum": 100,
                                                 "description": "Engine meshy only: the character's height (default 1.7)."},
-                              "rig_profile": {"type": "string"}, "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+                              "rig_profile": {"type": "string", "enum": list(RIG_PROFILES_BY_ID)}, "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647},
                               "animation_bpm": {"type": "number", "minimum": 60, "maximum": 180}},
                    required=["workspace", "source"], description="The existing /api/v1/rig/generate request body.")
     status.update(name="model3d.rig.status", description="Read a rig job only in its exact workspace, including its GLB and clip names.")

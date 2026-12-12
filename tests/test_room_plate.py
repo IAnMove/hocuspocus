@@ -613,3 +613,37 @@ def test_in_the_real_renderer_the_plate_comes_out_as_itself_and_a_prop_hides_a_p
     assert behind[inside].sum() == 0, "and not one pixel of that person is painted over the post: the sprite is depth tested against the masked card"
     assert front[inside].sum() > 5000, "the person in front of the post covers it"
     assert front[:top].sum() > 3000
+
+
+def test_repeated_put_detects_replaced_plate_and_prop_at_the_same_names(workspace):
+    room = {"kind": "room", "prompt": "an office", "walls": {"file": "office.png"}, "stage": OFFICE,
+            "props": [{"prompt": "a column", "on": "floor", "x": 0.5, "z": 1.0, "height_m": 2.0, "image": {"file": "column.png"}}]}
+    first = _put(room=room)
+    glb = workspace / first["file"]
+    original = glb.read_bytes()
+    Image.new("RGB", (1920, 1088), "orange").save(workspace / "office.png")
+    second = _put(room=room, intent="new-wall")
+    assert second["paint"]["look"] != first["paint"]["look"] and glb.read_bytes() != original
+    updated = glb.read_bytes()
+    Image.new("RGBA", (200, 300), "purple").save(workspace / "column.png")
+    third = _put(room=room, intent="new-column")
+    assert third["paint"]["look"] != second["paint"]["look"] and glb.read_bytes() != updated
+    assert _put(room=room, intent="same-files") == third
+
+
+def test_a_failed_room_library_update_restores_the_published_plate(workspace, monkeypatch):
+    from services import room_store
+    from services.room_plate_commands import paint_plate
+
+    first = _put()
+    glb = workspace / first["file"]
+    original = glb.read_bytes()
+
+    def full(*_args):
+        raise OSError("fixture disk full")
+
+    monkeypatch.setattr(room_store, "write", full)
+    with pytest.raises(OSError, match="fixture disk full"):
+        paint_plate(workspace, "default", "office", {"walls": {"file": "other.png"}})
+    assert glb.read_bytes() == original
+    assert room_store.look_of(room_store.record_of(workspace, "office")) == first["paint"]["look"]

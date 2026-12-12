@@ -2,7 +2,9 @@ import { lipsLibrarySnapshot } from '../../api/lipsCreator'
 import { missingLipsSounds } from '../../lib/lipsCreator'
 import { useStore } from '../../stores/useStore'
 import { visibleWorkspaceSurface } from '../../lib/navigationCategories'
-import { emptyCharacterKitLibrary } from '../../lib/characterKit'
+import { characterKitMouthSource, emptyCharacterKitLibrary, type CharacterKit } from '../../lib/characterKit'
+import { isFacePatchCompatible } from '../../lib/characterFacePatch'
+import { CHARACTER_MOUTH_STATES, MOUTH_SOUND_GROUPS, MOUTH_STATE_FALLBACK, mouthStateForSound } from '../../lib/characterMouthStates'
 import { comicArtworkInventory } from '../comics/generateArtwork'
 import { useComicStore } from '../comics/store'
 import { loadEditorDraft } from '../video-editor/editorDraft'
@@ -243,6 +245,12 @@ export interface WizardLabSnapshots {
     mouth: number
     eyes: number
     state: string
+    animation?: {
+      style: string
+      approved_poses: string[]
+      full_mouth_coverage: string[]
+      has_model3d: boolean
+    }
   }
   video_editor: {
     project_id: string
@@ -620,12 +628,26 @@ function normalizeCapabilities(value: unknown): WizardContextCapabilities {
   return { available, blocked, statuses }
 }
 
+function normalizeKitAnimation(value: unknown): WizardLabSnapshots['character_kit']['animation'] {
+  const raw = record(value)
+  if (!Array.isArray(raw.approved_poses)) return undefined
+  const approved = raw.approved_poses.map(idValue).filter(Boolean).slice(0, 33)
+  const covered = Array.isArray(raw.full_mouth_coverage) ? raw.full_mouth_coverage : []
+  return {
+    style: stringValue(raw.style),
+    approved_poses: approved,
+    full_mouth_coverage: approved.filter(id => covered.includes(id)),
+    has_model3d: raw.has_model3d === true,
+  }
+}
+
 function normalizeLabSnapshots(value: unknown): WizardLabSnapshots {
   const raw = record(value)
   const story = record(raw.story)
   const series = record(raw.series)
   const video3d = record(raw.video_3d || raw.video3d)
   const kit = record(raw.character_kit || raw.characterKit)
+  const animation = normalizeKitAnimation(kit.animation)
   const editor = record(raw.video_editor || raw.videoEditor)
   const lips = record(raw.lips_creator)
   const count = (item: unknown): number => integerValue(item, 0) || 0
@@ -651,6 +673,7 @@ function normalizeLabSnapshots(value: unknown): WizardLabSnapshots {
     character_kit: {
       kit_id: idValue(kit.kit_id || kit.kitId), title: stringValue(kit.title), poses: count(kit.poses),
       mouth: count(kit.mouth), eyes: count(kit.eyes), state: stringValue(kit.state, 'empty'),
+      ...(animation ? { animation } : {}),
     },
     ...(Array.isArray(lips.packs) ? { lips_creator: { revision: count(lips.revision), packs: lips.packs.slice(0, 100).map(value => { const pack = record(value); return { pack_id: idValue(pack.pack_id), title: stringValue(pack.title), mouths: count(pack.mouths), candidates: count(pack.candidates), missing_sounds: Array.isArray(pack.missing_sounds) ? pack.missing_sounds.filter((sound): sound is string => typeof sound === 'string').slice(0, 9) : [] } }) } } : {}),
     video_editor: {
@@ -791,6 +814,26 @@ function video3dSnapshot(): WizardLabSnapshots['video_3d'] {
   }
 }
 
+function kitAnimation(kit: CharacterKit) {
+  const poses = { ...kit.poses, base: kit.base }
+  const approved = Object.entries(poses).filter(([, pose]) => pose?.reviewState === 'approved' && pose.source)
+  const covered = approved.filter(([id, pose]) => {
+    const drawings = CHARACTER_MOUTH_STATES.filter(state =>
+      kit.mouth[state]?.reviewState === 'approved' && characterKitMouthSource(kit, id, state))
+    if (drawings.some(state => !isFacePatchCompatible(kit.mouth[state], id, pose?.source))) return false
+    return MOUTH_SOUND_GROUPS.every(sound => {
+      const state = mouthStateForSound(sound, kit.mouthMapping)
+      return drawings.includes(state) || drawings.includes(MOUTH_STATE_FALLBACK[state])
+    })
+  })
+  return {
+    style: kit.style,
+    approved_poses: approved.map(([id]) => id),
+    full_mouth_coverage: covered.map(([id]) => id),
+    has_model3d: Boolean(kit.speech3d?.model),
+  }
+}
+
 function characterKitSnapshot(): WizardLabSnapshots['character_kit'] {
   const library = rememberedCharacterKitLibrary() || emptyCharacterKitLibrary()
   const kit = library.kits[library.activeId] || Object.values(library.kits)[0]
@@ -804,6 +847,7 @@ function characterKitSnapshot(): WizardLabSnapshots['character_kit'] {
     poses,
     mouth: Object.keys(kit.mouth || {}).length,
     eyes: Object.keys(kit.eyes || {}).length,
+    animation: kitAnimation(kit),
     state: kit.base?.reviewState === 'approved' ? 'ready' : 'draft',
   }
 }

@@ -64,6 +64,20 @@ def _text(value: Any, label: str, maximum: int, *, required: bool = False) -> st
     return text
 
 
+def _portrait_photos(value: Any) -> list[str]:
+    """The first local upload is the active portrait. Never accept arbitrary URLs."""
+    if not isinstance(value, list) or len(value) > 8:
+        raise ValueError("Character portrait photos must be a list of at most 8 uploads")
+    for source in value:
+        if not isinstance(source, str) or not re.fullmatch(
+            r"/api/v1/uploads/[a-f0-9]{32}\.(?:jpe?g|png|webp)", source
+        ):
+            raise ValueError("Character portrait photos require local PNG, JPEG or WebP uploads")
+    if len(set(value)) != len(value):
+        raise ValueError("Duplicate character portrait photo")
+    return value.copy()
+
+
 def _asset_dimensions(value: dict[str, Any], label: str) -> dict[str, int]:
     result: dict[str, int] = {}
     if "width" in value or "height" in value:
@@ -325,6 +339,10 @@ def normalize_character_kit(value: Any, fallback_id: str = "") -> dict[str, Any]
             result["animations"] = normalize_kit_animations(value["animations"])
         except CharacterAnimationError as exc:
             raise ValueError(str(exc)) from exc
+    if "portraitPhotos" in value:
+        photos = _portrait_photos(value["portraitPhotos"])
+        if photos:
+            result["portraitPhotos"] = photos
     if value.get("lookNotes"):
         result["lookNotes"] = _text(value["lookNotes"], "Character look notes", 4000)
     if value.get("asymmetric") is True:
@@ -404,12 +422,14 @@ def kit_revision_path(workspace_dir: str, kit_id: str, revision: int, library_fi
 
 def read_kit_revision(workspace_dir: str, kit_id: str, revision: int) -> dict[str, Any] | None:
     """One stored kit document. Missing history is absence, not the live kit."""
+    if not isinstance(kit_id, str) or not _ID.fullmatch(kit_id) or type(revision) is not int or revision < 0:
+        return None
     path = kit_revision_path(workspace_dir, kit_id, revision)
     if not os.path.isfile(path):
         return None
     with open(path, encoding="utf-8") as handle:
         document = json.load(handle)
-    return document if isinstance(document, dict) else None
+    return document if isinstance(document, dict) and document.get("id") == kit_id and kit_revision(document) == revision else None
 
 
 def _highest_kept(workspace_dir: str, kit_id: str, library_filename: str) -> int:

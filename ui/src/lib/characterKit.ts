@@ -87,6 +87,8 @@ export interface CharacterKit {
   animations?: Record<string, KitAnimation>
   /** Style + traits the user picked; Face Rig fills overlay prompts from this. */
   lookNotes?: string
+  /** Local uploads, primary first. Never rendered as poses. */
+  portraitPhotos?: string[]
   createdAt?: string
   updatedAt?: string
 }

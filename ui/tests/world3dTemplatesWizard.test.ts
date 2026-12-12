@@ -74,3 +74,12 @@ test('wizard mutations mint an intent_id and searches stay read-only', () => {
   assert.match(String(minted), /^wizard-world3d-[A-Za-z0-9._:-]+$/)
   assert.equal(world3dTemplateCommandIntent('world3d.scene.publish', { intent_id: 'bad id' }, 'fallback-id'), 'fallback-id')
 })
+
+test('the Wizard shows casting constraints and distinguishes an empty suggestion from a successful edit', () => {
+  const message = world3dTemplateMessage({ result: { templates: [{
+    id: 'group-line-four', titleEs: 'Fila', authoredFor: 'model', reason: 'four open cast slots',
+    castSlots: ['subject_1', 'subject_2', 'person_3', 'person_4'],
+  }], unknown_words: ['nube'], notes: ['Review the cast'] } })
+  for (const word of ['person_4', 'four open cast slots', 'nube', 'model', 'Review the cast']) assert.ok(message.includes(word))
+  assert.match(world3dTemplateMessage({ result: { templates: [], notes: ['Split the shot'] } }), /No shot matches the search\.\nSplit the shot/)
+})
