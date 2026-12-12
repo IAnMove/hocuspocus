@@ -113,6 +113,10 @@ mouths work best; opaque or unreadable images fall back to direct display.
 Automatic contours do not identify teeth or tongue, so inspect those transitions
 for artifacts before choosing this approach for production.
 
+To reuse a person across episodes, open their Series character in **Character
+Creator → Character from photos**. [Save an appearance, voice and reference
+photos, then make a 2D drawing or a 3D mesh](docs/character-kits/HOWUSEIT.md#make-a-recurring-character-from-photos).
+
 To create the character itself, open **Studios → Character Creator** and use
 **Create a character from a description** at the top. Enter its name and
 appearance, generate an image, then **Save character**. The saved character is
