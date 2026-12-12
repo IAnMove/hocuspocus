@@ -155,7 +155,8 @@ def resolve_background(resolved,sets,workspace):
 
 
 def dry_run_images(spec):
-    from services.room_box import image_count, is_box_room
+    from services.production_room_box import image_counts
+    from services.room_box import is_box_room
     entries = spec.get('sets') if isinstance(spec, dict) else None
     if not isinstance(entries, dict):
         return {}
@@ -169,7 +170,7 @@ def dry_run_images(spec):
             except (ValueError, KeyError, TypeError, AttributeError): counts[name]=0
         result={'room_skin_images':sum(counts.values()),'room_sets':counts}
     if boxes:
-        counted={name:image_count(entry) for name,entry in boxes.items()}
+        counted={name:image_counts(entry) for name,entry in boxes.items()}
         result['room_box_images']=sum(counted.values())
         result['room_box_sets']=counted
     return result

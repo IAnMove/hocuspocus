@@ -3,17 +3,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import HTTPException
-
-from services import production_rooms as rooms
 from services import production_splat as splat
 from services.production_assets import ModelError
 from services.production_assets.files import glb_file
 from services.production_assets.models import cast_ids, check_model_entries, requested_clips, rig_of
 from services.production_assets.pictures import PICTURE_SIZE, effective_choice, validate_seed
-from services.production_assets.sets import check_sets, picture_parts, set_kind
+from services.production_assets.sets import check_sets, picture_parts, set_kind, supplied_inputs
 from services.production_template_fit import model_bindings, scene_uses, template_id
-from services.set_skins import source_files
 
 
 def _check_sources(spec: dict, root: Path | None) -> None:
@@ -34,13 +30,8 @@ def _check_set(name: str, entry: dict, root: Path | None, workspace: str) -> Non
             raise ModelError(f"sets.{name}: {splat.LICENCE}")
         if root is not None and not splat.workspace_splat(root, entry["file"]):
             raise ModelError(f"sets.{name}.file must be a .ply or .spz inside the workspace")
-    if kind and kind.name == "room" and root is not None:
-        try:
-            source_files(entry.get("skin", {}), None, {}, root, workspace)
-            if entry.get("props"):
-                rooms.prop_objects(entry, root)
-        except (HTTPException, OSError, ValueError, TypeError, KeyError) as error:
-            raise ModelError(f"sets.{name}: {error}") from error
+    if root is not None:
+        supplied_inputs(kind, name, entry, root, workspace)
     if "seed" in entry:
         count = len(picture_parts(kind, entry, ""))
         validate_seed(entry["seed"] + max(0, count - 1), f"sets.{name}.seed")
@@ -74,6 +65,8 @@ def _set_row(entry: dict, style: dict) -> dict:
     name = kind.name if kind else "painted"
     parts = picture_parts(kind, entry, style.get("image", ""))
     row = {"kind": name, "images": {part or "background": size for part, (_, size) in parts.items()}, "uses": []}
+    if name == "room_box":
+        row["engine"] = "plate" if entry.get("plate") else entry.get("engine", "ai")
     if parts:
         row.update({"image_model": "room_default"} if name == "room" else _choice(entry, style))
     return row

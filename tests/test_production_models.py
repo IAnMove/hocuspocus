@@ -748,3 +748,54 @@ def test_a_room_with_supplied_material_rebuilds_when_its_content_changes(tmp_pat
         versions.append(production.state["sets"]["office"]["room"]["skin"]["wall_back"])
     assert versions[0] == versions[1] and versions[1] != versions[2]
     assert not production.images and not production.calls
+
+
+def test_boxes_can_use_procedural_materials_or_a_supplied_plate_without_image_jobs(tmp_path):
+    from PIL import Image
+    from services.production_rooms import dry_run_images
+    production = Production(tmp_path)
+    box = {"kind": "room", "engine": "procedural", "prompt": "plain studio", "seed": 12,
+           "size": {"w": 4, "d": 5}, "floor": "oak boards", "walls": "white plaster"}
+    plate = {"kind": "room", "prompt": "hall", "floor": "floor", "walls": "walls",
+             "plate": {"back": {"file": "back.png", "w": 64, "h": 40}}}
+    spec = {"sets": {"studio": box, "hall": plate}}
+    Image.new("RGB", (64, 40), "navy").save(tmp_path / "back.png")
+    assert dry_run_images(spec) == {"room_box_images": 0, "room_box_sets": {"studio": 0, "hall": 0}}
+    make_models(production, spec)
+    assert not production.calls and not production.images
+    records = production.state["sets"]
+    assert all((tmp_path / record["file"]).is_file() for record in records.values())
+    assert records["hall"]["roomBox"]["plate"]["back"]["file"] == "back.png"
+    Image.new("RGB", (64, 40), "white").save(tmp_path / "back.png")
+    make_models(production, spec)
+    assert production.state["sets"]["studio"] == records["studio"]
+    assert production.state["sets"]["hall"]["fingerprint"] != records["hall"]["fingerprint"]
+    assert not production.calls and not production.images
+
+
+def test_a_mixed_box_uses_cutouts_in_the_right_slots_without_repainting_them(tmp_path, monkeypatch):
+    from PIL import Image
+    from services import production_room_box
+    from services.production_rooms import dry_run_images
+    production = Production(tmp_path)
+    painting(production)
+    prop = {"prompt": "a lamp", "on": "floor", "x": 0, "z": 1, "height_m": 1}
+    cutout = {**prop, "image": {"file": "supplied.png", "w": 16, "h": 32}}
+    box = {"kind": "room", "prompt": "studio", "size": {"w": 4, "d": 5}, "floor": "oak", "walls": "white",
+           "props": [cutout, {**prop, "x": 1}]}
+    spec = {"sets": {"studio": box}}
+    assert dry_run_images(spec)["room_box_images"] == 3
+    with pytest.raises(ModelError, match="studio"):
+        make_models(production, spec)
+    assert not production.images
+    Image.new("RGBA", (16, 32), "red").save(tmp_path / "supplied.png")
+    actual, seen = production_room_box.build_room, []
+    def build(target, spec, textures):
+        seen.extend(textures["props"])
+        return actual(target, spec, textures)
+    monkeypatch.setattr(production_room_box, "build_room", build)
+    make_models(production, spec)
+    assert [path.name for path in seen] == ["supplied.png", "set:studio:prop-2.png"]
+    assert [row["key"] for row in production.images] == ["set-studio-floor", "set-studio-walls", "set-studio-prop-2"]
+    with pytest.raises(ModelError, match="props"):
+        check_models({"sets": {"studio": {**box, "engine": "procedural"}}})

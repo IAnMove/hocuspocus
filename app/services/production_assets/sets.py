@@ -23,7 +23,8 @@ from services.production_assets.pictures import (
 )
 from services.production_seeds import default_seed
 from services.room_box import is_box_room
-from services.set_skins import source_digests
+from services.media_publication import file_sha256
+from services.set_skins import source_files
 
 Parts = dict[str, tuple[str, str]]
 
@@ -130,15 +131,26 @@ def submit_parts(production, name: str, pictures: dict[str, Picture]) -> dict[st
     return jobs
 
 
-def _room_inputs(production, name: str, entry: dict) -> dict:
-    """Validate all supplied surfaces and library props before any sibling set enters the queue."""
+def supplied_inputs(kind: SetKind | None, name: str, entry: dict, root, workspace: str) -> tuple[dict, list]:
+    """Resolve supplied inputs without hashing or opening pictures during the admission check."""
     try:
-        files = source_digests(entry.get("skin", {}), None, {}, getattr(production, "root", None),
-                               getattr(production, "ws", "default"))
-        objects = rooms.prop_objects(entry, production.root) if entry.get("props") else []
+        if kind and kind.name == "room":
+            files = source_files(entry.get("skin", {}), None, {}, root, workspace)
+            objects = rooms.prop_objects(entry, root) if entry.get("props") else []
+            return files, objects
+        if kind and kind.name == "room_box":
+            return box.supplied_files(entry, root), []
     except (HTTPException, OSError, ValueError, TypeError, KeyError) as error:
         raise ModelError(f"sets.{name}: {error}") from error
-    return {"files": files, "objects": objects}
+    return {}, []
+
+
+def _inputs(production, kind, name: str, entry: dict) -> dict:
+    files, objects = supplied_inputs(kind, name, entry, getattr(production, "root", None),
+                                    getattr(production, "ws", "default"))
+    if not files and not objects:
+        return {}
+    return {"files": {part: file_sha256(path) for part, path in files.items()}, "objects": objects}
 
 
 def _outputs_available(production, record: dict) -> bool:
@@ -193,18 +205,20 @@ def _plan_set(production, name: str, entry: dict, spec: dict, kept: dict, room_c
     look = style.get("image", "")
     kind = set_kind(entry)
     room = kind is not None and kind.name == "room"
-    inputs = _room_inputs(production, name, entry) if room else {}
+    inputs = _inputs(production, kind, name, entry)
     recipe = kind.recipe(entry) if kind else _painted(entry)
     parts = picture_parts(kind, entry, look)
     seed = 1 if room else entry.get("seed", default_seed(production, 11))
     # Mold rooms choose the fastest installed model only on a cache miss. Their recipe already includes that policy.
-    choice = None if room else effective_choice(entry, style)
+    choice = None if room or not parts else effective_choice(entry, style)
+    if not parts:
+        seed = None
     key = fingerprint("set", RECIPE, recipe, list(parts.items()), seed, choice, inputs)
     built = kind.is_built(kept) if kind else bool(kept.get("url"))
     if built and not kept.get("error") and _outputs_available(production, kept):
         if kept.get("fingerprint") == key:
             return kept, None
-        if not room and kept.get("fingerprint") == legacy_fingerprint(recipe, None, spec):
+        if not inputs and kept.get("fingerprint") == legacy_fingerprint(recipe, None, spec):
             return {**kept, "fingerprint": key}, None
     record = _record(kind, entry, look, key)
     if not parts:
