@@ -4,6 +4,8 @@ import { useUiTranslation } from '../../i18n'
 import { getModelMode, useStore } from '../../stores/useStore'
 import { generateDirectorArtwork, MINIMAX_ASPECT_RATIOS, type MiniMaxAspectRatio } from './generateArtwork'
 import {
+  type RegenerationTarget,
+  type RegenerationDefaults,
   automaticReference,
   MINIMAX_PROMPT_LIMIT,
   referenceChoices,
@@ -27,27 +29,55 @@ function RegenerateForm({ pageId, elementId }: { pageId: string; elementId: stri
   const { t } = useUiTranslation('comics')
   const close = useRegenerateDialog(state => state.close)
   const project = useComicStore(state => state.project)
-  const models = useStore(state => state.models)
-  // The clicked picture is replaced by a new element after a re-roll; the panel stays.
-  const [panelId] = useState(() =>
-    resolveRegenerationTarget(useComicStore.getState().project, pageId, elementId)?.panel.id ?? elementId)
-  const target = useMemo(
-    () => resolveRegenerationTarget(project, pageId, elementId)
-      ?? resolveRegenerationTarget(project, pageId, panelId),
-    [project, pageId, elementId, panelId],
-  )
-  const [initial] = useState(() => {
-    const found = resolveRegenerationTarget(useComicStore.getState().project, pageId, elementId)
-    return found ? regenerationDefaults(useComicStore.getState().project, found) : null
+  const [{ panelId, initial }] = useState(() => {
+    const found = resolveRegenerationTarget(project, pageId, elementId)
+    return {
+      panelId: found?.panel.id ?? elementId,
+      initial: found ? regenerationDefaults(project, found) : null,
+    }
   })
-  const [prompt, setPrompt] = useState(initial?.prompt ?? '')
-  const [method, setMethod] = useState(initial
-    ? (initial.provider === 'minimax' ? 'minimax:image-01' : `maestro:${initial.model}`)
-    : 'minimax:image-01')
-  const [ratio, setRatio] = useState<MiniMaxAspectRatio>(initial?.aspectRatio ?? '1:1')
-  const [reference, setReference] = useState(initial?.reference ?? 'auto')
+  // The replacement gets a new image ID, but the panel and initial settings stay the same.
+  const target = resolveRegenerationTarget(project, pageId, elementId)
+    ?? resolveRegenerationTarget(project, pageId, panelId)
+  if (target && initial) return <ImageSettings target={target} initial={initial} />
+  return (
+    <Backdrop onClose={close}>
+      <DialogHeader />
+      <p className="p-4 text-xs text-text-muted">{t('regenerate.noPlan')}</p>
+    </Backdrop>
+  )
+}
+
+function DialogHeader({ target, busy = false }: { target?: RegenerationTarget; busy?: boolean }) {
+  const { t } = useUiTranslation('comics')
+  const close = useRegenerateDialog(state => state.close)
+  return (
+    <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+      <RefreshCw size={14} className="text-accent-blue" />
+      <h2 className="text-sm font-medium text-text-primary">{t('regenerate.title')}</h2>
+      {target && (
+        <span className="text-[11px] text-text-muted">
+          {t('regenerate.where', { page: target.pageIndex + 1, panel: target.panelIndex + 1 })}
+        </span>
+      )}
+      <button className="ml-auto text-text-muted hover:text-text-primary" onClick={close} disabled={busy} title={busy ? t('regenerate.working') : t('regenerate.close')}>
+        <X size={15} />
+      </button>
+    </div>
+  )
+}
+
+function ImageSettings({ target, initial }: { target: RegenerationTarget; initial: RegenerationDefaults }) {
+  const { t } = useUiTranslation('comics')
+  const close = useRegenerateDialog(state => state.close)
+  const project = useComicStore(state => state.project)
+  const models = useStore(state => state.models)
+  const [prompt, setPrompt] = useState(initial.prompt)
+  const [method, setMethod] = useState(initial.provider === 'minimax' ? 'minimax:image-01' : `maestro:${initial.model}`)
+  const [ratio, setRatio] = useState<MiniMaxAspectRatio>(initial.aspectRatio)
+  const [reference, setReference] = useState(initial.reference)
   const [keepFrame, setKeepFrame] = useState(true)
-  const [saveToPlan, setSaveToPlan] = useState(initial?.promptIsPlanPrompt ?? false)
+  const [saveToPlan, setSaveToPlan] = useState(initial.promptIsPlanPrompt)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -61,33 +91,9 @@ function RegenerateForm({ pageId, elementId }: { pageId: string; elementId: stri
   )
   const choices = useMemo(() => referenceChoices(project), [project])
   const automatic = useMemo(
-    () => (target ? automaticReference(project, target.plan) : null),
-    [project, target],
+    () => automaticReference(project, target.plan),
+    [project, target.plan],
   )
-
-  const header = (
-    <div className="flex items-center gap-2 border-b border-border px-4 py-3">
-      <RefreshCw size={14} className="text-accent-blue" />
-      <h2 className="text-sm font-medium text-text-primary">{t('regenerate.title')}</h2>
-      {target && (
-        <span className="text-[11px] text-text-muted">
-          {t('regenerate.where', { page: target.pageIndex + 1, panel: target.panelIndex + 1 })}
-        </span>
-      )}
-      <button className="ml-auto text-text-muted hover:text-text-primary" onClick={close} title={t('regenerate.close')}>
-        <X size={15} />
-      </button>
-    </div>
-  )
-
-  if (!target || !initial) {
-    return (
-      <Backdrop onClose={close}>
-        {header}
-        <p className="p-4 text-xs text-text-muted">{t('regenerate.noPlan')}</p>
-      </Backdrop>
-    )
-  }
 
   const [provider, ...modelParts] = method.split(':')
   const isMiniMax = provider === 'minimax'
@@ -138,42 +144,23 @@ function RegenerateForm({ pageId, elementId }: { pageId: string; elementId: stri
     }
   }
 
-  const shownNow = currentAsset?.thumbnail || currentAsset?.source
+  const busyReason = busy ? t('regenerate.working') : undefined
+  const submitReason = busyReason || (!prompt.trim() ? t('regenerate.emptyPrompt')
+    : missingLocalModel ? t('regenerate.methodLocalMissing', { model }) : undefined)
   return (
     <Backdrop onClose={() => { if (!busy) close() }}>
-      {header}
+      <DialogHeader target={target} busy={busy} />
       <div className="max-h-[78vh] space-y-3 overflow-y-auto p-4">
-        <div className="flex gap-3">
-          {before && (
-            <figure className="w-24 shrink-0 text-[10px] text-text-muted">
-              <img src={before} alt="" className="h-28 w-24 rounded border border-border object-cover" />
-              <figcaption className="mt-1">{t('regenerate.before')}</figcaption>
-            </figure>
-          )}
-          <figure className="w-24 shrink-0 text-[10px] text-text-muted">
-            {shownNow
-              ? <img src={shownNow} alt="" className="h-28 w-24 rounded border border-border object-cover" />
-              : <div className="grid h-28 w-24 place-items-center rounded border border-dashed border-border p-1 text-center">{t('regenerate.noImage')}</div>}
-            <figcaption className="mt-1">{before ? t('regenerate.after') : t('regenerate.current')}</figcaption>
-          </figure>
-          <p className="text-[11px] leading-relaxed text-text-muted">
-            {currentAsset
-              ? t('regenerate.madeWith', {
-                provider: currentAsset.provider || currentAsset.kind,
-                model: currentAsset.model || '—',
-              })
-              : t('regenerate.noImageHint')}
-          </p>
-        </div>
+        <PicturePreview before={before} currentAsset={currentAsset} />
 
         <label className="block text-[10px] text-text-muted">
           <span className="mb-1 block">{t('regenerate.method')}</span>
-          <select className={input} value={method} disabled={busy} onChange={event => setMethod(event.target.value)}>
+          <select className={input} value={method} disabled={busy} title={busyReason} onChange={event => setMethod(event.target.value)}>
             <optgroup label={t('regenerate.groupCloud')}>
               <option value="minimax:image-01">{t('regenerate.methodMiniMax')}</option>
             </optgroup>
             <optgroup label={t('regenerate.groupLocal')}>
-              {missingLocalModel && !isMiniMax && (
+              {missingLocalModel && (
                 <option value={method}>{t('regenerate.methodLocalMissing', { model })}</option>
               )}
               {localModels.map(item => (
@@ -188,7 +175,7 @@ function RegenerateForm({ pageId, elementId }: { pageId: string; elementId: stri
         {isMiniMax && (
           <label className="block text-[10px] text-text-muted">
             <span className="mb-1 block">{t('regenerate.ratio')}</span>
-            <select className={input} value={ratio} disabled={busy} onChange={event => setRatio(event.target.value as MiniMaxAspectRatio)}>
+            <select className={input} value={ratio} disabled={busy} title={busyReason} onChange={event => setRatio(event.target.value as MiniMaxAspectRatio)}>
               {MINIMAX_ASPECT_RATIOS.map(name => <option key={name} value={name}>{name}</option>)}
             </select>
             <span className="mt-1 block text-[9px]">{t('regenerate.ratioHint')}</span>
@@ -197,7 +184,7 @@ function RegenerateForm({ pageId, elementId }: { pageId: string; elementId: stri
 
         <label className="block text-[10px] text-text-muted">
           <span className="mb-1 block">{t('regenerate.reference')}</span>
-          <select className={input} value={reference} disabled={busy} onChange={event => setReference(event.target.value)}>
+          <select className={input} value={reference} disabled={busy} title={busyReason} onChange={event => setReference(event.target.value)}>
             <option value="auto">
               {automatic
                 ? t('regenerate.referenceAuto', { name: automatic.name })
@@ -216,12 +203,12 @@ function RegenerateForm({ pageId, elementId }: { pageId: string; elementId: stri
         <label className="block text-[10px] text-text-muted">
           <span className="mb-1 flex items-center justify-between">
             <span>{t('regenerate.prompt')}</span>
-            <button type="button" className="text-accent-blue hover:underline disabled:opacity-40" disabled={busy}
+            <button type="button" className="text-accent-blue hover:underline disabled:opacity-40" disabled={busy} title={busyReason}
               onClick={() => setPrompt(initial.prompt)}>
               {t('regenerate.restore')}
             </button>
           </span>
-          <textarea className={`${input} font-mono leading-relaxed`} rows={11} value={prompt} disabled={busy}
+          <textarea className={`${input} font-mono leading-relaxed`} rows={11} value={prompt} disabled={busy} title={busyReason}
             onChange={event => setPrompt(event.target.value)} />
           <span className={`mt-1 block text-[9px] ${overLimit ? 'text-red-400' : ''}`}>
             {t('regenerate.counter', { count: prompt.length, limit: MINIMAX_PROMPT_LIMIT })}
@@ -231,12 +218,12 @@ function RegenerateForm({ pageId, elementId }: { pageId: string; elementId: stri
         </label>
 
         <label className="flex items-center gap-2 text-[11px] text-text-secondary">
-          <input type="checkbox" checked={keepFrame} disabled={busy} onChange={event => setKeepFrame(event.target.checked)} />
+          <input type="checkbox" checked={keepFrame} disabled={busy} title={busyReason} onChange={event => setKeepFrame(event.target.checked)} />
           {t('regenerate.keepFrame')}
         </label>
         {initial.promptIsPlanPrompt && (
           <label className="flex items-center gap-2 text-[11px] text-text-secondary">
-            <input type="checkbox" checked={saveToPlan} disabled={busy} onChange={event => setSaveToPlan(event.target.checked)} />
+            <input type="checkbox" checked={saveToPlan} disabled={busy} title={busyReason} onChange={event => setSaveToPlan(event.target.checked)} />
             {t('regenerate.saveToPlan')}
           </label>
         )}
@@ -252,13 +239,43 @@ function RegenerateForm({ pageId, elementId }: { pageId: string; elementId: stri
         <span className="text-[10px] text-text-muted">
           {isMiniMax ? t('regenerate.costMiniMax') : t('regenerate.costLocal')}
         </span>
-        <button className={`${button} ml-auto`} onClick={close} disabled={busy}>{t('regenerate.close')}</button>
-        <button className={`${button} border-accent-blue/60 text-accent-blue`} onClick={submit} disabled={busy || !prompt.trim() || missingLocalModel}>
+        <button className={`${button} ml-auto`} onClick={close} disabled={busy} title={busyReason}>{t('regenerate.close')}</button>
+        <button className={`${button} border-accent-blue/60 text-accent-blue`} onClick={submit} disabled={Boolean(submitReason)} title={submitReason}>
           {busy ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
           {before ? t('regenerate.again') : t('regenerate.submit')}
         </button>
       </div>
     </Backdrop>
+  )
+}
+
+function PicturePreview({ before, currentAsset }: { before: string | null; currentAsset: RegenerationTarget['asset'] }) {
+  const { t } = useUiTranslation('comics')
+  const shownNow = currentAsset?.thumbnail || currentAsset?.source
+  return (
+    <div className="flex gap-3">
+
+      {before && (
+        <figure className="w-24 shrink-0 text-[10px] text-text-muted">
+          <img src={before} alt="" className="h-28 w-24 rounded border border-border object-cover" />
+          <figcaption className="mt-1">{t('regenerate.before')}</figcaption>
+        </figure>
+      )}
+      <figure className="w-24 shrink-0 text-[10px] text-text-muted">
+        {shownNow
+          ? <img src={shownNow} alt="" className="h-28 w-24 rounded border border-border object-cover" />
+          : <div className="grid h-28 w-24 place-items-center rounded border border-dashed border-border p-1 text-center">{t('regenerate.noImage')}</div>}
+        <figcaption className="mt-1">{before ? t('regenerate.after') : t('regenerate.current')}</figcaption>
+      </figure>
+      <p className="text-[11px] leading-relaxed text-text-muted">
+        {currentAsset
+          ? t('regenerate.madeWith', {
+            provider: currentAsset.provider || currentAsset.kind,
+            model: currentAsset.model || '—',
+          })
+          : t('regenerate.noImageHint')}
+      </p>
+    </div>
   )
 }
 
