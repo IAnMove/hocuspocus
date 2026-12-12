@@ -536,7 +536,8 @@ def _speaker_index(series: dict[str, Any], shot: dict[str, Any], cast: list[dict
     index = beat.get("castIndex")
     if type(index) is int and cast:
         entries = _cast_entries(shot)
-        if 0 <= index < len(entries) and kit_ref(series, entries[index]["characterId"]):
+        if (0 <= index < len(entries) and entries[index]["characterId"] == beat.get("characterId")
+                and kit_ref(series, entries[index]["characterId"])):
             return sum(1 for entry in entries[:index] if kit_ref(series, entry["characterId"]))
     return next((number for number, item in enumerate(cast) if item["characterId"] == beat.get("characterId")), None)
 

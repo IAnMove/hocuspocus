@@ -19,7 +19,7 @@ from pathlib import Path
 from services import world3d_slot_fields as slot_fields
 from services.agent_activity import actor_label
 from services.readable_names import ascii_slug
-from services.character_kit_library import read_character_kit_library
+from services.character_kit_library import kit_revision, read_character_kit_library, read_kit_revision
 from services.scene_documents import get_document, save_document
 from services.world3d_grades import apply_grade
 from services.world3d_look import check_render_look, normalize_toon
@@ -378,7 +378,16 @@ def talk_scene(workspace: str, scene_id: str, workspace_dir, changes: dict, base
     if type(base_revision) is not int or base_revision != record["revision"]:
         raise World3DSceneError("revision_conflict", "The scene changed since this revision. Reload before editing.", 409)
     kit_id = changes.get("kit_id")
-    kit = (read_character_kit_library(str(workspace_dir(workspace))).get("kits") or {}).get(kit_id) if isinstance(kit_id, str) else None
+    folder = str(workspace_dir(workspace))
+    kit = (read_character_kit_library(folder).get("kits") or {}).get(kit_id) if isinstance(kit_id, str) else None
+    if "kit_revision" in changes:
+        revision = changes["kit_revision"]
+        if type(revision) is not int or revision < 0:
+            raise World3DSceneError("invalid_kit_revision", "kit_revision must be a non-negative integer")
+        if kit is None or kit_revision(kit) != revision:
+            kit = read_kit_revision(folder, kit_id, revision)
+        if kit is None:
+            raise World3DSceneError("kit_revision_missing", f"Missing kit {kit_id} revision {revision}", 409)
     if kit is None:
         raise World3DSceneError("unknown_kit", f"unknown_kit:{kit_id}", 404)
     document = record["document"]

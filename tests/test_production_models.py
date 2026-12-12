@@ -1,78 +1,10 @@
-"""Production 3D models: portrait -> T-pose picture -> textured mesh -> rig, in batches, resumable."""
-import json
-import struct
+"""Model validation, mesh providers, rig contracts and 3D shot bindings."""
 
 import pytest
 
 from services.production_models import ModelError, check_models, make_models
-from services.production_scene3d import resolve_media, validate_scene3d_shot
-
-SPEC = {"song": {"bpm": 96}, "style": {"image": "felt puppets"},
-        "cast": [{"id": "hero", "sheet_prompt": "a felt hero"}],
-        "stills": {"boat-pic": "/api/v1/uploads/boat.png"},
-        "models": {"hero": {"from": "hero", "animations": ["idle", "dance_bounce"]},
-                   "boat": {"from": "boat-pic", "rig": "vehicle"},
-                   "kite": {"prompt": "a paper kite"}}}
-
-
-def glb(path, clips):
-    body = json.dumps({"asset": {"version": "2.0"}, "animations": [{"name": name} for name in clips]}).encode()
-    body += b" " * (-len(body) % 4)
-    path.write_bytes(b"glTF" + struct.pack("<II", 2, 20 + len(body)) + struct.pack("<I4s", len(body), b"JSON") + body)
-
-
-class Production:
-    ws, id, failures = "w", "piece", {}
-
-    def __init__(self, root, broken=()):
-        self.root, self.broken, self.calls, self.images = root, set(broken), [], []
-        self.state = {"cast_single": {"hero": "/api/v1/uploads/hero-single.png"}}
-
-    def save(self):
-        pass
-
-    def log(self, line):
-        self.state.setdefault("log", []).append(line)
-
-    def _attempt(self, group, key):
-        counts = self.state.setdefault(group, {})
-        counts[key] = counts.get(key, 0) + 1
-        return counts[key] - 1
-
-    def image(self, key, prompt, refs, res, seed, model=None, steps=None, attempt=0):
-        self.images.append({"key": key, "prompt": prompt, "refs": refs, "res": res, "model": model, "attempt": attempt})
-        return f"job-{key}-{attempt}"
-
-    def wait(self, jobs):
-        names = {}
-        for name, job in jobs.items():
-            (self.root / f"{name}.png").write_bytes(b"png")
-            names[name] = f"{name}.png"
-        return names
-
-    def upload(self, name):
-        return str(self.root / name), f"/api/v1/uploads/{name}"
-
-    def mcp(self, operation, args):
-        self.calls.append((operation, args))
-        data = args["input"]
-        if operation in ("model3d.generate", "model3d.rig"):
-            return {"version": 1, "status": "accepted", "result": {"job_id": f"{operation}:{args['intent_id']}"}}
-        job = data["job_id"]
-        kind, intent = job.split(":", 1)
-        name = intent.split("-")[2]
-        if kind == "model3d.generate":
-            if name in self.broken:
-                return {"status": "failed", "result": {"status": "failed", "error": "out of memory"}}
-            (self.root / f"{name}-mesh.glb").write_bytes(b"glb")
-            return {"status": "completed", "result": {"status": "completed", "filename": f"{name}-mesh.glb"}}
-        rig = next(a for o, a in self.calls if o == "model3d.rig" and a["intent_id"] == intent)["input"]
-        glb(self.root / f"{name}-rigged.glb", rig["animations"])
-        return {"status": "completed", "result": {"status": "completed", "filename": f"{name}-rigged.glb"}}
-
-
-def submitted(production, operation):
-    return [args["input"] for op, args in production.calls if op == operation]
+from services.production_scene3d import resolve_media
+from tests.support.production_assets import SPEC, Production, glb, submitted
 
 
 def test_spec_models_are_checked():
@@ -109,30 +41,6 @@ def test_characters_get_a_t_pose_from_their_portrait_then_a_mesh_and_a_tempo_rig
     assert models["kite"]["file"] == "kite-mesh.glb" and models["kite"]["clips"] == []
 
 
-def test_a_resume_does_nothing_and_a_changed_model_is_remade_alone(tmp_path):
-    production = Production(tmp_path)
-    make_models(production, SPEC, sleep=lambda _: None)
-    calls = len(production.calls)
-    make_models(production, SPEC, sleep=lambda _: None)
-    assert len(production.calls) == calls
-    changed = {**SPEC, "models": {**SPEC["models"], "boat": {"from": "boat-pic", "rig": "vehicle", "animations": ["wobble"]}}}
-    make_models(production, changed, sleep=lambda _: None)
-    assert [item["source"] for item in submitted(production, "model3d.rig")][-1] == "boat-mesh.glb"
-    assert len(submitted(production, "model3d.generate")) == 4
-
-
-def test_a_failed_mesh_stops_the_run_and_is_retried_on_resume(tmp_path):
-    production = Production(tmp_path, broken={"kite"})
-    with pytest.raises(ModelError, match="models failed: kite"):
-        make_models(production, SPEC, sleep=lambda _: None)
-    assert "out of memory" in production.state["models"]["kite"]["error"]
-    assert production.state["models"]["hero"]["file"] == "hero-rigged.glb"
-    production.broken.clear()
-    make_models(production, SPEC, sleep=lambda _: None)
-    assert production.state["models"]["kite"]["file"] == "kite-mesh.glb"
-    assert [image["attempt"] for image in production.images if image["key"] == "model-kite"] == [0, 1]
-
-
 def test_a_scene3d_cast_names_a_model_and_its_clips(tmp_path):
     production = Production(tmp_path)
     make_models(production, SPEC, sleep=lambda _: None)
@@ -141,35 +49,6 @@ def test_a_scene3d_cast_names_a_model_and_its_clips(tmp_path):
     hero = resolved["cast"]["subject_1"]
     assert hero["source"] == "/api/v1/file/hero-rigged.glb?workspace=w"
     assert hero["clip"] == {"index": 1, "name": "dance_bounce"}
-
-
-def test_sets_are_painted_in_the_same_batch_with_the_floor_recipe_and_named_as_backgrounds(tmp_path):
-    spec = {**SPEC, "sets": {"harbour": {"prompt": "a night harbour with a stone pier"}}}
-    production = Production(tmp_path)
-    waited = []
-    plain_wait = production.wait
-    production.wait = lambda jobs: waited.append(sorted(jobs)) or plain_wait(jobs)
-    make_models(production, spec, sleep=lambda _: None)
-    assert waited == [["boat", "hero", "kite", "set:harbour"]]
-    painted = next(image for image in production.images if image["key"] == "set-harbour")
-    assert painted["res"] == "1664x928" and "large open EMPTY floor" in painted["prompt"]
-    assert painted["prompt"].startswith("An EMPTY set with nobody in it") and "a night harbour" in painted["prompt"]
-    url = production.state["sets"]["harbour"]["url"]
-    resolved = resolve_media({"template": "dance-stage", "background": "harbour"}, stills={}, root=tmp_path, workspace="w",
-                             sets=production.state["sets"])
-    assert resolved["background"] == {"source": url}
-    calls = len(production.images)
-    make_models(production, spec, sleep=lambda _: None)
-    assert len(production.images) == calls, "an unchanged set is not painted again"
-
-
-def test_a_spec_with_only_sets_runs_the_stage_and_bad_sets_are_refused(tmp_path):
-    production = Production(tmp_path)
-    make_models(production, {"style": {}, "sets": {"roof": {"prompt": "a moonlit rooftop"}}}, sleep=lambda _: None)
-    assert production.state["sets"]["roof"]["url"].endswith("roof.png") and production.calls == []
-    for bad in ({"Roof": {"prompt": "x"}}, {"roof": {}}, {"roof": {"prompt": "x", "size": 3}}):
-        with pytest.raises(ModelError):
-            check_models({"sets": bad})
 
 
 def test_a_refused_mesh_says_why(tmp_path):
@@ -213,58 +92,6 @@ def test_meshes_go_in_waves_the_3d_service_accepts(tmp_path):
     assert max(peak) == 4 and all(production.state["models"][name]["file"] for name in models)
 
 
-def test_the_scenery_look_drops_the_sentences_about_people():
-    from services.production_models import scenery_look
-    look = ("Toy diorama of painted wood and felt; characters are vinyl figurines with rounded faces; warm lanterns. "
-            "No text.")
-    assert scenery_look(look) == "Toy diorama of painted wood and felt; warm lanterns. No text."
-
-
-DIORAMA = {"kind": "diorama", "prompt": "a village square on a summer night", "seed": 5,
-           "houses": ["a pale yellow house with a green door", "a terracotta townhouse with blue shutters"],
-           "ground": "worn terracotta floor tiles", "sky": "a deep blue night with a big moon"}
-
-
-def painting(production):
-    """Real pictures: a diorama set's pieces are built from them."""
-    from PIL import Image
-
-    def wait(jobs):
-        for name in jobs:
-            Image.new("RGB", (48, 64), (200, 110, 60)).save(production.root / f"{name}.png")
-        return {name: f"{name}.png" for name in jobs}
-    production.wait = wait
-
-
-def test_a_diorama_set_draws_facades_a_ground_and_a_sky_and_builds_its_pieces(tmp_path):
-    production = Production(tmp_path)
-    painting(production)
-    spec = {"style": {"image": "felt puppets, two figurines dancing"}, "sets": {"plaza": DIORAMA}}
-    check_models(spec)
-    make_models(production, spec, sleep=lambda _: None)
-    drawn = {image["key"]: image for image in production.images}
-    assert sorted(drawn) == ["set-plaza-ground", "set-plaza-house-1", "set-plaza-house-2", "set-plaza-sky"]
-    assert drawn["set-plaza-house-1"]["res"] == "768x1024" and "wall fills the entire picture" in drawn["set-plaza-house-1"]["prompt"]
-    assert "a pale yellow house" in drawn["set-plaza-house-1"]["prompt"] and "figurines" not in drawn["set-plaza-house-1"]["prompt"]
-    assert "seamless tileable" in drawn["set-plaza-ground"]["prompt"] and drawn["set-plaza-sky"]["res"] == "1664x928"
-    for part in ("ground", "sky"):
-        prompt = drawn[f"set-plaza-{part}"]["prompt"]
-        assert "felt puppets" not in prompt and "village square" not in prompt, "no look and no place: they paint a scene"
-    made = production.state["sets"]["plaza"]
-    assert [house["height"] for house in made["houses"]] == [7.5, 9.0] and made["houses"][0]["width"] == 5.625
-    assert made["houses"][0]["source"] == "/api/v1/file/set-piece-plaza-house-1.glb?workspace=w"
-    assert (tmp_path / "set-piece-plaza-ground.glb").is_file() and made["ground"]["size"] == 80.0
-    resolved = resolve_media({"template": "dance-stage", "background": {"source": "plaza", "layout": "open"}},
-                             stills={}, root=tmp_path, workspace="w", sets=production.state["sets"])
-    assert resolved["background"] == {"source": made["sky"], "houses": made["houses"], "ground": made["ground"], "layout": "open"}
-    calls = len(production.images)
-    make_models(production, spec, sleep=lambda _: None)
-    assert len(production.images) == calls, "a built set is not drawn again"
-    for bad in ({**DIORAMA, "houses": ["one"]}, {**DIORAMA, "sky": ""}, {**DIORAMA, "size": 3}):
-        with pytest.raises(ModelError):
-            check_models({"sets": {"plaza": bad}})
-
-
 def test_a_models_height_sizes_its_cast_entries_without_remaking_it(tmp_path):
     production = Production(tmp_path)
     spec = {**SPEC, "models": {**SPEC["models"], "boat": {**SPEC["models"]["boat"], "height": 1.1}}}
@@ -280,17 +107,6 @@ def test_a_models_height_sizes_its_cast_entries_without_remaking_it(tmp_path):
     assert len(production.calls) == calls and scale() == 2.0, "a new height resizes the model, it does not remake it"
     with pytest.raises(ModelError):
         check_models({**SPEC, "models": {"boat": {"from": "boat-pic", "height": "tall"}}})
-
-
-def test_a_model_meshed_straight_from_its_picture_is_made_again_and_the_others_are_kept(tmp_path):
-    from services.production_models import _fingerprint
-    production = Production(tmp_path)
-    make_models(production, SPEC, sleep=lambda _: None)
-    boat = SPEC["models"]["boat"]
-    production.state["models"]["boat"]["fingerprint"] = _fingerprint(boat, "/api/v1/uploads/boat.png", SPEC)   # made the old way
-    before = len(production.images)
-    make_models(production, SPEC, sleep=lambda _: None)
-    assert [image["key"] for image in production.images[before:]] == ["model-boat"]
 
 
 def test_a_glb_in_the_workspace_is_only_rigged_and_a_refused_humanoid_falls_back_to_a_profile(tmp_path):
@@ -380,191 +196,84 @@ def test_up_to_twelve_models_are_made_and_up_to_forty_counting_glbs(tmp_path):
             check_models({"models": too_many})
 
 
-def test_new_animations_on_the_same_mesh_get_their_own_rig_intent(tmp_path):
-    """The journal refuses an intent used again with other parameters: re-rigging K. Rool with new clips failed."""
-    (tmp_path / "pack").mkdir()
-    (tmp_path / "pack" / "king.glb").write_bytes(b"glb king")
+@pytest.mark.parametrize("model_id,preset", [
+    ("hunyuan3d-2-turbo", "balanced"), ("hunyuan3d-2.1", "quality"),
+    ("hunyuan3d-2mv-turbo", "multiview"), ("trellis2", "native"), ("pixal3d", "native"),
+])
+def test_explicit_local_models_follow_the_real_native_request_contract(tmp_path, model_id, preset):
+    from services import model3d_service
     production = Production(tmp_path)
-    spec = {"song": {"bpm": 100}, "style": {}, "models": {"king": {"glb": "pack/king.glb", "rig": "humanoid", "animations": ["idle"]}}}
-    make_models(production, spec, sleep=lambda _: None)
-    spec["models"]["king"]["animations"] = ["idle", "dance_bounce"]
-    make_models(production, spec, sleep=lambda _: None)
-    intents = [args["intent_id"] for op, args in production.calls if op == "model3d.rig"]
-    assert len(intents) == 2 and intents[0] != intents[1]
+    entry = {"prompt": "paper boat", "model_id": model_id, "seed": 17}
+    make_models(production, {"models": {"boat": entry}})
+    request, = submitted(production, "model3d.generate")
+    assert request["provider"] == "local" and request["model_id"] == model_id
+    native = model3d_service._prepare_request(request, {"front": request["image_path"]})
+    assert native["preset"] == preset and native["settings"]["seed"] == 17
+    assert native["model"]["id"] == model_id and native["settings"]["output_format"] == "glb"
+    if preset == "native":
+        assert "preset" not in request and native["settings"]["texture_mode"] == "native-pbr"
 
 
-def test_a_cleaned_copy_is_named_by_the_originals_content_and_the_clean_up(tmp_path, monkeypatch):
-    from services import production_models
-
-    (tmp_path / "pack").mkdir()
-    (tmp_path / "pack" / "ape.glb").write_bytes(b"glb one")
-    written = []
-
-    def fake_clean(source, target, *, standing=False):
-        written.append((str(target), standing))
-        return ["its vertex colours were normals (rainbow tints)"]
-
-    monkeypatch.setattr("services.glb_cleanup.clean_glb", fake_clean)
-    production = Production(tmp_path)
-    first = production_models._cleaned(production, "ape", "pack/ape.glb", standing=True)
-    assert first.startswith("pack/ape.clean-") and first.endswith(".glb") and written[-1] == (str(tmp_path / first), True)
-    assert production_models._cleaned(production, "ape", "pack/ape.glb", standing=True) == first, "the same content keeps its name"
-    assert production_models._cleaned(production, "ape", "pack/ape.glb", standing=False) != first, "a different clean-up is another file"
-    (tmp_path / "pack" / "ape.glb").write_bytes(b"glb two")
-    assert production_models._cleaned(production, "ape", "pack/ape.glb", standing=True) != first, "new content is another file"
-    assert "rainbow" in production.state["log"][-1]
-    monkeypatch.setattr("services.glb_cleanup.clean_glb", lambda source, target, *, standing=False: [])
-    assert production_models._cleaned(production, "ape", "pack/ape.glb", standing=True) == "pack/ape.glb", "a clean model is rigged as it is"
+def test_invalid_local_engine_choices_do_not_fall_through_to_the_active_provider(tmp_path):
+    for bad in ({"prompt": "a", "model_id": "unavailable"}, {"prompt": "a", "model_id": "meshy"},
+                {"prompt": "a", "model_id": []}, {"prompt": "a", "image_steps": True},
+                {"prompt": "a", "image_model": ""}, {"glb": "b.glb", "model_id": "trellis2"}):
+        production = Production(tmp_path)
+        with pytest.raises(ModelError, match="late"):
+            make_models(production, {"models": {"first": {"prompt": "bird"}, "late": bad}})
+        assert not production.calls and not production.images
 
 
-def test_a_humanoid_rig_that_was_lost_falls_back_for_now_and_is_asked_for_again_next_run(tmp_path):
-    (tmp_path / "pack").mkdir()
-    (tmp_path / "pack" / "ape.glb").write_bytes(b"glb ape")
-    spec = {"song": {"bpm": 100}, "style": {}, "models": {
-        "ape": {"glb": "pack/ape.glb", "rig": "humanoid", "fallback": "prop", "animations": ["idle", "dance_bounce"], "height": 1.9}}}
-    production = Production(tmp_path)
-    plain, lost = production.mcp, [True]
-
-    def mcp(operation, args):
-        if operation == "model3d.rig.status" and lost[0]:
-            rig = next(a for o, a in production.calls if o == "model3d.rig" and a["intent_id"] == args["input"]["job_id"].split(":", 1)[1])["input"]
-            if rig["engine"] == "humanoid":
-                production.calls.append((operation, args))
-                return {"status": "failed", "result": {"status": "failed", "error": "not admitted: Too many queued"}}
-        return plain(operation, args)
-    production.mcp = mcp
-    make_models(production, spec, sleep=lambda _: None)
-    ape = production.state["models"]["ape"]
-    assert ape["rigged_as"] == "prop" and ape["file"] and ape["clips"] == ["hover", "bounce", "spin", "wobble"], "the video gets made"
-    assert "not admitted" in ape["rig_error"] and any("asks for it again" in line for line in production.state["log"])
-    lost[0] = False
-    make_models(production, spec, sleep=lambda _: None)
-    engines = [rig["engine"] for rig in submitted(production, "model3d.rig")]
-    assert engines == ["humanoid", "procedural", "humanoid"], "the next run asks for the humanoid rig again"
-    assert "rig_error" not in production.state["models"]["ape"] and "rigged_as" not in production.state["models"]["ape"]
+def test_catalog_exposes_the_selectors_the_model_stage_actually_accepts():
+    from services.model3d_catalog import MODEL_BY_ID
+    from services.music_production import SPEC_SCHEMA
+    models = SPEC_SCHEMA["properties"]["models"]["additionalProperties"]
+    assert set(models["properties"]["model_id"]["enum"]) == set(MODEL_BY_ID)
+    assert {"glb", "from", "prompt", "image_steps", "image_model", "height"} <= set(models["properties"])
 
 
-PARALLAX = {"kind": "parallax", "prompt": "the ruins of a forest temple at dusk", "seed": 3,
-            "far": "mountains and a castle silhouette under a violet sunset sky", "mid": "broken stone arches and tall pines",
-            "near": "ferns and a mossy branch", "ground": "mossy flagstones"}
+def test_long_valid_production_and_asset_names_leave_room_for_unique_intents(tmp_path):
+    from services.mcp_intent import check_intent_id
+    from services.music_production import Production as RealProduction
+    from services.production_models import _submit
+
+    calls = []
+    def capture(operation, args):
+        calls.append((operation, check_intent_id(args["intent_id"])))
+        return {"result": {"job_id": "job"}}
+    production = RealProduction("studio", "p" * 80, workspace_dir=lambda _: str(tmp_path),
+                                uploads_dir=lambda: str(tmp_path), mcp=capture)
+    for ending in ("a", "a", "b"):
+        name = "n" * 63 + ending
+        production.image(f"set-{name}-wall_back", "studio", None, "1024x1024", 2**31 - 1, attempt=100)
+        _submit(production, "model3d.generate", f"{production.id}-mesh-{name}-123456789abc", {})
+        _submit(production, "model3d.rig", f"{production.id}-rig-{name}-123456789abc", {})
+    assert calls[:3] == calls[3:6] and len(set(intent for _, intent in calls)) == 6
 
 
-def test_a_parallax_set_draws_its_far_view_layers_and_ground_and_keys_the_layers(tmp_path):
-    production = Production(tmp_path)
-    painting(production)
-    spec = {"style": {"image": "Painted fantasy world; characters are tiny felt heroes with button eyes; soft light."}, "sets": {"temple": PARALLAX}}
-    check_models(spec)
-    make_models(production, spec, sleep=lambda _: None)
-    drawn = {image["key"]: image for image in production.images}
-    assert sorted(drawn) == ["set-temple-far", "set-temple-ground", "set-temple-mid", "set-temple-near"]
-    assert "chroma-key magenta" in drawn["set-temple-mid"]["prompt"] and "middle third of the picture empty" in drawn["set-temple-mid"]["prompt"]
-    assert "chroma-key magenta" in drawn["set-temple-near"]["prompt"] and "left and right thirds" in drawn["set-temple-near"]["prompt"]
-    assert "chroma-key" not in drawn["set-temple-far"]["prompt"] and "forest temple" in drawn["set-temple-far"]["prompt"]
-    assert "Painted fantasy world" in drawn["set-temple-mid"]["prompt"] and "heroes" not in drawn["set-temple-mid"]["prompt"], "the look, not the cast"
-    assert "seamless tileable" in drawn["set-temple-ground"]["prompt"] and drawn["set-temple-mid"]["res"] == "1664x928"
-    made = production.state["sets"]["temple"]
-    assert made["kind"] == "parallax" and made["key"] == "#ff00ff" and made["sky"].endswith("far.png")
-    assert [layer["depth"] for layer in made["layers"]] == ["mid", "near"] and made["layers"][0]["source"].endswith("mid.png")
-    assert [layer["foot"] for layer in made["layers"]] == [0.0, 0.0], "painted to the bottom edge: nothing to lift"
-    assert (tmp_path / "set-piece-temple-ground.glb").is_file() and made["ground"]["size"] == 80.0
-    resolved = resolve_media({"template": "dance-stage", "background": "temple"}, stills={}, root=tmp_path, workspace="w", sets=production.state["sets"])
-    assert resolved["background"] == {"source": made["sky"], "layers": made["layers"], "key": "#ff00ff", "ground": made["ground"]}
-    calls = len(production.images)
-    make_models(production, spec, sleep=lambda _: None)
-    assert len(production.images) == calls, "a built set is not drawn again"
-    for bad in ({**PARALLAX, "mid": ""}, {k: v for k, v in PARALLAX.items() if k != "ground"}, {**PARALLAX, "roof": "tiles"}):
-        with pytest.raises(ModelError, match="sets.temple"):
-            check_models({"style": {}, "sets": {"temple": bad}})
+def test_clip_identity_in_production_sequences_and_reexported_models(tmp_path):
+    def resolve(**options):
+        config = {"template": "dance-stage", "cast": {"subject_1": {"source": "hero.glb", **options}}}
+        return resolve_media(config, stills={}, root=tmp_path, workspace="w")["cast"]["subject_1"]
+
+    glb(tmp_path / "hero.glb", ["Idle", "Idle", "Dance Bounce", "dance_bounce"])
+    with pytest.raises(ValueError, match="multiple clips"):
+        resolve(clip="Idle")
+    assert resolve(clip="dance_bounce")["clip"]["index"] == 3
+    sequence = [{"clip": {"index": 1, "name": "Idle"}, "start": 0}]
+    assert resolve(clips=sequence)["clips"] == sequence
+    glb(tmp_path / "hero.glb", ["Idle", "Wave"])
+    with pytest.raises(ValueError, match="does not match"):
+        resolve(clips=sequence)
+    remote = {"index": 0, "name": "Wave"}
+    assert resolve(source="https://example.org/hero.glb", clip=remote)["clip"] == remote
 
 
-def test_a_set_whose_ground_names_a_ground_style_draws_no_ground_and_passes_the_style_on(tmp_path):
-    production = Production(tmp_path)
-    painting(production)
-    spec = {"style": {"image": "Painted fantasy world."}, "sets": {"temple": {**PARALLAX, "ground": "Meadow"}}}
-    check_models(spec)
-    make_models(production, spec, sleep=lambda _: None)
-    assert sorted(image["key"] for image in production.images) == ["set-temple-far", "set-temple-mid", "set-temple-near"]
-    made = production.state["sets"]["temple"]
-    assert made["ground"] == {"style": "meadow"} and made["layers"] and made["sky"]
-    assert not (tmp_path / "set-piece-temple-ground.glb").exists()
-    resolved = resolve_media({"template": "dance-stage", "background": "temple"}, stills={}, root=tmp_path, workspace="w", sets=production.state["sets"])
-    assert resolved["background"]["ground"] == {"style": "meadow"}
-    validate_scene3d_shot({"kind": "scene3d", "scene3d": {**resolved, "cast": {"subject_1": "hero.glb"}}})
-
-
-def test_a_parallax_layers_foot_is_the_empty_key_under_its_lowest_piece(tmp_path):
-    from PIL import Image
-    from services.production_parallax import foot
-
-    picture = Image.new("RGB", (64, 40), (255, 0, 255))
-    for x in range(10, 30):
-        for y in range(8, 30):
-            picture.putpixel((x, y), (120, 80, 40))
-    picture.save(tmp_path / "mid.png")
-    assert foot(tmp_path / "mid.png") == 0.25, "ten empty rows under the piece, of forty"
-    Image.new("RGB", (64, 40), (255, 0, 255)).save(tmp_path / "empty.png")
-    assert foot(tmp_path / "empty.png") == 0.0
-
-
-FLOOR_PROMPT = ("An EMPTY set with nobody in it, ready for actors to step in: a night harbour with a stone pier. felt puppets "
-                "wide eye-level view, a large open EMPTY floor across the foreground and lower third where actors can stand, "
-                "the scenery behind it, clear horizon, no people, no figurines, no dolls, no characters, no animals, no text")
-
-
-def _painted_prompt(tmp_path, entry, look="felt puppets"):
-    production = Production(tmp_path)
-    make_models(production, {"style": {"image": look}, "sets": {"harbour": entry}}, sleep=lambda _: None)
-    return production, next(image["prompt"] for image in production.images if image["key"] == "set-harbour")
-
-
-def test_the_default_set_prompt_is_the_floor_recipe_byte_for_byte(tmp_path):
-    entry = {"prompt": "a night harbour with a stone pier"}
-    _production, prompt = _painted_prompt(tmp_path, entry)
-    assert prompt == FLOOR_PROMPT
-    assert _painted_prompt(tmp_path, {**entry, "staging": "floor"})[1] == FLOOR_PROMPT
-
-
-def test_a_set_can_be_a_backdrop_or_left_unstaged(tmp_path):
-    look = "Stop-motion figurine look with plasticine textures. People crowd the quay. Warm evening light."
-    _production, backdrop = _painted_prompt(tmp_path, {"prompt": "a night harbour", "staging": "backdrop"}, look)
-    assert backdrop == ("a night harbour. Stop-motion figurine look with plasticine textures. Warm evening light. "
-                        "wide view of the scenery, clear horizon, nobody in it, no text")
-    production, plain = _painted_prompt(tmp_path, {"prompt": "a night harbour", "staging": "none"}, look)
-    assert plain == f"a night harbour. {look}"
-    assert production.state["sets"]["harbour"]["staging"] == "none"
-    for bad in ({"prompt": "x", "staging": "wall"}, {"prompt": "x", "staging": None}):
-        with pytest.raises(ModelError, match="staging must be one of floor, backdrop, none"):
-            check_models({"sets": {"roof": bad}})
-    with pytest.raises(ModelError):
-        check_models({"sets": {"roof": {**DIORAMA, "staging": "none"}}})
-
-
-def test_a_set_made_before_staging_is_not_painted_again(tmp_path):
-    """The fingerprint names staging only when it is not the default floor."""
-    import hashlib
-    from services.production_models import RECIPE
-    entry = {"prompt": "a night harbour with a stone pier", "seed": 4}
-    spec = {"song": {"bpm": 96}, "style": {"image": "felt puppets"}, "sets": {"harbour": entry}}
-    legacy = hashlib.sha256(json.dumps([entry, None, "felt puppets", 96, RECIPE], sort_keys=True).encode()).hexdigest()[:16]
-    production = Production(tmp_path)
-    production.state["sets"] = {"harbour": {"fingerprint": legacy, "url": "/api/v1/uploads/old.png"}}
-    for same in (entry, {**entry, "staging": "floor"}):
-        make_models(production, {**spec, "sets": {"harbour": same}}, sleep=lambda _: None)
-        assert production.images == [] and production.state["sets"]["harbour"]["url"] == "/api/v1/uploads/old.png"
-    make_models(production, {**spec, "sets": {"harbour": {**entry, "staging": "backdrop"}}}, sleep=lambda _: None)
-    assert [image["key"] for image in production.images] == ["set-harbour"], "another staging is another picture"
-
-
-def test_the_look_keeps_its_medium_and_reports_what_it_leaves_out():
-    from services.production_models import scenery_parts
-    assert scenery_parts("Stop-motion figurine look with plasticine textures. Warm evening light.") == (
-        "Stop-motion figurine look with plasticine textures. Warm evening light.", [])
-    assert scenery_parts("Doll-like style, soft felt. A busy crowd fills the square. Strong cast shadows.") == (
-        "Doll-like style, soft felt. Strong cast shadows.", ["A busy crowd fills the square."])
-    assert scenery_parts("Characters have a figurine look. Matte paint.") == ("Matte paint.", ["Characters have a figurine look."])
-    for scenery in ("A crowd-pleasing summer blockbuster look, saturated colours.", "Cast iron lamps and brick arches, London fog."):
-        assert scenery_parts(scenery) == (scenery, []), "a word that names a material or a tone is not a person"
-    assert scenery_parts("Neon city, bustling crowds. Rain.") == ("Rain.", ["Neon city, bustling crowds."])
-    for people in ("Characters look at the camera.", "The dolls look out the window.", "Figures like ghosts drift by."):
-        assert scenery_parts(f"{people} Rain.") == ("Rain.", [people]), "a verb after people is not a medium"
-    assert scenery_parts("") == ("", [])
+def test_incompatible_body_and_animation_fail_before_model_generation():
+    from services.production_assets.models import PROFILE_CLIPS
+    for rig, clips in PROFILE_CLIPS.items():
+        check_models({"models": {"actor": {"prompt": "an actor", "rig": rig, "animations": clips}}})
+    for rig, clip in [("flying", "walk"), ("quadruped", "wave"), ("vehicle", "dance_side"),
+                      ("humanoid", "imaginary"), ("none", "idle")]:
+        with pytest.raises(ModelError, match="models.actor.animations"):
+            check_models({"models": {"actor": {"prompt": "an actor", "rig": rig, "animations": [clip]}}})

@@ -5,13 +5,14 @@ import copy
 import hashlib
 import json
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 
 from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 from services.mcp_intent import check_intent_id, intent_digest, load_intent, store_intent, IntentConflict
-from services.prop_library import atomic_json
-from services.production_rooms import check_furniture, prop_objects, validate_props
+from services.media_publication import file_sha256
+from services.production_rooms import check_furniture, prop_objects, room_source_files, validate_props
 from services.set_molds import light_presets, resolve_mold
 from services.set_skins import build_skin, validate_skin
 from services.series_shot_edit import reset_approvals
@@ -47,15 +48,17 @@ def script_scene3d(shot,location,*,series=None,root=None):
     if shot.get('set'):
         from services.series_room_box import dress_shot
         return dress_shot(shot,series,root,location)
-    config=copy.deepcopy(shot.get('scene3d') or {})
+    config=copy.deepcopy(shot['scene3d']) if isinstance(shot.get('scene3d'),dict) else {}
     if not location.get('set3d') or shot.get('kind')!='3d': return config
     if not config.get('scene'): config.setdefault('template','two-shot')
     config.setdefault('roomCamera','two_shot')
-    by_character={entry['characterId']:entry for entry in config.get('cast',[])}
-    for index,raw in enumerate(shot.get('cast',[])):
+    cast=config.get('cast') if isinstance(config.get('cast'),list) else []
+    by_character={entry['characterId']:entry for entry in cast
+                  if isinstance(entry,dict) and isinstance(entry.get('characterId'),str)}
+    for index,raw in enumerate(shot.get('cast') or []):
         from services.series_script import _cast_entry
         entry=_cast_entry(raw)
-        if not entry.get('characterId'): continue
+        if not isinstance(entry.get('characterId'),str): continue
         value=by_character.setdefault(entry['characterId'],{'characterId':entry['characterId'],'objectId':f'subject_{index+1}','poseId':entry.get('poseId','base')})
         if entry.get('mark'): value['mark']=entry['mark']
         value.update({key:entry[key] for key in ('heading','walkTo','walkSpeed','walkAt') if key in entry})
@@ -71,11 +74,10 @@ def mark_warnings(shot,location):
 
 
 def inherit_shot(series,shot):
-    if shot.get('set') or (shot.get('scene3d') or {}).get('roomBox'): return shot
+    if not _inherits_room(shot): return shot
     location=location_for(series,shot)
-    if shot.get('productionMethod')!='animation_3d' or not location.get('set3d'): return shot
+    if not location.get('set3d'): return shot
     result=copy.deepcopy(shot);config=result.setdefault('scene3d',{})
-    if config.get('scene'): return result
     config.setdefault('template','two-shot');config['roomSet']=copy.deepcopy(location['set3d'])
     built=location.get('set3dBuilt')
     if not built: raise ValueError('location room is not ready; poll series.location.set3d.status')
@@ -120,13 +122,87 @@ def bind_silent_cast(call,workspace,stem,scene,config,lines,kits,characters):
     (``series_directional``) in any shot: it needs its picture first."""
     from services.series_directional import uses_direction
     placed=config.get('roomSet') or config.get('roomBox')
+    pending={slot['id'] for slot in scene.get('pending',[]) if slot.get('id')}
+    carriers={item['hold']['carrier'] for item in config.get('objects',[]) if item.get('hold')}
     speaking={line['characterId'] for line in lines}
-    listeners=[entry for entry in config.get('cast',[]) if entry['characterId'] not in speaking and (placed or uses_direction(entry))]
+    listeners=[entry for entry in config.get('cast',[]) if entry['characterId'] not in speaking and (placed or uses_direction(entry)
+               or (entry['objectId'] in pending and entry['objectId'] not in carriers))]
     if not listeners: return scene
     from services.set_generation import require_result
     bindings=[_listener_row(entry,config,kits,characters,workspace) for entry in listeners]
     return require_result(call('world3d.scene.patch',{'version':1,'intent_id':f'{stem}-listeners','input':{
         'workspace':workspace,'scene_id':scene['sceneId'],'base_revision':scene['revision'],'bindings':bindings}}))['scene']
+
+
+def _location_image(series, location, skin, workspace):
+    if not any(value.get("image") == "location" for value in skin.values()):
+        return None
+    if location.get("approval") != "approved":
+        raise ValueError("approve the location image before using it as a skin")
+    from services.series_shot_plan import background_for
+    found = background_for(series, {"locationId": location["id"]}, workspace, ("image",))
+    return found["source"] if found else None
+
+
+@dataclass(frozen=True)
+class _RoomPlan:
+    entry: dict
+    style: str
+    location_image: str | None
+    objects: list[dict]
+    fingerprint: str
+
+
+def _room_plan(data, series, location, root):
+    """Resolve approvals, placement and files before changing the series or admitting a single job."""
+    entry = {key: copy.deepcopy(data[key]) for key in ("mold", "size", "skin", "props", "light", "furniture") if key in data}
+    entry.setdefault("size", "medium")
+    entry.setdefault("skin", {})
+    entry.setdefault("props", [])
+    mold = resolve_mold(entry["mold"], entry["size"])
+    validate_skin(mold, entry["skin"])
+    validate_props(entry, mold)
+    validate_light(entry, mold)
+    check_furniture(entry)
+    style = series_style(series)
+    location_image = _location_image(series, location, entry["skin"], data["workspace"])
+    objects = prop_objects(entry, root)
+    files = room_source_files(entry, objects, root, data["workspace"], location_image)
+    identity = [entry, style]
+    if files:
+        identity.append({"files": {part: file_sha256(path) for part, path in files.items()}, "objects": objects})
+    return _RoomPlan(entry, style, location_image, objects, intent_digest(identity))
+
+
+def _inherits_room(shot):
+    config = shot.get("scene3d") or {}
+    return (shot.get("productionMethod") == "animation_3d" and not shot.get("set")
+            and not config.get("roomBox") and not config.get("scene"))
+
+
+def _publish_room(project, location, plan, built):
+    if location.get("set3dBuilt") == built and location.get("set3d") == plan.entry:
+        return
+    location.update(set3d=plan.entry, set3dBuilt=built)
+    for episode in project.get("episodesById", {}).values():
+        for shot in episode.get("shots", []):
+            if shot.get("locationId", shot.get("location")) == location["id"] and _inherits_room(shot):
+                shot["scene3d"] = {**(shot.get("scene3d") or {}), "roomFingerprint": plan.fingerprint}
+                reset_approvals(episode, shot["id"])
+
+
+def _camera_template(compile_document, room, digest, camera):
+    shot = {"key": "room", "scene3d": {"template": "two-shot", "background": {"room": {**room, "camera": camera}}}}
+    document = compile_document(shot, 5)
+    # Until a character is bound, place its marker at the room's first two marks.
+    subjects = (slot for slot in document["slots"] if slot["slot"] in {"subject_1", "subject_2"})
+    for index, slot in enumerate(subjects):
+        mark = room["mold"]["marks"][index]
+        slot.update(position=mark["position"], rotationY=mark["facing"] * 3.141592653589793 / 180,
+                    scale=.85, surface="cutout")
+    # Compiler changes must not replay an older immutable template with the same skin request.
+    identity = hashlib.sha256(json.dumps([digest, document], sort_keys=True).encode()).hexdigest()
+    return f"user-room-{identity[:20]}-{camera}", document
 
 
 class SeriesSets:
@@ -140,66 +216,80 @@ class SeriesSets:
         if location is None: raise ValueError('location not found')
         return series,location
 
-    def _start(self,data,intent):
-        series,location=self._location(data);entry={key:data[key] for key in ('mold','size','skin','props','light','furniture') if key in data}
-        entry.setdefault('size','medium');entry.setdefault('skin',{});entry.setdefault('props',[])
-        mold=resolve_mold(entry['mold'],entry['size']);validate_skin(mold,entry['skin']);validate_props(entry,mold);validate_light(entry,mold);check_furniture(entry)
-        digest=intent_digest([entry,series_style(series)])
+    def _start(self, data, intent, root):
+        series, location = self._location(data)
+        plan = _room_plan(data, series, location, root)
+        workspace, series_id, location_id = data["workspace"], data["series_id"], location["id"]
+        # Two attempts with identical inputs may finish in reverse order.
+        queued = {"status": "queued", "fingerprint": plan.fingerprint,
+                  "buildId": intent_digest({"intent": intent})[:20]}
+
         def store(project):
-            loc=next(l for l in project['locations'] if l['id']==data['location_id'])
-            loc['set3d']=entry;loc.pop('set3dBuilt',None);loc['set3dStatus']={'status':'queued','fingerprint':digest}
-            for episode in project.get('episodesById',{}).values():
-                for shot in episode.get('shots',[]):
-                    if shot.get('locationId')==loc['id'] and shot.get('productionMethod')=='animation_3d':
-                        shot.setdefault('scene3d',{})['roomFingerprint']=digest
-                        reset_approvals(episode,shot['id'])
-        self.change_series(data['workspace'],data['series_id'],store)
-        if self.inline: self._build(data,entry,digest)
-        else: threading.Thread(target=self._build,args=(data,entry,digest),daemon=True).start()
-        return {'location_id':location['id'],'status':'queued','fingerprint':digest}
+            loc = next(row for row in project["locations"] if row["id"] == location_id)
+            if not loc.get("set3dBuilt"):
+                loc["set3d"] = copy.deepcopy(plan.entry)
+            loc["set3dStatus"] = queued.copy()
 
-    def _build(self,data,entry,digest):
+        self.change_series(workspace, series_id, store)
+        args = (workspace, series_id, location_id, root, plan, queued)
+        if self.inline:
+            self._build(*args)
+        else:
+            threading.Thread(target=self._build, args=args, daemon=True).start()
+        return {"location_id": location_id, "status": "queued", "fingerprint": plan.fingerprint}
+
+    def _build(self, workspace, series_id, location_id, root, plan, queued):
         try:
-            series,location=self._location(data);root=Path(self.workspace_dir(data['workspace']))
-            location_image=None
-            if any(value.get('image')=='location' for value in entry['skin'].values()):
-                from services.series_shot_plan import background_for
-                if location.get('approval')!='approved': raise ValueError('approve the location image before using it as a skin')
-                found=background_for(series,{'locationId':location['id']},data['workspace'],('image',))
-                location_image=found['source'] if found else None
-            skin=build_skin(entry['mold'],entry['size'],entry['skin'],series_style(series),root=root,workspace=data['workspace'],call=self.call,location_image=location_image)
-            room={'mold':lit_mold(entry),'skin':skin}
-            templates=self._templates(room,digest,data['workspace'])
-            objects=prop_objects(entry,root)
-            from services.cc0_props import furniture_objects
-            extra,replaced,warning=furniture_objects(room['mold'],choice=entry.get('furniture'),explicit=entry.get('furniture')=='library',taken=len(objects),limit=12,root=root)
-            if replaced: room['libraryBlocks']=replaced
-            built={'room':room,'templates':templates,'objects':[*objects,*extra]}
-            status={'status':'completed','fingerprint':digest}
-            if warning: status['warning']=warning
+            series = self.read_series(workspace, series_id)
+            loc = next((row for row in series["locations"] if row["id"] == location_id), None)
+            if loc is None or loc.get("set3dStatus") != queued:
+                return
+            built, warning = self._assemble(workspace, root, plan)
+            status = {"status": "completed", "fingerprint": plan.fingerprint}
+            if warning:
+                status["warning"] = warning
         except Exception as error:
-            built=None;status={'status':'failed','fingerprint':digest,'error':str(error)}
-        def finish(project):
-            loc=next(l for l in project['locations'] if l['id']==data['location_id'])
-            if loc.get('set3dStatus',{}).get('fingerprint')!=digest:return
-            loc['set3dStatus']=status
-            if built:loc['set3dBuilt']=built
-        self.change_series(data['workspace'],data['series_id'],finish)
+            built = None
+            status = {"status": "failed", "fingerprint": plan.fingerprint, "error": str(error)}
 
-    def _templates(self,room,digest,workspace):
+        def finish(project):
+            loc = next((row for row in project["locations"] if row["id"] == location_id), None)
+            if loc is None or loc.get("set3dStatus") != queued:
+                return
+            if built:
+                _publish_room(project, loc, plan, built)
+            loc["set3dStatus"] = status
+
+        self.change_series(workspace, series_id, finish)
+
+    def _assemble(self, workspace, root, plan):
+        from services.cc0_props import furniture_objects
+        entry = plan.entry
+        skin = build_skin(entry["mold"], entry["size"], entry["skin"], plan.style, root=root,
+                          workspace=workspace, call=self.call, location_image=plan.location_image)
+        room = {"mold": lit_mold(entry), "skin": skin}
+        extra, replaced, warning = furniture_objects(
+            room["mold"], choice=entry.get("furniture"), explicit=entry.get("furniture") == "library",
+            taken=len(plan.objects), limit=12, root=root,
+        )
+        if replaced:
+            room["libraryBlocks"] = replaced
+        templates = self._templates(room, plan.fingerprint, workspace)
+        return {"room": room, "templates": templates, "objects": [*plan.objects, *extra]}, warning
+
+    def _templates(self, room, digest, workspace):
+        """Compile every angle before writing the first immutable template."""
         from services.production_scene3d import compile_document
         from services.set_generation import require_result
-        compile_=self.compiler or compile_document;templates={}
-        for camera in room['mold']['cameras']:
-            document=compile_({'key':'room','scene3d':{'template':'two-shot','background':{'room':{**room,'camera':camera['id']}}}},5)
-            # Until a character is bound, place its marker at the room's first two marks.
-            for index,slot in enumerate(s for s in document['slots'] if s['slot'] in {'subject_1','subject_2'}):
-                mark=room['mold']['marks'][index];slot.update(position=mark['position'],rotationY=mark['facing']*3.141592653589793/180,scale=.85,surface='cutout')
-            # Compiler changes must not replay an older immutable template with the same skin request.
-            identity=hashlib.sha256(json.dumps([digest,document],sort_keys=True).encode()).hexdigest()
-            id_=f'user-room-{identity[:20]}-{camera["id"]}'
-            require_result(self.call('world3d.templates.user.put',{'version':1,'intent_id':f'template-{id_}','input':{'workspace':workspace,'id':id_,'title':id_,'document':document}}))
-            templates[camera['id']]=id_
+        compile_ = self.compiler or compile_document
+        angles = {row["id"]: _camera_template(compile_, room, digest, row["id"]) for row in room["mold"]["cameras"]}
+        templates = {}
+        for camera, (template_id, document) in angles.items():
+            require_result(self.call("world3d.templates.user.put", {
+                "version": 1, "intent_id": f"template-{template_id}",
+                "input": {"workspace": workspace, "id": template_id, "title": template_id, "document": document},
+            }))
+            templates[camera] = template_id
         return templates
 
     def execute(self,name,arguments):
@@ -213,10 +303,10 @@ class SeriesSets:
                 with _LOCK:
                     result=load_intent(root,name,intent,digest)
                     if result is None:
-                        result=self._start(data,intent);store_intent(root,name,intent,digest,result)
+                        result=self._start(data,intent,root);store_intent(root,name,intent,digest,result)
             return {'version':1,'operation':name,'status':'completed','result':result}
         except IntentConflict as error: raise HTTPException(409,str(error)) from error
-        except (ValueError,KeyError) as error: raise HTTPException(422,str(error)) from error
+        except (ValueError, KeyError, TypeError, OSError) as error: raise HTTPException(422,str(error)) from error
 
     def handlers(self):
         def handler(name):
@@ -227,7 +317,11 @@ class SeriesSets:
 
 def command_catalog():
     fields={key:{'type':'string'} for key in ('workspace','series_id','location_id','mold','size')}
-    fields.update(skin={'type':'object'},props={'type':'array','items':{'type':'object'}},
+    fields.update(skin={'type': 'object', 'description': 'Surface overrides. Use pattern with optional color and tile_m, '
+                                                         'or view on a window with optional speed_mps, for procedural art. '
+                                                         'An image or texture may instead use a prompt or a supplied asset.'},
+                  props={'type':'array','items':{'type':'object'}, 'maxItems': 12},
+                  furniture={'type': 'string', 'enum': ['library', 'box']},
                   light={'type':'string','description':'Optional light preset of the mold kind: interior office_day, bar_warm, studio, clinical, cabin; exterior daylight, dusk, night_sky.'})
     output=[]
     for status in (False,True):

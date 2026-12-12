@@ -17,13 +17,14 @@ import shutil
 import subprocess
 import uuid
 from collections.abc import Callable, Mapping
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
 MAX_NAMES = 20
-FACTS_VERSION = 1
+FACTS_VERSION = 2
 FACTS_SUFFIX = ".scene-asset-facts.json"
-_KINDS = frozenset({"image", "video", "audio"})
+_KINDS = frozenset({"image", "video", "audio", "model3d"})
 _ROLES = frozenset({"plate", "cutout", "overlay"})
 _ROLE_KEYS = (
     "suggestedRole", "suggested_role", "sceneRole", "scene_role",
@@ -46,7 +47,10 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
         },
         ["workspace", "names"],
         False,
-        "Describe up to 20 existing workspace files a Video 2D scene can use. "
+        "Describe up to 20 workspace files for 2D and 3D scenes. A GLB or glTF reports animationReadable, "
+        "skinCount, standardBoneNames, clipCount and the first 128 clips with index and name. "
+        "rigProfile is copied only from recorded metadata. For still images, alpha indicates a channel and "
+        "hasTransparency indicates pixels below full opacity when measured. "
         "Reports type, pixel size, aspect, image alpha, and audio or video duration when PIL or ffprobe can read them. "
         "Copies seamlessHorizontal and suggestedRole only when sidecar metadata already records them. "
         "Image and video results include the existing thumbnail URL. No generation and no GPU.",
@@ -73,6 +77,8 @@ def media_type(path: str) -> str:
         return "video"
     if ext in _AUDIO:
         return "audio"
+    if ext in (".glb", ".gltf"):
+        return "model3d"
     return ""
 
 
@@ -120,7 +126,7 @@ def _image_record(width: object, height: object, alpha: object) -> dict[str, Any
 
 
 def image_facts(path: str) -> dict[str, Any]:
-    """Width, height, aspect and alpha from the image header. No pixel guess."""
+    """Keep alpha-channel presence distinct from actual transparency. Bound the optional pixel scan."""
     try:
         from PIL import Image
     except ImportError:
@@ -128,10 +134,17 @@ def image_facts(path: str) -> dict[str, Any]:
     try:
         with Image.open(path) as image:
             width, height = image.size
-            alpha = _image_has_alpha(image)
+            alpha = _image_has_alpha(image) or "transparency" in image.info
+            facts = _image_record(width, height, alpha)
+            if not alpha:
+                facts["hasTransparency"] = False
+            elif width * height <= 16_777_216:
+                channel = image.getchannel("A") if "A" in image.getbands() else image.convert("RGBA").getchannel("A")
+                low, high = channel.getextrema()
+                facts.update(hasTransparency=low < 255, fullyTransparent=high == 0)
     except Exception:
         return {}
-    return _image_record(width, height, alpha)
+    return facts
 
 
 def _video_size(path: str) -> tuple[int, int] | None:
@@ -178,6 +191,9 @@ def measure_media(path: str) -> dict[str, Any]:
     kind = media_type(path)
     if kind == "image":
         return {"type": "image", **image_facts(path)}
+    if kind == "model3d":
+        from services.model_animation import animation_facts
+        return {"type": kind, **animation_facts(Path(path))}
     if kind in {"video", "audio"}:
         return {"type": kind, **probe_av(path, kind)}
     return {}
@@ -214,12 +230,15 @@ def declared_from_metadata(meta: object) -> dict[str, Any]:
         return {}
     role = None
     seam = False
+    result: dict[str, Any] = {}
     for source in _role_sources(meta):
+        profile = source.get("rig_profile")
+        if profile in ("humanoid", "quadruped", "flying", "serpentine", "prop", "vehicle"):
+            result["rigProfile"] = profile
         if role is None:
             role = _first_role(source)
         if not seam and _has_seam(source):
             seam = True
-    result: dict[str, Any] = {}
     if seam:
         result["seamlessHorizontal"] = True
     if role:
@@ -241,8 +260,10 @@ def _copy_pixels(asset: dict[str, Any], kind: str | None, measured: Mapping[str,
 
 
 def _copy_alpha(asset: dict[str, Any], kind: str | None, measured: Mapping[str, Any]) -> None:
-    if kind == "image" and isinstance(measured.get("alpha"), bool):
-        asset["alpha"] = measured["alpha"]
+    if kind == "image":
+        for key in ("alpha", "hasTransparency", "fullyTransparent"):
+            if isinstance(measured.get(key), bool):
+                asset[key] = measured[key]
 
 
 def _copy_duration(asset: dict[str, Any], kind: str | None, measured: Mapping[str, Any]) -> None:
@@ -279,6 +300,11 @@ def assemble_asset(
     if kind in _KINDS:
         asset["type"] = kind
     if isinstance(measured, dict):
+        if kind == "model3d":
+            asset.update({key: measured[key] for key in ("animationReadable", "skinCount", "standardBoneNames",
+                                                          "clipCount", "clips") if key in measured})
+            if isinstance(declared, dict) and declared.get("rigProfile"):
+                asset["rigProfile"] = declared["rigProfile"]
         _copy_pixels(asset, kind, measured)
         _copy_alpha(asset, kind, measured)
         _copy_duration(asset, kind, measured)

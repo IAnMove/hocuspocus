@@ -41,7 +41,7 @@ from services.series_finish import check_finish
 from services.series_library import assign_episode_number
 from services.series_layers import layout_layers
 from services.series_look_room import apply as keep_look_room
-from services.series_shot3d import normalize_scene3d, scene3d_problems
+from services.series_shot3d import MAX_CAST, cast_problems, normalize_scene3d, scene3d_problems
 from services.series_shot_extras import EFFECT_KINDS
 from services import series_stop_motion
 from services.series_transitions import normalize_transition
@@ -240,10 +240,20 @@ class EpisodeScript:
         from services.series_sets import location_for
         return location_for(self.series, {"locationId": shot.get("location") or self.scenes.get(shot.get("scene"), {}).get("location")})
 
+    def screen_cast(self, shot: dict) -> list[dict]:
+        """Who actually occupies the frame, including marks inherited from a location's room."""
+        if shot.get("kind") == "3d":
+            from services.series_sets import script_scene3d
+            config = normalize_scene3d(script_scene3d(shot, self._room_location(shot), series=self.series, root=self.checker.root))
+            return (config or {}).get("cast", [])
+        return [_cast_entry(raw) for raw in shot.get("cast") or []]
+
     def _check_cast(self, shot: dict[str, Any], where: str) -> None:
         from services.series_sets import mark_warnings
         self.warnings.extend({**w, "shot": where} for w in mark_warnings(shot, self._room_location(shot)))
         cast = [_cast_entry(raw) for raw in shot.get("cast") or []]
+        if len(cast) > MAX_CAST and shot.get("kind") in (None, "2d"):
+            self.checker.problems.append(f"{where}: cast has {len(cast)} entries, maximum {MAX_CAST}")
         for entry in cast:
             self.checker.character(str(entry.get("characterId")), str(entry.get("poseId") or "base"), where)
             if entry.get("motion") not in (None, *MOTIONS):
@@ -311,14 +321,35 @@ class EpisodeScript:
             return
         from services.series_room_box import shot_problems
         from services.series_sets import script_scene3d
+        location = self._room_location(shot)
+        raw = shot.get("scene3d")
+        if raw is not None and not isinstance(raw, dict):
+            problems.append(f"{where}: scene3d must be an object")
+            return
         problems += [f"{where}: {item}" for item in shot_problems(shot, self.series, self.checker.root, self._room_location(shot))]
         from services.series_room_box import plate_warnings
         self.warnings.extend({**warning, "shot": where} for warning in plate_warnings(shot, self.series, self.checker.root))
-        config = normalize_scene3d(script_scene3d(shot, self._room_location(shot), series=self.series, root=self.checker.root))
+        resolved = script_scene3d(shot, location, series=self.series, root=self.checker.root)
+        # Check before room inheritance can merge duplicate ids or normalization can discard bad entries.
+        issues = cast_problems(raw or {})
+        if resolved != raw:
+            issues.extend(cast_problems(resolved))
+        if location.get("set3d"):
+            ids = [str(_cast_entry(item).get("characterId") or "") for item in shot.get("cast") or []]
+            for index, cid in enumerate(ids):
+                if cid and cid in ids[:index]:
+                    issues.append(f"room cast[{index}] repeats characterId {cid}")
+        problems += [f"{where}: {problem}" for problem in dict.fromkeys(issues)]
+        config = normalize_scene3d(resolved)
         if not config:
             problems.append(f"{where}: a 3d shot needs scene3d with a template or a saved scene and its cast")
         elif config.get("scene"):
             self.checker.file(config["scene"], f"{where} scene3d")
+        if config:
+            for entry in config["cast"]:
+                self.checker.character(entry["characterId"], entry.get("poseId", "base"), f"{where} scene3d")
+            if location.get("set3d") and not config.get("scene") and len(config["cast"]) > 2:
+                problems.append(f"{where}: the location's room has two cast slots, split this shot or use a group scene")
         problems += [f"{where}: {problem}" for problem in scene3d_problems(shot.get("scene3d"), self.checker.root)]
 
     def _check_transition(self, shot: dict[str, Any], where: str) -> None:
@@ -428,7 +459,7 @@ class EpisodeScript:
                 "locationId": shot.get("location") or scene.get("location"),
                 "productionMethod": METHODS.get(shot.get("kind"), "animation_2d"),
                 "framing": shot.get("framing", "wide"), "camera": shot.get("camera", "static"),
-                "visibleCharacterIds": [_cast_entry(raw)["characterId"] for raw in shot.get("cast") or []],
+                "visibleCharacterIds": [entry["characterId"] for entry in self.screen_cast(shot)],
                 "speakingCharacterIds": sorted({line["who"] for line in lines}), "dialogueBeats": self._beats(sid, lines),
                 "layout2d": self._layout(shot)}
         variant = shot.get("variant") or (None if shot.get("location") else scene.get("variant"))
@@ -462,8 +493,8 @@ class EpisodeScript:
 
     def scene_list(self) -> list[dict[str, Any]]:
         return [{"id": f"e{self.number}_{key}", "order": index + 1, "locationId": scene.get("location"), "purpose": scene.get("purpose", ""),
-                 "participatingCharacterIds": sorted({_cast_entry(raw)["characterId"] for shot in self.script.get("shots") or []
-                                                      if shot.get("scene") == key for raw in shot.get("cast") or []})}
+                 "participatingCharacterIds": sorted({entry["characterId"] for shot in self.script.get("shots") or []
+                                                      if shot.get("scene") == key for entry in self.screen_cast(shot)})}
                 for index, (key, scene) in enumerate(self.scenes.items())]
 
     def version(self, language: str) -> dict[str, Any]:
@@ -534,6 +565,9 @@ def apply_script(call: Callable[[str, dict], dict], read_series: Callable[[], di
     episodes = series.get("episodesById") or {}
     requested = number
     number = _episode_number(episodes, episode_id) if episode_id else assign_episode_number(series, requested)
+    if episode_id:
+        from services.series_kit_pins import kits_for_episode
+        kits = kits_for_episode(kits, episodes.get(episode_id), root)
     built = EpisodeScript(series, script, number, kits, files, root)
     built.check()
     shots = built.shots()

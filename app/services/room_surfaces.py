@@ -19,6 +19,8 @@ from pathlib import Path
 from PIL import Image
 
 from services import room_materials
+from services.kernel.paths import safe_join
+from services.media_publication import file_sha256
 
 SURFACES = ("floor", "walls", "ceiling", "door", "trim")
 _SEED = {"floor": 1, "walls": 2, "ceiling": 3, "door": 4, "trim": 5}
@@ -73,7 +75,7 @@ def textures_of(root: Path, spec: dict, entries: dict) -> dict:
         if surface not in present(spec):
             continue
         textures["tile_m"][surface] = float(entry["tile_m"])
-        textures[surface] = (root / entry["file"]) if entry.get("source") == "ai" else procedural_picture(spec, surface, entry)
+        textures[surface] = picture_path(root, entry["file"]) if entry.get("source") == "ai" else procedural_picture(spec, surface, entry)
     textures["door_panels"] = (entries.get("door") or {}).get("source") != "ai"
     props = _prop_pictures(root, spec)
     if props:
@@ -81,25 +83,39 @@ def textures_of(root: Path, spec: dict, entries: dict) -> dict:
     return textures
 
 
+def picture_path(root: Path, file: str) -> Path:
+    path = safe_join(str(root), file)
+    if not path or not Path(path).is_file():
+        raise ValueError("the room picture must be a file in this workspace")
+    return Path(path)
+
+
+def prop_hashes(root: Path, spec: dict) -> dict:
+    files = {prop["image"]["file"] for prop in spec.get("props") or [] if prop.get("image")}
+    return {file: file_sha(picture_path(root, file)) for file in files}
+
+
 def _prop_pictures(root: Path, spec: dict) -> list:
     """Each prop's cut-out picture (a path) or None; an empty list when no prop has one."""
-    rows = [root / prop["image"]["file"] if prop.get("image") else None for prop in spec.get("props") or []]
+    rows = [picture_path(root, prop["image"]["file"]) if prop.get("image") else None for prop in spec.get("props") or []]
     return rows if any(row is not None for row in rows) else []
 
 
 def _plate_textures(root: Path, spec: dict) -> dict:
     """The pictures a plate room is built from: its plate, its own side walls if it has any, and the props' cut-outs."""
-    plate = {side: root / spec["plate"][side]["file"] for side in ("back", "left", "right") if side in spec["plate"]}
+    plate = {side: picture_path(root, spec["plate"][side]["file"]) for side in ("back", "left", "right") if side in spec["plate"]}
     return {"plate": plate, "props": _prop_pictures(root, spec)}
 
 
 def file_sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+    return file_sha256(path)[:16]
 
 
-def look_fingerprint(spec: dict, entries: dict) -> str:
+def look_fingerprint(spec: dict, entries: dict, props: dict | None = None) -> str:
     """Identity of what the room looks like: the spec, each surface's entry (an ``ai`` one carries its picture's hash)
     and the versions of the drawings and of the geometry."""
     payload = {"spec": spec, "surfaces": {key: entries[key] for key in sorted(entries)},
                "materials": room_materials.VERSION, "geometry": GEOMETRY_VERSION}
+    if props:
+        payload["propImages"] = props
     return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False, allow_nan=False).encode()).hexdigest()[:16]

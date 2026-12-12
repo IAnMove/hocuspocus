@@ -134,6 +134,9 @@ app/postprocessing/seedvc/
 # Repo-root dumps (Labs audit, local pipelines). Not app/outputs/.
 /outputs/
 
+# Private generation outputs and job metadata written by the Hocuspocus skill.
+/pinokio_agent/skills/api/hocuspocus/output/
+
 # Local build/archive outputs (formerly supplement-pack zips) — never tracked.
 dist/
 .codex-tmp/

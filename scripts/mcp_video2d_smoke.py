@@ -122,7 +122,7 @@ def sample_envelopes() -> dict[str, dict[str, Any]]:
         }},
         "scenes.lyrics.import": {"version": 1, "input": {"format": "plain", "text": "Harbour light"}},
         "scenes.video2d.edit": {"version": 1, "input": {
-            "document": document,
+            "document": document, "full": True,
             "operations": [
                 {"op": "set_finish", "preset": FINISH_ID},
                 {"op": "add_title", "template": "chapter", "fields": {"kicker": "PART", "title": "Harbour"}, "start": 0.4, "duration": 3.5},
@@ -380,7 +380,9 @@ def edit_scene(handlers: dict[str, Handler], document: dict[str, Any], report: d
     layer_ids = [layer.get("id") for layer in document.get("layers") or [] if isinstance(layer, dict) and isinstance(layer.get("id"), str)]
     if layer_ids:
         operations.append({"op": "reorder", "ids": list(reversed(layer_ids))})
-    result = invoke(handlers["scenes.video2d.edit"], {"version": 1, "input": {"document": document, "operations": operations}})
+    result = invoke(handlers["scenes.video2d.edit"], {"version": 1, "input": {
+        "document": document, "operations": operations, "full": True,
+    }})
     _record(report, "scenes.video2d.edit")
     updated = result.get("result", {}).get("document")
     if not isinstance(updated, dict):

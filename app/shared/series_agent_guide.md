@@ -5,6 +5,8 @@ voices, lip-sync, Video 2D/3D, export, assembly): cast, voices in each language,
 The bible sent with this guide lists the series' real characters, kits, poses, locations, music and sounds: use only
 those ids and file names, never invent one.
 
+Check each kit's animation, approved poses and missing sounds. In world3d.templates.plan and .suggest pass cast_size including listeners, plus speakers. Assign castSlots. Before rendering call series.shot.direct with duration, mood, cast back to front and timed lines. Check camera warnings and gestures against the final poses.
+
 ## The shape of the work
 
 1. **Read:** `series.guide` (this), then `series.episode.get` for an earlier episode to copy its style.

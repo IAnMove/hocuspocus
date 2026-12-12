@@ -16,6 +16,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from services.production_assets.files import workspace_file, workspace_rel
+
 FIELDS = {"kind", "file", "image", "prompt", "floorY", "scale"}
 SUFFIXES = {".ply", ".spz"}
 LICENCE = ("FlashWorld weights (imlixinyang/FlashWorld model.ckpt) are CC-BY-NC-SA-4.0 "
@@ -55,32 +57,22 @@ def is_built(record: dict) -> bool:
     return bool(record.get("url")) and not record.get("error")
 
 
-def picture_jobs(production: Any, name: str, entry: dict, look: str, choice: tuple) -> dict:
-    """No picture jobs. A file is recorded as a URL. image and prompt record the licence stop."""
-    del look, choice
-    record = production.state["sets"][name]
-    record["floorY"] = float(entry.get("floorY", 0))
-    record["scale"] = float(entry.get("scale", 1))
+def workspace_splat(root: Path, value: str) -> str | None:
+    relative = workspace_rel(value)
+    if relative and Path(relative).suffix.lower() in SUFFIXES and workspace_file(root, relative):
+        return relative
+    return None
+
+
+def file_record(production: Any, name: str, entry: dict) -> dict:
+    """Check the file again on every resume, before admitting other sets or models."""
+    record = {"kind": "splat", "floorY": float(entry.get("floorY", 0)), "scale": float(entry.get("scale", 1))}
     if "file" not in entry:
-        record["error"] = LICENCE
-        record.pop("url", None)
-        return {}
-    relative = _relative(entry.get("file"))
-    path = Path(production.root) / relative if relative else None
-    if relative is None or Path(relative).suffix.lower() not in SUFFIXES or path is None or not path.is_file():
-        record["error"] = f"sets.{name}.file is a .ply or .spz inside the workspace"
-        record.pop("url", None)
-        return {}
-    record["file"] = relative
-    record["url"] = f"/api/v1/file/{quote(relative)}?workspace={quote(production.ws)}"
-    record.pop("error", None)
-    production.log(f"set {name}: splat file {relative}")
-    return {}
-
-
-def build(production: Any, name: str, record: dict) -> None:
-    """A file splat is already a URL. Nothing is assembled from pictures."""
-    del production, name, record
+        return {**record, "error": LICENCE}
+    relative = workspace_splat(production.root, entry["file"])
+    if not relative:
+        return {**record, "error": f"sets.{name}.file is a .ply or .spz inside the workspace"}
+    return {**record, "file": relative, "url": f"/api/v1/file/{quote(relative)}?workspace={quote(production.ws)}"}
 
 
 def refusals(spec: dict, sets: dict) -> list[str]:
@@ -137,15 +129,10 @@ def check_background(entry: dict) -> None:
 
 
 def _file_shape(name: str, value: Any) -> str | None:
-    relative = _relative(value) if isinstance(value, str) else None
+    relative = workspace_rel(value) if isinstance(value, str) else None
     if relative is None or Path(relative).suffix.lower() not in SUFFIXES:
         return f"sets.{name}.file is a .ply or .spz inside the workspace"
     return None
-
-
-def _relative(path: Any) -> str | None:
-    from services.production_models import workspace_rel
-    return workspace_rel(path) if isinstance(path, str) else None
 
 
 def _number(value: Any, low: float, high: float) -> bool:

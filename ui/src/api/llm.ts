@@ -68,6 +68,7 @@ export async function writeSong(params: {
 // --- LLM Service ---
 
 export async function generateLlmText(params: {
+  signal?: AbortSignal
   writingProvider?: string
   writingModel?: string
   writingBaseUrl?: string
@@ -84,6 +85,7 @@ export async function generateLlmText(params: {
   json_schema?: Record<string, unknown>
 }): Promise<string> {
   const res = await fetch(`${BASE}/api/v1/llm/generate`, {
+    signal: params.signal,
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

@@ -7,19 +7,24 @@ import re
 
 MAX_LINES = 30
 _FAILED = re.compile(r"^FAILED\s+(\S+)")
+_NODE_FAILED = re.compile(r"^(?:✖ |not ok \d+ - )(.+?)(?: \([\d.]+ms\))?$")
 
 
 def failure_details(log: str, limit: int = 5) -> list[str]:
-    """First pytest node ids, or the first useful error line."""
+    """First pytest ids or Node test titles, falling back to the first useful error line."""
     found: list[str] = []
     for raw in log.splitlines():
         match = _FAILED.match(raw.strip())
-        if not match:
+        if match:
+            node = match.group(1).rstrip(":")
+            if "::" not in node:
+                continue
+        elif (failure := _NODE_FAILED.match(raw.strip())) and failure[1] != "failing tests:":
+            node = failure[1][:180]
+        else:
             continue
-        node = match.group(1).split(" - ", 1)[0].rstrip(":")
-        if "::" not in node:
-            continue
-        found.append(node)
+        if node not in found:
+            found.append(node)
         if len(found) >= limit:
             return found
     if found:

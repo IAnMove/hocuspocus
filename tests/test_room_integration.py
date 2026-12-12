@@ -21,18 +21,26 @@ def test_surface_images_join_one_batch_and_dry_run_counts(monkeypatch,tmp_path):
     from services import production_rooms
     monkeypatch.setattr(production_rooms,'image_model',lambda call:'qwen_image_21_turbo')
     requests=[]
-    p=SimpleNamespace(state={},mcp=lambda *a:None,image=lambda *args:requests.append(args) or f'job-{len(requests)}',_attempt=lambda *a:1)
-    jobs=_set_jobs(p,{'sets':{'office':ROOM},'style':{'image':'cut paper layers'}})
+    p = SimpleNamespace(state={}, root=tmp_path, ws='test', mcp=lambda *a: None,
+                        image=lambda *args: requests.append(args) or f'job-{len(requests)}', _attempt=lambda *a: 1)
+    spec = {'sets': {'office': ROOM}, 'style': {'image': 'cut paper layers'}}
+    jobs = _set_jobs(p, spec)
     assert len(requests)==2 and set(jobs)=={'set:office:wall_back','set:office:floor'}
     assert all('paper' in args[1] and args[5]=='qwen_image_21_turbo' for args in requests)
-    p.state['sets']['office']['room']={'cached':True}
-    assert _set_jobs(p,{'sets':{'office':ROOM},'style':{'image':'cut paper layers'}})=={}
+    mold = resolve_mold(ROOM['mold'])
+    skin = {name: {'color': '#aabbcc'} for name in mold['surfaces']}
+    p.state['sets']['office']['room'] = {'mold': mold, 'skin': skin}
+    assert _set_jobs(p, spec) == {}
+    # A cached room is complete only while every surface is usable.
+    skin['wall_back'] = {'image': {'asset': '/api/v1/file/lost.png?workspace=test'}}
+    assert set(_set_jobs(p, spec)) == set(jobs)
 
 
 def test_series_location_skin_build_once_and_inheritance(tmp_path,monkeypatch):
     from services import series_sets
     series={'locations':[{'id':'office'}],'characterVisualStyle':'layered paper','episodesById':{}}
     calls=[];skins=[]
+    (tmp_path / "lamp.png").write_bytes(b"synthetic prop")
     monkeypatch.setattr(series_sets,'build_skin',lambda *a,**k:skins.append(a) or {'wall_back':{'color':'#998877'}})
     monkeypatch.setattr(series_sets,'prop_objects',lambda *a:[{'objectId':'prop-lamp-1','media':'image','file':'lamp.png','add':True}])
     def call(name,args):calls.append((name,args));return {'result':{}}
@@ -156,10 +164,12 @@ def test_actual_room_compiler_persists_all_seven_templates(tmp_path):
         return {'result':put_user_template('test',lambda _:str(tmp_path),args['input'])}
     service=SeriesSets(lambda _:str(tmp_path),lambda *a:series,lambda ws,sid,fn:fn(series),call,inline=True)
     args={'version':1,'intent_id':'actual-room','input':{'workspace':'test','series_id':'s','location_id':'office','mold':'despacho'}}
+    args['input']['skin'] = {'floor': {'pattern': 'tile'}, 'window_view': {'view': 'road_night', 'speed_mps': 9}}
     service.execute('series.location.set3d',args)
     loc=series['locations'][0]
     assert loc['set3dStatus']['status']=='completed',loc['set3dStatus']
     assert len(loc['set3dBuilt']['templates'])==7
+    assert loc['set3dBuilt']['room']['skin']['window_view'] == args['input']['skin']['window_view']
     assert 'approvedAttemptId' not in stored and content_digest(stored)!=before
 
 
@@ -223,3 +233,158 @@ def test_a_set_chooses_a_light_of_its_mold_kind_and_the_room_carries_it(tmp_path
     assert location['set3dBuilt']['room']['mold']['lights'] == 'night_sky'
     with pytest.raises(HTTPException, match='unknown light for a exterior set: bar_warm'):
         service.execute('series.location.set3d', {'version': 1, 'intent_id': 'bar', 'input': {**base, 'light': 'bar_warm'}})
+
+
+def test_missing_furniture_does_not_turn_a_room_warning_into_a_key_error(tmp_path, monkeypatch):
+    from services import cc0_props, production_rooms
+
+    monkeypatch.setattr(cc0_props, "furniture_objects", lambda *args, **kwargs: ([], [], "pack unavailable"))
+    lines = []
+    production = SimpleNamespace(root=tmp_path, ws="test", mcp=lambda *args: None, log=lines.append)
+    record = {"entry": {"kind": "room", "mold": "despacho", "furniture": "library"}, "style": ""}
+    production_rooms.build(production, "office", record)
+    assert record["warnings"] == [{"code": "furniture_unavailable", "message": "pack unavailable"}]
+    assert any("pack unavailable" in line for line in lines)
+
+
+def _approved_room(tmp_path, *, compiler=None, inline=True):
+    location = {
+        "id": "office", "set3d": {"mold": "despacho"},
+        "set3dBuilt": {"objects": [], "templates": {"two_shot": "original"}},
+        "set3dStatus": {"status": "completed", "fingerprint": "original"},
+    }
+    shot = {
+        "id": "s1", "productionMethod": "animation_3d", "locationId": "office",
+        "approvedAttemptId": "take", "scene3d": {"roomFingerprint": "original"},
+    }
+    episode = {"shots": [shot], "languageVersions": {"es": {"approvedAttemptIds": {"s1": "take"}}}}
+    series = {"locations": [location], "episodesById": {"one": episode}, "characterVisualStyle": "paper"}
+    calls = []
+
+    def call(name, args):
+        calls.append(name)
+        return {"result": {}}
+
+    service = SeriesSets(lambda _: tmp_path, lambda *args: series, lambda ws, sid, fn: fn(series),
+                         call, inline=inline, compiler=compiler or (lambda *args: {"slots": []}))
+    return service, series, calls
+
+
+def _rebuild(service, intent, **fields):
+    data = {"workspace": "test", "series_id": "story", "location_id": "office", "mold": "despacho", **fields}
+    return service.execute("series.location.set3d", {"version": 1, "intent_id": intent, "input": data})["result"]
+
+
+@pytest.mark.parametrize("source, code", [
+    ("asset", 422), ("location", 422), ("empty_location", 422), ("unknown_prop", 404),
+    ("unapproved_prop", 422), ("lost_prop", 422),
+])
+def test_bad_room_inputs_preserve_approvals_and_cost_no_jobs(tmp_path, source, code):
+    from services.prop_library import FILE, atomic_json
+    service, series, calls = _approved_room(tmp_path)
+    skin = {"wall_left": {"image": "stripes"}}
+    props = []
+    if source == "asset":
+        skin["wall_back"] = {"image": {"asset": "missing.png"}}
+    elif source in {"location", "empty_location"}:
+        skin["wall_back"] = {"image": "location"}
+        if source == "empty_location":
+            series["locations"][0]["approval"] = "approved"
+    else:
+        props = [{"prop": "light", "anchor": resolve_mold("despacho")["propAnchors"][0]["id"]}]
+        if source != "unknown_prop":
+            row = {"id": "light", "name": "Lamp", "approved": source == "lost_prop", "heightM": 0.3, "file": "lost.png"}
+            atomic_json(tmp_path / FILE, {"version": 1, "props": [row]})
+    before = copy.deepcopy(series)
+    with pytest.raises(HTTPException) as raised:
+        _rebuild(service, "preview", skin=skin, props=props)
+    assert raised.value.status_code == code
+    assert not calls and series == before
+    assert not (tmp_path / ".mcp-intents").exists()
+
+
+def test_a_failed_replacement_preserves_the_previous_room_and_approvals(tmp_path):
+    cameras = []
+
+    def broken(request, duration):
+        cameras.append(request["scene3d"]["background"]["room"]["camera"])
+        if len(cameras) == 7:
+            raise ValueError("compiler failed")
+        return {"slots": []}
+
+    service, series, calls = _approved_room(tmp_path, compiler=broken)
+    before = copy.deepcopy(series)
+    _rebuild(service, "new-set", skin={"floor": {"pattern": "tile"}})
+    location = series["locations"][0]
+    assert len(cameras) == 7
+    assert location["set3dStatus"]["status"] == "failed"
+    assert location["set3dStatus"]["error"] == "compiler failed"
+    assert location["set3d"] == before["locations"][0]["set3d"]
+    assert location["set3dBuilt"] == before["locations"][0]["set3dBuilt"]
+    assert series["episodesById"] == before["episodesById"] and not calls
+    assert inherit_shot(series, series["episodesById"]["one"]["shots"][0])["scene3d"]["template"] == "original"
+
+
+def test_republishing_unchanged_room_only_invalidates_shots_that_changed(tmp_path):
+    service, series, _ = _approved_room(tmp_path)
+    episode = series["episodesById"]["one"]
+    shot, = episode["shots"]
+    others = [{**shot, "id": f"other-{index}", **changed} for index, changed in enumerate((
+        {"scene3d": {"scene": "custom"}}, {"set": "other-room"}, {"scene3d": {"roomBox": {"id": "other"}}},
+        {"productionMethod": "animation_2d"}, {"locationId": "elsewhere"},
+    ))]
+    episode["shots"].extend(others)
+    before = copy.deepcopy(others)
+    result = _rebuild(service, "first", skin={"floor": {"pattern": "tile"}})
+    assert "approvedAttemptId" not in shot and not episode["languageVersions"]["es"]["approvedAttemptIds"]
+    assert shot["scene3d"]["roomFingerprint"] == result["fingerprint"] and others == before
+    shot["approvedAttemptId"] = "new-take"
+    _rebuild(service, "second", skin={"floor": {"pattern": "tile"}})
+    assert shot["approvedAttemptId"] == "new-take"
+
+
+def test_location_art_fingerprint_tracks_the_supplied_bytes(tmp_path):
+    from PIL import Image
+    service, series, _ = _approved_room(tmp_path)
+    series["locations"][0].update(approval="approved", referenceAssetIds=["plate"])
+    series["assets"] = {"plate": {"kind": "image", "uri": "outputs/panel.png"}}
+
+    def repaint(colour):
+        Image.new("RGB", (16, 8), colour).save(tmp_path / "panel.png")
+        result = _rebuild(service, colour, skin={"wall_back": {"image": "location"}})
+        assert series["locations"][0]["set3dStatus"]["status"] == "completed"
+        return result["fingerprint"]
+
+    assert repaint("red") != repaint("blue")
+
+
+def test_queued_room_holds_its_recipe_and_an_older_retry_cannot_publish(tmp_path, monkeypatch):
+    from services import series_sets
+    pending, made = [], []
+
+    def queue(target, args, daemon):
+        return SimpleNamespace(start=lambda: pending.append(lambda: target(*args)))
+
+    def paint(mold, size, skin, style, **kwargs):
+        made.append((skin["floor"]["pattern"], style))
+        return skin
+
+    monkeypatch.setattr(series_sets, "threading", SimpleNamespace(Thread=queue))
+    monkeypatch.setattr(series_sets, "build_skin", paint)
+    service, series, calls = _approved_room(tmp_path, inline=False)
+    skin = {"floor": {"pattern": "wood"}}
+    one = _rebuild(service, "one", skin=skin)
+    two = _rebuild(service, "two", skin=skin)
+    assert one["fingerprint"] == two["fingerprint"]
+    location = series["locations"][0]
+    assert location["set3dBuilt"]["templates"]["two_shot"] == "original"
+    assert series["episodesById"]["one"]["shots"][0]["approvedAttemptId"] == "take"
+
+    skin["floor"]["pattern"] = "tile"
+    series["characterVisualStyle"] = "stone"
+    pending[0]()
+    assert not calls and not made and location["set3dStatus"]["status"] == "queued"
+    pending[1]()
+    assert made == [("wood", "paper")] and len(calls) == 7
+    assert location["set3d"]["skin"]["floor"]["pattern"] == "wood"
+    assert location["set3dStatus"] == {"status": "completed", "fingerprint": two["fingerprint"]}

@@ -1,3 +1,4 @@
+import localModels from '../../../app/shared/local_models_3d.json' with { type: 'json' }
 import type { LlmModelOption, ModelDef } from '../types'
 
 export type CatalogOption = { id: string; label: string }
@@ -102,18 +103,7 @@ export const MINIMAX_MUSIC_MODELS: CatalogOption[] = [
   { id: 'music-2.6', label: 'Music 2.6' },
 ]
 
-export const HUNYUAN3D_PROFILE_MODELS: CatalogOption[] = [
-  'hunyuan3d-2mini-turbo',
-  'hunyuan3d-2mini-fast',
-  'hunyuan3d-2mini',
-  'hunyuan3d-2-turbo',
-  'hunyuan3d-2-fast',
-  'hunyuan3d-2',
-  'hunyuan3d-2mv-turbo',
-  'hunyuan3d-2mv-fast',
-  'hunyuan3d-2mv',
-  'hunyuan3d-2.1',
-].map(id => ({ id, label: id }))
+export const HUNYUAN3D_PROFILE_MODELS: CatalogOption[] = localModels.hunyuan.map(({ id }) => ({ id, label: id }))
 
 export const MESHY_PROFILE_MODELS: CatalogOption[] = [
   { id: 'latest', label: 'latest' },

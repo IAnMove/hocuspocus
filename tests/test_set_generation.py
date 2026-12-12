@@ -77,3 +77,53 @@ def test_production_set_pictures_ask_with_a_new_intent_after_a_restart(tmp_path)
     first.save()
     _set_jobs(make(), spec)                     # the server restarted before the floor was built
     assert len(intents) == 2 and intents[0] != intents[1]
+
+
+@pytest.mark.parametrize('bad', [
+    {'prompt': 'panel', 'resolution': '0x128'},
+    {'prompt': 'panel', 'resolution': '128x128', 'seed': True},
+    {'prompt': 'panel', 'resolution': '128x128', 'guide': 'guide.png'},
+    {'prompt': 'panel', 'resolution': '128x128', 'mask': 'mask.png'},
+    {'resolution': '128x128'},
+])
+def test_bad_last_request_never_admits_a_partial_batch(bad):
+    call, admitted = _server(set())
+    with pytest.raises(ValueError):
+        generate_batch(call, 'test', [{'prompt': 'first', 'resolution': '128x128'}, bad], 'preflight')
+    assert admitted == []
+
+
+def test_batch_freezes_defaults_and_references_before_first_submission(monkeypatch):
+    from services import set_generation
+    original = set_generation.defaults
+    reads = []
+    monkeypatch.setattr(set_generation, 'defaults', lambda: reads.append(True) or original())
+    server, admitted = _server(set())
+    refs = ['/api/v1/file/guide.png?workspace=test']
+    def call(name, args):
+        if name == 'generation.image':
+            refs.clear()
+        return server(name, args)
+
+    generate_batch(call, 'test', [
+        {'prompt': 'first', 'resolution': '128x128'},
+        {'prompt': 'second', 'resolution': '128x128', 'refs': refs,
+         'guide': '/api/v1/file/guide.png?workspace=test', 'mask': '/api/v1/file/mask.png?workspace=test'},
+    ], 'batch')
+    assert len(reads) == 1
+    params = admitted[1]['input']['params']
+    assert params['image_refs'] == ['/api/v1/file/guide.png?workspace=test']
+    assert params['video_prompt_type'] == 'VAGI'
+
+
+def test_named_surfaces_validate_all_labels_and_keep_identity_in_a_shorter_batch():
+    call, admitted = _server(set())
+    walls = [{"prompt": side, "resolution": "512x512"} for side in ("left", "right")]
+    for labels in [("left",), ("left", "left"), ("left", "../bad"), ("left", "")]:
+        with pytest.raises(ValueError):
+            generate_batch(call, "demo", walls, "room", labels=labels)
+    assert not admitted
+    generate_batch(call, "demo", walls, "room", labels=("left", "right"))
+    generate_batch(call, "demo", walls[1:], "room", labels=("right",))
+    assert [arg["intent_id"] for arg in admitted] == ["room-left-0", "room-right-0", "room-right-0"]
+    assert admitted[1]["input"] == admitted[2]["input"]

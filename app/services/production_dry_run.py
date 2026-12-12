@@ -29,12 +29,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from services.music_production import ProductionError, h3_frames_for, shot_windows
+from services.music_production import h3_frames_for, shot_windows
+from services.production_spec import ProductionError, prepare_plan
 from services.production_preview import preview_extras
 from services.production_quality_gate import gate, plan_warnings
-from services.production_quality import expand_quality, profile_of
-from services.production_treatment import treatment_warnings
-from services.production_style_presets import expand_style_preset
+from services.production_quality import profile_of
+from services.production_treatment import shot_lines, treatment_warnings
 from services.production_rooms import dry_run_images
 from services.song_analysis import lyric_lines
 
@@ -54,9 +54,12 @@ def dry_run(spec: Any, mcp: Any = None, *, root: Any = None, production_id: str 
             workspace: str | None = None, allow_thin: bool = False) -> dict[str, Any]:
     """Report the spec. ``mcp`` is accepted so tests can pass a spy and is never called."""
     _ = mcp
-    spec = spec if isinstance(spec, dict) else {}
-    auto = _auto_plan(spec)
-    spec, expanded, pending = _expand_shots(spec)
+    try:
+        spec = prepare_plan(spec, preview=True)
+        auto = _auto_plan(spec)
+        spec, expanded, pending = _expand_shots(spec)
+    except ProductionError as error:
+        return _blocked_preview(spec, error)
     shots = spec.get("shots") if isinstance(spec.get("shots"), list) else []
     usable = [shot for shot in shots if isinstance(shot, dict)]
     file_s = _song_file_seconds(spec, root)
@@ -74,10 +77,12 @@ def dry_run(spec: Any, mcp: Any = None, *, root: Any = None, production_id: str 
     titles = _spec_title(spec) + _field_hits(usable, _TITLE_FIELDS, TITLE_LIMIT)
     captions = _song_caption(spec) + _field_hits(usable, _CAPTION_FIELDS, CAPTION_LIMIT) + _lyric_captions(texts)
     minutes, source = _minutes(spec, sum(1 for row in rows if row.get("kind") == "h3"), root)
-    blocking, allowed = gate(spec, root, allow_thin=allow_thin)
+    from services.production_assets.report import asset_report
+    blocking, allowed = gate(spec, root, workspace=workspace, allow_thin=allow_thin)
     return {
         "dry_run": True,
         **dry_run_images(spec),
+        **asset_report(spec, usable, blocking),
         **_visible_defaults(spec, auto),
         "running": False,
         "expanded": expanded,
@@ -97,6 +102,14 @@ def dry_run(spec: Any, mcp: Any = None, *, root: Any = None, production_id: str 
         + _unrepeated(_quality_warnings(spec, usable, motion), allowed) + extra
         + treatment_warnings(spec, usable) + plan_warnings(spec, root, production_id) + _song_warnings(spec, file_s, windows) + cards,
     }
+
+
+def _blocked_preview(spec: Any, error: ProductionError) -> dict:
+    report = {"dry_run": True, "running": False, "expanded": False, "windows": [], "warnings": [],
+              "blocking": [{"code": error.code, "message": str(error)}]}
+    if isinstance(spec, dict) and (spec.get("models") or spec.get("sets")):
+        report["procedural_assets"] = {"blocked": True}
+    return report
 
 
 def _visible_defaults(spec: dict, auto: dict | None) -> dict[str, Any]:
@@ -124,7 +137,7 @@ def _auto_plan(spec: dict) -> dict | None:
         from services.production_shot_plan import plan_report
     except ImportError:
         return None
-    return plan_report(expand_quality(expand_style_preset(spec)))
+    return plan_report(spec)
 
 
 def _expand_shots(spec: dict) -> tuple[dict, bool, list[dict]]:
@@ -135,7 +148,7 @@ def _expand_shots(spec: dict) -> tuple[dict, bool, list[dict]]:
         from services.production_shot_plan import plan_shots
     except ImportError:
         return spec, False, [{"code": "shots_auto_unavailable"}]
-    planned = plan_shots(expand_quality(expand_style_preset(spec)))
+    planned = plan_shots(spec)
     if isinstance(planned, list):
         planned = {**spec, "shots": planned}
     if not isinstance(planned, dict):
@@ -217,19 +230,13 @@ def _scene2d_rows(rows: list[dict], windows: list[dict], spec: dict, root: Any, 
     return found
 
 
-def _covered(shots: list[dict]) -> set[int]:
+def _uncovered(texts: list[str], shots: list[dict]) -> list[dict]:
+    """Clamp each span to the real lyrics, as shot_windows does when timing a shot."""
     covered: set[int] = set()
     for shot in shots:
-        if not isinstance(shot.get("line"), int):
-            continue
-        span = shot.get("span", 1)
-        width = span if isinstance(span, int) and span > 0 else 1
-        covered.update(range(shot["line"], shot["line"] + width))
-    return covered
-
-
-def _uncovered(texts: list[str], shots: list[dict]) -> list[dict]:
-    covered = _covered(shots)
+        if span := shot_lines(shot):
+            first, last = span
+            covered.update(range(max(0, first), min(last + 1, len(texts))))
     return [{"index": index, "text": text} for index, text in enumerate(texts) if index not in covered]
 
 

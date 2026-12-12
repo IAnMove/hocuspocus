@@ -13,7 +13,7 @@ from PIL import Image
 
 from services import room_plate, room_store, set_skins
 from services.room_box import normalize
-from services.room_surfaces import file_sha, look_fingerprint
+from services.room_surfaces import file_sha, picture_path
 
 MAX_BYTES = 60 * 1024 * 1024
 _PAINT_FIELDS = {"workspace", "name", "walls", "back", "left", "right", "stage", "fov", "range", "seed", "engine"}
@@ -52,7 +52,7 @@ def entries_of(root: Path, spec: dict) -> dict:
         picture = spec["plate"].get(side)
         if picture:
             rows["plate" if side == "back" else side] = {"source": "plate", "file": picture["file"], "w": picture["w"], "h": picture["h"],
-                                                         "sha": file_sha(root / picture["file"])}
+                                                         "sha": file_sha(picture_path(root, picture["file"]))}
     return rows
 
 
@@ -91,12 +91,8 @@ def paint_plate(root: Path, workspace: str, name: str, data: dict) -> dict:
         raw["plate"] = _merged(spec["plate"], data, resolver(root, workspace))
         made = normalize(raw)
         entries = entries_of(root, made)
-        file = room_store.rebuild(root, name, made, entries)
-        library = room_store.read(root)
-        library["rooms"][name] = {**record, "spec": made, "file": file, "surfaces": entries,
-                                  "paint": {"status": "completed", "engine": "plate", "look": look_fingerprint(made, entries),
-                                            "warnings": warnings_of(made)}}
-        room_store.write(root, library)
+        state = {"status": "completed", "engine": "plate", "warnings": warnings_of(made)}
+        room_store.publish(root, name, room_store.read(root), {**record, "spec": made, "surfaces": entries, "paint": state})
     return status(root, name)
 
 

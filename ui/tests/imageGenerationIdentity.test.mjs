@@ -184,3 +184,87 @@ test('MiniMax keeps the captured workspace when the active UI workspace changes 
     dom.window.close()
   }
 })
+
+test('MiniMax observation respects cancellation before submit and after admission without retrying', async t => {
+  const dom = createDom()
+  t.after(() => dom.window.close())
+  const { generateImageAsset } = await import('../src/lib/imageGeneration.ts')
+  const calls = []
+  const submitted = []
+  const retries = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push(init?.method || 'GET')
+    return jsonResponse({ jobId: 'mini', status: init?.method === 'POST' ? 'running' : 'failed' })
+  })
+  for (const before of [true, false]) {
+    const controller = new AbortController()
+    if (before) controller.abort()
+    await assert.rejects(generateImageAsset('minimax', 'fixture', undefined, undefined, '', {
+      workspace: 'target', signal: controller.signal,
+      onJobSubmitted: id => { submitted.push(id); controller.abort() },
+      onPollRetry: () => retries.push(true),
+    }), { name: 'AbortError' })
+  }
+  assert.deepEqual(calls, ['POST'])
+  assert.deepEqual(submitted, ['mini'])
+  assert.deepEqual(retries, [])
+})
+
+test('aborting a running MiniMax status check stops observation with no new request', async t => {
+  const dom = createDom()
+  t.after(() => dom.window.close())
+  const { generateImageAsset } = await import('../src/lib/imageGeneration.ts')
+  const controller = new AbortController()
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++
+    if (calls === 2) controller.abort()
+    return jsonResponse({ jobId: 'saved', status: calls === 1 ? 'running' : 'failed' })
+  })
+  await assert.rejects(generateImageAsset('minimax', 'fixture', undefined, undefined, '', {
+    workspace: 'target', signal: controller.signal, existingJobId: 'saved',
+    onPollRetry: () => assert.fail('an abort is not a network error'),
+  }), { name: 'AbortError' })
+  assert.equal(calls, 2)
+})
+
+for (const provider of ['maestro', 'minimax']) {
+  test(provider + ' retries only the status read and keeps identities across partial replies', async t => {
+    const dom = createDom()
+    t.after(() => dom.window.close())
+    const { generateImageAsset } = await import('../src/lib/imageGeneration.ts')
+    const { useStore } = await import('../src/stores/useStore.ts')
+    const previous = useStore.getState()
+    t.after(() => useStore.setState(previous, true))
+    useStore.setState({ activeWorkspace: 'target', models: [], loadOutputs() {} })
+    const posts = []
+    const retries = []
+    let reads = 0
+    const mini = provider === 'minimax'
+    t.mock.method(globalThis, 'fetch', async (url, init) => {
+      if (init?.method === 'POST') {
+        posts.push(JSON.parse(init.body))
+        return jsonResponse(mini
+          ? { status: 'queued', jobId: 'original', taskId: 'task' }
+          : { status: 'queued', job_id: 'original', task_id: 'task' })
+      }
+      assert.match(url, /original$/)
+      reads++
+      if (reads === 1 || reads === 3) throw new Error('brief outage')
+      if (reads === 2) return jsonResponse(mini
+        ? { status: 'running', jobId: 'original', rootTaskId: 'root' }
+        : { status: 'running', job_id: 'original', root_task_id: 'root' })
+      return jsonResponse(mini
+        ? { status: 'completed', jobId: 'original', result: { asset: { name: 'plate.png', source: '/api/v1/file/plate.png' } } }
+        : { status: 'completed', output_files: ['plate.png'] })
+    })
+    const result = await generateImageAsset(provider, 'fixture', 'qwen_image_21_turbo', undefined, '', {
+      workspace: 'target', onPollRetry: attempt => retries.push(attempt),
+    })
+    assert.deepEqual(result.metadata, { jobId: 'original', taskId: 'task', rootTaskId: 'root' })
+    assert.deepEqual(retries, [1, 1])
+    assert.equal(posts.length, 1)
+    assert.equal(reads, 4)
+    assertWorkspaceUrl(result.source, '/api/v1/file/plate.png', 'target')
+  })
+}

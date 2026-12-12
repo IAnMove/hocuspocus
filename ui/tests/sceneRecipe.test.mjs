@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { NARRATIVE_SCENE_TEMPLATES } from '../src/lib/sceneNarrative.ts'
 import {
   EXAMPLE_SAUCER_CRUISE_RECIPE,
   RECIPE_CAMERA_PRESETS,
@@ -248,6 +249,9 @@ test('extractJsonObject takes the outermost object', () => {
 test('extractJsonObject tolerates quoted JSON and skips invalid brace noise', () => {
   assert.deepEqual(extractJsonObject(JSON.stringify('{"a":1}')), { a: 1 })
   assert.deepEqual(extractJsonObject('analysis {not json} then {"a":2}'), { a: 2 })
+  const quoted = { text: 'Nested } " { braces', inner: { n: 1 } }
+  assert.deepEqual(extractJsonObject('notes [] {invalid} ' + JSON.stringify(quoted) + ' more'), quoted)
+  assert.deepEqual(extractJsonObject('noise {"wrong":1} \u0060\u0060\u0060json\n{"right":2}\n\u0060\u0060\u0060'), { right: 2 })
   assert.throws(
     () => extractJsonObject('I could not create the requested structure.'),
     /complete recipe JSON object/,
@@ -298,6 +302,7 @@ test('LLM contract is closed-schema, multilingual and treats inventory as data',
   assert.deepEqual(SCENE_RECIPE_JSON_SCHEMA.properties.assets.items.anyOf, [
     { required: ['source'] },
     { required: ['prompt'] },
+    { required: ['imageAssets'], properties: { kind: { const: 'model3d' } } },
   ])
 })
 
@@ -717,4 +722,79 @@ test('a calm observational shot is pointed at slow cameras, not at the dolly ope
     assert.ok(Math.abs(preset.end.scale - preset.start.scale) <= 0.2 && !preset.start.rotation && !preset.end.rotation && !preset.shake, `${id} is slow`)
   }
   assert.match(prompt, /camera-dolly is a big diagonal opening with a roll/)
+})
+
+test('automatic camera finds a free id even when the first two candidates are taken', () => {
+  const visual = id => ({ id, type: 'image', source: id + '.png' })
+  const recipe = parseSceneRecipe({
+    version: 1, name: 'collision', assets: [], scene: { layers: [visual('camera'), visual('camera-3')] },
+  })
+  assert.deepEqual(recipe.scene.layers.map(layer => layer.id), ['camera-4', 'camera', 'camera-3'])
+  assert.equal(recipe.scene.layers[0].type, 'camera')
+})
+
+test('camera and motion preset names must exist in the actual catalog', () => {
+  for (const field of ['cameraPreset', 'motion']) {
+    assert.throws(() => parseSceneRecipe({
+      version: 1, assets: [], scene: { layers: [{ id: 'bg', type: 'image', source: 'bg.png', [field]: 'constructor' }] },
+    }), /unknown .*preset/i)
+  }
+})
+
+test('manual layers keep nested workspace paths and strip legacy absolute paths', () => {
+  const layers = ['kit/plate.png', '/legacy/old.png', 'C:\\work\\third.png'].map((source, i) => ({ id: 'layer-' + i, type: 'image', source }))
+  const recipe = parseSceneRecipe({ version: 1, assets: [], scene: { layers } })
+  const scene = compileSceneRecipe(recipe, {}, filename => '/workspace/' + filename)
+  assert.deepEqual(scene.layers.slice(1).map(layer => layer.source),
+    ['/workspace/kit/plate.png', '/workspace/old.png', '/workspace/third.png'])
+})
+
+test('a visual reference constrains a shared rig clip before a template is compiled', () => {
+  const input = {
+    version: 1, assets: [{ id: 'first', kind: 'model3d', prompt: 'fixture', rig_profile: 'prop' }],
+    scene: { layers: [{ id: 'actor', type: 'model3d', asset: 'first', clip: 'walk' }] },
+  }
+  assert.throws(() => parseSceneRecipe(input), /not available for rig profile prop/)
+  input.assets[0].rig_profile = 'quadruped'
+  assert.deepEqual(parseSceneRecipe(input).assets[0].animations, ['walk'])
+})
+
+test('every narrative template builds an editable fallback without duplicated scene layers', () => {
+  for (const template of NARRATIVE_SCENE_TEMPLATES) {
+    const assets = template.assetSlots.map(slot => ({
+      id: slot.id,
+      kind: slot.types.includes('image') ? 'image' : slot.types[0],
+      source: slot.id + '.png',
+      seamlessHorizontal: slot.id === 'plate',
+    }))
+    const slots = Object.fromEntries(assets.map(asset => [asset.id, asset.id]))
+    const input = {
+      version: 1, name: template.id, assets, scene: { width: 800, height: 600, fps: 24 },
+      shots: [{ name: 'first', template: template.id, duration: 7, slots }],
+    }
+    const recipe = parseSceneRecipe(input)
+    assert.equal(recipe.scene.layers[0].type, 'camera', template.id)
+    assert.equal(recipe.scene.layers[1].asset, 'plate', template.id)
+    assert.deepEqual(Object.keys(input.scene), ['width', 'height', 'fps'])
+    const scene = compileRecipeShot(recipe, recipe.shots[0], {}, name => name)
+    assert.equal(scene.narrative.templateId, template.id)
+    assert.equal(scene.duration, 7, template.id)
+  }
+  assert.ok(!SCENE_RECIPE_JSON_SCHEMA.properties.scene.required.includes('layers'))
+})
+
+test('an explicit bad template or unresolved optional slot cannot silently mount another shot', () => {
+  const shot = {
+    name: 'first', template: 'inner-thought', slots: { hero: 'actor', plate: 'room' },
+    layers: [{ id: 'bg', type: 'image', asset: 'room' }],
+  }
+  const parse = patch => parseSceneRecipe({
+    version: 1,
+    assets: ['actor', 'room'].map(id => ({ id, kind: 'image', source: id + '.png' })),
+    shots: [{ ...shot, ...patch }],
+  })
+  assert.throws(() => parse({ template: 'unknown-preset' }), /unknown narrative template/)
+  assert.throws(() => parse({ slots: { ...shot.slots, prop: 'missing' } }), /unknown asset "missing"/)
+  assert.throws(() => parse({ slots: { hero: 'actor' } }), /needs a plate/)
+  assert.equal(parse({}).scene.layers[1].id, 'bg')
 })

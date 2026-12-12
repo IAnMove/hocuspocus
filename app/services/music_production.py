@@ -30,16 +30,13 @@ from services.production_disk import require_free_disk
 from services.production_publication import publication_catalog, publication_handlers
 from services.production_resume import open_mcp
 from services.production_resource_gate import guard_mcp
-from services.production_shot_plan import plan_shots
 from services.production_timing import StageWatch, timing_summary
 from services.production_usage import attach_usage, usage_summary
-from services.production_structure import require_direction
-from services.production_quality import expand_quality
 from services.production_review import review_for_status
-from services.production_scene3d import export_scene3d_clips, validate_scene3d_shot
-from services.production_image_defaults import DEFAULT_IMAGE_MODEL, legal_image_steps
-from services.production_style_presets import expand_style_preset
-from services.production_video_model import DEFAULT_MODEL as DEFAULT_VIDEO_MODEL, VIDEO_MODELS, check_video
+from services.production_scene3d import export_scene3d_clips
+from services.production_spec import ProductionError, SHOT_KINDS, SPEC_SCHEMA, validate_spec
+from services.production_assets.pictures import image_params, production_intent
+from services.production_image_defaults import DEFAULT_IMAGE_MODEL
 from services.production_commands import extra_catalog, extra_handlers
 from services.production_control import Cancelled, sleep_until
 from services.production_package import editable_summary
@@ -56,7 +53,6 @@ DYMO_READABLE = {"color": "#141210", "box": {"kind": "tape", "color": "#F4EEE2",
 MAX_LOST_JOBS = 3                                        # per shot: then a vanished job counts as a failed take
 H3_FRAMES = [124 + 17 * k for k in range(14)]            # H3 window lengths (124 … 345 frames at 24 fps)
 STEPS = ("song", "analyze", "cast", "frames", "clips", "scenes", "montage")
-SHOT_KINDS = ("h3", "still", "clip", "screen", "scene3d", "scene2d")
 _threads: dict[str, threading.Thread] = {}
 _edits: dict[str, threading.Thread] = {}
 _lock = threading.Lock()
@@ -67,163 +63,6 @@ def _slot_busy(key: str) -> bool:
     run = _threads.get(key)
     edit = _edits.get(key)
     return bool(run and run.is_alive()) or bool(edit and edit.is_alive())
-
-
-class ProductionError(ValueError):
-    def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
-        self.code = code
-
-
-# ---------------------------------------------------------------- spec
-SPEC_SCHEMA: dict[str, Any] = {
-    "type": "object", "required": ["title", "song", "style", "shots"], "properties": {
-        "title": {"type": "string", "maxLength": 120},
-        "song": {"type": "object", "required": ["lyrics", "caption", "duration", "bpm"], "properties": {
-            "lyrics": {"type": "string", "maxLength": 20000}, "caption": {"type": "string", "maxLength": 2000},
-            "duration": {"type": "number", "minimum": 10, "maximum": 300}, "bpm": {"type": "integer", "minimum": 60, "maximum": 200},
-            "key": {"type": "string"}, "seeds": {"type": "array", "items": {"type": "integer"}, "maxItems": 6},
-            "model": {"type": "string", "description": "local music model: ace_step_v1_5_xl_sft_lm_4b (default), minimax_music3 or yue2; paid MiniMax API music is refused"},
-            "file": {"type": "string", "description": "Use an existing workspace song instead of generating"},
-            "language": {"type": "string", "description": "sung language (es, en, Spanish, ...). Default: told from the lyrics, else en"}}},
-        "style": {"type": "object", "properties": {"image": {"type": "string"}, "video": {"type": "string"},
-                                                   "image_model": {"type": "string"}, "image_steps": {"type": "integer"},
-                                                   "lyric_template": {"type": "string"}, "lyric_style": {"type": "object"},
-                                                   "lyric_look": {"type": "string", "description": "a designed lyric look (app/shared/lyric_looks.json): cinema, storybook, marker-pop, neon, big-word, typewriter, paper-strip, comic-caption, riso-offset, quiet-left, engraved, arcade, wave-chant"},
-                                                   "lyric_looks": {"type": "object", "description": "song section (default, intro, verse, pre-chorus, chorus, bridge, outro) -> lyric look, so sections differ"},
-                                                   "theme": {"type": "string", "description": "Omarchy colour theme id (app/shared/omarchy_themes.json): screen shots, lyric and footer colours"},
-                                                   "content": {"enum": ["screen"], "description": "what auto-planned non-sung shots are: the native desktop (default: a short H3 clip, or stills when given)"},
-                                                   "singer": {"type": "boolean", "description": "false: nobody sings on screen (auto-planned shots have no sung H3 shots)"},
-                                                   "title_style": {"type": "object"}, "footer": {"type": "string"},
-                                                   "footer_style": {"type": "object"}, "finish": {"type": "object"}}},
-        "cast": {"type": "array", "items": {"type": "object", "required": ["id", "sheet_prompt"],
-                                         "properties": {"image_model": {"type": "string"}, "image_steps": {"type": "integer"},
-                                                        "count": {"type": "integer", "minimum": 1, "maximum": 6, "description": "how many distinct subjects this reference stands for (a group image); default 1, or the size of its group"},
-                                                        "single_prompt": {"type": "string", "description": "plain one-subject portrait. Default: the sheet prompt plus a full-body view on a neutral background"},
-                                                        "group": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 4,
-                                                                  "description": "ids of other cast entries: one reference image with their portraits side by side (no sheet_prompt needed)"}}}},
-        "stills": {"type": "object", "description": "name -> durable media URL"},
-        "sets": {"type": "object", "description": "name -> {prompt, seed, staging}: painted sets for scene3d background, in the same image batch as the models. staging floor (default): eye-level with an open empty floor and nobody in it, for the projected floor; backdrop: a far view with a clear horizon and nobody in it, no floor asked for; none: the prompt and the look as written (people may appear). dry_run shows each prompt and the look sentences left out"},
-        "models": {"type": "object", "description": "name -> {from (cast id, stills name or picture URL) or prompt, rig (humanoid, prop, vehicle, quadruped, flying, serpentine, none; humanoid for a cast id), animations [clip names], seed}: textured Hunyuan3D GLBs, rigged with clips on the song's tempo, made in one batch after cast. A scene3d cast entry uses the name."},
-        "shots": {"anyOf": [{"type": "string", "const": "auto"}, {"type": "array", "maxItems": 60, "items": {"type": "object", "required": ["key", "kind"], "properties": {
-            "key": {"type": "string"}, "kind": {"enum": ["h3", "still", "clip", "screen", "scene3d", "scene2d"]}, "line": {"type": "integer"}, "span": {"type": "integer"},
-            "t0": {"type": "number"}, "after": {"type": "integer"}, "cast": {"type": "array"}, "sing": {"type": "boolean"},
-            "frame": {"type": "string"}, "action": {"type": "string"}, "still": {"type": "string"}, "clip": {"type": "string"},
-            "image_model": {"type": "string"}, "image_steps": {"type": "integer"}, "graphic": {"type": "object"},
-            "scene3d": {"type": "object", "description": "Native Video 3D: template or document; cast {role or object id: GLB/picture or {source, clip, motion...}}, background (painted set projected on the floor), floor, GLB subject/slots, camera, atmosphere and movement"},
-            "scene2d": {"type": "object", "description": "Video 2D music card (music-*, see scenes.catalog): template, cast {slot: picture or cast id (its cutout)}, background (picture or seamless video; default the shot's still or a frame drawn from its frame prompt), controls. The card moves its own camera; shot camera does not apply"},
-            "desktop": {"type": "object", "description": "kind screen: tiling desktop fields (layout, apps, focus, workspace, switch, theme)"},
-            "focus": {"type": "object"}, "zoom": {"type": "array"}, "camera": {"type": "string"}, "title": {"type": "object"},
-            "allow": {"type": "array", "maxItems": 4, "items": {"enum": ["still", "dark", "secondary", "title_card"]},
-                      "description": "Deliberate: still skips frozen_shot and the quality gate's still checks, dark skips black_bars, secondary skips duplicate_people and appearance_changed, title_card keeps a full-frame title over a moving shot"}}}}]},
-        "fill": {"type": "array", "description": "Shots used to fill instrumental stretches longer than a clip"},
-        "section_actions": {"type": "object", "additionalProperties": False, "description": "shots auto only: scene is where every planned shot takes place (default: verse, else the title); verse, pre-chorus and chorus replace the sung action of those sections",
-                            "properties": {"scene": {"type": "string", "maxLength": 200}, "verse": {"type": "string"},
-                                           "pre-chorus": {"type": "string"}, "chorus": {"type": "string"}}},
-        "video": {"type": "object", "additionalProperties": False, "description": f"the H3 model that shoots the clips (default {DEFAULT_VIDEO_MODEL} at 4 steps); steps default to the model's own (20 for the others) and must be in its range ({DEFAULT_VIDEO_MODEL} 4-8, the others 1-50). Another model or steps shoots the kept clips of unlocked shots again; dry_run and production.status show it as video_model",
-                  "properties": {"model": {"enum": list(VIDEO_MODELS)}, "steps": {"type": "integer", "minimum": 1, "maximum": 50}}},
-        "max_takes": {"type": "integer", "minimum": 1, "maximum": 5},
-        "structure": {"enum": ["clip", "trailer"], "description": "clip (default): verse/chorus shots on the song's lines; trailer: five beats on time (presentation, tension, escalation, reveal, close) with designed silence, risers and hits"},
-        "treatment": {"type": "object", "description": "what happens: arc (what changes first image to last), want, obstacle, moments [{at, event}] (at: chorus2, bridge, line:N), motifs. dry_run checks the plan carries it"},
-        "quality": {"enum": ["draft", "standard", "max"], "description": "how much the run spends to make it good: picks how many song candidates are made, fills max_takes the spec left out and sets the bar dry_run measures (share of stills, clips per minute)"},
-        "resolution": {"type": "object", "properties": {
-            "frames": {"enum": ["1280x704", "1152x640", "1024x576", "1536x1024", "1024x1536"]},
-            "clips": {"enum": ["1280x704", "1152x640", "1024x576"]}}},
-        "enhance": {"type": "object", "properties": {
-            "method": {"enum": ["flashvsr", "rife"]},
-            "scale": {"enum": [2, 4]}}}},
-}
-
-
-def _require_spec_fields(spec: dict) -> None:
-    for key in SPEC_SCHEMA["required"]:
-        if key not in spec:
-            raise ProductionError("invalid_spec", f"spec.{key} is required")
-    song = spec["song"]
-    if not isinstance(song, dict) or not all(k in song for k in ("lyrics", "caption", "duration", "bpm")):
-        raise ProductionError("invalid_spec", "spec.song needs lyrics, caption, duration and bpm")
-    if not isinstance(spec.get("style"), dict):
-        raise ProductionError("invalid_spec", "spec.style must be an object")
-    from services.production_song import require_local_song_model, require_song_language
-    require_song_language(song)
-    require_local_song_model(song)
-
-
-def _image_models(spec: dict) -> list:
-    style = spec["style"]
-    cast = spec.get("cast", [])
-    return [
-        style.get("image_model"),
-        *(c.get("image_model") for c in cast if isinstance(c, dict)),
-        *(s.get("image_model") for s in spec["shots"] if isinstance(s, dict)),
-    ]
-
-
-def _require_image_models(spec: dict) -> None:
-    for model in _image_models(spec):
-        if model is not None and (not isinstance(model, str) or not 1 <= len(model) <= 120):
-            raise ProductionError("invalid_spec", "image_model must be a model selector")
-
-
-def _require_shot(shot: Any, keys: set) -> None:
-    if not isinstance(shot, dict) or not shot.get("key") or shot.get("kind") not in SHOT_KINDS:
-        raise ProductionError("invalid_spec", "each shot needs key and kind " + "|".join(SHOT_KINDS))
-    if shot["key"] in keys:
-        raise ProductionError("invalid_spec", f"duplicate shot key {shot['key']}")
-    keys.add(shot["key"])
-    if shot["kind"] == "h3" and not (shot.get("frame") and shot.get("action")):
-        raise ProductionError("invalid_spec", f"h3 shot {shot['key']} needs frame and action")
-
-
-def _require_scene3d(shot: Any) -> None:
-    if not isinstance(shot, dict) or shot.get("kind") != "scene3d":
-        return
-    try:
-        validate_scene3d_shot(shot)
-    except ValueError as error:
-        raise ProductionError("invalid_spec", str(error)) from error
-
-
-def _require_scene2d(shot: Any) -> None:
-    if not isinstance(shot, dict) or shot.get("kind") != "scene2d":
-        return
-    from services.production_scene2d import Scene2dError, validate_scene2d_shot
-    try:
-        validate_scene2d_shot(shot)
-    except Scene2dError as error:
-        raise ProductionError(error.code, str(error)) from error
-
-
-def _require_shots(spec: dict) -> None:
-    keys: set = set()
-    for shot in spec["shots"]:
-        _require_shot(shot, keys)
-    for shot in [*spec["shots"], *(spec.get("fill") or [])]:
-        _require_scene3d(shot)
-        _require_scene2d(shot)
-
-
-def validate_spec(spec: Any) -> dict:
-    spec = expand_quality(expand_style_preset(spec))
-    spec = plan_shots(spec)
-    if not isinstance(spec, dict):
-        raise ProductionError("invalid_spec", "spec must be an object")
-    _require_spec_fields(spec)
-    _require_image_models(spec)
-    _require_shots(spec)
-    check_video(spec)
-    from services.production_shot_plan import check_section_actions
-    check_section_actions(spec)
-    from services.production_lyric_looks import LyricLookError, check_finish, check_lyric_looks
-    from services.production_models import ModelError, check_models
-    try:
-        check_models(spec)
-        check_lyric_looks(spec["style"])
-        check_finish(spec["style"])
-    except (ModelError, LyricLookError) as error:
-        raise ProductionError("invalid_spec", str(error)) from error
-    from services.production_resolution import check_resolution
-    return require_direction(check_resolution(spec))
 
 
 # ---------------------------------------------------------------- pure planning helpers (tested)
@@ -432,12 +271,10 @@ class Production:
 
     def image(self, key: str, prompt: str, refs: list[str] | None, res: str, seed: int,
               model: str = DEFAULT_IMAGE_MODEL, steps: int | None = None, attempt: int = 0) -> str | None:
-        params = {"prompt": prompt, "model_type": model, "resolution": res, "seed": seed, "guidance_scale": 1,
-                  "num_inference_steps": legal_image_steps(model, steps)}
-        if refs:
-            params.update(image_refs=refs, video_prompt_type="I")
-        r = self.mcp("generation.image", {"version": 2, "intent_id": f"{self.id}-{key}-{seed}" + (f"-r{attempt}" if attempt else ""),
-                                                 "input": {"workspace": self.ws, "params": params}})       # the journal answers a repeated intent with the old (maybe failed) job
+        params = image_params(prompt, refs, res, seed, model, steps)
+        intent = f"{self.id}-{key}-{seed}" + (f"-r{attempt}" if attempt else "")
+        r = self.mcp("generation.image", {"version": 2, "intent_id": production_intent(intent),
+                                          "input": {"workspace": self.ws, "params": params}})
         return ((r.get("receipt") or {}).get("result") or {}).get("job_id")
 
     # steps
@@ -714,7 +551,7 @@ def command_handlers(workspace_dir: Callable[[str], str], uploads_dir: Callable[
             except ProductionError as error:
                 raise HTTPException(422, {"code": error.code, "message": str(error), "retryable": False}) from error
             from services.production_quality_gate import gate_run
-            allowed = gate_run(production.state, spec, production.root, allow_thin=data.get("allow_thin") is True)
+            allowed = gate_run(production.state, spec, production.root, workspace=production.ws, allow_thin=data.get("allow_thin") is True)
             through = data.get("through", "all")
             if through not in ("all", "frames", "animatic"):
                 raise HTTPException(422, {"code": "invalid_stage", "message": "through must be all, frames or animatic", "retryable": False})

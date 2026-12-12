@@ -1,4 +1,6 @@
+/** Resolve a frozen recipe in one workspace, saving completed stages for retries. */
 import * as api from '../api/client'
+import i18n from '../i18n'
 import { contentLanguageForUi } from './contentLanguage'
 import { useStore } from '../stores/useStore'
 import { PREFERRED_SPEECH_MODEL } from './preferredModels'
@@ -7,110 +9,89 @@ import type { SceneRecipe, SceneRecipeAsset, SceneRecipeAudio } from './sceneRec
 import { aspectRatioForScene, h3FramesForDuration, h3ResolutionForScene, recipeAssetDuration, recipeAudioDuration } from './sceneRecipe'
 import { assertSceneRecipeGenerationAllowed, effectiveSceneGenerationPolicy } from './sceneGenerationPolicy'
 import type { SceneGenerationPolicy } from './sceneGenerationPolicy'
+import { meshSettings } from './sceneRecipe/inputs'
+import type { RecipeRigHistory } from './sceneRecipe/rigHistory'
+import { local3DInput, meshViews, planRecipeAssets } from './sceneRecipe/assetPlan'
+import { referenceImageResolution } from './imageResolution'
+import { waitForCompletion, report, throwIfAborted, waitForGpuIdle, watchRecipeStep, type JobObserver } from './sceneRecipe/jobs'
 
-const wait = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms))
+export { waitForGpuIdle } from './sceneRecipe/jobs'
 
-async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
-  let timer = 0
-  const timeout = new Promise<T>((_, reject) => {
-    timer = window.setTimeout(() => reject(new Error(`${label} timed out after ${Math.round(ms / 1000)}s. Lab may have crashed — restart it and retry.`)), ms)
-  })
-  try {
-    return await Promise.race([promise, timeout])
-  } finally {
-    window.clearTimeout(timer)
+export { RecipeRigHistory } from './sceneRecipe/rigHistory'
+
+type RecipeRunOptions = JobObserver & {
+  workspace: string
+  policy?: SceneGenerationPolicy
+  generateMissing?: boolean
+  rigs?: RecipeRigHistory
+  onCheckpoint?: (completed: Readonly<Record<string, string>>) => void
+}
+
+type RecipeRun = JobObserver & {
+  workspace: string
+  rigs?: RecipeRigHistory
+  checkpoint: (id: string, source: string) => void
+  provider: 'minimax' | 'maestro'
+  profileModel?: string
+  defaultModel?: string
+  spokenLanguage: string
+}
+
+function snapshotRun(options: RecipeRunOptions): RecipeRun {
+  const { workspace, onStatus, signal, onCheckpoint, rigs } = options
+  const completed = new Map<string, string>()
+  const { productionProfile, selectedModelPerMode, params } = useStore.getState()
+  return {
+    workspace, onStatus, signal,
+    rigs: rigs?.workspace === workspace ? rigs : undefined,
+    checkpoint(id, source) {
+      throwIfAborted(signal)
+      completed.set(id, source)
+      onCheckpoint?.(Object.fromEntries(completed))
+      throwIfAborted(signal)
+    },
+    provider: productionProfile.image.provider === 'minimax' ? 'minimax' : 'maestro',
+    profileModel: productionProfile.image.model,
+    defaultModel: selectedModelPerMode.image || params.model_type,
+    spokenLanguage: contentLanguageForUi().spokenLanguage,
   }
 }
 
-function throwIfAborted(signal?: AbortSignal) {
-  if (signal?.aborted) throw new Error('Recipe cancelled.')
-}
-
-export async function waitForGpuIdle(onStatus?: (message: string) => void, signal?: AbortSignal): Promise<void> {
-  const started = Date.now()
-  for (;;) {
-    throwIfAborted(signal)
-    let jobs: Awaited<ReturnType<typeof api.fetchActiveJobs>>['jobs'] = []
-    let hunyuanBusy = false
-    try {
-      const [queue, hunyuan] = await withTimeout(Promise.all([
-        api.fetchActiveJobs(),
-        api.fetchHunyuan3DCapabilities().catch(() => ({ active_jobs: 0 })),
-      ]), 8000, 'Checking GPU jobs')
-      jobs = queue.jobs
-      hunyuanBusy = hunyuan.active_jobs > 0
-    } catch (error) {
-      throw new Error(error instanceof Error ? error.message : 'Lab is not responding.')
-    }
-    const busy = jobs.filter(job => ['queued', 'waiting_resource', 'running', 'cancelling'].includes(job.status))
-    if (!busy.length && !hunyuanBusy) return
-    if (Date.now() - started > 20 * 60 * 1000) {
-      throw new Error('Timed out waiting for the GPU to become idle.')
-    }
-    const elapsed = Math.round((Date.now() - started) / 1000)
-    onStatus?.(
-      hunyuanBusy
-        ? `Waiting for Hunyuan3D (${elapsed}s)…`
-        : `Waiting for ${busy.length} GPU job${busy.length === 1 ? '' : 's'} (${elapsed}s)…`,
-    )
-    await wait(2000)
-  }
-}
-
-async function pollUntil<T extends { status: string; error?: string | null; message?: string; phase?: string }>(
-  label: string,
-  load: () => Promise<T>,
-  isDone: (value: T) => string | null,
-  onStatus?: (message: string) => void,
-  signal?: AbortSignal,
-  timeoutMs = 15 * 60 * 1000,
-): Promise<T> {
-  const started = Date.now()
-  for (;;) {
-    throwIfAborted(signal)
-    const value = await withTimeout(load(), 12000, label)
-    onStatus?.(`${label}: ${value.message || value.phase || value.status} (${Math.round((Date.now() - started) / 1000)}s)`)
-    if (value.status === 'failed' || value.status === 'cancelled') {
-      throw new Error(value.error || value.message || `${label} ${value.status}`)
-    }
-    const done = isDone(value)
-    if (done) return value
-    if (Date.now() - started > timeoutMs) throw new Error(`${label} timed out.`)
-    await wait(2000)
-  }
-}
-
-async function resolveImage(asset: SceneRecipeAsset, recipe: SceneRecipe, onStatus?: (message: string) => void, signal?: AbortSignal): Promise<string> {
+async function resolveImage(asset: SceneRecipeAsset, recipe: SceneRecipe, run: RecipeRun, meshOnly: boolean): Promise<string> {
   if (asset.source) return asset.source
-  throwIfAborted(signal)
-  onStatus?.(`Generating image plate “${asset.id}”…`)
-  const width = recipe.scene.width || 1280
-  const height = recipe.scene.height || 720
-  const profile = useStore.getState().productionProfile
-  const imageProvider = profile.image.provider === 'minimax' ? 'minimax' : 'maestro'
-  const imageModel = profile.image.model || asset.model
-  const result = await withTimeout(generateImageAsset(imageProvider, asset.prompt || asset.id, imageModel, undefined, '', {
+  report(run, i18n.t('scene3d:recipe.progressImage', { id: asset.id }))
+  const width = meshOnly ? 1024 : recipe.scene.width || 1280
+  const height = meshOnly ? 1024 : recipe.scene.height || 720
+  const model = run.profileModel || asset.model || run.defaultModel
+  if (run.provider === 'maestro' && !model) throw new Error(i18n.t('scene3d:recipe.pickImageModel'))
+  const result = await watchRecipeStep(signal => generateImageAsset(run.provider, asset.prompt || asset.id, model, undefined, '', {
+    workspace: run.workspace,
+    signal,
+    cleanModelDefaults: true,
+    comicPanel: false,
+    resolution: referenceImageResolution(width, height, '720p', model),
     aspectRatio: aspectRatioForScene(width, height),
-  }), 8 * 60 * 1000, `Image “${asset.id}”`)
+  }), run.signal, { ms: 8 * 60 * 1000, label: i18n.t('scene3d:recipe.imageStage', { id: asset.id }) })
   return result.source || result.name
 }
 
-async function resolveVideo(asset: SceneRecipeAsset, recipe: SceneRecipe, onStatus?: (message: string) => void, signal?: AbortSignal): Promise<string> {
+async function resolveVideo(asset: SceneRecipeAsset, recipe: SceneRecipe, run: RecipeRun): Promise<string> {
+  const { workspace, onStatus, signal } = run
   if (asset.source) return asset.source
   await waitForGpuIdle(onStatus, signal)
-  onStatus?.(`Generating H3 plate “${asset.id}”…`)
+  report(run, i18n.t('scene3d:recipe.progressVideo', { id: asset.id }))
   const started = await api.submitGeneration({
     prompt: asset.prompt,
     model_type: asset.model || 'minimax_h3_legacy',
     resolution: h3ResolutionForScene(recipe.scene.width || 1280, recipe.scene.height || 720),
     video_length: h3FramesForDuration(recipeAssetDuration(recipe, asset.id)),
     generation_mode: 'video',
-    spoken_language: contentLanguageForUi().spokenLanguage,
+    spoken_language: run.spokenLanguage,
+    workspace,
   })
-  const status = await pollUntil(
+  const status = await waitForCompletion(
     `H3 “${asset.id}”`,
     () => api.fetchJobStatus(started.job_id),
-    job => job.status === 'completed' ? (job.output_files?.[0] || 'missing') : null,
     onStatus,
     signal,
   )
@@ -119,53 +100,58 @@ async function resolveVideo(asset: SceneRecipeAsset, recipe: SceneRecipe, onStat
   return file
 }
 
-async function resolveModel(asset: SceneRecipeAsset, workspace: string, onStatus?: (message: string) => void, signal?: AbortSignal): Promise<string> {
-  let glb = asset.source
-  if (!glb) {
-    await waitForGpuIdle(onStatus, signal)
-    onStatus?.(`Generating 3D mesh “${asset.id}”…`)
-    const job = await api.startHunyuan3DJob({
-      operation: 'generate',
-      preset: asset.preset || 'balanced',
-      model_id: asset.model_id,
-      prompt: asset.prompt,
-      workspace,
-      output_format: 'glb',
-      cpu_offload: true,
-      flashvdm: true,
-      remove_background: true,
-    })
-    const finished = await pollUntil(
-      `Hunyuan “${asset.id}”`,
-      () => api.fetchHunyuan3DJob(job.job_id),
-      value => value.status === 'completed' ? (value.filename || 'missing') : null,
-      onStatus,
-      signal,
-      20 * 60 * 1000,
-    )
-    glb = finished.filename || undefined
-    if (!glb) throw new Error('Hunyuan3D completed without a GLB filename.')
-  }
-  if (asset.rig_profile) {
-    await waitForGpuIdle(onStatus, signal)
-    onStatus?.(`Rigging “${asset.id}” as ${asset.rig_profile}…`)
-    const rig = await api.startRigJob({
-      source: glb,
-      engine: 'procedural',
-      rig_profile: asset.rig_profile,
-      animations: asset.animations?.length ? asset.animations : undefined,
-    })
-    const rigged = await pollUntil(
-      `Rig “${asset.id}”`,
-      () => api.fetchRigJob(rig.job_id),
-      value => value.status === 'completed' ? (value.filename || 'missing') : null,
-      onStatus,
-      signal,
-    )
-    if (!rigged.filename) throw new Error('Rig completed without a GLB filename.')
-    glb = rigged.filename
-  }
-  return glb
+async function generateMesh(asset: SceneRecipeAsset, run: RecipeRun, resolved: ReadonlyMap<string, string>) {
+  const { workspace, onStatus, signal } = run
+  const settings = meshSettings(asset)
+  const images = meshViews(asset, resolved, workspace)
+  await waitForGpuIdle(onStatus, signal)
+  report(run, i18n.t('scene3d:recipe.progressMesh', { id: asset.id }))
+  const job = await api.startHunyuan3DJob({
+    ...settings, images, operation: 'generate', workspace, output_format: 'glb',
+  })
+  const finished = await waitForCompletion(
+    i18n.t('scene3d:recipe.meshStage', { id: asset.id }),
+    () => api.fetchHunyuan3DJob(job.job_id),
+    onStatus,
+    signal,
+    20 * 60 * 1000,
+  )
+  if (!finished.filename) throw new Error('3D job completed without a GLB filename.')
+  return finished.filename
+}
+
+async function generateRig(asset: SceneRecipeAsset, glb: string, run: RecipeRun) {
+  const { workspace, onStatus, signal } = run
+  await waitForGpuIdle(onStatus, signal)
+  report(run, i18n.t('scene3d:recipe.progressRig', { id: asset.id, profile: asset.rig_profile }))
+  const rig = await api.startRigJob({
+    source: local3DInput(glb, workspace, 'glb'),
+    workspace,
+    engine: 'procedural',
+    rig_profile: asset.rig_profile,
+    animations: asset.animations?.length ? asset.animations : undefined,
+  })
+  const rigged = await waitForCompletion(
+    i18n.t('scene3d:recipe.rigStage', { id: asset.id }),
+    () => api.fetchRigJob(rig.job_id),
+    onStatus,
+    signal,
+  )
+  if (!rigged.filename) throw new Error('Rig completed without a GLB filename.')
+  return rigged.filename
+}
+
+async function resolveModel(asset: SceneRecipeAsset, run: RecipeRun, resolved: ReadonlyMap<string, string>) {
+  const previous = run.rigs?.lookup(asset)
+  if (previous?.ready && asset.source) return asset.source
+  const mesh = previous?.mesh ?? asset.source ?? await generateMesh(asset, run, resolved)
+  if (!asset.rig_profile) return asset.source ?? mesh
+  // Keep the new mesh if the rig fails. On an animation edit the previous
+  // rigged output remains usable until the replacement succeeds.
+  if (!asset.source) run.checkpoint(asset.id, mesh)
+  const output = await generateRig(asset, mesh, run)
+  run.rigs?.remember(asset, mesh, output)
+  return output
 }
 
 const RECIPE_AUDIO_DEFAULT_MODELS: Record<SceneRecipeAudio['kind'], string> = {
@@ -208,21 +194,15 @@ export function recipeAudioGenerationParams(
   return { ...common, _music_description: prompt }
 }
 
-async function resolveAudio(
-  track: SceneRecipeAudio,
-  recipe: SceneRecipe,
-  workspace: string,
-  onStatus?: (message: string) => void,
-  signal?: AbortSignal,
-): Promise<string> {
+async function resolveAudio(track: SceneRecipeAudio, recipe: SceneRecipe, run: RecipeRun): Promise<string> {
+  const { workspace, onStatus, signal } = run
   if (track.source) return track.source
   await waitForGpuIdle(onStatus, signal)
-  onStatus?.(`Generating ${track.kind} “${track.id}”…`)
+  report(run, i18n.t('scene3d:recipe.progressAudio', { id: track.id, kind: track.kind }))
   const started = await api.submitGeneration(recipeAudioGenerationParams(track, recipeAudioDuration(recipe, track.id), workspace))
-  const status = await pollUntil(
+  const status = await waitForCompletion(
     `${track.kind === 'speech' ? 'Voice' : track.kind === 'sfx' ? 'SFX' : 'Music'} “${track.id}”`,
     () => api.fetchJobStatus(started.job_id),
-    job => job.status === 'completed' ? (job.output_files?.find(file => /\.(wav|mp3|m4a|aac|flac|ogg)$/i.test(file)) || job.output_files?.[0] || 'missing') : null,
     onStatus,
     signal,
     20 * 60 * 1000,
@@ -234,13 +214,7 @@ async function resolveAudio(
 
 export async function resolveRecipeAssets(
   input: SceneRecipe,
-  options: {
-    workspace: string
-    onStatus?: (message: string) => void
-    signal?: AbortSignal
-    generateMissing?: boolean
-    policy?: SceneGenerationPolicy
-  },
+  options: RecipeRunOptions,
 ): Promise<Record<string, string>> {
   // Freeze the input before the first await/status callback. A caller editing a
   // recipe during resolution must not insert a forbidden job after preflight.
@@ -251,32 +225,33 @@ export async function resolveRecipeAssets(
   )
   throwIfAborted(options.signal)
   assertSceneRecipeGenerationAllowed(recipe, policy)
-  const resolved: Record<string, string> = {}
-  const byIdentity = new Map<string, string>()
+  const run = snapshotRun(options)
+  const { ordered, meshOnly } = planRecipeAssets(recipe, run.workspace, policy === 'provided_only')
+  const resolved = new Map<string, string>()
+  run.rigs?.retain(recipe.assets)
 
-  for (const asset of recipe.assets) {
-    throwIfAborted(options.signal)
-    if (asset.identity && byIdentity.has(asset.identity)) {
-      resolved[asset.id] = byIdentity.get(asset.identity) as string
-      continue
-    }
+  for (const asset of ordered) {
+    throwIfAborted(run.signal)
     if (policy === 'provided_only') {
       // Preflight already verified every source. In particular, never re-rig
       // an existing GLB just because it carries rig capability metadata.
-      resolved[asset.id] = asset.source as string
+      resolved.set(asset.id, asset.source as string)
       continue
     }
     const value = asset.kind === 'image'
-      ? await resolveImage(asset, recipe, options.onStatus, options.signal)
+      ? await resolveImage(asset, recipe, run, meshOnly.has(asset.id))
       : asset.kind === 'video'
-        ? await resolveVideo(asset, recipe, options.onStatus, options.signal)
-        : await resolveModel(asset, options.workspace, options.onStatus, options.signal)
-    resolved[asset.id] = value
-    if (asset.identity) byIdentity.set(asset.identity, value)
+        ? await resolveVideo(asset, recipe, run)
+        : await resolveModel(asset, run, resolved)
+    resolved.set(asset.id, value)
+    if (asset.source !== value) run.checkpoint(asset.id, value)
   }
   for (const track of recipe.audio ?? []) {
-    throwIfAborted(options.signal)
-    resolved[track.id] = await resolveAudio(track, recipe, options.workspace, options.onStatus, options.signal)
+    throwIfAborted(run.signal)
+    const value = await resolveAudio(track, recipe, run)
+    resolved.set(track.id, value)
+    if (track.source !== value) run.checkpoint(track.id, value)
   }
-  return resolved
+  throwIfAborted(run.signal)
+  return Object.fromEntries(resolved)
 }

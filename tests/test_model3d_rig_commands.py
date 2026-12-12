@@ -115,3 +115,15 @@ def test_humanoid_engine_is_a_rig_option_with_pose():
     assert "Engine meshy" in submit["description"]
     assert payload["pose"]["enum"] == ["auto", "t", "a"]
     assert "not_humanoid" in submit["description"]
+
+
+def test_agent_rig_inputs_list_real_body_profiles_and_clips():
+    from routers.model3d_animate import command_catalog as animate
+    from services.humanoid_rig.names import CLIP_IDS
+    from services.rig_service import RIG_PROFILES_BY_ID
+    fields = command_catalog()[0]["inputSchema"]["properties"]["input"]["properties"]
+    assert set(fields["rig_profile"]["enum"]) == set(RIG_PROFILES_BY_ID)
+    assert all(clip in fields["animations"]["description"] for clip in CLIP_IDS)
+    assert "integer" in fields["animations"]["items"]["type"]  # Meshy library ids
+    clips = animate()[0]["inputSchema"]["properties"]["input"]["properties"]["clips"]
+    assert clips["items"]["enum"] == list(CLIP_IDS)

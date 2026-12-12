@@ -333,7 +333,7 @@ def test_the_plan_over_http_and_mcp_is_read_only_and_the_series_profile_has_the_
     assert tool["mutation"] is False and "ONE call" in tool["description"] and "never instantiates" in tool["description"]
     fields = tool["inputSchema"]["properties"]["input"]["properties"]
     assert set(fields) == {"workspace", "shots", "format", "avoid", "per_shot", "seed", "language"}
-    assert set(fields["shots"]["items"]["properties"]) == {"key", "text", "speakers", "subjects", "place", "shot", "moving"}
+    assert set(fields["shots"]["items"]["properties"]) == {"key", "text", "speakers", "cast_size", "authored_for", "subjects", "place", "shot", "moving"}
     assert tool["inputSchema"]["properties"]["input"]["required"] == ["workspace", "shots"] and "intent_id" not in tool["inputSchema"]["properties"]
     assert {OPERATION, "world3d.templates.catalog", "world3d.templates.suggest", "world3d.templates.list"} <= SERIES_TOOLS
     client = client_for(tmp_path)
@@ -401,3 +401,20 @@ def test_a_stage_camera_shows_the_shot_size_the_card_measured_from_its_default_c
             sizes = stage_camera_shots(card["id"])
             assert set(sizes) == set(card["cameras"]) and sizes[DEFAULT_CAMERA] == card["shot"]
     assert stage_camera_shots("two-shot") == {}
+
+
+def test_visible_cast_and_medium_survive_relaxation_and_repeated_places():
+    request = {"shots": [{"key": key, "speakers": 1, "place": "cocina", "cast_size": size, "authored_for": "model"}
+                         for key, size in (("listeners", 3), ("four", 4), ("no_room", 8))]}
+    a, b, c = plan_templates(request)["plan"]
+    assert a["primary"]
+    for shot, minimum in ((a, 3), (b, 4)):
+        for card in [shot["primary"], *shot["alternates"]]:
+            if card:
+                assert len(card["castSlots"]) >= minimum
+                assert card["authoredFor"] == "model"
+    assert not c["primary"] and not c["alternates"]
+    assert "8 open cast slots" in " ".join(c["warnings"])
+    for field, invalid in (("cast_size", True), ("cast_size", 9), ("authored_for", "guess")):
+        with pytest.raises(World3DTemplateError):
+            plan_templates({"shots": [{"key":"bad", field: invalid}]})

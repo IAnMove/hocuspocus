@@ -2,6 +2,29 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { derivedTextMotion, displayedKineticText, KINETIC_TEXT_SCHEMA, kineticTextState, paintKineticTexts, parseKineticTexts, wrapKineticLines } from '../src/lib/kineticText.ts'
 import type { KineticText } from '../src/lib/kineticText.ts'
+import { paintSceneLyrics } from '../src/lib/kineticText/lyricsPaint.ts'
+
+test('lyrics align the whole line and clip karaoke from the left of each word within maxWidth', () => {
+  for (const [align, start] of [['left', 100], ['center', 75], ['right', 50]] as const) {
+    const positions: number[] = [], clips: number[] = [], scales: number[] = []
+    const ctx = {
+      save() {}, restore() {}, fillText() {}, beginPath() {}, clip() {},
+      translate(x: number) { positions.push(x) },
+      scale(x: number) { scales.push(x) },
+      rect(_x: number, _y: number, w: number) { clips.push(w) },
+      measureText(text: string) { return { width: text.length * 10 } },
+    } as unknown as CanvasRenderingContext2D
+    paintSceneLyrics(ctx, 200, 100, .5, {
+      mode: 'karaoke',
+      style: { font: 'sans', size: 6, color: '#fff', activeColor: '#f80', x: 50, y: 80, maxWidth: 25, align, visibleLines: 1 },
+      lines: [{ id: 'a', start: 0, end: 2, words: [{ text: 'El', start: 0, end: 1 }, { text: 'silencio', start: 1, end: 2 }] }],
+    })
+    assert.equal(ctx.textAlign, 'left')
+    assert.deepEqual(positions, [start, start + 30 * (50 / 110)])
+    assert.deepEqual(scales, [50 / 110, 50 / 110])
+    assert.deepEqual(clips, [10, 0])
+  }
+})
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 

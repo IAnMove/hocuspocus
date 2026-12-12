@@ -129,3 +129,75 @@ def test_a_cue_that_is_not_start_end_value_with_a_mouth_sound_is_refused():
         assert refused.value.code == "invalid_cue" and words in str(refused.value) and "Rhubarb letter" in str(refused.value)
     assert talk_block(kit(), [{"start": 0, "cues": [{"start": 0, "end": 0.2, "value": "rest"}]}])["cues"][0]["state"] == "closed", \
         "a phonetic name is a sound too"
+
+
+def test_explicit_phonetic_visemes_are_not_rhubarb_letter_codes():
+    mouths = {**kit()["mouth"], "bite": asset("bite"), "medium": asset("medium"), "pucker": asset("pucker")}
+    cues = [{"start": i, "end": i + .5, field: sound}
+            for i, (field, sound) in enumerate((("viseme", "A"), ("viseme", "E"), ("viseme", "F"),
+                                                ("value", "A"), ("value", "E"), ("shape", "F")))]
+    result = talk_block(kit(mouth=mouths), [{"cues": cues}])
+    assert [cue["state"] for cue in result["cues"]] == ["wide", "medium", "bite", "closed", "round", "pucker"]
+
+
+def test_a_mouth_patch_from_an_older_drawing_is_not_used():
+    patch = {**asset("mouth"), "facePatch": {"poseId": "base", "poseSource": "old.png"}}
+    with pytest.raises(TalkError) as error:
+        talk_block(kit(mouth={"wide": patch}), LINES)
+    assert error.value.code == "mouths_not_ready"
+
+
+def test_replacing_one_speakers_audio_preserves_a_longer_object_id():
+    document = {"duration": 6, "soundtrack": [{"id": "talk-hero-2-0"}, {"id": "talk-hero-0"}]}
+    apply_talk(document, {"id": "hero", "media": "image"}, kit(), LINES, workspace="studio")
+    assert [track["id"] for track in document["soundtrack"]] == ["talk-hero-2-0", "talk-hero-0"]
+
+
+@pytest.mark.parametrize("count, voices", [(3, 1), (4, 3)])
+def test_suggested_group_publishes_with_the_right_speakers_and_listeners(tmp_path, count, voices):
+    from services.series_shot3d import build_scene
+
+    def call(tool, args):
+        return execute_command(tool, args, lambda workspace: str(tmp_path))
+
+    found = call("world3d.templates.suggest", {"version": 1, "input": {
+        "workspace": "studio", "speakers": voices, "cast_size": count}})
+    card = found["result"]["templates"][0]
+    people = {f"actor{i}": kit(id=f"actor{i}", base=asset(f"hero{i}")) for i in range(count)}
+    kits = write_character_kit_library(str(tmp_path), {"version": 1, "activeId": "actor0", "kits": people}, base_revision=0)["kits"]
+    cast = [{"characterId": cid, "objectId": slot} for cid, slot in zip(people, card["castSlots"])]
+    shot = {"id": "a", "scene3d": {"template": card["id"], "cast": cast}}
+    lines = [{"characterId": entry["characterId"], "start": i, "filename": f"line{i}.wav",
+              "cues": [{"start": 0, "end": .4, "viseme": "A"}]} for i, entry in enumerate(cast[:voices])]
+    result = build_scene(call, "studio", "job", shot, lines, 6, kits, {cid: cid for cid in people}, ValueError, root=str(tmp_path))
+    slots = {slot["id"]: slot for slot in result["document"]["slots"]}
+    assert len(cast) == count and len(result["document"]["soundtrack"]) == voices
+    for i, entry in enumerate(cast):
+        slot = slots[entry["objectId"]]
+        assert slot["sourceUrl"] == asset(f"hero{i}")["source"]
+        talk = slot.get("screen", {}).get("talk")
+        if i < voices:
+            assert talk["cues"] == [{"start": i, "end": i + .4, "state": "wide"}]
+        else:
+            assert not talk
+
+
+def test_scene_talk_uses_the_requested_kit_revision_and_never_falls_forward(tmp_path):
+    from services.character_kit_library import patch_character_kit
+    root = lambda workspace: str(tmp_path / workspace)
+    folder = root("studio")
+    first = patch_character_kit(folder, "lola", kit(), base_revision=0)
+    pinned = first["kits"]["lola"]["revision"]
+    patch_character_kit(folder, "lola", kit(base=asset("updated")), base_revision=1)
+    _write("studio", "w3d-talk00000000", {"revision": 1, "templateId": "t", "warnings": [], "document": {
+        "duration": 6, "camera": {}, "slots": [{"id": "hero", "slot": "subject_1", "media": "image", "sourceUrl": ""}]}}, root)
+    data = {"workspace": "studio", "scene_id": "w3d-talk00000000", "base_revision": 1, "object_id": "hero",
+            "kit_id": "lola", "lines": LINES}
+    for revision, code in [(True, "invalid_kit_revision"), (100, "kit_revision_missing")]:
+        with pytest.raises(HTTPException) as error:
+            execute_command("world3d.scene.talk", {"version": 1, "intent_id": f"bad-{revision}",
+                            "input": {**data, "kit_revision": revision}}, root)
+        assert error.value.detail["code"] == code
+    result = execute_command("world3d.scene.talk", {"version": 1, "intent_id": "pinned",
+                             "input": {**data, "kit_revision": pinned}}, root)
+    assert result["result"]["scene"]["document"]["slots"][0]["sourceUrl"] == asset("base")["source"]

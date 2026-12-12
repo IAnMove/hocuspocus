@@ -197,3 +197,27 @@ def test_cli_refuses_unknown_group():
     assert completed.returncode == 2
     assert completed.stdout == ""
     assert "unknown group" in completed.stderr
+
+
+def test_procedural_source_changes_select_their_stage_and_boundary_tests():
+    manifest = load_manifest(MANIFEST)
+    cases = {
+        "app/services/production_spec.py": {"production_dry_run", "production_style_presets", "music_production"},
+        "app/services/production_assets/models.py": {"production_models", "production_model_reuse"},
+        "app/services/production_assets/report.py": {"production_dry_run", "production_quality_gate"},
+        "app/services/production_diorama.py": {"diorama_set", "production_sets"},
+        "app/shared/room_patterns_views.json": {"set_skins", "room_integration", "production_sets"},
+        "app/services/series_sets.py": {"room_integration", "set_skins", "series_directional"},
+        "app/services/set_molds.py": {"set_molds_catalog", "set_molds_shapes", "production_sets"},
+        "app/services/production_rooms.py": {"production_sets", "room_integration"},
+        "app/services/set_generation.py": {"set_generation", "prop_library", "set_skins"},
+        "app/services/production_template_fit.py": {"production_quality_gate", "production_dry_run"},
+        "app/shared/local_models_3d.json": {"model3d_external", "production_models"},
+        "app/shared/rig_profiles.json": {"model3d_rig_commands", "game_gen_3d", "production_models"},
+        "tests/support/production_assets.py": {"production_models", "production_model_reuse", "production_sets"},
+    }
+    for source, names in cases.items():
+        selected, reason, unknown = select_paths([source], ROOT, manifest)
+        assert reason == "mapped" and not unknown, source
+        assert {f"tests/test_{name}.py" for name in names} <= set(selected), source
+        assert len(selected) < len(discover_suite_files(ROOT))

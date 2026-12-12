@@ -214,3 +214,33 @@ def test_command_schema_limits_names_and_handler_reports_stable_codes(tmp_path: 
         }))
     assert caught.value.status_code == 400
     assert caught.value.detail == {"code": "path_not_allowed", "message": "Media path is not allowed"}
+
+
+def test_alpha_channel_does_not_imply_usable_transparency(tmp_path):
+    root = _workspace(tmp_path)
+    for name, alpha in (("solid", 255), ("cut", 120), ("empty", 0)):
+        _png(root / f"{name}.png", color_type=6, pixel=bytes([0, 0, 0, alpha]))
+    solid, cut, empty = _inspect(root, ["solid.png", "cut.png", "empty.png"])["assets"]
+    assert solid["alpha"] and not solid["hasTransparency"]
+    assert cut["hasTransparency"] and not cut["fullyTransparent"]
+    assert empty["fullyTransparent"]
+
+
+def test_model_inspection_reports_real_clip_order_and_only_declared_profiles(tmp_path):
+    from services.humanoid_rig.names import BONE_NAMES
+    root = _workspace(tmp_path)
+    model = {"asset": {"version": "2.0"}, "nodes": [{"name": bone} for bone in BONE_NAMES],
+             "skins": [{"joints": [0, 1]}], "animations": [{"name": "Walk"}, {"name": "Walk"}, {"name": "Idle"}]}
+    body = json.dumps(model).encode()
+    body += b" " * (-len(body) % 4)
+    (root / "bird.glb").write_bytes(struct.pack("<4sIII4s", b"glTF", 2, 20 + len(body), len(body), b"JSON") + body)
+    (root / "broken.glb").write_bytes(b"bad")
+    (root / "robot.gltf").write_text(json.dumps({"asset": {"version": "2.0"}, "nodes": []}))
+    bird, broken, robot = _inspect(root, ["bird.glb", "broken.glb", "robot.gltf"])["assets"]
+    assert bird["type"] == "model3d" and bird["standardBoneNames"] and bird["skinCount"] == 1
+    assert bird["clipCount"] == 3 and bird["clips"][1] == {"index": 1, "name": "Walk"}
+    assert "rigProfile" not in bird and "thumbnailUrl" not in bird
+    assert not broken["animationReadable"] and "clips" not in broken
+    assert robot["animationReadable"] and robot["clips"] == [] and not robot["standardBoneNames"]
+    (root / "bird.meta.json").write_text(json.dumps({"params": {"rig_profile": "humanoid"}}))
+    assert _inspect(root, ["bird.glb"])["assets"][0]["rigProfile"] == "humanoid"

@@ -34,8 +34,8 @@ def expand_quality(spec: Any) -> Any:
     if not isinstance(spec, dict) or "quality" not in spec:
         return spec
     quality = spec["quality"]
-    if quality not in PROFILES:
-        from services.music_production import ProductionError
+    if not isinstance(quality, str) or quality not in PROFILES:
+        from services.production_spec import ProductionError
         raise ProductionError("invalid_spec", f"quality must be one of {', '.join(PROFILES)}")
     profile = PROFILES[quality]
     filled = dict(spec)
