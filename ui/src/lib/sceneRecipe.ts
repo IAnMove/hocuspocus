@@ -1,12 +1,9 @@
-import atmospheres from '../../../app/shared/atmospheres.json' with { type: 'json' }
 import fontCatalog from '../../../app/shared/fonts.json' with { type: 'json' }
-import motionPresets from '../../../app/shared/motion_presets.json' with { type: 'json' }
 import { FX_CATALOG, sceneFxFields, SCENE_FX_SCHEMA } from '../features/sceneFx/types'
 import { FINISH_PRESETS } from './scene2d/finish'
 import { kineticTextFields, KINETIC_TEXT_SCHEMA, lyricFields, TEXT_TEMPLATES, textTemplatesFromRecipe, type KineticText, type SceneLyrics } from './kineticText'
-import type { Scene, SceneAtmosphereKind, SceneBlendMode, SceneCurve, SceneKeyframe, SceneLayer, SceneLayerType, SceneMask } from '../types'
-import { applyCutoutDialogue, findCutoutMouthLayers, mapCutoutDialoguePlan, normalizeFaceBinding, planCutoutDialogue } from './cutoutDialogue'
-import { resolveSceneGrade } from './sceneGrade'
+import type { Scene, SceneKeyframe, SceneLayer } from '../types'
+import { applyCutoutDialogue, findCutoutMouthLayers, mapCutoutDialoguePlan, planCutoutDialogue } from './cutoutDialogue'
 import type { SceneGradeIntensity, SceneGradeMood, SceneGradePalette } from './sceneGrade'
 import { createNarrativeScene, getNarrativeTemplate, NARRATIVE_SCENE_TEMPLATES } from './sceneNarrative'
 import type { NarrativeSceneControls, NarrativeSceneId, NarrativeTemplateInput } from './sceneNarrative'
@@ -17,27 +14,21 @@ import { parseCutoutLipSync, CUTOUT_LIP_SYNC_SCHEMA, planPhoneticCutoutDialogue 
 import { CHARACTER_MOUTH_STATES, MOUTH_MAPPING_SCHEMA } from './characterMouthStates'
 
 import {
-  asString, assertSeparateTrackIds, parseRecipeAssets, RECIPE_ASSETS_SCHEMA,
-  RECIPE_RIG_ANIMATIONS, RECIPE_RIG_PROFILES, supportsRigAnimation,
+  asString, assertSeparateTrackIds, boundedNumber, parseRecipeAssets, RECIPE_ASSETS_SCHEMA,
+  RECIPE_RIG_ANIMATIONS, RECIPE_RIG_PROFILES,
   type RecipeAssetKind, type RecipeRigAnimation, type RecipeRigProfile, type SceneRecipeAsset,
-} from './sceneRecipeInputs'
+} from './sceneRecipe/inputs'
+
+import { ATMOSPHERE, RECIPE_CAMERA_PRESETS, RECIPE_MOTION_PRESETS } from './sceneRecipe/presets'
+import { parseLayers, validateLayerAssets, validateLayerRelationships, type SceneRecipeLayer } from './sceneRecipe/layers'
+import { compileLayers, fileUrl } from './sceneRecipe/compileLayers'
+
+export { RECIPE_CAMERA_PRESETS, RECIPE_MOTION_PRESETS } from './sceneRecipe/presets'
+export type { SceneRecipeLayer } from './sceneRecipe/layers'
 
 const GRADE_MOODS: readonly SceneGradeMood[] = ['calm', 'tense', 'dreamy', 'heroic']
 const GRADE_PALETTES: readonly SceneGradePalette[] = ['natural', 'cool', 'warm', 'neon']
 
-/**
- * Depth bands, matching PARALLAX_PRESETS in the manual scene editor so a
- * compiled recipe and a hand-built scene read as the same product.
- *
- * The previous default gave every image and video 0.2 and everything else 1,
- * which is two planes no matter how many layers a shot has: three stacked
- * plates all moved at exactly the same speed and the depth collapsed. Since
- * relative speed is the only depth cue a 2.5D compositor has, that flattened
- * every LLM-authored scene that tried for more than a hero and a backdrop.
- *
- * A two-layer shot keeps its subject at camera speed rather than pushing it
- * to 1.2 - a lone hero is not a foreground element, it is the subject.
- */
 const AUDIO_KINDS: readonly SceneRecipeAudio['kind'][] = ['speech', 'music', 'sfx', 'audio']
 
 /** Rejects the whole track rather than half of it: a music bed at the wrong
@@ -90,45 +81,8 @@ const parseDialogueBeats = (raw: unknown): SceneRecipeDialogueBeat[] | undefined
   return beats.length ? beats : undefined
 }
 
-const PARALLAX_BAND = { background: .3, midground: .7, foreground: 1.2, subject: 1 }
-const parallaxForDepth = (rank: number, count: number): number => {
-  if (count <= 1) return PARALLAX_BAND.subject
-  if (count === 2) return rank === 0 ? PARALLAX_BAND.background : PARALLAX_BAND.subject
-  if (rank === 0) return PARALLAX_BAND.background
-  if (rank === count - 1) return PARALLAX_BAND.foreground
-  return PARALLAX_BAND.midground
-}
-
-export { RECIPE_RIG_ANIMATIONS, RECIPE_RIG_PROFILES } from './sceneRecipeInputs'
-export type { SceneRecipeAsset, RecipeRigProfile, RecipeRigAnimation, RecipeAssetKind } from './sceneRecipeInputs'
-
-export interface SceneRecipeLayer {
-  id: string
-  name?: string
-  type: SceneLayerType
-  asset?: string
-  source?: string
-  fill?: boolean
-  /** Authored layer state. Hidden layers must remain hidden after a recipe round trip. */
-  visible?: boolean
-  locked?: boolean
-  parallax?: number
-  z?: number
-  seamlessHorizontal?: boolean
-  faceBinding?: SceneLayer['faceBinding']
-  relationship?: SceneLayer['relationship']
-  strip?: SceneLayer['strip']
-  effects?: SceneLayer['effects']
-  motion?: string
-  cameraPreset?: string
-  atmosphere?: SceneAtmosphereKind
-  /** Skeletal clip embedded by the optional rig step. */
-  clip?: RecipeRigAnimation
-  clipSpeed?: number
-  clipLoop?: boolean
-  transform?: Partial<SceneLayer['transform']>
-  animation?: Partial<SceneLayer['animation']>
-}
+export { RECIPE_RIG_ANIMATIONS, RECIPE_RIG_PROFILES } from './sceneRecipe/inputs'
+export type { SceneRecipeAsset, RecipeRigProfile, RecipeRigAnimation, RecipeAssetKind } from './sceneRecipe/inputs'
 
 export interface SceneRecipeShot {
   name: string
@@ -224,53 +178,6 @@ export interface SceneRecipeInventoryItem {
   animations?: RecipeRigAnimation[]
   seamlessHorizontal?: boolean
 }
-
-type MotionPreset = {
-  start: { x: number; y: number; scale: number; opacity?: number; rotation?: number }
-  end: { x: number; y: number; scale: number; opacity?: number; rotation?: number }
-  duration: number
-  spin: boolean
-  curve: SceneCurve
-}
-
-const MOTION_CURVES = ['linear', 'ease', 'dramatic', 'bounce', 'hold'] as const
-type RawMotion = {
-  id: string
-  kind: string
-  start: MotionPreset['start']
-  end: MotionPreset['end']
-  duration: number
-  spin: boolean
-  curve: string
-  shake?: { amount: number; frequency: number; seed?: number }
-}
-type RawAtmosphere = { id: string; density: number; speed: number; size: number; wind: number; color: string }
-
-const motionPreset = (entry: RawMotion): MotionPreset => {
-  if (!(MOTION_CURVES as readonly string[]).includes(entry.curve)) throw new Error(`Unknown motion curve: ${entry.id}`)
-  return { start: entry.start, end: entry.end, duration: entry.duration, spin: entry.spin, curve: entry.curve as SceneCurve }
-}
-
-const motionOf = (kind: string) => (motionPresets.entries as RawMotion[]).filter(entry => entry.kind === kind)
-
-export const RECIPE_MOTION_PRESETS: Record<string, MotionPreset> = Object.fromEntries(
-  motionOf('motion').map(entry => [entry.id, motionPreset(entry)]),
-)
-
-export const RECIPE_CAMERA_PRESETS: Record<string, MotionPreset & { shake?: { amount: number; frequency: number; seed?: number } }> = Object.fromEntries(
-  motionOf('camera').map(entry => [entry.id, { ...motionPreset(entry), ...(entry.shake ? { shake: entry.shake } : {}) }]),
-)
-
-const atmosphereEntries = atmospheres.entries as RawAtmosphere[]
-const ATMOSPHERE = atmosphereEntries.map(entry => entry.id) as SceneAtmosphereKind[]
-const ATMOSPHERE_DEFAULTS = Object.fromEntries(atmosphereEntries.map(entry => [entry.id, {
-  kind: entry.id as SceneAtmosphereKind,
-  density: entry.density,
-  speed: entry.speed,
-  size: entry.size,
-  wind: entry.wind,
-  color: entry.color,
-}])) as Record<SceneAtmosphereKind, NonNullable<SceneLayer['atmosphere']>>
 
 const saucerLayers = (motion: string): SceneRecipeLayer[] => [
   { id: 'cam', type: 'camera', cameraPreset: 'camera-locked' },
@@ -770,17 +677,6 @@ export function extractJsonObject(text: string): unknown {
   throw new Error('The model did not return a complete recipe JSON object.')
 }
 
-function boundedNumber(value: unknown, fallback: number, minimum: number, maximum: number): number {
-  const parsed = typeof value === 'number' && Number.isFinite(value) ? value : fallback
-  return Math.max(minimum, Math.min(maximum, parsed))
-}
-
-function optionalNumber(value: unknown, minimum: number, maximum: number): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value)
-    ? Math.max(minimum, Math.min(maximum, value))
-    : undefined
-}
-
 function parseScopedIds(value: unknown, label: string, maximum: number): string[] | undefined {
   if (value === undefined) return undefined
   if (!Array.isArray(value)) throw new Error(`${label} must be an array.`)
@@ -789,265 +685,6 @@ function parseScopedIds(value: unknown, label: string, maximum: number): string[
   if (ids.some(id => !id)) throw new Error(`${label} must contain non-empty string ids.`)
   if (new Set(ids).size !== ids.length) throw new Error(`${label} ids must be unique.`)
   return ids
-}
-
-function parsePoint(value: unknown): NonNullable<SceneLayer['animation']>['start'] | undefined {
-  if (!value || typeof value !== 'object') return undefined
-  const raw = value as Record<string, unknown>
-  return {
-    x: boundedNumber(raw.x, 50, -150, 250),
-    y: boundedNumber(raw.y, 50, -150, 250),
-    scale: boundedNumber(raw.scale, 1, 0.01, 20),
-    opacity: optionalNumber(raw.opacity, 0, 1),
-    rotation: optionalNumber(raw.rotation, -1080, 1080),
-  }
-}
-
-function parseTransform(value: unknown): SceneRecipeLayer['transform'] {
-  if (!value || typeof value !== 'object') return undefined
-  const raw = value as Record<string, unknown>
-  return {
-    x: optionalNumber(raw.x, -150, 250),
-    y: optionalNumber(raw.y, -150, 250),
-    scale: optionalNumber(raw.scale, 0.01, 20),
-    opacity: optionalNumber(raw.opacity, 0, 1),
-    rotation: optionalNumber(raw.rotation, -1080, 1080),
-    rotationX: optionalNumber(raw.rotationX, 1, 179),
-    rotationY: optionalNumber(raw.rotationY, -1080, 1080),
-  }
-}
-
-const CURVES: readonly SceneCurve[] = ['linear', 'ease', 'dramatic', 'bounce', 'hold']
-const BLEND_MODES: readonly SceneBlendMode[] = ['normal', 'multiply', 'screen', 'overlay', 'lighten', 'darken']
-const MASKS: readonly SceneMask[] = ['none', 'rounded', 'ellipse']
-
-function parseKeyframes(value: unknown, layerId: string): SceneKeyframe[] | undefined {
-  if (!Array.isArray(value)) return undefined
-  const frames = value.flatMap((item, index) => {
-    if (!item || typeof item !== 'object') return []
-    const raw = item as Record<string, unknown>
-    if (typeof raw.time !== 'number' || !Number.isFinite(raw.time)) return []
-    const id = asString(raw.id) || `${layerId}-keyframe-${index + 1}`
-    const curve = asString(raw.curve) as SceneCurve
-    return [{
-      id,
-      time: boundedNumber(raw.time, 0, 0, 3600),
-      x: boundedNumber(raw.x, 50, -150, 250),
-      y: boundedNumber(raw.y, 50, -150, 250),
-      scale: boundedNumber(raw.scale, 1, .01, 20),
-      opacity: boundedNumber(raw.opacity, 1, 0, 1),
-      rotation: boundedNumber(raw.rotation, 0, -1080, 1080),
-      curve: CURVES.includes(curve) ? curve : 'linear' as SceneCurve,
-    }]
-  }).sort((a, b) => a.time - b.time)
-  const unique = frames.filter((frame, index) => !frames.slice(0, index).some(previous => previous.id === frame.id || Math.abs(previous.time - frame.time) < .000001))
-  return unique.length >= 2 ? unique : undefined
-}
-
-function parseEffects(value: unknown): SceneLayer['effects'] | undefined {
-  if (!value || typeof value !== 'object') return undefined
-  const raw = value as Record<string, unknown>
-  const blendMode = asString(raw.blendMode) as SceneBlendMode
-  const mask = asString(raw.mask) as SceneMask
-  const effects = {
-    blur: optionalNumber(raw.blur, 0, 50),
-    brightness: optionalNumber(raw.brightness, 0, 3),
-    contrast: optionalNumber(raw.contrast, 0, 3),
-    saturation: optionalNumber(raw.saturation, 0, 3),
-    hue: optionalNumber(raw.hue, -360, 360),
-    glow: optionalNumber(raw.glow, 0, 20),
-    shadow: optionalNumber(raw.shadow, 0, 20),
-    blendMode: BLEND_MODES.includes(blendMode) ? blendMode : undefined,
-    mask: MASKS.includes(mask) ? mask : undefined,
-    maskRadius: optionalNumber(raw.maskRadius, 0, 50),
-  }
-  return Object.values(effects).some(item => item !== undefined) ? effects : undefined
-}
-
-function parseRelationship(value: unknown): SceneLayer['relationship'] | undefined {
-  if (!value || typeof value !== 'object') return undefined
-  const raw = value as Record<string, unknown>
-  const type = asString(raw.type)
-  const targetLayerId = asString(raw.targetLayerId)
-  if (!targetLayerId || !['parent', 'follow', 'lookAt'].includes(type)) return undefined
-  return {
-    type: type as NonNullable<SceneLayer['relationship']>['type'], targetLayerId,
-    offsetX: optionalNumber(raw.offsetX, -500, 500), offsetY: optionalNumber(raw.offsetY, -500, 500),
-    strength: optionalNumber(raw.strength, 0, 1), rotationOffset: optionalNumber(raw.rotationOffset, -360, 360),
-  }
-}
-
-function parseStrip(value: unknown): SceneLayer['strip'] | undefined {
-  if (!value || typeof value !== 'object') return undefined
-  const raw = value as Record<string, unknown>
-  const direction = asString(raw.direction)
-  if (!['up', 'down', 'left', 'right'].includes(direction)) return undefined
-  const cover = raw.seamOccluder && typeof raw.seamOccluder === 'object' ? raw.seamOccluder as Record<string, unknown> : undefined
-  const kind = cover ? asString(cover.kind) : ''
-  return {
-    enabled: raw.enabled === true,
-    count: Math.round(boundedNumber(raw.count, 1, 1, 12)),
-    spacing: boundedNumber(raw.spacing, 100, 2, 200), direction: direction as NonNullable<SceneLayer['strip']>['direction'],
-    speed: boundedNumber(raw.speed, 0, 0, 300), phase: optionalNumber(raw.phase, -1000, 1000),
-    ...(cover && ['pole', 'lamp', 'tree', 'column'].includes(kind) ? { seamOccluder: {
-      enabled: cover.enabled === true, kind: kind as NonNullable<NonNullable<SceneLayer['strip']>['seamOccluder']>['kind'],
-      scale: optionalNumber(cover.scale, .45, 1.8), opacity: optionalNumber(cover.opacity, .2, 1),
-    } } : {}),
-  }
-}
-
-function parseAnimation(value: unknown, layerId: string): SceneRecipeLayer['animation'] {
-  if (!value || typeof value !== 'object') return undefined
-  const raw = value as Record<string, unknown>
-  const curve = asString(raw.curve) as SceneCurve
-  const keyframes = parseKeyframes(raw.keyframes, layerId)
-  return {
-    start: parsePoint(raw.start),
-    end: parsePoint(raw.end),
-    duration: optionalNumber(raw.duration, 0.1, 60),
-    curve: CURVES.includes(curve) ? curve : undefined,
-    keyframes,
-    events: Array.isArray(raw.events) ? raw.events.flatMap((item, index) => {
-      if (!item || typeof item !== 'object') return []
-      const event = item as Record<string, unknown>
-      const name = asString(event.name)
-      if (!name || typeof event.time !== 'number' || !Number.isFinite(event.time)) return []
-      return [{ id: asString(event.id) || `event-${index + 1}`, time: boundedNumber(event.time, 0, 0, 3600), name: name.slice(0, 100), payload: asString(event.payload).slice(0, 2000) || undefined }]
-    }) : undefined,
-    offset: optionalNumber(raw.offset, 0, 3600), speed: optionalNumber(raw.speed, .1, 8), loop: typeof raw.loop === 'boolean' ? raw.loop : undefined,
-    trimStart: optionalNumber(raw.trimStart, 0, 3600), trimEnd: optionalNumber(raw.trimEnd, .01, 3600),
-    spin: typeof raw.spin === 'boolean' ? raw.spin : undefined,
-    rotationSpeed: optionalNumber(raw.rotationSpeed, -720, 720),
-    clipOffset: optionalNumber(raw.clipOffset, 0, 3600), clipSpeed: optionalNumber(raw.clipSpeed, .05, 8),
-    clipReverse: typeof raw.clipReverse === 'boolean' ? raw.clipReverse : undefined,
-    clipLoop: typeof raw.clipLoop === 'boolean' ? raw.clipLoop : undefined,
-    clipTrimStart: optionalNumber(raw.clipTrimStart, 0, 3600), clipTrimEnd: optionalNumber(raw.clipTrimEnd, .01, 3600),
-  }
-}
-
-function parseLayers(values: unknown, label: string): SceneRecipeLayer[] {
-  if (!Array.isArray(values) || values.length === 0) {
-    throw new Error(`${label} must contain at least one layer.`)
-  }
-  const parsed: SceneRecipeLayer[] = values.map((item, index): SceneRecipeLayer => {
-    if (!item || typeof item !== 'object') throw new Error(`${label} ${index} is invalid.`)
-    const layer = item as Record<string, unknown>
-    const id = asString(layer.id) || `layer-${index + 1}`
-    const type = asString(layer.type) as SceneLayerType
-    const allowed: SceneLayerType[] = ['camera', 'image', 'video', 'model3d', 'overlay', 'effect']
-    if (!allowed.includes(type)) throw new Error(`Layer ${id} has an unknown type.`)
-    const atmosphere = asString(layer.atmosphere) as SceneAtmosphereKind
-    if (atmosphere && !ATMOSPHERE.includes(atmosphere)) throw new Error(`Layer ${id} has an unknown atmosphere.`)
-    const motion = asString(layer.motion)
-    if (motion && !RECIPE_MOTION_PRESETS[motion]) throw new Error(`Unknown motion preset: ${motion}`)
-    const cameraPreset = asString(layer.cameraPreset)
-    if (cameraPreset && !RECIPE_CAMERA_PRESETS[cameraPreset]) throw new Error(`Unknown camera preset: ${cameraPreset}`)
-    const rawAnimation = layer.animation && typeof layer.animation === 'object'
-      ? layer.animation as Record<string, unknown>
-      : {}
-    const clip = (asString(layer.clip) || asString(rawAnimation.clip)) as RecipeRigAnimation
-    if (clip && !RECIPE_RIG_ANIMATIONS.includes(clip)) throw new Error(`Unknown rig clip: ${clip}`)
-    return {
-      id,
-      name: asString(layer.name) || undefined,
-      type,
-      asset: asString(layer.asset) || undefined,
-      source: asString(layer.source) || undefined,
-      fill: layer.fill === true,
-      visible: typeof layer.visible === 'boolean' ? layer.visible : undefined,
-      locked: typeof layer.locked === 'boolean' ? layer.locked : undefined,
-      parallax: typeof layer.parallax === 'number' ? layer.parallax : undefined,
-      z: typeof layer.z === 'number' ? layer.z : undefined,
-      seamlessHorizontal: typeof layer.seamlessHorizontal === 'boolean' ? layer.seamlessHorizontal : undefined,
-      faceBinding: normalizeFaceBinding(layer.faceBinding),
-      relationship: parseRelationship(layer.relationship),
-      strip: parseStrip(layer.strip),
-      effects: parseEffects(layer.effects),
-      motion: motion || undefined,
-      cameraPreset: cameraPreset || undefined,
-      atmosphere: atmosphere || undefined,
-      clip: clip || undefined,
-      clipSpeed: optionalNumber(layer.clipSpeed ?? rawAnimation.clipSpeed, 0.05, 8),
-      clipLoop: typeof layer.clipLoop === 'boolean'
-        ? layer.clipLoop
-        : typeof rawAnimation.clipLoop === 'boolean' ? rawAnimation.clipLoop : undefined,
-      transform: parseTransform(layer.transform),
-      animation: parseAnimation(layer.animation, id),
-    }
-  })
-  const ids = parsed.map(layer => layer.id)
-  if (new Set(ids).size !== ids.length) throw new Error(`${label} must use unique layer ids.`)
-  if (!parsed.some(layer => layer.type === 'camera')) {
-    let id = 'camera'
-    while (ids.includes(id)) id = `camera-${ids.length + 1}`
-    parsed.unshift({ id, name: 'Camera', type: 'camera', cameraPreset: 'camera-locked' })
-  }
-  return parsed
-}
-
-function validateLayerAssets(
-  layers: SceneRecipeLayer[],
-  label: string,
-  assetsById: Map<string, SceneRecipeAsset>,
-  clipsByAsset: Map<string, Set<RecipeRigAnimation>>,
-) {
-  const visible = layers.filter(layer => layer.visible !== false && ['image', 'video', 'model3d', 'overlay'].includes(layer.type))
-  if (!visible.length) throw new Error(`${label} needs at least one visual layer.`)
-  const modelLayersByAsset = new Map<string, string>()
-  for (const layer of layers) {
-    if (layer.type === 'camera' || layer.type === 'effect') continue
-    if (!layer.asset && !layer.source) throw new Error(`${label} layer ${layer.id} needs an asset or source.`)
-    if (layer.type === 'model3d') {
-      const modelKey = layer.asset || layer.source
-      if (modelKey) {
-        const firstLayer = modelLayersByAsset.get(modelKey)
-        if (firstLayer) {
-          throw new Error(`${label} uses model3d asset "${modelKey}" more than once (layers ${firstLayer} and ${layer.id}). Use one layer per persistent object and combine its sequential actions in that layer.`)
-        }
-        modelLayersByAsset.set(modelKey, layer.id)
-      }
-    }
-    if (!layer.asset) continue
-    const asset = assetsById.get(layer.asset)
-    if (!asset) throw new Error(`${label} layer ${layer.id} references unknown asset "${layer.asset}".`)
-    const compatible = layer.type === asset.kind || (layer.type === 'overlay' && asset.kind === 'image')
-    if (!compatible) throw new Error(`${label} layer ${layer.id} is ${layer.type} but asset "${asset.id}" is ${asset.kind}.`)
-    if (!layer.clip) continue
-    if (asset.kind !== 'model3d') throw new Error(`${label} layer ${layer.id} can only play a clip on a model3d asset.`)
-    if (!asset.rig_profile && !asset.animations?.length) {
-      throw new Error(`${label} layer ${layer.id} uses clip "${layer.clip}" but asset "${asset.id}" is not rigged.`)
-    }
-    if (asset.rig_profile && !supportsRigAnimation(asset.rig_profile, layer.clip)) {
-      throw new Error(`Clip "${layer.clip}" is not available for rig profile ${asset.rig_profile}.`)
-    }
-    const clips = clipsByAsset.get(asset.id) ?? new Set<RecipeRigAnimation>()
-    clips.add(layer.clip)
-    clipsByAsset.set(asset.id, clips)
-  }
-}
-
-function validateLayerRelationships(layers: SceneRecipeLayer[], label: string) {
-  const byId = new Map(layers.map(layer => [layer.id, layer]))
-  for (const layer of layers) {
-    const relationship = layer.relationship
-    if (!relationship) continue
-    const target = byId.get(relationship.targetLayerId)
-    if (layer.type === 'camera' || !target || target.type === 'camera' || target.id === layer.id) {
-      throw new Error(`${label} layer ${layer.id} has an invalid relationship target.`)
-    }
-  }
-  const visiting = new Set<string>()
-  const visited = new Set<string>()
-  const visit = (id: string): boolean => {
-    if (visiting.has(id)) return true
-    if (visited.has(id)) return false
-    visiting.add(id)
-    const targetId = byId.get(id)?.relationship?.targetLayerId
-    const cyclic = targetId ? visit(targetId) : false
-    visiting.delete(id); visited.add(id)
-    return cyclic
-  }
-  if (layers.some(layer => visit(layer.id))) throw new Error(`${label} relationships must not contain a cycle.`)
 }
 
 function parseTemplateSlots(value: unknown): SceneRecipeShot['slots'] | undefined {
@@ -1371,12 +1008,6 @@ export function constrainManualRecipeToInventory(
   })
 }
 
-function fileUrl(source: string, fileUrlFor: (filename: string) => string): string {
-  if (!source) return ''
-  if (/^https?:\/\//i.test(source) || source.startsWith('/api/') || source.startsWith('blob:')) return source
-  return fileUrlFor(source.split(/[\\/]/).pop() || source)
-}
-
 function compileRecipeAudio(recipe: SceneRecipe, resolved: Record<string, string>, duration: number): NonNullable<Scene['audioTracks']> {
   return (recipe.audio ?? []).map(track => {
     const source = track.source || resolved[track.id] || ''
@@ -1460,100 +1091,7 @@ export function compileSceneRecipe(
   fileUrlFor: (filename: string) => string,
 ): Scene {
   const duration = Math.max(0.5, recipe.scene.duration || 5)
-  // Only graded when the recipe asked. An ungraded recipe must compile to
-  // exactly what it compiled to before this existed.
-  const grade = recipe.scene.mood || recipe.scene.palette
-    ? resolveSceneGrade({ mood: recipe.scene.mood, palette: recipe.scene.palette, intensity: recipe.scene.intensity, neutral: 'omit' })
-    : null
-  // Depth rank is taken over the visual layers only, in the same z order the
-  // renderer stacks them, so band assignment matches what the viewer sees.
-  const depthOrder = recipe.scene.layers
-    .map((layer, index) => ({ id: layer.id, type: layer.type, z: layer.z ?? index * 10 }))
-    .filter(layer => layer.type !== 'camera')
-    .sort((a, b) => a.z - b.z)
-    .map(layer => layer.id)
-  const layers: SceneLayer[] = recipe.scene.layers.map((layer, index) => {
-    const motion = layer.motion ? RECIPE_MOTION_PRESETS[layer.motion] : undefined
-    const camera = layer.cameraPreset ? RECIPE_CAMERA_PRESETS[layer.cameraPreset] : undefined
-    const preset = layer.type === 'camera' ? camera : motion
-    let source = layer.source || (layer.asset ? resolved[layer.asset] : '') || ''
-    if (layer.type === 'effect') {
-      const kind = layer.atmosphere || 'fog'
-      source = `maestro-effect:${kind}`
-    }
-    if (layer.type === 'camera') source = ''
-    if (source && layer.type !== 'effect' && layer.type !== 'camera') source = fileUrl(source, fileUrlFor)
-    if ((layer.type === 'image' || layer.type === 'video' || layer.type === 'model3d' || layer.type === 'overlay') && !source) {
-      throw new Error(`Layer ${layer.id} has no source. Generate or attach asset "${layer.asset || layer.id}".`)
-    }
-    const authored = layer.animation ?? {}
-    const frames = authored.keyframes?.length && authored.keyframes.length >= 2 ? authored.keyframes : undefined
-    const fromTransform = layer.transform && (layer.transform.x !== undefined || layer.transform.y !== undefined || layer.transform.scale !== undefined)
-      ? {
-        x: layer.transform.x ?? 50,
-        y: layer.transform.y ?? 50,
-        scale: layer.transform.scale ?? (layer.type === 'model3d' ? 0.7 : 1),
-        opacity: layer.transform.opacity ?? 1,
-        rotation: layer.transform.rotation ?? 0,
-      }
-      : undefined
-    const start = authored.start || frames?.[0] || preset?.start || fromTransform || { x: 50, y: 50, scale: layer.type === 'model3d' ? 0.7 : 1, opacity: 1, rotation: 0 }
-    const end = authored.end || frames?.[frames.length - 1] || preset?.end || start
-    // A recipe shot owns its timeline. Camera presets commonly last five
-    // seconds, but must not silently extend an explicit shorter shot.
-    const layerDuration = Math.min(duration, authored.duration || preset?.duration || duration)
-    const atmosphere = layer.type === 'effect'
-      ? ATMOSPHERE_DEFAULTS[layer.atmosphere || 'fog']
-      : undefined
-    return {
-      id: layer.id,
-      name: layer.name || layer.id,
-      type: layer.type,
-      source,
-      visible: layer.visible !== false,
-      z: layer.z ?? (layer.type === 'camera' ? 1000 : index * 10),
-      locked: layer.locked,
-      fill: layer.fill === true || layer.type === 'effect',
-      seamlessHorizontal: layer.seamlessHorizontal,
-      faceBinding: layer.faceBinding ? { ...layer.faceBinding } : undefined,
-      relationship: layer.relationship ? { ...layer.relationship } : undefined,
-      strip: layer.strip ? { ...layer.strip, seamOccluder: layer.strip.seamOccluder ? { ...layer.strip.seamOccluder } : undefined } : undefined,
-      // An explicit value always wins: the model asked for that depth on purpose.
-      parallax: layer.type === 'camera' ? undefined
-        : (layer.parallax ?? parallaxForDepth(depthOrder.indexOf(layer.id), depthOrder.length)),
-      atmosphere,
-      // Palette is the temperature of the whole frame, so every visual layer
-      // carries it. Mood is the subject's emotional register and goes only on
-      // model3d, matching how the templates grade a hero against its plate —
-      // pushing glow onto the background instead washes the frame out.
-      ...((grade || layer.effects) && layer.type !== 'camera'
-        ? { effects: { ...(grade?.palettePatch ?? {}), ...(layer.type === 'model3d' ? grade?.moodPatch ?? {} : {}), ...(layer.effects ?? {}) } }
-        : layer.effects ? { effects: { ...layer.effects } } : {}),
-      transform: {
-        x: layer.transform?.x ?? start.x,
-        y: layer.transform?.y ?? start.y,
-        scale: layer.transform?.scale ?? start.scale,
-        opacity: layer.transform?.opacity ?? start.opacity ?? 1,
-        rotation: layer.transform?.rotation ?? start.rotation ?? 0,
-        rotationX: layer.type === 'model3d' ? (layer.transform?.rotationX ?? 75) : undefined,
-        rotationY: layer.type === 'model3d' ? (layer.transform?.rotationY ?? 0) : undefined,
-      },
-      animation: {
-        ...authored,
-        start,
-        end,
-        duration: layerDuration,
-        curve: authored.curve || preset?.curve || 'linear',
-        spin: authored.spin ?? (layer.clip ? false : preset?.spin ?? (layer.type === 'model3d')),
-        rotationSpeed: authored.rotationSpeed ?? (layer.type === 'model3d' ? 25 : undefined),
-        clip: layer.clip,
-        clipOffset: layer.clip ? (authored.clipOffset ?? 0) : undefined,
-        clipSpeed: layer.clip ? (layer.clipSpeed ?? authored.clipSpeed ?? 1) : undefined,
-        clipLoop: layer.clip ? (layer.clipLoop ?? authored.clipLoop ?? true) : undefined,
-        ...(camera?.shake ? { shake: camera.shake } : {}),
-      },
-    }
-  })
+  const layers = compileLayers(recipe, resolved, fileUrlFor, duration)
   // Transported, never invented. The recipe runner resolves or generates each
   // track before compilation, so a remaining unresolved source is a hard
   // failure with a nameable cause rather than a silently mute export.

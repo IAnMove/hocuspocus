@@ -1,5 +1,5 @@
-import type { SceneRecipe } from './sceneRecipe'
-import { assertSeparateTrackIds, parseRecipeAssets, type SceneRecipeAsset } from './sceneRecipeInputs'
+import type { SceneRecipe } from '../sceneRecipe'
+import { assertSeparateTrackIds, parseRecipeAssets, type SceneRecipeAsset } from './inputs'
 
 function fileInWorkspace(source: string, workspace: string) {
   const [path, query, extra] = source.split('?')

@@ -7,12 +7,12 @@ import type { SceneRecipe, SceneRecipeAsset, SceneRecipeAudio } from './sceneRec
 import { aspectRatioForScene, h3FramesForDuration, h3ResolutionForScene, recipeAssetDuration, recipeAudioDuration } from './sceneRecipe'
 import { assertSceneRecipeGenerationAllowed, effectiveSceneGenerationPolicy } from './sceneGenerationPolicy'
 import type { SceneGenerationPolicy } from './sceneGenerationPolicy'
-import { meshSettings } from './sceneRecipeInputs'
-import { local3DInput, meshViews, planRecipeAssets } from './sceneRecipeAssetPlan'
+import { meshSettings } from './sceneRecipe/inputs'
+import { local3DInput, meshViews, planRecipeAssets } from './sceneRecipe/assetPlan'
 import { referenceImageResolution } from './imageResolution'
-import { pollUntil, report, throwIfAborted, waitForGpuIdle, withTimeout, type JobObserver } from './sceneRecipeJobs'
+import { pollUntil, report, throwIfAborted, waitForGpuIdle, withTimeout, type JobObserver } from './sceneRecipe/jobs'
 
-export { waitForGpuIdle } from './sceneRecipeJobs'
+export { waitForGpuIdle } from './sceneRecipe/jobs'
 
 type RecipeRun = JobObserver & {
   workspace: string

@@ -1,12 +1,13 @@
-import rigCatalog from '../../../app/shared/rig_profiles.json' with { type: 'json' }
-import localModels from '../../../app/shared/local_models_3d.json' with { type: 'json' }
+import rigCatalog from '../../../../app/shared/rig_profiles.json' with { type: 'json' }
+import localModels from '../../../../app/shared/local_models_3d.json' with { type: 'json' }
 
 const VIEWS = ['front', 'left', 'right', 'back'] as const
 type View = typeof VIEWS[number]
 export type ImageAssets = { front: string } & Partial<Record<View, string>>
 type Preset = keyof typeof localModels.presets
 
-export type RecipeAssetKind = 'image' | 'video' | 'model3d'
+const ASSET_KINDS = ['image', 'video', 'model3d'] as const
+export type RecipeAssetKind = typeof ASSET_KINDS[number]
 
 export type RecipeRigProfile = keyof typeof rigCatalog.profiles
 export type RecipeRigAnimation = keyof typeof rigCatalog.animations
@@ -43,7 +44,7 @@ export const RECIPE_ASSETS_SCHEMA = {
     type: 'object',
     properties: {
       id: { type: 'string', minLength: 1, maxLength: 80 },
-      kind: { enum: ['image', 'video', 'model3d'] },
+      kind: { enum: ASSET_KINDS },
       prompt: { type: 'string', maxLength: 1800 },
       source: { type: 'string', maxLength: 1000 },
       identity: { type: 'string', maxLength: 120 },
@@ -82,6 +83,11 @@ export function asString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+export function boundedNumber(value: unknown, fallback: number, minimum: number, maximum: number): number {
+  const parsed = typeof value === 'number' && Number.isFinite(value) ? value : fallback
+  return Math.max(minimum, Math.min(maximum, parsed))
+}
+
 function parseViews(raw: unknown, id: string, kind: RecipeAssetKind): ImageAssets | undefined {
   if (raw === undefined) return undefined
   if (kind !== 'model3d' || !raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -99,11 +105,12 @@ function hunyuanPreset(asset: SceneRecipeAsset, explicit?: typeof localModels.hu
   const preset = (asset.preset || explicit?.default_preset || 'balanced') as Preset
   const defaults = localModels.presets[preset]
   const model = explicit ?? localModels.hunyuan.find(row => row.id === defaults.model_id)
-  if (model?.multiview && !imageAssets) throw new Error(`Asset ${id} requires a front image.`)
-  if (imageAssets && Object.keys(imageAssets).length > 1 && !model?.multiview) {
+  if (!model) throw new Error(`Asset ${id} has an unknown local model.`)
+  if (model.multiview && !imageAssets) throw new Error(`Asset ${id} requires a front image.`)
+  if (imageAssets && Object.keys(imageAssets).length > 1 && !model.multiview) {
     throw new Error(`Asset ${id} needs a multi-view model for more than one image.`)
   }
-  if (defaults.texture_mode === 'pbr' && model?.engine !== 'v21') {
+  if (defaults.texture_mode === 'pbr' && model.engine !== 'v21') {
     throw new Error(`Asset ${id} needs Hunyuan3D 2.1 for the quality preset.`)
   }
   return preset
@@ -145,7 +152,7 @@ export function assertSeparateTrackIds(assets: SceneRecipeAsset[], audio?: { id:
   }
 }
 
-function optionalText(value: unknown): string | undefined {
+export function optionalText(value: unknown): string | undefined {
   return asString(value) || undefined
 }
 
@@ -173,7 +180,7 @@ function parseAsset(item: unknown, index: number): SceneRecipeAsset {
   const id = asString(asset.id)
   const kind = asString(asset.kind) as RecipeAssetKind
   if (!id) throw new Error(`Asset ${index} needs an id.`)
-  if (kind !== 'image' && kind !== 'video' && kind !== 'model3d') {
+  if (!ASSET_KINDS.includes(kind)) {
     throw new Error(`Asset ${id} kind must be image, video or model3d.`)
   }
   const prompt = optionalText(asset.prompt)
