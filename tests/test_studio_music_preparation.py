@@ -294,14 +294,16 @@ def test_language_guard_reuses_music_contract_without_rewriting_lyrics():
     assert native["prompt"] == valid["prompt"]
 
 
-def test_instrumental_flag_cannot_hide_vocal_lyrics():
+def test_instrumental_flag_replaces_leftover_lyrics_before_the_guard():
+    # The flag is the request: leftover lyrics from an agent become the tag, so the
+    # language guard sees a consistent instrumental instead of refusing it.
     params = frozen_params(_music_instrumental=True, prompt="A vocal line")
-    with pytest.raises(HTTPException) as error:
-        invoke(params)
-    assert "instrumental" in error.value.detail["message"].lower()
+    assert params["prompt"] == "[Instrumental]"
+    (native, _), _, _ = invoke(params)
+    assert native["prompt"] == "[Instrumental]"
 
-    valid = frozen_params(_music_instrumental=True, prompt="[Instrumental]")
-    invoke(valid)
+    vocal = frozen_params(_music_instrumental=False, prompt="A vocal line")
+    assert vocal["prompt"] == "A vocal line"
 
 
 def test_custom_settings_use_model_metadata_and_unknown_keys_fail_closed():

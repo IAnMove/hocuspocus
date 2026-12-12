@@ -45,6 +45,19 @@ def test_instrumental_flag_wins_over_leftover_lyrics(lyrics):
     assert song["lyrics"] == "" and song["caption"] == "Bossa nova"
 
 
+@pytest.mark.parametrize("lyrics", ["", "   ", "[Verse]\nVuela, vuela"])
+def test_instrumental_command_reaches_the_service_without_lyrics(lyrics):
+    # Whole server path of generation.music (MCP and HTTP): schema, preparation
+    # with the lyrics-language guard, then the Flash request.
+    definition = family_handler.query_model_def(flash.MODEL_ID, {})
+    definition["architecture"] = flash.MODEL_ID
+    params = frozen_params(model_type=flash.MODEL_ID, prompt=lyrics, _music_instrumental=True, lyrics_language="es")
+    assert params["prompt"] == "[Instrumental]"
+    (native, _), _, _ = invoke(params, definition=definition)
+    song = flash.song_request(native)
+    assert song["lyrics"] == "" and song["caption"] == "Warm acoustic pop"
+
+
 def test_instrumental_flag_still_needs_a_style():
     with pytest.raises(ValueError):
         flash.song_request({"prompt": "", "alt_prompt": " ", "_music_instrumental": True})

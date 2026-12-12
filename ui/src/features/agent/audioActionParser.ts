@@ -187,7 +187,11 @@ function parseAudioControls(
 export function parsePrepareAudioAction(raw: Record<string, unknown>): AgentPrepareAudioAction | null {
   const requestedSubMode = cleanString(raw.audio_sub_mode, 12) as AgentPrepareAudioAction['subMode']
   const subMode = AUDIO_SUB_MODES.has(requestedSubMode) ? requestedSubMode : 'sfx'
-  const text = parseAudioText(raw, subMode === 'speech' || subMode === 'music' || subMode === 'sfx')
+  // An instrumental needs no lyrics. Leftover lyrics stay literal in the form;
+  // the music command sends [Instrumental] for them (UI builder and server).
+  const instrumental = subMode === 'music' && raw.music_instrumental === true
+  const lyricless = instrumental && (typeof raw.prompt !== 'string' || !raw.prompt.trim())
+  const text = parseAudioText(lyricless ? { ...raw, prompt: '[Instrumental]' } : raw, subMode === 'speech' || subMode === 'music' || subMode === 'sfx')
   if (!text) return null
   const controls = parseAudioControls(raw, subMode)
   if (!controls) return null

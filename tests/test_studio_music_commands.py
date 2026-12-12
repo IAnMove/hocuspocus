@@ -88,6 +88,26 @@ def test_local_music_http_and_mcp_share_literal_request_and_admission(tmp_path):
     assert entry["effective"]["runtime"]["params"]["prompt"] == command["input"]["params"]["prompt"]
 
 
+@pytest.mark.parametrize("lyrics", ["", "[Verse]\nLeftover words"])
+def test_instrumental_flag_sends_the_tag_from_http_and_mcp(tmp_path, lyrics):
+    native = FakeNative(tmp_path)
+    service = music_service(native)
+    app = FastAPI()
+    app.include_router(create_image_generation_commands_router(service))
+    commands = [music_command("wizard-instrumental"), music_command("mcp-instrumental")]
+    for command in commands:
+        command["input"]["params"].update(prompt=lyrics, _music_instrumental=True)
+    with TestClient(app) as client:
+        response = client.post('/api/v1/generation/commands', json=commands[0],
+                               headers={"X-Hocus-UI-Surface": "wizard"})
+        assert response.status_code == 200, response.text
+    _run(image_command_handlers(service)["generation.music"](
+        {key: value for key, value in commands[1].items() if key != "operation"}))
+    assert [job["params"]["prompt"] for job in native.dispatch_calls] == ["[Instrumental]"] * 2
+    entry = native.registry("music-test").command_admission("mcp-instrumental")
+    assert entry["original"]["input"]["params"]["prompt"] == lyrics
+
+
 def test_new_music_intention_is_distinct_but_reused_intention_rejects_changed_lyrics(tmp_path):
     native = FakeNative(tmp_path)
     service = music_service(native)

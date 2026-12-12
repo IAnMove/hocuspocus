@@ -308,7 +308,8 @@ class StudioMusicParams(_ClosedModel):
     custom_settings: StudioMusicCustomSettings | None = None
 
     # Music UI metadata.  ``_music_description`` is not used as a fallback
-    # for the caption, and ``_music_instrumental`` never rewrites lyrics.
+    # for the caption.  ``_music_instrumental`` replaces any lyrics with
+    # [Instrumental] before validation (see ``_instrumental_lyrics``).
     music_description: _Text = Field("", alias="_music_description")
     music_instrumental: StrictBool = Field(False, alias="_music_instrumental")
 
@@ -346,6 +347,18 @@ class StudioMusicParams(_ClosedModel):
             if not value.strip() or value in {".", ".."} or "/" in value or "\\" in value:
                 raise ValueError("activated_loras must contain exact catalog names")
         return values
+
+    @model_validator(mode="before")
+    @classmethod
+    def _instrumental_lyrics(cls, data):
+        # The flag wins over missing or leftover lyrics for Studio, MCP and the
+        # Wizard alike, as the remote route and compile_backend_request do. The
+        # receipt keeps the original command; the effective prompt is the tag.
+        if isinstance(data, dict) and data.get("_music_instrumental") is True:
+            prompt = data.get("prompt")
+            if not (isinstance(prompt, str) and prompt.strip().lower() == "[instrumental]"):
+                return {**data, "prompt": "[Instrumental]"}
+        return data
 
     @model_validator(mode="after")
     def _check_semantics(self):

@@ -102,3 +102,42 @@ test('prepareAudio applies Music fields to the visible native form without rewri
     useStore.setState(before)
   }
 })
+
+test('a Wizard instrumental reaches the music command as [Instrumental], with no lyrics or leftover ones', async () => {
+  const { parseAgentTurn } = await import('../src/features/agent/agentActions.ts')
+  const { prepareAudio } = await import('../src/features/studio/actions.ts')
+  const { applyStudioAudioSubmitParams } = await import('../src/stores/studioAudioSubmit.ts')
+  const { prepareStudioMusicSubmission } = await import('../src/features/studio/musicCommandSubmission.ts')
+  const { useStore } = await import('../src/stores/useStore.ts')
+  const before = useStore.getState()
+  const flash = { model_type: 'ace_music_v1_flash', name: 'ACE Music V1 Flash', family: 'ace_music', is_downloaded: true }
+  try {
+    for (const [index, prompt] of [undefined, '', '[Verse]\nLeftover words'].entries()) {
+      useStore.setState({
+        modelsLoaded: true, models: [flash], generationMode: 'audio', audioSubMode: 'music',
+        params: { ...before.params, model_type: flash.model_type, prompt: 'old lyrics' },
+        loadModelOptions: async () => {},
+        setGenerationMode: mode => useStore.setState({ generationMode: mode }),
+        setAudioSubMode: subMode => useStore.setState({ audioSubMode: subMode }),
+      })
+      const turn = parseAgentTurn(JSON.stringify({ reply: 'Preparing an instrumental.', actions: [{
+        type: 'prepare_audio', audio_sub_mode: 'music', model_type: flash.model_type, duration_seconds: 25,
+        alt_prompt: 'Instrumental bossa nova, nylon guitar', music_instrumental: true,
+        ...(prompt === undefined ? {} : { prompt }),
+      }] }))
+      assert.equal(turn.actions.length, 1, `case ${index}`)
+      // Authored text stays literal in the action; only missing lyrics get the tag.
+      assert.equal(turn.actions[0].prompt, prompt?.trim() ? prompt : '[Instrumental]')
+      await prepareAudio(turn.actions[0])
+      const state = useStore.getState()
+      const params = applyStudioAudioSubmitParams({ ...state.params, workspace: 'music-test' }, state)
+      const prepared = await prepareStudioMusicSubmission(params, state, () => useStore.getState(), {
+        actor: 'wizard', commandId: `wizard-instrumental-${index}`,
+      })
+      assert.equal(prepared.params.prompt, '[Instrumental]', `case ${index}`)
+      assert.equal(prepared.params._music_instrumental, true)
+    }
+  } finally {
+    useStore.setState(before)
+  }
+})
