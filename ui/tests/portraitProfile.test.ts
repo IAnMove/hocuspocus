@@ -92,3 +92,40 @@ test('cancelling the mesh also cancels the GPU job, not only the polling', async
   assert.deepEqual(seen, [0.37])
   assert.ok(calls.includes('POST /api/v1/model3d/jobs/mesh-1/cancel'), calls.join(', '))
 })
+
+
+test('aborting a pending status request immediately cancels the portrait mesh once', async t => {
+  const { JSDOM } = await import('jsdom')
+  const dom = new JSDOM('<!doctype html><html><body /></html>', { url: 'http://localhost/' })
+  Object.assign(globalThis, { window: dom.window, document: dom.window.document })
+  const { meshPortrait } = await import('../src/features/characters/portraitGeneration')
+  const original = globalThis.fetch
+  t.after(() => { globalThis.fetch = original; dom.window.close() })
+  const controller = new AbortController()
+  const picture = { ...drawing, name: 'turn.png', source: '/api/v1/file/turn.png?workspace=book', workspace: 'book' }
+  const calls: string[] = []
+  let cancellation: RequestInit | undefined
+  globalThis.fetch = async (input, init) => {
+    const url = String(input)
+    calls.push(url)
+    if (url.endsWith('/generate')) return Response.json({ job_id: 'busy', status: 'running', progress: 0.1 })
+    if (url.endsWith('/status/busy')) {
+      assert.equal(init?.signal, controller.signal)
+      return new Promise<Response>((_, reject) => {
+        controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true })
+        controller.abort()
+      })
+    }
+    if (url.endsWith('/busy/cancel')) {
+      cancellation = init
+      return Response.json({ job_id: 'busy', status: 'cancelled' })
+    }
+    throw new Error('Unexpected request ' + url)
+  }
+  await assert.rejects(meshPortrait(picture, 'book', controller.signal, () => {}), { name: 'AbortError' })
+  // An already closed editor must never start another mesh.
+  await assert.rejects(meshPortrait(picture, 'book', controller.signal, () => {}), { name: 'AbortError' })
+  assert.equal(cancellation?.method, 'POST')
+  assert.ok(!cancellation?.signal?.aborted)
+  assert.deepEqual(calls, ['/api/v1/model3d/generate', '/api/v1/model3d/status/busy', '/api/v1/model3d/jobs/busy/cancel'])
+})

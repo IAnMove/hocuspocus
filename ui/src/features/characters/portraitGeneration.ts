@@ -31,6 +31,7 @@ export async function meshPortrait(asset: CharacterKitAsset, workspace: string, 
   if (asset.workspace !== workspace || asset.source !== getFileUrl(asset.name, workspace)) {
     throw new Error('Choose a drawing from the current workspace.')
   }
+  signal.throwIfAborted()
   let job = await startHunyuan3DJob({
     operation: 'generate', provider: 'local', preset: 'balanced', model_id: 'hunyuan3d-2-turbo',
     images: { front: asset.name }, workspace, remove_background: true, output_format: 'glb',
@@ -40,9 +41,10 @@ export async function meshPortrait(asset: CharacterKitAsset, workspace: string, 
     while (!finished()) {
       signal.throwIfAborted()
       onProgress(job.progress)
+      signal.throwIfAborted()
       await pause(2000, signal)
       signal.throwIfAborted()
-      job = await fetchHunyuan3DJob(job.job_id)
+      job = await fetchHunyuan3DJob(job.job_id, signal)
     }
     signal.throwIfAborted()
   } catch (error) {
