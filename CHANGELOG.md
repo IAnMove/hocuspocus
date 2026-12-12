@@ -6,6 +6,10 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 ## [Unreleased]
 
+**Preview and reuse procedural assets.** A `production.run` dry run lists first-pass image, mesh and rig counts plus the shots and template slots using each asset. Productions can select a local mesh engine per model. The runner reuses completed surfaces and meshes when an edit only affects a different stage. A metric room can use `engine: "procedural"` with supplied cutouts. Series keeps the previous room and approved takes if a replacement fails.
+
+**Share references in scene recipes.** A model can take named image views via `imageAssets`. Multiple shots or local mesh engines can share one image. The editor keeps completed sources after a failure, isolates the active workspace and image settings, and avoids a hang when an automatic camera name is already in use. See the [examples and testing guide](docs/development/PROCEDURAL_ASSETS.md).
+
 **Fixed: a quiet voice no longer loses the last syllable of its lines in a Series render.** The silence trim of each spoken line used a fixed −42 dBFS threshold, so a take from a quiet reference voice (peak near −16 dBFS) had its soft ending cut with the silence ("unanimously" came out as "unanimous") and a retake gave the same cut. The threshold now follows the take's own peak (40 dB under it, never above −42 dBFS and never below −70 dBFS); a voice near full scale is trimmed exactly as before.
 
 **Added: painted patterns and moving window views for room skins.** A skin entry takes `pattern` (`leather`, `fabric`, `plastic`, `quilt`, `carpet`, `metal`, `wood`, `plaster`, `tile`, and the once-over faces `dials`, `radio`): a tile the room paints itself, tinted by `color`; and `view` (`road_night`, `road_day`, `road_dawn`, `space`, `night_window`, `day_window`, `speed_mps`): an animated window picture drawn from the scene second with a 1/60 s shutter, so a drive is as smooth as the frame rate, never jumps at a loop and the windows of one wall show one continuous roadside. The default skins of the vehicle cabins and the bedroom use them: no picture, no clip, no download.

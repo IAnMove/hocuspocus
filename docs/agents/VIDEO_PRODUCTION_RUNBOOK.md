@@ -58,6 +58,12 @@ A later `production.run` with the same id and no `retake` resumes from the last 
 
 `production.run` with `dry_run: true` checks the spec before any GPU work. It also reports `motion` (`static_s`, `static_ratio`, `longest_shot_s`, `avg_shot_s`) and warns about a static video (`too_static`, over 35 % of the runtime on still images: the 160 s videos with 9 clips were 43–56 %), a hold over 10 s (`long_shot`), a still used three times (`still_reused`), `max_takes` 1 (`single_take`) and fewer than three song seeds (`few_song_seeds`). It lists each shot window, the H3 frame count, lyric lines with no shot, gaps with no fill, titles over 12 characters, captions over 32, and estimated minutes. `shots: "auto"` is expanded in that check. With `song.file` the run plays the whole file, so the dry run reads its length for the windows, `gaps` and `motion`, warns `song_duration_mismatch` when it differs from `song.duration` by more than 1 s, and `held_tail` when the last shot ends more than 2 s before the song (an H3 tail is `gap_without_fill`). Each window includes `hold_after_clip`: how many seconds that H3 shot would sit still after its clip (the longest H3 bucket is 345 frames, 14.375 s), or 0 when the shot is not H3 or a moving fill (`h3`, `clip`, `scene3d`, `screen`) covers the tail. A hand-written `title-card` on an `h3` or `still` shot is `title_card_on_image` and still validates; the planner rewrites that template to `lower-third-date` on those kinds. The same check compiles every scene document in-process, so a style the editor would reject (`scene_invalid`, for example a text field out of range) shows up here. Before the scenes stage the run measures the busiest caption against its start frame and stops with `caption_unreadable` (the scene and the ratio) when contrast is under 3:1. An opaque caption box is measured against the box; text with no box is measured against the picture.
 
+When the production declares models or sets, check `procedural_assets.first_pass` for the image, mesh
+and rig counts. `models` and `sets` in this block say which shot, template and slot use each asset, including
+groups and `fill` shots. The counts cover a cold first pass, before reuse, seam repairs or retries. They exclude
+music, cast portraits and final renders. If the plan says `blocked`, fix `blocking` before submitting it.
+The full report can include your prompts. See the [synthetic example](../development/examples/procedural-production.json).
+
 **One at a time.** Productions on one instance take the GPU in the order they
 were sent: a `production.run` sent while another production runs answers
 `running: true` and waits with status `queued` (`production.status` shows it;
@@ -516,9 +522,11 @@ A role that more than one object has must be bound by object id
 unless the entry sets `add: true`, which adds it as a prop. A template without a
 background slot fails with `background_slot_missing`: choose another template.
 
-**Models.** Do not build characters or objects from boxes. `spec.models` makes
-textured Hunyuan3D models once, in one batch after the cast sheets, and rigs them
-with clips on the song's tempo:
+**Models.** `spec.models` builds textured models after the cast sheets and rigs them with clips
+at the song's tempo. Up to 12 of the 40 declared models can require generated meshes. A model's
+`model_id` chooses a [local mesh engine](../../app/shared/local_models_3d.json), such as `trellis2`,
+`pixal3d` or `hunyuan3d-2.1`. Omitting it keeps the active provider, which may be remote.
+Use `image_model` and `image_steps` on a generated model to override its reference image settings.
 
 ```json
 {"models": {
@@ -566,8 +574,9 @@ the height below the feet hangs under the floor. The original GLB is untouched.
 Every model stands 1.7 m tall in a scene unless it gives its real `height` in
 metres (`"moto": {"prompt": "...", "rig": "vehicle", "height": 1.1}`); a cast
 entry's own `scale` wins, and a new height does not remake the model.
-`production.status` times the stage as `models`; a failed model stops the run
-and a resume retries it with a new picture.
+`production.status` times the stage as `models`. A failed mesh may need a new picture on retry.
+A completed mesh can be reused after a rig failure or when the tempo or animation list changes.
+Changing the local mesh engine alone reuses the staged picture while it remains available.
 
 **Sets.** `spec.sets` paints the backgrounds for those templates in the same image
 batch: `{"sets": {"harbour": {"prompt": "a night harbour with a stone pier"}}}`. By
@@ -1232,6 +1241,9 @@ An interior is a mold (metres, furniture blocks, holes, marks, cameras and ancho
 Read `scene3d.sets.catalog` first. The background wall is painted straight-on; side walls and floors may use tiled
 textures, and screens accept video assets. The skin uses `style.image`, caches the complete recipe and submits its
 initial images together. `production.run` with `dry_run: true` reports `room_skin_images` and `room_sets` before GPU work.
+To avoid a generated picture use `"floor": {"pattern":"wood","tile_m":0.9}` or a view on a window such as
+`"window_view": {"view":"road_day","speed_mps":8}`. See the [available materials](../../app/shared/room_patterns_views.json).
+The walls and finished textures are cached independently so a change of window speed keeps the artwork.
 A texture whose seam stays over `seamMax` after its heal passes (one more pass while the seam still improves) is painted
 once over its surface as an `image` instead of failing the run: the log and `production.status` → `set_warnings` say
 `seam_fallback` with the surface and its `seam_error`. A skin or prop picture whose job died with a server restart is
@@ -1282,7 +1294,12 @@ dust motes and a key light that breathes), so it never trips `template_still`. T
 stage or room shows only its mold colours and `looks_samey` when the same template, background and camera run for more than four
 shots in a row (alternate `roomCamera` to avoid it).
 Series uses `series.location.set3d`, inherits the series style and additionally accepts `{image: "location"}` for the
-approved location image; poll `.status` before rendering. See the `series.guide` section “3D sets: molds, skins and props”.
+approved location image. Poll `.status` before rendering. If a replacement fails, the previous built room
+and its approvals remain available. Only shots inheriting a changed room lose approval. See the `series.guide` section “3D sets: molds, skins and props”.
+
+In `production.run` a metric box room can use `engine: "procedural"` to generate its surfaces locally
+without requesting images. Supply a cutout for every prop in this mode. The default `engine: "ai"` also
+accepts existing cutouts and requests only missing pictures.
 
 A metric box room is `kind: "room"` with `size: {w, d, h}` and no `mold`. `scene3d.room.put` stores it already textured (default procedural materials, skirting, door frame and panels) and `scene3d.room.get` reads it; `scene3d.room.paint` repaints it with the image model in the background (poll `scene3d.room.paint.status`). A `kind: "3d"` shot names `set: "<room>"` and each person `at: {x, z}` in metres or `near`, `mid` or `far`, so the feet stand on the floor. Use it for a wide interior full-body shot. With `walls: {file}` (a painted plate) and its `stage` the plate itself is the back wall and the floor in front is its own floor rows, seen from the plate's camera (no `size`; `camera_breaks_plate` past `range`); a prop takes `image` (PNG with alpha) to hide a person who walks behind it. A mold `location.set3d` is not merged with it. Detail is in `docs/3d-video-compositor/HOWUSEIT.md` (Box rooms, Plate rooms).
 
