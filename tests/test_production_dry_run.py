@@ -386,3 +386,22 @@ def test_preview_expands_the_same_painted_look_without_probing_the_gpu(monkeypat
     assert report["sets"] == expected
     assert report["procedural_assets"]["sets"]["stage"]["image_model"] == "auto"
     assert spec == before
+
+
+def test_documented_production_example_is_runnable_and_previews_only_first_pass_work(tmp_path):
+    import json
+    from pathlib import Path
+    from services.music_production import validate_spec
+    example = Path(__file__).resolve().parents[1] / "docs/development/examples/procedural-production.json"
+    args = json.loads(example.read_text(encoding="utf-8"))
+    assert args["input"]["dry_run"] is True
+    mcp, calls = _spy()
+    run = command_handlers(lambda _: str(tmp_path), lambda: str(tmp_path), lambda: "", lambda: "", mcp=mcp)[RUN]
+    result = asyncio.run(run(args))["result"]
+    assert result["dry_run"] and not result["running"] and not result["blocking"] and not result["warnings"]
+    plan = result["procedural_assets"]
+    assert plan["first_pass"] == {"images": 2, "meshes": 1, "rigs": 1}
+    assert [use["template"] for use in plan["models"]["toy"]["uses"]] == ["product-orbit", "dance-stage"]
+    assert plan["sets"]["study"]["images"] == {"wall_back": "1536x768"}
+    assert calls == [] and not list(tmp_path.iterdir())
+    validate_spec(args["input"]["spec"])

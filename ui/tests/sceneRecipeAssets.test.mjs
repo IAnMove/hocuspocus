@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import { useStore } from '../src/stores/useStore.ts'
 import { recipeAudioGenerationParams, RecipeRigHistory, resolveRecipeAssets } from '../src/lib/sceneRecipeAssets.ts'
 import { compileRecipeShot, parseSceneRecipe, withResolvedSources } from '../src/lib/sceneRecipe.ts'
@@ -326,18 +327,9 @@ test('a known Hunyuan preset keeps its own defaults and a file URL is resolved i
 
 test('one image can drive a shared 3D hero across narrative templates without duplicated layers', async t => {
   const lab = fakeLab(t)
-  const recipe = parseSceneRecipe({
-    version: 1, name: 'two shots',
-    assets: [
-      { id: 'hero', kind: 'model3d', model_id: 'trellis2', imageAssets: { front: 'design' } },
-      { id: 'design', kind: 'image', prompt: 'A green wooden toy' },
-      { id: 'stage', kind: 'image', source: 'studio.png' },
-    ],
-    scene: { width: 1280, height: 720, fps: 24 },
-    shots: ['hero-arrival', 'character-turntable'].map(template => ({
-      name: template, template, duration: 6, slots: { hero: 'hero', plate: 'stage' },
-    })),
-  })
+  const example = new URL('../../docs/development/examples/procedural-scene.json', import.meta.url)
+  const recipe = parseSceneRecipe(JSON.parse(readFileSync(example, 'utf8')))
+  assert.deepEqual(recipe.shots.map(shot => shot.template), ['hero-arrival', 'character-turntable'])
   const resolved = await resolveRecipeAssets(recipe, { workspace: 'target' })
   assert.equal(lab.submissions().length, 2)
   assert.equal(lab.submissions()[0].resolution, '1024x1024')
