@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
+from .ace_music_flash import MODEL_ID as FLASH_LOCAL, TEXT_LIMIT as FLASH_LIMIT
 from .lyrics_language import repair_lyrics_language, validate_lyrics_language
 from .minimax_music_models import ALLOWED_MODELS, COVER_MODELS
 
@@ -21,7 +22,7 @@ YUE2_LOCAL = "yue2"
 # Every music default is local and free: the same model Studio, Director and
 # production.* use. The paid MiniMax API is never a default.
 DEFAULT_MUSIC_MODEL = ACE_DEFAULT
-LOCAL_STORY_MUSIC_MODELS = (ACE_DEFAULT, MUSIC3_LOCAL)
+LOCAL_STORY_MUSIC_MODELS = (ACE_DEFAULT, MUSIC3_LOCAL, FLASH_LOCAL)
 # Every MiniMax API music id costs money: the two the Story Lab offers and
 # the free-tier and cover variants the provider also accepts.
 PAID_MINIMAX_MUSIC_MODELS = frozenset(ALLOWED_MODELS)
@@ -162,6 +163,12 @@ def catalog_entry(model: str | None) -> dict[str, Any] | None:
     token = _clean(model)
     if not token:
         return None
+    if token == FLASH_LOCAL:
+        return {
+            **_ace_profile(token), "family": "ace_music", "downloadable": False,
+            "duration_max": 600, "prompt_limit": FLASH_LIMIT, "lyrics_limit": FLASH_LIMIT,
+            "caption_format": "sound_description",
+        }
     if token == YUE2_LOCAL:
         return _yue2_profile()
     if token == MUSIC3_LOCAL:
@@ -264,7 +271,7 @@ def inspect_music_model(
     if compatible is None:
         compatible = not community
     configured_flag = True if local else bool(configured)
-    installed_flag = bool(installed) if local and downloadable else False
+    installed_flag = bool(installed) if local else False
     incomplete = downloadable and local and not installed_flag
     if community:
         reasons.append("Needs a validated adapter; not compatible with the bundled backend.")
@@ -272,6 +279,8 @@ def inspect_music_model(
         reasons.append("The model is disabled.")
     if not compatible:
         reasons.append("The model is not compatible with this runtime.")
+    if token == FLASH_LOCAL and not installed_flag:
+        reasons.append("Start the local ACE Music service and wait until ready.")
     if local and downloadable and not installed_flag:
         reasons.append("Required assets are not installed.")
     if not local and not configured_flag:
@@ -318,6 +327,8 @@ def compile_backend_request(
 ) -> dict[str, Any]:
     prompt_limit = int(entry["prompt_limit"])
     lyrics_limit = int(entry["lyrics_limit"])
+    if entry["id"] == FLASH_LOCAL and len(caption) + (0 if instrumental else len(lyrics)) > FLASH_LIMIT:
+        raise MusicModelError("ACE Music style and lyrics together must fit 4096 characters.")
     compiled_prompt = caption[:prompt_limit]
     compiled_lyrics = "" if instrumental else lyrics[:lyrics_limit]
     payload = {

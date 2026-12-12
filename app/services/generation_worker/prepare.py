@@ -247,7 +247,10 @@ def _run_generation_start(st):
         # a dict that was never registered does not acknowledge a cancel that
         # landed after try_start (the job would stay "Cancelling" forever).
         pending_abort = state["gen"]
-        if legacy_h3_job:
+        if raw_params.get("model_type") == "ace_music_v1_flash":
+            # The Flash worker polls cancellation and stops just its own session.
+            interrupt_model = None
+        elif legacy_h3_job:
             interrupt_model = minimax_h3_service.cancel
         elif raw_params.get("model_type", "").startswith(("flux3_", "drama3_")):
             from services.creation_model_service import cancel
@@ -399,6 +402,10 @@ def _run_generation_legacy_h3(st):
 def _run_generation_configure(st):
     """Preflight: SFX shortcut and the downloads the model needs before it loads."""
     job, raw_params, start_time = st.job, st.raw_params, st.start_time
+    from services.ace_music_flash import MODEL_ID as FLASH
+    if raw_params.get("model_type") == FLASH:
+        from services.ace_music_execution import run_flash_job
+        return run_flash_job(st, engine=wgp, publish=_publish_generation_sidecar_for_studio_job)
     from services.creation_model_catalog import MODEL_TYPES
     if raw_params.get("model_type") in MODEL_TYPES:
         from services.creation_model_execution import run_creation_job

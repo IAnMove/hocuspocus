@@ -3,6 +3,8 @@ import { MINIMAX_MUSIC_COMMUNITY_MODELS } from './minimaxMusicCatalog'
 /** Mirrors app/services/music_model_contract.py. Keep limits in both places. */
 export const MUSIC_GUIDE_REVISION = 'music-model-contract-v1' as const
 export const ACE_DEFAULT_MODEL = 'ace_step_v1_5_xl_sft_lm_4b' as const
+export const FLASH_MODEL = 'ace_music_v1_flash' as const
+export const FLASH_LIMIT = 4096
 export const MUSIC3_LOCAL_MODEL = 'minimax_music3' as const
 
 export const REMOTE_PROMPT_LIMIT = 300
@@ -110,6 +112,14 @@ function parseCount(raw: unknown, defaultValue: number, max: number): number {
 export function catalogEntry(model: string | undefined): MusicModelProfile | null {
   const token = text(model)
   if (!token) return null
+  if (token === FLASH_MODEL) {
+    return {
+      id: token, family: 'ace_music', route: 'local', downloadable: false, community: false,
+      promptLimit: FLASH_LIMIT, lyricsLimit: FLASH_LIMIT,
+      durationMin: DURATION_MIN, durationMax: 600, countMax: 1,
+      backend: 'generateMusic', cover: false,
+    }
+  }
   if (token === 'yue2') {
     return {
       id: token, family: 'yue2', route: 'local', downloadable: true, community: false,
@@ -171,11 +181,12 @@ export function inspectMusicModel(
   const compatible = flags.compatible ?? !entry.community
   const local = entry.route === 'local'
   const configured = local ? true : Boolean(flags.configured)
-  const installed = local && entry.downloadable ? Boolean(flags.installed) : false
+  const installed = local ? Boolean(flags.installed) : false
   const reasons: string[] = []
   if (entry.community) reasons.push('Needs a validated adapter; not compatible with the bundled backend.')
   if (!enabled) reasons.push('The model is disabled.')
   if (!compatible) reasons.push('The model is not compatible with this runtime.')
+  if (entry.id === FLASH_MODEL && !installed) reasons.push('Start the local ACE Music service and wait until ready.')
   if (local && entry.downloadable && !installed) reasons.push('Required assets are not installed.')
   if (!local && !configured) reasons.push('The remote provider is not configured.')
   const available = !entry.community && enabled && compatible && configured && (local ? installed : true)
@@ -197,8 +208,12 @@ export function inspectMusicModel(
 export function compileMusicRequest(entry: MusicModelProfile, draft: MusicGenerationDraft): CompiledMusicRequest {
   const caption = text(draft.caption)
   const lyrics = draft.instrumental ? '' : text(draft.lyrics)
-  const prompt = caption.slice(0, entry.promptLimit)
-  const clippedLyrics = lyrics.slice(0, entry.lyricsLimit)
+  const flash = entry.id === FLASH_MODEL
+  if (flash && Array.from(caption + lyrics).length > FLASH_LIMIT) {
+    throw new Error('ACE Music style and lyrics together must fit 4096 characters.')
+  }
+  const prompt = flash ? caption : caption.slice(0, entry.promptLimit)
+  const clippedLyrics = flash ? lyrics : lyrics.slice(0, entry.lyricsLimit)
   const duration = clamp(
     Number.isFinite(Number(draft.durationSeconds)) && Number(draft.durationSeconds) > 0
       ? Number(draft.durationSeconds)
@@ -216,8 +231,8 @@ export function compileMusicRequest(entry: MusicModelProfile, draft: MusicGenera
     instrumental: Boolean(draft.instrumental),
     duration_seconds: duration,
     count,
-    truncated_prompt: caption.length > entry.promptLimit,
-    truncated_lyrics: lyrics.length > entry.lyricsLimit,
+    truncated_prompt: caption !== prompt,
+    truncated_lyrics: lyrics !== clippedLyrics,
   }
 }
 

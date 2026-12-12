@@ -65,6 +65,9 @@ def _check_model_downloaded(model_type: str) -> bool:
     # Keep this first branch self-contained: the readiness function is also
     # used in isolated model-definition checks where launcher-only helpers are
     # intentionally not imported.
+    from services import ace_music_flash
+    if model_type == ace_music_flash.MODEL_ID:
+        return ace_music_flash.ready_port() is not None
     from services.creation_model_catalog import MODEL_TYPES
     if model_type in MODEL_TYPES:
         from services import creation_model_service
@@ -272,6 +275,8 @@ def debug_model(model_type: str):
 
 def delete_model(model_type: str):
     """Delete a model's checkpoint files from disk."""
+    if model_type == "ace_music_v1_flash":
+        raise HTTPException(409, "Manage these weights in the ACE Music application.")
     from services.creation_model_catalog import MODEL_TYPES, models_sharing_assets
     if model_type == trellis2_catalog.MODEL_ID:
         trellis2_catalog.refuse_delete_while_downloading(_model_downloads, _model_downloads_lock)
@@ -408,6 +413,9 @@ def _download_model_files(model_type: str):
 
 def download_model(model_type: str):
     """Start downloading a model's files in the background."""
+    from services import ace_music_flash
+    if model_type == ace_music_flash.MODEL_ID:
+        raise HTTPException(409, ace_music_flash.SETUP)
     if model_type == trellis2_catalog.MODEL_ID:
         trellis2_catalog.require_download_ready()
     elif not wgp.get_model_def(model_type):

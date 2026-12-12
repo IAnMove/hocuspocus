@@ -112,7 +112,9 @@ test('FastH3 entries are added to existing installs once', async () => {
   const { DEFAULT_ENABLED_MODELS, DEFAULTS_ADDED_IN, DEFAULTS_VERSION } = await import('../src/stores/modelVisibility.ts')
   for (const modelType of ['minimax_h3_fasth3_v2', 'minimax_h3_fasth3_trim']) {
     assert.ok(DEFAULT_ENABLED_MODELS.has(modelType), modelType)
-    assert.ok(DEFAULTS_ADDED_IN[DEFAULTS_VERSION].includes(modelType), modelType)
+    const migrations = Object.keys(DEFAULTS_ADDED_IN).map(Number).filter(v => DEFAULTS_ADDED_IN[v].includes(modelType))
+    assert.deepEqual(migrations, [18], modelType)
+    assert.ok(DEFAULTS_VERSION >= migrations[0])
   }
 })
 

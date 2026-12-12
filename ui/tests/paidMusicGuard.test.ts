@@ -23,7 +23,7 @@ test('Wizard capabilities offer no paid MiniMax music id', () => {
   assert.equal(schemas.includes('music-2.6'), false)
   const song = getCapability('configure_story_song')!
   const properties = (song.inputSchema as { properties: Record<string, { enum?: string[] }> }).properties
-  assert.deepEqual(properties.model_type.enum, ['ace_step_v1_5_xl_sft_lm_4b', 'minimax_music3'])
+  assert.deepEqual(properties.model_type.enum, ['ace_step_v1_5_xl_sft_lm_4b', 'minimax_music3', 'ace_music_v1_flash'])
 })
 
 test('an explicit paid request through the Wizard is refused before the Story Lab adapter runs', async () => {

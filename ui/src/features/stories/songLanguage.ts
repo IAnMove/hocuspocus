@@ -226,7 +226,7 @@ export interface StorySongWritingRequestInput {
   lyricsLanguage: string
   protectedLyrics: readonly VerbatimContentSegment[]
   model: StoryMusicDraft['model']
-  targetProvider: 'ace-step' | 'minimax' | 'minimax-music3'
+  targetProvider: 'ace-step' | 'ace-music-flash' | 'minimax' | 'minimax-music3'
   durationSeconds: number
   writingProvider: StoryWritingProvider
   writingModel: string

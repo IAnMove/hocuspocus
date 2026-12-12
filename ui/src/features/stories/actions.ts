@@ -290,7 +290,7 @@ export async function generateStorySong(action: GenerateStorySongCommand): Promi
     })
     const savedCue = generated.project.music.cues.find(item => item.id === cue.id)
     if (!savedCue) throw new Error(i18n.t('storyLab:errors.songSavedWithoutCue'))
-    const engine = target.music.model === 'minimax_music3' ? 'MiniMax Music 3 local' : 'ACE-Step'
+    const engine = target.music.model === 'ace_music_v1_flash' ? 'ACE Music V1 Flash' : target.music.model === 'minimax_music3' ? 'MiniMax Music 3 local' : 'ACE-Step'
     return storyResult(
       workspace,
       generated.project,

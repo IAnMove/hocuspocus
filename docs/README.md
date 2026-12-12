@@ -12,6 +12,8 @@ tienen su propio índice en [`development/README.md`](development/README.md).
 
 ## Empezar
 
+- [ACE Music V1 Flash](generation/ACE_MUSIC_FLASH.md) — guía · instalación local, letras, instrumentales, terminal, Wizard y MCP.
+
 - [APP_USER_GUIDE.md](APP_USER_GUIDE.md) — guía · qué es cada pestaña y a dónde ir después.
 - [HOWUSEIT.md](HOWUSEIT.md) — guía · índice de las guías de operador por subsistema.
 - [../README.md](../README.md) — guía · instalación, requisitos, API HTTP y créditos.

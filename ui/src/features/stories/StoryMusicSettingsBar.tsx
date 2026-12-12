@@ -38,6 +38,7 @@ export function StoryMusicSettingsBar(props: StoryMusicTabProps) {
           <select aria-label={t('music.songModel')} className={`${input} mt-1`} value={project.music.model} title={resourceHint || undefined}
             onChange={event => patch({ music: { ...project.music, ...storyMusicSelection(event.target.value) } })}>
             <option value={ACE_STEP_MUSIC_MODEL}>{t('music.aceStepDefault')}</option>
+            <option value="ace_music_v1_flash">{t('music.flashModel')}</option>
             <option value={MINIMAX_MUSIC3_LOCAL_MODEL}>{t('music.music30Local')}</option>
             <option value="music-3.0">{t('music.music30Unavailable')}</option>
             <option value="music-2.6">{t('music.music26')}</option>

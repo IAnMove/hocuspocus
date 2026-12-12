@@ -147,7 +147,10 @@ async def director_generate_music(request: Request):
         from services import llm_service
         from services.guide_loader import load_guide
         _ensure_llm_loaded()
-        if is_minimax_music3 and instrumental:
+        if model_type == "ace_music_v1_flash":
+            system_prompt = load_guide("music", "song_writer_ace_music_flash")
+            system_prompt += f"\nInstrumental: {instrumental}. Target seconds: {duration_seconds or 120}."
+        elif is_minimax_music3 and instrumental:
             system_prompt = load_guide("music", "song_writer_minimax_music3_instrumental") or _SONG_WRITER_FALLBACK_MINIMAX_MUSIC3
         elif is_minimax_music3:
             system_prompt = load_guide("music", "song_writer_minimax_music3") or _SONG_WRITER_FALLBACK_MINIMAX_MUSIC3
@@ -178,6 +181,14 @@ async def director_generate_music(request: Request):
         raise HTTPException(status_code=400, detail="Provide a description, or style + lyrics")
 
     gen_params = _build_music_gen_params(model_type, lyrics, style, duration_seconds, seed)
+    if model_type == "ace_music_v1_flash":
+        from services import ace_music_flash
+        try:
+            ace_music_flash.song_request(gen_params)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        if not ace_music_flash.ready_port():
+            raise HTTPException(409, ace_music_flash.SETUP)
     gen_params["_initiator"] = str(body.get("initiator") or "Director · Music video")[:200]
 
     out_dir = _workspace_dir(workspace)

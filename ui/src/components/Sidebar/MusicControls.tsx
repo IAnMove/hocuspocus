@@ -112,8 +112,8 @@ export function MusicControls() {
         description: description.trim(),
         instrumental,
         target: songWriteTarget(modelType),
-        model: modelType === 'minimax_music3' || modelType === 'music-3.0' || modelType === 'music-2.6' || modelType.startsWith('ace_step')
-          ? modelType as 'minimax_music3' | 'music-3.0' | 'music-2.6' | 'ace_step_v1_5_xl_sft_lm_4b'
+        model: modelType === 'ace_music_v1_flash' || modelType === 'minimax_music3' || modelType === 'music-3.0' || modelType === 'music-2.6' || modelType.startsWith('ace_step')
+          ? modelType as 'ace_music_v1_flash' | 'minimax_music3' | 'music-3.0' | 'music-2.6' | 'ace_step_v1_5_xl_sft_lm_4b'
           : undefined,
         // Studio's duration slider is model-owned. Story's 20s cue policy is
         // enforced by Story controls and must not rewrite a native Studio
@@ -132,6 +132,11 @@ export function MusicControls() {
   return (
     <div className="space-y-3">
       <Yue2Controls />
+      {params.model_type === 'ace_music_v1_flash' && (
+        <p className="text-xs text-text-secondary">
+          {t('music.flashHint', { count: Array.from(style.trim() + (instrumental ? '' : lyrics.trim())).length })}
+        </p>
+      )}
       {/* Header + instrumental toggle */}
       <div className="flex items-center justify-between">
         <label className="text-[11px] text-text-muted uppercase tracking-wider flex items-center gap-1.5">

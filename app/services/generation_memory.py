@@ -149,6 +149,7 @@ _MUSIC_ARCHITECTURES = frozenset({
     "heartmula_oss_3b",
     "minimax_music3",
     "yue",
+    "ace_music_v1_flash",
     "yue2",
 })
 

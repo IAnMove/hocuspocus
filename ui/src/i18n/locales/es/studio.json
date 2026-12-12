@@ -381,6 +381,7 @@
     "dropVideoMp4": "Suelta un archivo de vídeo (.mp4)"
   },
   "music": {
+    "flashHint": "Abre ACE Music o ejecuta acemusic service start y recarga HocusPocus. Describe en inglés el género, la voz, los instrumentos y el tempo. Escribe la letra por secciones [Verse] y [Chorus]. Estilo y letra ocupan {{count}} de 4096 caracteres.",
     "song": "Canción",
     "instrumental": "Instrumental",
     "describe": "Describe tu canción",

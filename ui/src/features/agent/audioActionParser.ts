@@ -118,7 +118,8 @@ function parseAudioText(raw: Record<string, unknown>, literal: boolean): ParsedA
 }
 
 function parseMusicControls(raw: Record<string, unknown>): ParsedMusicControls | null {
-  const durationSeconds = strictNumber(raw.duration_seconds, 5, 360)
+  const flash = raw.model_type === 'ace_music_v1_flash'
+  const durationSeconds = strictNumber(raw.duration_seconds, flash ? 1 : 5, flash ? 600 : 360)
   const seed = strictNumber(raw.seed, -1, 2_147_483_647, true)
   const inferenceSteps = strictNumber(raw.inference_steps, 1, 1_000, true)
   const guidanceScale = strictNumber(raw.guidance_scale, 0, 1_000)
@@ -186,7 +187,11 @@ function parseAudioControls(
 export function parsePrepareAudioAction(raw: Record<string, unknown>): AgentPrepareAudioAction | null {
   const requestedSubMode = cleanString(raw.audio_sub_mode, 12) as AgentPrepareAudioAction['subMode']
   const subMode = AUDIO_SUB_MODES.has(requestedSubMode) ? requestedSubMode : 'sfx'
-  const text = parseAudioText(raw, subMode === 'speech' || subMode === 'music' || subMode === 'sfx')
+  // An instrumental needs no lyrics. Leftover lyrics stay literal in the form;
+  // the music command sends [Instrumental] for them (UI builder and server).
+  const instrumental = subMode === 'music' && raw.music_instrumental === true
+  const lyricless = instrumental && (typeof raw.prompt !== 'string' || !raw.prompt.trim())
+  const text = parseAudioText(lyricless ? { ...raw, prompt: '[Instrumental]' } : raw, subMode === 'speech' || subMode === 'music' || subMode === 'sfx')
   if (!text) return null
   const controls = parseAudioControls(raw, subMode)
   if (!controls) return null

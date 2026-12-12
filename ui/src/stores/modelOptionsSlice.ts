@@ -359,7 +359,7 @@ export const createModelOptionsSlice: SliceCreator<ModelOptionsSlice, ModelOptio
           paramUpdates.h3_model_profile = 'quality'
         }
       }
-      if (modelType === 'yue2' || isInstructionSpeechModel(modelType)) {
+      if (modelType === 'ace_music_v1_flash' || modelType === 'yue2' || isInstructionSpeechModel(modelType)) {
         Object.assign(paramUpdates, {
           negative_prompt: '', prompt_enhancer: '', activated_loras: [], loras_multipliers: '',
           custom_settings: undefined, model_mode: modelType === 'yue2' ? 0 : undefined,

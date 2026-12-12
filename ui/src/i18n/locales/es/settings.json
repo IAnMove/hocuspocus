@@ -592,6 +592,7 @@
     }
   },
   "system": {
+    "flashSetup": "Abre ACE Music o ejecuta acemusic service start y recarga HocusPocus.",
     "enabledModels": "Modelos activados",
     "reset": "Restablecer",
     "all": "Todos",

@@ -381,6 +381,7 @@
     "dropVideoMp4": "Drop video file (.mp4)"
   },
   "music": {
+    "flashHint": "Open ACE Music or run acemusic service start and refresh HocusPocus. Describe genre, voice, instruments and tempo in English. Use [Verse] and [Chorus] above the lyrics. Style and lyrics use {{count}} of 4096 characters.",
     "song": "Song",
     "instrumental": "Instrumental",
     "describe": "Describe your song",

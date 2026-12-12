@@ -15,13 +15,13 @@ from typing import Any, Callable
 
 from starlette.concurrency import run_in_threadpool
 
-from services.music_model_contract import ACE_DEFAULT, MUSIC3_LOCAL, YUE2_LOCAL
+from services.music_model_contract import ACE_DEFAULT, FLASH_LOCAL, MUSIC3_LOCAL, YUE2_LOCAL
 
 OPERATION = "media.options"
 IMAGE_ARCH = re.compile(r"^(flux|pi_flux2|qwen_image|z_image|krea2|hidream|minimax_image)")
 # The local music models generation.music (Studio, production.*) accepts. Paid MiniMax music is not
 # listed under cloud: an assistant cannot use it (only a person can, in Story Lab, after confirming).
-LOCAL_MUSIC = (ACE_DEFAULT, MUSIC3_LOCAL, YUE2_LOCAL)
+LOCAL_MUSIC = (ACE_DEFAULT, FLASH_LOCAL, MUSIC3_LOCAL, YUE2_LOCAL)
 # provider -> (profile kind, services flag that says its key is configured, the model a profile would use)
 CLOUD = {
     "image": [("minimax", "minimax_image_api_key_set", "image-01")],

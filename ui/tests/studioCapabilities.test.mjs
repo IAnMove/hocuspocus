@@ -266,3 +266,19 @@ test('music controls reject invalid values instead of clamping them', async () =
   assert.equal(accepted.guidanceScale, 0)
   assert.equal(accepted.negativePrompt, '  preserve\nthis  ')
 })
+
+test('prepare_audio advertises lyricless instrumentals without allowing empty speech or SFX', async () => {
+  const definition = (await registeredStudioCapabilities()).get('prepare_audio')
+  const schema = definition.inputSchema
+  assert.deepEqual(schema.required, ['type'])
+  assert.equal(schema.properties.prompt.minLength, undefined)
+  assert.deepEqual(schema.anyOf[0], { required: ['prompt'], properties: { prompt: { pattern: '\\S' } } })
+  assert.deepEqual(schema.anyOf[1], {
+    required: ['audio_sub_mode', 'music_instrumental'],
+    properties: { audio_sub_mode: { const: 'music' }, music_instrumental: { const: true } },
+  })
+  const raw = { type: 'prepare_audio', audio_sub_mode: 'music', music_instrumental: true, alt_prompt: 'Soft jazz' }
+  assert.equal(definition.resolve(raw).prompt, '[Instrumental]')
+  for (const mode of ['speech', 'sfx']) assert.equal(definition.resolve({ ...raw, audio_sub_mode: mode }), null)
+  assert.equal(definition.resolve({ ...raw, music_instrumental: false }), null)
+})

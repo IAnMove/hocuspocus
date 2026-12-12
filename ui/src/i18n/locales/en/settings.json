@@ -592,6 +592,7 @@
     }
   },
   "system": {
+    "flashSetup": "Open ACE Music or run acemusic service start and refresh HocusPocus.",
     "enabledModels": "Enabled Models",
     "reset": "Reset",
     "all": "All",

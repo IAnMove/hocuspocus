@@ -76,8 +76,9 @@ export function compiledMusicCuePrompt(cue: Pick<StoryMusicCue, 'style'>, model:
   return cue.style.trim().slice(0, musicPromptLimit(model))
 }
 
-export function musicRequestTitleKey(model: string | undefined): 'music.aceRequest' | 'music.minimaxLocalRequest' | 'music.minimaxRequest' {
+export function musicRequestTitleKey(model: string | undefined): 'music.flashRequest' | 'music.aceRequest' | 'music.minimaxLocalRequest' | 'music.minimaxRequest' {
   const family = catalogEntry(model)?.family
+  if (family === 'ace_music') return 'music.flashRequest'
   if (family === 'ace_step') return 'music.aceRequest'
   if (family === 'minimax_music3') return 'music.minimaxLocalRequest'
   return 'music.minimaxRequest'
@@ -101,6 +102,10 @@ export function musicCueBlock(cue: StoryMusicCue, model: string | undefined): Mu
     return { key: 'notice.reviewPromptAndLyricsFirst', params: { title: cue.title } }
   }
   const limit = musicPromptLimit(model)
+  if (model === 'ace_music_v1_flash') {
+    const count = Array.from(style + (cue.instrumental ? '' : cue.lyrics.trim())).length
+    return count > limit ? { key: 'music.promptOverLimit', params: { count, limit, title: cue.title } } : null
+  }
   if (style.length > limit) {
     return { key: 'music.promptOverLimit', params: { count: style.length, limit, title: cue.title } }
   }

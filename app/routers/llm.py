@@ -212,7 +212,12 @@ def _song_writer_prompts(
     """Return (system_prompt, user_prompt, include_lyria) for the selected contract."""
     from services.guide_loader import load_guide
     include_lyria = False
-    if target == "minimax-music3":
+    if target == "ace-music-flash":
+        system_prompt = load_guide("music", "song_writer_ace_music_flash")
+        brief = "\n".join(str(body.get(key) or "") for key in ("style_direction", "lyrics_direction", "story_context"))
+        user_prompt = _ace_song_request_prompt(f"{description}\n{brief}", language, instrumental)
+        user_prompt += f"\nInstrumental: {instrumental}. Target seconds: {body.get('duration_seconds') or 120}."
+    elif target == "minimax-music3":
         system_prompt = load_guide("music", "song_writer_minimax_music3") or _SONG_WRITER_FALLBACK_MINIMAX_MUSIC3
         if instrumental:
             system_prompt = load_guide("music", "song_writer_minimax_music3_instrumental") or system_prompt
@@ -284,6 +289,12 @@ def _song_writer_payload(raw, instrumental: bool, target: str, include_lyria: bo
         style, lyrics = _normalize_minimax_song_output(style, lyrics, instrumental, model)
     elif target == "minimax-music3":
         style, lyrics = _normalize_music3_song_output(style, lyrics, instrumental)
+    if target == "ace-music-flash":
+        from services.ace_music_flash import song_request
+        try:
+            song_request({"alt_prompt": style, "prompt": lyrics, "_music_instrumental": instrumental})
+        except ValueError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
     if target in {"minimax", "minimax-music3"}:
         if len(style) < 10:
             raise HTTPException(status_code=502, detail="The LLM did not return a valid MiniMax style prompt")

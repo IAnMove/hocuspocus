@@ -9,8 +9,9 @@
       ],
       "domain": "studio",
       "mutation": true,
-      "description": "Admit one local music generation with literal lyrics and caption through the canonical generation queue. input.params.model_type must be one of ace_step_v1_5_xl_sft_lm_4b, minimax_music3, yue2 (ACE-Step, MiniMax-Music3 local, YuE2) and that model must already be installed; retries reuse the same intent receipt.",
+      "description": "Admit one local music generation with literal lyrics and caption through the canonical generation queue. input.params.model_type must be one of ace_music_v1_flash, ace_step_v1_5_xl_sft_lm_4b, minimax_music3, yue2. Check media.options for availability. Reuse intent_id for retries. ACE Music V1 Flash (ace_music_v1_flash) needs the local acemusic service ready. Write alt_prompt in English with genre, voice, instruments, mood, mix and BPM. Put literal sung lines in prompt under [Verse 1] and [Chorus - Full Band], repeating the words. For an instrumental set input.params._music_instrumental to true and omit prompt, or send [Instrumental]. Limit both fields together to 4096 characters. Set duration_seconds (1–600) and optional seed. No reference audio.",
       "musicModelTypes": [
+        "ace_music_v1_flash",
         "ace_step_v1_5_xl_sft_lm_4b",
         "minimax_music3",
         "yue2"
@@ -96,7 +97,6 @@
             "properties": {
               "prompt": {
                 "maxLength": 200000,
-                "minLength": 1,
                 "title": "Prompt",
                 "type": "string"
               },
@@ -592,11 +592,32 @@
               }
             },
             "required": [
-              "prompt",
               "model_type"
             ],
             "title": "StudioMusicParams",
-            "type": "object"
+            "type": "object",
+            "anyOf": [
+              {
+                "required": [
+                  "prompt"
+                ],
+                "properties": {
+                  "prompt": {
+                    "pattern": "\\S"
+                  }
+                }
+              },
+              {
+                "required": [
+                  "_music_instrumental"
+                ],
+                "properties": {
+                  "_music_instrumental": {
+                    "const": true
+                  }
+                }
+              }
+            ]
           }
         },
         "properties": {
@@ -745,7 +766,6 @@
           "properties": {
             "prompt": {
               "maxLength": 200000,
-              "minLength": 1,
               "title": "Prompt",
               "type": "string"
             },
@@ -1241,11 +1261,32 @@
             }
           },
           "required": [
-            "prompt",
             "model_type"
           ],
           "title": "StudioMusicParams",
-          "type": "object"
+          "type": "object",
+          "anyOf": [
+            {
+              "required": [
+                "prompt"
+              ],
+              "properties": {
+                "prompt": {
+                  "pattern": "\\S"
+                }
+              }
+            },
+            {
+              "required": [
+                "_music_instrumental"
+              ],
+              "properties": {
+                "_music_instrumental": {
+                  "const": true
+                }
+              }
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -1333,11 +1374,13 @@
       "_tts_voice_count"
     ],
     "music_model_types": [
+      "ace_music_v1_flash",
       "ace_step_v1_5_xl_sft_lm_4b",
       "minimax_music3",
       "yue2"
     ],
     "local_models": [
+      "ace_music_v1_flash",
       "ace_step_v1_5_xl_sft_lm_4b",
       "minimax_music3",
       "yue2"
