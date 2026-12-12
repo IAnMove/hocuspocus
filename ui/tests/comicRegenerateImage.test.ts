@@ -157,3 +157,23 @@ test('a chosen character sends its reference, and the plan prompt stays put with
   assert.equal(requests[0].subject_reference, '/api/v1/uploads/noa.png')
   assert.equal(useComicStore.getState().project.director!.plan.pages[0].panels[0].imagePrompt, 'prompt one')
 })
+
+test('a failed re-roll keeps the old picture and does not mark the panel as failed', async () => {
+  globalThis.fetch = (async () => new Response(JSON.stringify({
+    jobId: 'job-x', workspace: 'ws', status: 'failed', phase: 'failed', message: '', current: 0, total: 1, progress: 0,
+    error: 'Token Plan usage limit reached',
+  }), { status: 200, headers: { 'Content-Type': 'application/json' } })) as typeof fetch
+  useComicStore.getState().setProject(fixture())
+  const messages: string[] = []
+  const result = await generateDirectorArtwork({
+    target: { pageNumber: 1, panelNumber: 1 },
+    override: { prompt: 'WILL FAIL', referenceCharacterId: '' },
+    onProgress: message => messages.push(message),
+  })
+  assert.equal(result.generated, 0)
+  assert.equal(result.failed, 1)
+  assert.match(messages.at(-1) || '', /Token Plan usage limit reached/)
+  const project = useComicStore.getState().project
+  assert.equal((project.pages[0].elements.find(element => element.id === 'image-first') as unknown as Record<string, unknown>).assetId, 'asset-1')
+  assert.deepEqual(project.director!.failedPanelIds ?? [], [])
+})
