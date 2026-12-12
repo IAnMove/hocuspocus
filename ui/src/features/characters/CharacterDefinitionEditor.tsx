@@ -88,6 +88,17 @@ function DefinitionIdentity({ library, initialKit, id, disabled, onSelect }: {
 export function CharacterDefinitionEditor(props: Props) {
   return <ScopedDefinition key={props.workspace + '/' + (props.slot?.id ?? props.initialKit?.id ?? '')} {...props} />
 }
+function definitionActivity(state: {
+  busy: boolean; workshopBusy: boolean; workshopDirty: boolean; voiceBusy: boolean; portraitBusy: boolean; portrait?: PortraitDraft
+}) {
+  const speechBusy = state.workshopBusy || state.voiceBusy || state.portraitBusy
+  return {
+    speechBusy,
+    portraitLocked: state.busy || state.workshopBusy || state.voiceBusy,
+    preventSwitch: state.workshopDirty || speechBusy || Boolean(state.portrait),
+  }
+}
+
 function ScopedDefinition({ workspace, slot, disabled, initialKit, initialPoseId, onSaved, onApply, onBusyChange, onDirtyChange, lockIdentity, spacious, initialDraft, onDraftChange, saveRef }: Props) {
   const { t } = useUiTranslation('scene3dEditor')
   const [library, setLibrary] = useState<CharacterKitLibrary>()
@@ -102,7 +113,9 @@ function ScopedDefinition({ workspace, slot, disabled, initialKit, initialPoseId
   const [busy, setBusy] = useState(false), [notice, setNotice] = useState('')
   const [workshopDirty, setWorkshopDirty] = useState(false), [workshopBusy, setWorkshopBusy] = useState(false)
   const [voiceBusy, setVoiceBusy] = useState(false)
-  const speechBusy = workshopBusy || voiceBusy || portraitBusy
+  const { speechBusy, portraitLocked, preventSwitch } = definitionActivity({
+    busy, workshopBusy, workshopDirty, voiceBusy, portraitBusy, portrait,
+  })
   const workshopSave = useRef<SaveSpeechWorkshop | null>(null)
   const saving = useRef(false)
   const alive = useRef(true)
@@ -152,7 +165,7 @@ function ScopedDefinition({ workspace, slot, disabled, initialKit, initialPoseId
     <h3 className="font-semibold text-text-primary">{t('speech.characterDefinition')}</h3>
     <p className="text-text-muted">{t('speech.definitionHint')}</p>
     <fieldset disabled={disabled || busy || !library} className={spacious ? 'space-y-6' : 'space-y-2'}>
-      <DefinitionIdentity library={library} initialKit={initialKit} id={id} disabled={lockIdentity || workshopDirty || speechBusy || Boolean(portrait)}
+      <DefinitionIdentity library={library} initialKit={initialKit} id={id} disabled={lockIdentity || preventSwitch}
         onSelect={(nextId, next) => {
           setId(nextId); setPortrait(undefined); setNotice('')
           if (!slot) { setName(next?.name ?? ''); setVoice(next?.voice); setVoicesByLanguage(next?.voicesByLanguage); setModel(undefined) }
@@ -165,7 +178,7 @@ function ScopedDefinition({ workspace, slot, disabled, initialKit, initialPoseId
       <label className="block">{t('speech.definitionName')}<input aria-label={t('speech.definitionName')} data-testid="character-name" maxLength={240}
         className="mt-1 min-h-10 w-full rounded border border-border bg-bg-primary px-2" value={name} onChange={e => setName(e.target.value)} /></label>
       {!slot && <CharacterPortraitPanel key={`portrait-${id}`} workspace={workspace} value={portrait ?? portraitFrom(kit)}
-        disabled={busy || workshopBusy || voiceBusy} onChange={setPortrait} onBusyChange={setPortraitBusy}
+        disabled={portraitLocked} onChange={setPortrait} onBusyChange={setPortraitBusy}
         onModel={setModel} />}
       <DefinitionModelInput slot={slot} kit={kit} items={items} model={model} workspace={workspace} onChoose={setModel} />
       <CharacterVoiceFields key={id} workspace={workspace} value={voice} savedKits={Object.values(library?.kits ?? {})} onBusyChange={setVoiceBusy} onChange={next => {
@@ -177,7 +190,7 @@ function ScopedDefinition({ workspace, slot, disabled, initialKit, initialPoseId
       <button data-testid="save-character" className="min-h-10 rounded border border-border px-3"
         disabled={speechBusy || !isCharacterVoiceReady(voice) || !languageVoicesReady(voicesByLanguage) || !canSaveDefinition(library, name, slot)}
         onClick={() => { void saveAll().catch(() => undefined) }}>{busy ? t('speech.busy') : t('speech.saveCharacter')}</button>
-      <button className="min-h-10 px-2 underline" disabled={workshopDirty || speechBusy || Boolean(portrait)} onClick={() => run(async () => {
+      <button className="min-h-10 px-2 underline" disabled={preventSwitch} onClick={() => run(async () => {
         const saved = await fetchCharacterKitLibrary(workspace)
         if (!alive.current) return
         setLibrary(saved); setNotice(t('speech.libraryReloaded'))
