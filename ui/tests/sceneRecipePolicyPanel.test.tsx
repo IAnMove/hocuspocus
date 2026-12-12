@@ -412,7 +412,10 @@ test('changing workspace while a recipe is preparing an image prevents submissio
     await waitFor(() => assert.equal((screen.getByRole('button', { name: 'Generate + compose' }) as HTMLButtonElement).disabled, false))
     assert.deepEqual(requests, ['/api/v1/defaults/qwen_image_21_turbo'])
     assert.equal(mounted, 0)
-    assert.equal((screen.getByRole('textbox', { name: 'Recipe JSON' }) as HTMLTextAreaElement).value, input)
+    const currentText = () => (screen.getByRole('textbox', { name: 'Recipe JSON' }) as HTMLTextAreaElement).value
+    assert.notEqual(currentText(), input)
+    act(() => useStore.setState({ activeWorkspace: 'first' }))
+    assert.equal(currentText(), input)
   } finally {
     cleanup()
     useStore.setState(previous, true)
@@ -469,5 +472,142 @@ test('retrying from the editor keeps a finished mesh, preserves policy and does 
     assert.equal(rigs, 2)
   } finally {
     cleanup()
+  }
+})
+
+for (const action of ['cancel', 'switch workspace']) {
+  test(action + ' interrupts planning, keeps drafts separate and prevents a late repair submission', async t => {
+    const { render, screen, fireEvent, cleanup, setUiLanguage, SceneRecipePanel } = await panelModules()
+    const { act } = await import('@testing-library/react')
+    const { useStore } = await import('../src/stores/useStore.ts')
+    const previous = useStore.getState()
+    await setUiLanguage('en')
+    useStore.setState({ activeWorkspace: 'one' })
+    let finish!: (response: Response) => void
+    const late = new Promise<Response>(resolve => { finish = resolve })
+    const requests: Array<{ workspace: string; signal?: AbortSignal | null }> = []
+    t.mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+      assert.equal(url, '/api/v1/llm/generate')
+      requests.push({ workspace: JSON.parse(String(init?.body)).workspace, signal: init?.signal })
+      return requests.length === 1 ? late : Response.json({ text: JSON.stringify(policyRecipe()) })
+    })
+    try {
+      render(<SceneRecipePanel outputs={[]} onApply={async () => undefined} />)
+      const intent = () => screen.getByRole('textbox', { name: 'Describe the scene' }) as HTMLTextAreaElement
+      const json = () => screen.getByRole('textbox', { name: 'Recipe JSON' }) as HTMLTextAreaElement
+      fireEvent.change(intent(), { target: { value: 'Plan a pencil sketch.' } })
+      fireEvent.change(json(), { target: { value: 'unfinished JSON' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Plan scene' }))
+      assert.equal(requests.length, 1)
+      if (action === 'cancel') {
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Cancel' })) })
+      } else {
+        act(() => useStore.setState({ activeWorkspace: 'two' }))
+        assert.notEqual(intent().value, 'Plan a pencil sketch.')
+        assert.notEqual(json().value, 'unfinished JSON')
+        fireEvent.change(json(), { target: { value: 'another draft' } })
+        act(() => useStore.setState({ activeWorkspace: 'one' }))
+      }
+      assert.equal(intent().disabled, false)
+      assert.equal(requests[0].workspace, 'one')
+      assert.equal(requests[0].signal?.aborted, true)
+      // Some transports still return content after cancellation.
+      await act(async () => { finish(Response.json({ text: 'malformed' })); await late })
+      assert.equal(requests.length, 1)
+      assert.equal(intent().value, 'Plan a pencil sketch.')
+      assert.equal(json().value, 'unfinished JSON')
+      if (action === 'switch workspace') {
+        act(() => useStore.setState({ activeWorkspace: 'two' }))
+        assert.equal(json().value, 'another draft')
+      }
+    } finally {
+      cleanup()
+      useStore.setState(previous, true)
+    }
+  })
+}
+
+test('cancelling while a shot is mounting detaches the viewer before its late status or error', async () => {
+  const { render, screen, fireEvent, waitFor, cleanup, setUiLanguage, SceneRecipePanel } = await panelModules()
+  const { act } = await import('@testing-library/react')
+  await setUiLanguage('en')
+  let failed!: (error: Error) => void
+  const viewer = new Promise<void>((_, reject) => { failed = reject })
+  let mounts = 0
+  let report!: (message: string) => void
+  try {
+    render(<SceneRecipePanel outputs={[]} onApply={async (_recipe, _scene, status) => {
+      if (++mounts === 1) return
+      report = status
+      await viewer
+    }} />)
+    const json = screen.getByRole('textbox', { name: 'Recipe JSON' }) as HTMLTextAreaElement
+    fireEvent.change(json, { target: { value: JSON.stringify(autoMultiShotGlbRecipe()) } })
+    fireEvent.click(screen.getByRole('button', { name: 'Generate + compose' }))
+    await waitFor(() => assert.equal(json.disabled, false))
+    fireEvent.click(screen.getByRole('button', { name: 'second-shot' }))
+    assert.equal(mounts, 2)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Cancel' })) })
+    assert.equal(json.disabled, false)
+    fireEvent.change(json, { target: { value: 'new draft' } })
+    await act(async () => { report('late result'); failed(new Error('late error')) })
+    assert.equal(screen.queryByText(/late result|late error/), null)
+    assert.equal(json.value, 'new draft')
+  } finally { cleanup() }
+})
+
+test('planning repairs keep the same workspace and generation policy through the last allowed attempt', async t => {
+  const { render, screen, fireEvent, waitFor, cleanup, setUiLanguage, SceneRecipePanel } = await panelModules()
+  const { useStore } = await import('../src/stores/useStore.ts')
+  const previous = useStore.getState()
+  await setUiLanguage('en')
+  useStore.setState({ activeWorkspace: 'sketch' })
+  const requests: Array<{ prompt: string; workspace: string; system_prompt: string }> = []
+  t.mock.method(globalThis, 'fetch', async (_url: string, init?: RequestInit) => {
+    requests.push(JSON.parse(String(init?.body)))
+    const text = requests.length < 3 ? 'malformed' : JSON.stringify(policyRecipe({ includeVideo: false }))
+    return Response.json({ text })
+  })
+  try {
+    render(<SceneRecipePanel outputs={[]} onApply={async () => undefined} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Do not generate video clips' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Plan scene' }))
+    const json = screen.getByRole('textbox', { name: 'Recipe JSON' }) as HTMLTextAreaElement
+    await waitFor(() => assert.match(json.value, /policy-panel-test/))
+    assert.equal(JSON.parse(json.value).generationPolicy, 'no_video_generation')
+    assert.deepEqual(requests.map(request => request.workspace), ['sketch', 'sketch', 'sketch'])
+    for (const request of requests) assert.match(request.system_prompt, /TRUSTED CALLER GENERATION POLICY: no_video_generation/)
+    for (const repair of requests.slice(1)) assert.match(repair.prompt, /PREVIOUS RECIPE:\nmalformed/)
+  } finally {
+    cleanup()
+    useStore.setState(previous, true)
+  }
+})
+
+test('a Wizard draft is cleared on workspace change and never becomes an auto draft', async () => {
+  const { render, screen, fireEvent, cleanup, setUiLanguage, SceneRecipePanel } = await panelModules()
+  const { act } = await import('@testing-library/react')
+  const { useStore } = await import('../src/stores/useStore.ts')
+  const { requestProgrammaticVideoPreparation } = await import('../src/features/agent/programmaticVideoHandoff.ts')
+  const previous = useStore.getState()
+  await setUiLanguage('en')
+  useStore.setState({ activeWorkspace: 'one' })
+  try {
+    render(<SceneRecipePanel outputs={[]} onApply={async () => undefined} />)
+    const intent = () => (screen.getByRole('textbox', { name: 'Describe the scene' }) as HTMLTextAreaElement).value
+    fireEvent.change(screen.getByRole('textbox', { name: 'Describe the scene' }), { target: { value: 'manual draft' } })
+    await requestProgrammaticVideoPreparation({
+      intent: 'wizard only', generationPolicy: 'no_video_generation', workspace: 'one', outputNames: [],
+    })
+    assert.equal(intent(), 'wizard only')
+    act(() => useStore.setState({ activeWorkspace: 'two' }))
+    assert.notEqual(intent(), 'wizard only')
+    assert.ok(screen.getByText(/preparation was cleared/))
+    act(() => useStore.setState({ activeWorkspace: 'one' }))
+    assert.equal(intent(), 'manual draft')
+    assert.equal(screen.queryByRole('status'), null)
+  } finally {
+    cleanup()
+    useStore.setState(previous, true)
   }
 })

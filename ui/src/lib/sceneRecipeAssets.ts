@@ -12,7 +12,7 @@ import { meshSettings } from './sceneRecipe/inputs'
 import type { RecipeRigHistory } from './sceneRecipe/rigHistory'
 import { local3DInput, meshViews, planRecipeAssets } from './sceneRecipe/assetPlan'
 import { referenceImageResolution } from './imageResolution'
-import { waitForCompletion, report, throwIfAborted, waitForGpuIdle, withTimeout, type JobObserver } from './sceneRecipe/jobs'
+import { waitForCompletion, report, throwIfAborted, waitForGpuIdle, watchRecipeStep, type JobObserver } from './sceneRecipe/jobs'
 
 export { waitForGpuIdle } from './sceneRecipe/jobs'
 
@@ -63,14 +63,14 @@ async function resolveImage(asset: SceneRecipeAsset, recipe: SceneRecipe, run: R
   const height = meshOnly ? 1024 : recipe.scene.height || 720
   const model = run.profileModel || asset.model || run.defaultModel
   if (run.provider === 'maestro' && !model) throw new Error('Select an image model in HocusPocus first')
-  const result = await withTimeout(signal => generateImageAsset(run.provider, asset.prompt || asset.id, model, undefined, '', {
+  const result = await watchRecipeStep(signal => generateImageAsset(run.provider, asset.prompt || asset.id, model, undefined, '', {
     workspace: run.workspace,
     signal,
     cleanModelDefaults: true,
     comicPanel: false,
     resolution: referenceImageResolution(width, height, '720p', model),
     aspectRatio: aspectRatioForScene(width, height),
-  }), 8 * 60 * 1000, `Image “${asset.id}”`, run.signal)
+  }), run.signal, { ms: 8 * 60 * 1000, label: `Image “${asset.id}”` })
   return result.source || result.name
 }
 

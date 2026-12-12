@@ -20,19 +20,23 @@ export function report({ signal, onStatus }: JobObserver, message: string) {
 }
 
 /** A recipe stops watching on cancel or timeout. Already admitted jobs stay in the shared queue. */
-export async function withTimeout<T>(
+export async function watchRecipeStep<T>(
   start: (signal: AbortSignal) => Promise<T>,
-  ms: number,
-  label: string,
   signal?: AbortSignal,
+  deadline?: { ms: number; label: string },
 ): Promise<T> {
   throwIfAborted(signal)
   const watching = new AbortController()
-  let timer = 0
+  let timer: number | undefined
   let cancel: () => void
   const stop = new Promise<never>((_, reject) => {
-    cancel = () => reject(cancellation())
+    cancel = () => {
+      reject(cancellation())
+      watching.abort()
+    }
     signal?.addEventListener('abort', cancel, { once: true })
+    if (!deadline) return
+    const { ms, label } = deadline
     timer = window.setTimeout(() => reject(new Error(`${label} timed out after ${Math.round(ms / 1000)}s. Lab may have crashed — restart it and retry.`)), ms)
   })
   try {
@@ -41,7 +45,7 @@ export async function withTimeout<T>(
     return result
   } finally {
     signal?.removeEventListener('abort', cancel!)
-    window.clearTimeout(timer)
+    if (timer !== undefined) window.clearTimeout(timer)
     watching.abort()
   }
 }
@@ -68,10 +72,10 @@ export async function waitForGpuIdle(onStatus?: (message: string) => void, signa
     let jobs: Awaited<ReturnType<typeof api.fetchActiveJobs>>['jobs'] = []
     let hunyuanBusy = false
     try {
-      const [queue, hunyuan] = await withTimeout(() => Promise.all([
+      const [queue, hunyuan] = await watchRecipeStep(() => Promise.all([
         api.fetchActiveJobs(),
         api.fetchHunyuan3DCapabilities().catch(() => ({ active_jobs: 0 })),
-      ]), 8000, 'Checking GPU jobs', signal)
+      ]), signal, { ms: 8000, label: 'Checking GPU jobs' })
       jobs = queue.jobs
       hunyuanBusy = hunyuan.active_jobs > 0
     } catch (error) {
@@ -102,7 +106,7 @@ export async function waitForCompletion<T extends { status: string; error?: stri
   const started = Date.now()
   for (;;) {
     throwIfAborted(signal)
-    const value = await withTimeout(load, 12000, label, signal)
+    const value = await watchRecipeStep(load, signal, { ms: 12000, label })
     report({ signal, onStatus }, `${label}: ${value.message || value.phase || value.status} (${Math.round((Date.now() - started) / 1000)}s)`)
     if (isGenerationJobSettled(value.status)) {
       throw new Error(value.error || value.message || `${label} ${value.status}`)
