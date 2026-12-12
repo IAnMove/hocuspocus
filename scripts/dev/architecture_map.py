@@ -51,11 +51,11 @@ Agent map of this tree. Regenerate with `python scripts/dev/architecture_map.py`
 
 From `docs/development/ARCHITECTURE_FOUNDATION.md`, `docs/development/CODE_HEALTH.md`, `scripts/size_ceilings.json` and `app/_launch_runtime.py`.
 
-- `app/_launch_runtime.py` is the full server and `app/core_runtime.py` is the core server. They compose imports, `api.include_router(...)` and one keyword-only `bind(...)` per moved module. Ceilings in `scripts/size_ceilings.json` (3028 and 580) only go down.
+- `app/_launch_runtime.py` is the full server and `app/core_runtime.py` is the core server. They compose imports, `api.include_router(...)` and one keyword-only `bind(...)` per moved module. The [line limits](../scripts/size_ceilings.json) can only decrease.
 - HTTP routes live in `app/routers/*`. Static order is `tests/fixtures/route_table.json`. Served order is `tests/fixtures/route_table_runtime.json`. Refresh with `scripts/architecture_contracts.py --write`.
 - Logic lives in `app/services/*`. The shared kernel is `app/services/kernel/`. A service does not import a router. WanGP stays behind `app/services/generation/` (`bind_wgp`, `get_wgp()`).
 - Names a module needs from launch arrive through that one `bind(**names)`, called once from launch and stored as plain module globals. No proxies and no `sys.modules` lookups.
-- `ui/src/stores/useStore.ts` (ceiling 116) only composes slices in `ui/src/stores/` and `ui/src/features/*/store`. UI tests are node:test via tsx.
+- `ui/src/stores/useStore.ts` only composes slices in `ui/src/stores/` and `ui/src/features/*/store`. UI tests are node:test via tsx.
 - `app/wgp.py` and `app/models/**` are upstream WanGP.
 
 Run `python scripts/dev/architecture_map.py --find sceneRecipe` to find modules and related tests, including UI tests of a direct importer. The search is read-only. See [Procedural assets](development/PROCEDURAL_ASSETS.md) for the staging and recovery flow.
@@ -268,7 +268,7 @@ def _ui_related(sources: list[Path], root: Path, direct: dict[str, list[str]]) -
     return {**nearby, **direct}
 
 
-def _ui_rows(root: Path, store_text: str, query: str = "") -> list[Row]:
+def _ui_rows(root: Path, store_text: str, query: str = "") -> tuple[list[Row], dict[str, list[str]]]:
     sources = sorted(
         path for path in (root / "ui" / "src").rglob("*")
         if path.suffix in {".ts", ".tsx"} and path.is_file()
@@ -285,15 +285,17 @@ def _ui_rows(root: Path, store_text: str, query: str = "") -> list[Row]:
         mount = "ui" if _is_slice(path) and _ui_mounted(rel, store_text) else "—"
         key = rel.rsplit(".", 1)[0]
         rows.append(Row(rel, _ts_doc(text), _line_count(text), mount, _test_cell(index.get(key, []), key)))
-    return rows
+    return rows, index
 
 
-def _shared_rows(root: Path, query: str, manifest: dict) -> list[Row]:
+def _shared_rows(root: Path, query: str, manifest: dict, ui_tests: dict[str, list[str]]) -> list[Row]:
     rows = []
     for path in sorted((root / "app" / "shared").rglob("*.json")):
         rel = path.relative_to(root).as_posix()
         if query in rel.casefold() and path.is_file():
-            tests = _test_cell(match_rule_paths(rel, manifest) or [])
+            python = match_rule_paths(rel, manifest) or []
+            frontend = ui_tests.get(rel, [])
+            tests = _test_cell([*python[:2], *frontend, *python[2:]])
             rows.append(Row(rel, "Shared data", _line_count(_read(path)), "—", tests))
     return rows
 
@@ -319,9 +321,9 @@ def _sections(root: Path, query: str = "") -> list[tuple[str, list[Row]]]:
         sections.append((title, grouped.pop(title, [])))
     for title in sorted(key for key in grouped if key != "services"):
         sections.append((title, grouped[title]))
+    ui_rows, ui_tests = _ui_rows(root, store_text, query)
     if query:
-        sections.append(("Shared catalogs", _shared_rows(root, query, manifest)))
-    ui_rows = _ui_rows(root, store_text, query)
+        sections.append(("Shared catalogs", _shared_rows(root, query, manifest, ui_tests)))
     sections.append(("UI" if query else "UI slices", ui_rows))
     sections.append(("services", grouped.get("services", [])))
     return sections

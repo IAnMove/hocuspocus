@@ -215,3 +215,10 @@ def test_map_find_includes_ui_modules_and_ignores_non_source_folders(tmp_path, c
     assert "ui/tests/recipe.test.mjs" in capsys.readouterr().out
     assert map_main([*args, "--find", "missing_module"]) == 1
     assert not (tmp_path / "untouched.md").exists()
+
+
+def test_catalog_search_shows_both_sides_of_the_data_contract(capsys):
+    assert map_main(["--find", "room_patterns_views.json"]) == 0
+    output = capsys.readouterr().out
+    assert "tests/test_set_skins.py" in output
+    assert "ui/tests/roomPatternsViews.test.ts" in output
