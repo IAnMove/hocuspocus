@@ -9,7 +9,6 @@ import pytest
 from services import lipsync_qa
 from services.music_production import Production, shot_windows
 
-ANTHEM = Path("/mnt/extras/hocuspocus-worktrees/claude-pop/app/outputs/omarchy-anthem-20260928")
 PRODUCTION = "love-your-computer-20260928.production.json"
 
 
@@ -70,32 +69,28 @@ def test_short_sung_span_does_not_burn_another_take(tmp_path):
     assert "retake" not in production.state["log"][-1]
 
 
-def _final_chorus_takes(prod: dict, index: int) -> list[Path]:
+def _final_chorus_takes(anthem_fixture: Path, prod: dict, index: int) -> list[Path]:
     n = int((prod.get("clip_takes") or {}).get("final_chorus") or 0)
     found: list[Path] = []
     for take in range(n):
-        found.extend(sorted(ANTHEM.glob(f"*seed{7000 + index * 10 + take}_*.mp4")))
+        found.extend(sorted(anthem_fixture.glob(f"*seed{7000 + index * 10 + take}_*.mp4")))
     return found
 
 
-def test_final_chorus_sung_span_correlates_above_the_whole_clip():
-    """Local acceptance. CI skips when the anthem outputs are not on disk."""
-    if not ANTHEM.is_dir():
-        pytest.skip("omarchy-anthem outputs are local only")
+def test_final_chorus_sung_span_correlates_above_the_whole_clip(anthem_fixture):
+    """Local acceptance with an explicit fixture."""
     pytest.importorskip("librosa")
     pose = Path(__file__).resolve().parents[1] / "app" / "ckpts" / "pose" / "yolox_l.onnx"
     if not pose.is_file():
         pytest.skip("pose weights are local only")
-    prod = json.loads((ANTHEM / PRODUCTION).read_text())
-    score = json.loads((ANTHEM / prod["score"]).read_text())
+    prod = json.loads((anthem_fixture / PRODUCTION).read_text())
+    score = json.loads((anthem_fixture / prod["score"]).read_text())
     window = next(item for item in shot_windows(prod["spec"], score) if item["key"] == "final_chorus")
-    vocals = ANTHEM / score["vocals_file"]
-    takes = _final_chorus_takes(prod, int(window["i"]))
+    vocals = anthem_fixture / score["vocals_file"]
+    takes = _final_chorus_takes(anthem_fixture, prod, int(window["i"]))
     assert takes, "final_chorus takes are missing"
     span = [window["t0"], window["t1"]]
     for clip in takes:
         whole = lipsync_qa.measure(str(clip), str(vocals), window["t0"])
         sung = lipsync_qa.measure(str(clip), str(vocals), window["t0"], span)
-        print(f"LIPSYNC {clip.name} span={sung.get('best_r')} whole={whole.get('best_r')} window={span} "
-              f"sung_verdict={sung.get('verdict')} whole_verdict={whole.get('verdict')}", flush=True)
         assert sung["best_r"] > whole["best_r"]

@@ -1,6 +1,6 @@
 """Code review for production.status: bars, freeze, titles, duplicate people.
 
-The Omarchy sheets are optional. CI skips them when the output tree is absent.
+The Omarchy sheets require an explicit local fixture.
 Protagonist identity is unknown unless a test injects an embedding callable.
 These tests do not download weights.
 """
@@ -17,8 +17,7 @@ from services.production_review import review_production
 from services.production_review_checks import has_bar
 
 
-OMARCHY = Path("/mnt/extras/hocuspocus-worktrees/claude-pop/app/outputs/omarchy-anthem-20260928")
-WEIGHTS = Path("/mnt/extras/pinokio/api/hocuspocus-development/app/ckpts/pose/yolox_l.onnx")
+WEIGHTS = Path(__file__).resolve().parents[1] / "app" / "ckpts" / "pose" / "yolox_l.onnx"
 
 
 def _state(key: str = "hero", *, kind: str = "h3", cast: list | None = None, held: bool = False, final: str | None = None) -> dict:
@@ -299,20 +298,20 @@ def _people_detector():
     return detect
 
 
-def _omarchy_versions() -> tuple[dict | None, dict | None, str]:
-    production = OMARCHY / "love-your-computer-20260928.production.json"
+def _omarchy_versions(anthem_fixture: Path) -> tuple[dict | None, dict | None, str]:
+    production = anthem_fixture / "love-your-computer-20260928.production.json"
     if not production.is_file():
         return None, None, "production json missing"
     saved = json.loads(production.read_text(encoding="utf-8"))
     grouped: dict[str, list[dict]] = {}
-    for meta in OMARCHY.glob("*video2d*.meta.json"):
+    for meta in anthem_fixture.glob("*video2d*.meta.json"):
         try:
             data = json.loads(meta.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
         scene = ((data.get("generation") or {}).get("parameters") or {}).get("scene") or {}
         name = scene.get("name")
-        video = OMARCHY / meta.name.replace(".meta.json", ".mp4")
+        video = anthem_fixture / meta.name.replace(".meta.json", ".mp4")
         if not isinstance(name, str) or not video.is_file():
             continue
         layers = [layer for layer in scene.get("layers") or [] if isinstance(layer, dict)]
@@ -322,7 +321,7 @@ def _omarchy_versions() -> tuple[dict | None, dict | None, str]:
             "hold": "video" not in types and "image" in types,
         })
     held = [item for item in grouped.get("chorus_one") or [] if item["hold"]]
-    finals = sorted(path.name for path in OMARCHY.glob("*Love_Your_Computer.mp4"))
+    finals = sorted(path.name for path in anthem_fixture.glob("*Love_Your_Computer.mp4"))
     others = [name for name in finals if name != saved.get("final")]
     if not held or not others:
         return None, saved, "could not tell v1 from v2"
@@ -341,21 +340,18 @@ def _omarchy_versions() -> tuple[dict | None, dict | None, str]:
     return earlier, saved, ""
 
 
-@pytest.mark.skipif(not OMARCHY.is_dir(), reason="Omarchy sheets are not in this checkout")
-def test_omarchy_v1_retakes_the_held_chorus_and_v2_is_ok():
-    earlier, saved, reason = _omarchy_versions()
+def test_omarchy_v1_retakes_the_held_chorus_and_v2_is_ok(anthem_fixture):
+    earlier, saved, reason = _omarchy_versions(anthem_fixture)
     if earlier is None:
         pytest.skip(reason)
     people = _people_detector()
-    first = review_production(earlier, str(OMARCHY), people=people)
-    second = review_production(saved, str(OMARCHY), people=people)
-    print("OMARCHY_V1", json.dumps({"verdict": first["review"]["technical"]["verdict"], "failures": first["review"]["technical"]["failures"], "retake_keys": first["retake_keys"], "unknown": first["review"]["technical"]["unknown"]}))
-    print("OMARCHY_V2", json.dumps({"verdict": second["review"]["technical"]["verdict"], "failures": second["review"]["technical"]["failures"], "retake_keys": second["retake_keys"], "unknown": second["review"]["technical"]["unknown"], "people": people is not None}))
+    first = review_production(earlier, str(anthem_fixture), people=people)
+    second = review_production(saved, str(anthem_fixture), people=people)
     assert first["review"]["technical"]["verdict"] == "fail", first
     assert "chorus_one" in first["retake_keys"]
     assert second["review"]["technical"]["verdict"] == "ok", second
     assert second["retake_keys"] == []
-    summary = status_summary(saved, "omarchy-anthem-20260928", str(OMARCHY))
+    summary = status_summary(saved, "omarchy-anthem-20260928", str(anthem_fixture))
     assert summary["review"]["technical"]["verdict"] == "ok"
     assert summary["retake_keys"] == []
     assert len(json.dumps(summary["review"])) < 4000
