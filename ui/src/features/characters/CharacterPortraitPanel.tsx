@@ -54,6 +54,7 @@ export function CharacterPortraitPanel({ workspace, value, disabled, title, onCh
     const next = await drawPortrait(value, style, workspace, model, signal)
     if (!signal.aborted) edit({ drawing: next })
   })
+  const cancel = () => { request.current?.abort(); setMessage(t('portrait.cancelled')) }
   const mesh = () => run(async signal => {
     if (!drawing) return
     const item = await meshPortrait(drawing, workspace, signal, progress => setMessage(t('portrait.meshing', { progress: `${Math.round(progress * 100)}%` })))
@@ -103,6 +104,7 @@ export function CharacterPortraitPanel({ workspace, value, disabled, title, onCh
       </div>}
       <button type="button" className="underline" onClick={() => { onChange(undefined); setMessage(''); setError('') }}>{t('portrait.revert')}</button>
     </fieldset>
+    {busy && <button type="button" className={button + ' mt-2'} onClick={cancel}>{t('portrait.cancel')}</button>}
     {message && <p role="status" className="mt-2 text-cyan-200">{message}</p>}
     {error && <p role="alert" className="mt-2 text-red-300">{error}</p>}
   </details>

@@ -12,8 +12,13 @@ test('a saved character keeps approved drawings, rig and voice while a new pose 
   kit.base = { ...drawing, id: 'base' }
   const created = applyPortrait(kit, portrait)
   assert.equal(created.base, kit.base)
-  assert.equal(created.poses.preview.reviewState, 'pending')
-  assert.equal(kit.poses.preview, undefined)
+  // A readable pose name, not the random asset id; saving again keeps the same pose.
+  assert.deepEqual(Object.keys(created.poses), ['portrait'])
+  assert.equal(created.poses.portrait.reviewState, 'pending')
+  assert.equal(kit.poses.portrait, undefined)
+  assert.deepEqual(Object.keys(applyPortrait(created, portrait).poses), ['portrait'])
+  const another = applyPortrait(created, { ...portrait, drawing: { ...drawing, id: 'second' } })
+  assert.deepEqual(Object.keys(another.poses), ['portrait', 'portrait-2'])
   assert.deepEqual(portraitFrom(created), { description: 'Round glasses', photos: ['a', 'b'] })
   assert.equal(applyPortrait(createCharacterKit('New'), portrait).base?.reviewState, 'pending')
   assert.equal(applyPortrait(created, { photos: [], description: '' }).portraitPhotos, undefined)

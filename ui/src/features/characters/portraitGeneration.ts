@@ -16,6 +16,15 @@ export async function drawPortrait(value: PortraitDraft, style: '2d' | '3d', wor
     alphaStatus: 'unknown', model, workspace, prompt }
 }
 
+/** Wait between polls; Cancel ends the wait at once. */
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise(resolve => {
+    const done = () => { clearTimeout(timer); signal.removeEventListener('abort', done); resolve() }
+    const timer = setTimeout(done, ms)
+    signal.addEventListener('abort', done)
+  })
+}
+
 /** Mesh the reviewed picture only. Never pass the source photo or voice to a 3D provider. */
 export async function meshPortrait(asset: CharacterKitAsset, workspace: string, signal: AbortSignal,
   onProgress: (progress: number) => void): Promise<ApiOutput> {
@@ -31,7 +40,7 @@ export async function meshPortrait(asset: CharacterKitAsset, workspace: string, 
     while (!finished()) {
       signal.throwIfAborted()
       onProgress(job.progress)
-      await new Promise(resolve => setTimeout(resolve, 2000))
+      await pause(2000, signal)
       signal.throwIfAborted()
       job = await fetchHunyuan3DJob(job.job_id)
     }

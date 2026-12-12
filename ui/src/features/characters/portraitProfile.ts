@@ -13,6 +13,15 @@ export function changePortrait(value: PortraitDraft, changes: Partial<PortraitDr
   return next
 }
 
+/** A readable pose name. Saving the same drawing again keeps its name. */
+function portraitPoseId(poses: CharacterKit['poses'], assetId: string): string {
+  const same = Object.entries(poses).find(([, pose]) => pose.id === assetId)
+  if (same) return same[0]
+  let index = 1
+  while (`portrait${index > 1 ? `-${index}` : ''}` in poses) index += 1
+  return `portrait${index > 1 ? `-${index}` : ''}`
+}
+
 export function applyPortrait(kit: CharacterKit, value?: PortraitDraft): CharacterKit {
   if (!value) return kit
   const next = { ...kit }
@@ -23,7 +32,7 @@ export function applyPortrait(kit: CharacterKit, value?: PortraitDraft): Charact
   else delete next.portraitPhotos
   if (value.drawing) {
     const asset = { ...value.drawing, reviewState: 'pending' as const }
-    if (kit.base) next.poses = { ...kit.poses, [asset.id]: asset }
+    if (kit.base) next.poses = { ...kit.poses, [portraitPoseId(kit.poses, asset.id)]: asset }
     else next.base = asset
   }
   return next
