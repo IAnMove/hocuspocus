@@ -51,3 +51,27 @@ def publication_transaction(paths):
                 else:
                     os.replace(backup, path)
             raise
+
+
+@contextmanager
+def publish_imports(copies):
+    """Stage local media before making it visible, and roll it back if the catalog write fails.
+
+    Each destination belongs to the same project directory. Keep a separate inode
+    from the source so later edits to an upload cannot change an approved asset.
+    """
+    if not copies:
+        yield
+        return
+    folder = Path(copies[0][1]).parent
+    folder.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=".import-", dir=folder) as stage:
+        ready = []
+        for source, target in copies:
+            temp = Path(stage) / str(len(ready))
+            shutil.copy2(source, temp)
+            ready.append((temp, target))
+        with publication_transaction(target for _, target in ready):
+            for temp, target in ready:
+                os.replace(temp, target)
+            yield

@@ -455,7 +455,9 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
          "reference_role": {"type": "string", "maxLength": 100}, "metadata": OBJECT},
         ["workspace", "series_id", "file", "owner_type", "owner_id", "kind"], True,
         "Import a workspace file as a reference image of a character/location, or as_take a finished shot video "
-        "(metadata.sceneFilename lets Series Lab reopen its editable scene). A location plate (reference_role "
+        "(metadata.sceneFilename lets Series Lab reopen its editable scene). Show a finished episode or short in "
+        "Review with owner_type episode, kind video, reference_role episode-master and a distinct name per cut. "
+        "A location plate (reference_role "
         "environment, plate or location_reference) warns people_in_plate unless layout2d.allowPeople is true. A take is appended unapproved. Import a "
         "generated or outside clip as it is: its shot's sfx, music and foley are laid at the cut and it is conformed "
         "to the episode's frame and frame rate there, so do not mux or re-encode it first.",
@@ -889,7 +891,6 @@ def _import_asset(data: dict[str, Any], request: Callable[..., Any], *, workspac
     target_dir = Path(uploads_dir()) / "series-imports"
     target_dir.mkdir(parents=True, exist_ok=True)
     upload = target_dir / f"{uuid.uuid4().hex[:12]}-{source.name}"
-    shutil.copy2(source, upload)
     body: dict[str, Any] = {
         "workspace": data["workspace"], "uploadPath": str(upload), "ownerType": data["owner_type"],
         "ownerId": data["owner_id"], "kind": data["kind"], "asTake": data.get("as_take") is True,
@@ -898,6 +899,7 @@ def _import_asset(data: dict[str, Any], request: Callable[..., Any], *, workspac
     if data.get("reference_role"):
         body["referenceRole"] = data["reference_role"]
     try:
+        shutil.copy2(source, upload)
         imported = request("POST", f"/api/v1/series/{_quote(data['series_id'])}/assets/import", body=body)
     finally:
         upload.unlink(missing_ok=True)

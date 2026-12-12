@@ -6,6 +6,7 @@ import copy
 import threading
 from pathlib import Path
 
+import pytest
 from fastapi import HTTPException
 
 from routers.series_library import (
@@ -108,3 +109,92 @@ def test_series_reads_stay_200_after_a_silent_assembly_record(tmp_path):
             resolve_workspace=before["_resolve_workspace"], library_lock=before["_library_lock"],
             read_library=before["_read_library"], write_library=before["_write_library"],
             project_or_404=before["_project_or_404"], workspace_dir=before["_workspace_dir"], safe_join=before["_safe_join"])
+
+
+@pytest.fixture
+def import_workspace(tmp_path, monkeypatch):
+    from routers import series_library as routes
+    from services.series_library import create_series_project, create_series_episode
+
+    monkeypatch.chdir(tmp_path)
+    uploads = tmp_path / "uploads"
+    outputs = tmp_path / "outputs"
+    uploads.mkdir()
+    outputs.mkdir()
+    project = create_series_project()
+    episode = create_series_episode(project)
+    project["episodesById"][episode["id"]] = episode
+    library = {"seriesById": {project["id"]: project}, "seriesOrder": [project["id"]]}
+    bindings = {
+        "_series_library_workspace": lambda _: "default",
+        "_series_library_lock": threading.RLock(),
+        "_workspace_dir": lambda _: str(outputs),
+        "_safe_join": lambda folder, name: str(Path(folder) / name),
+        "_read_series_workspace": lambda _: copy.deepcopy(library),
+        "_write_series_workspace": lambda _, value: value,
+        "_series_project_or_404": lambda value, key: value["seriesById"][key],
+    }
+    for key, value in bindings.items():
+        monkeypatch.setattr(routes, key, value, raising=False)
+    source = uploads / "film.mp4"
+    source.write_bytes(b"finished master")
+    body = {"ownerType": "episode", "ownerId": episode["id"], "uploadPath": str(source),
+            "kind": "video", "referenceRole": "episode-master", "name": "Subtitled"}
+    return routes, outputs, source, project["id"], body
+
+
+def test_imported_master_survives_removal_of_the_temporary_upload(import_workspace):
+    routes, folder, upload, series_id, body = import_workspace
+    result = routes.import_series_asset_endpoint(series_id, body)
+    upload.write_bytes(b"changed")
+    upload.unlink()
+    asset = result["asset"]
+    assert asset["metadata"]["referenceRole"] == "episode-master"
+    assert asset["metadata"]["name"] == "Subtitled"
+    assert (folder / asset["uri"]).read_bytes() == b"finished master"
+    assert not list(folder.rglob(".import-*"))
+    assert not list(folder.rglob(".publication-*"))
+
+
+@pytest.mark.parametrize("fail_at", ["copy", "catalog"])
+def test_failed_episode_import_does_not_leave_partial_media(import_workspace, fail_at, monkeypatch):
+    import shutil
+    routes, folder, upload, series_id, body = import_workspace
+
+    def incomplete_copy(_source, destination):
+        assert not list(folder.rglob("*.mp4"))
+        Path(destination).write_bytes(b"partial")
+        raise OSError("out of space")
+
+    def fail_write(_workspace, _value):
+        assert next(folder.rglob("*.mp4")).read_bytes() == b"finished master"
+        raise OSError("out of space")
+
+    if fail_at == "copy":
+        monkeypatch.setattr(shutil, "copy2", incomplete_copy)
+    else:
+        monkeypatch.setattr(routes, "_write_series_workspace", fail_write)
+    with pytest.raises(OSError, match="out of space"):
+        routes.import_series_asset_endpoint(series_id, body)
+    assert upload.read_bytes() == b"finished master"
+    assert not [path for path in folder.rglob("*") if path.is_file()]
+
+
+def test_story_import_rolls_back_all_new_files_if_the_save_fails(import_workspace, monkeypatch):
+    routes, folder, upload, _, _body = import_workspace
+    for name in ("sun", "moon"):
+        (upload.parent / (name + ".png")).write_bytes(name.encode())
+    story = {"id": "test", "title": "After dark", "assets": {
+        name: {"source": "/api/v1/uploads/" + name + ".png"} for name in ("sun", "moon")
+    }}
+
+    def fail_write(_workspace, _value):
+        assert {file.read_bytes() for file in folder.rglob("*.png")} == {b"sun", b"moon"}
+        raise ValueError("library is full")
+
+    monkeypatch.setattr(routes, "_write_series_workspace", fail_write)
+    with pytest.raises(HTTPException) as exc:
+        routes.import_story_as_series_endpoint({"story": story})
+    assert exc.value.detail == "library is full"
+    assert not [path for path in folder.rglob("*") if path.is_file()]
+    assert len(list(upload.parent.glob("*.png"))) == 2
