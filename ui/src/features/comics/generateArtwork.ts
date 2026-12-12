@@ -2,7 +2,7 @@ import { findCompletedLocalImage, generateImageAsset } from '../../lib/imageGene
 import { useStore } from '../../stores/useStore'
 import { comicId, repairMojibake } from './model'
 import { useComicStore } from './store'
-import type { ComicPanelElement, ComicPlanPanel, ComicProject } from './types'
+import type { ComicImageElement, ComicPanelElement, ComicPlanPanel, ComicProject } from './types'
 
 export function panelIdentityReference(
   director: NonNullable<ComicProject['director']>,
@@ -25,15 +25,35 @@ export function panelIdentityReference(
   return {}
 }
 
+export type MiniMaxAspectRatio = NonNullable<Parameters<typeof generateImageAsset>[5]>['aspectRatio']
+
+const MINIMAX_RATIOS = [
+  ['1:1', 1], ['16:9', 16 / 9], ['4:3', 4 / 3], ['3:2', 3 / 2],
+  ['2:3', 2 / 3], ['3:4', 3 / 4], ['9:16', 9 / 16], ['21:9', 21 / 9],
+] as const
+export const MINIMAX_ASPECT_RATIOS = MINIMAX_RATIOS.map(([name]) => name) as MiniMaxAspectRatio[]
+
+/** Changes the owner picked in the «regenerate this picture» dialog. */
+export interface ComicArtworkOverride {
+  /** Sent to the provider exactly as written (no Director locks, no re-composition). */
+  prompt?: string
+  provider?: 'maestro' | 'minimax'
+  model?: string
+  /** Character whose reference picture is sent; '' = no face reference; undefined = automatic. */
+  referenceCharacterId?: string
+  aspectRatio?: MiniMaxAspectRatio
+  /** Reuse the crop/zoom/filters of the picture being replaced. */
+  keepFrame?: boolean
+  /** Also store `prompt` as the plan's prompt for this panel. */
+  writeBackPrompt?: boolean
+}
+
 export function miniMaxAspectRatio(
   width: number,
   height: number,
-): NonNullable<Parameters<typeof generateImageAsset>[5]>['aspectRatio'] {
+): MiniMaxAspectRatio {
   const target = Math.max(0.01, width / Math.max(1, height))
-  const ratios = [
-    ['1:1', 1], ['16:9', 16 / 9], ['4:3', 4 / 3], ['3:2', 3 / 2],
-    ['2:3', 2 / 3], ['3:4', 3 / 4], ['9:16', 9 / 16], ['21:9', 21 / 9],
-  ] as const
+  const ratios = MINIMAX_RATIOS
   return ratios.reduce((best, candidate) =>
     Math.abs(Math.log(candidate[1] / target)) < Math.abs(Math.log(best[1] / target))
       ? candidate : best)[0]
@@ -272,7 +292,10 @@ export async function generateDirectorArtwork(options: {
   pages?: number[]
   onProgress?: (message: string, current: number, total: number) => void
   drawPanel?: (task: ComicArtworkTask) => Promise<import('./types').ComicAsset>
+  /** Only meaningful together with `target`: one panel, with the owner's own prompt/method. */
+  override?: ComicArtworkOverride
 }): Promise<ComicArtworkBatchResult> {
+  const override = options.target ? options.override : undefined
   const state = useComicStore.getState()
   const director = state.project.director
   if (!director) throw new Error('Este cómic no tiene plan de Director; no puedo dibujar las viñetas.')
@@ -300,33 +323,42 @@ export async function generateDirectorArtwork(options: {
       )
       try {
         const currentDirector = useComicStore.getState().project.director!
-        const identityReference = panelIdentityReference(
-          currentDirector,
-          task.plan,
-          useComicStore.getState().project.assets,
-        )
+        const projectAssets = useComicStore.getState().project.assets
+        const identityReference = override?.referenceCharacterId === undefined
+          ? panelIdentityReference(currentDirector, task.plan, projectAssets)
+          : override.referenceCharacterId
+            ? panelIdentityReference(
+              currentDirector,
+              { ...task.plan, characters: [override.referenceCharacterId] },
+              projectAssets,
+            )
+            : {}
+        const provider = override?.provider || currentDirector.provider
+        const imageModel = override?.model || currentDirector.imageModel
         let asset = options.drawPanel ? await options.drawPanel(task) : null
         if (!asset && !options.drawPanel) {
           const maestroState = useStore.getState()
           const selectedImageModel = maestroState.models.find(model =>
-            model.model_type === currentDirector.imageModel)
-          const localSupportsReferences = currentDirector.provider === 'maestro'
+            model.model_type === imageModel)
+          const localSupportsReferences = provider === 'maestro'
             && Boolean(
               selectedImageModel?.supports_ref_images
-              || (currentDirector.imageModel === maestroState.params.model_type
+              || (imageModel === maestroState.params.model_type
                 && maestroState.modelOptions?.image_ref_choices),
             )
           const worldReferenceId = currentDirector.input.worldReferenceAssetIds?.[0]
-          const reference = identityReference.source || (localSupportsReferences && worldReferenceId
-            ? useComicStore.getState().project.assets[worldReferenceId]?.source
-            : undefined)
-          const prompt = buildDirectorImagePrompt(
+          const reference = identityReference.source || (
+            localSupportsReferences && worldReferenceId && override?.referenceCharacterId === undefined
+              ? useComicStore.getState().project.assets[worldReferenceId]?.source
+              : undefined)
+          const prompt = override?.prompt?.trim() || buildDirectorImagePrompt(
             currentDirector,
             task.plan.imagePrompt,
             state.project.style.promptSuffix,
             task.plan,
           )
-          const existingJobId = currentDirector.panelJobs?.[task.plan.id]
+          // A re-roll with the owner's own settings never resumes an older job.
+          const existingJobId = override ? undefined : currentDirector.panelJobs?.[task.plan.id]
           if (
             currentDirector.provider === 'maestro'
             && !options.force
@@ -334,6 +366,7 @@ export async function generateDirectorArtwork(options: {
             && !existingJobId
             && currentDirector.completedPanelIds.length > 0
             && currentDirector.imageModel
+            && !override
           ) {
             const assignedNames = new Set(
               Object.values(useComicStore.getState().project.assets).map(item => item.name),
@@ -349,15 +382,16 @@ export async function generateDirectorArtwork(options: {
           }
           if (!asset) {
             asset = await generateImageAsset(
-              currentDirector.provider,
+              provider,
               prompt,
-              currentDirector.imageModel,
+              imageModel,
               reference,
               '',
               {
                 panelId: task.plan.id,
                 existingJobId,
-                onJobSubmitted: jobId => rememberPanelJob(task.plan.id, jobId),
+                // The owner's own re-roll is not resumable, and remembering the job would add undo steps.
+                onJobSubmitted: override ? undefined : jobId => rememberPanelJob(task.plan.id, jobId),
                 onPollRetry: attempt => options.onProgress?.(
                   `Conexión interrumpida en ${formatComicArtworkProgress(task, inventory.pages, inventory.panels)}; reintentando (${attempt}/20)…`,
                   index + 1,
@@ -368,7 +402,8 @@ export async function generateDirectorArtwork(options: {
                   index + 1,
                   tasks.length,
                 ),
-                aspectRatio: miniMaxAspectRatio(task.panel.width, task.panel.height),
+                aspectRatio: override?.aspectRatio
+                  || miniMaxAspectRatio(task.panel.width, task.panel.height),
               },
             )
           }
@@ -376,16 +411,24 @@ export async function generateDirectorArtwork(options: {
         if (!asset) throw new Error('El proveedor no devolvió una ilustración.')
         if (identityReference.characterId) asset.characterIds = [identityReference.characterId]
         const latest = useComicStore.getState()
+        // The whole swap is one undo step when the owner picked the settings themselves.
+        const undoBase = override
+          ? { snapshot: structuredClone(latest.project), past: latest.history.past }
+          : null
         const latestPage = latest.project.pages.find(page => page.id === task.pageId)
-        latestPage?.elements
-          .filter(element => element.parentId === task.panel.id && element.type === 'image')
-          .forEach(element => latest.removeElement(task.pageId, element.id))
+        const replaced = latestPage?.elements
+          .filter((element): element is ComicImageElement =>
+            element.parentId === task.panel.id && element.type === 'image') ?? []
+        replaced.forEach(element => latest.removeElement(task.pageId, element.id))
         latest.addAsset(asset)
-        latest.addElement(task.pageId, {
-          id: comicId('image'), type: 'image', assetId: asset.id, parentId: task.panel.id,
-          x: 0, y: 0, width: task.panel.width, height: task.panel.height,
-          rotation: 0, zIndex: 2, objectFit: 'cover', filter: 'none', opacity: 1, visible: true,
-        })
+        const previous = override?.keepFrame ? replaced[0] : undefined
+        latest.addElement(task.pageId, previous
+          ? { ...previous, id: comicId('image'), assetId: asset.id }
+          : {
+            id: comicId('image'), type: 'image', assetId: asset.id, parentId: task.panel.id,
+            x: 0, y: 0, width: task.panel.width, height: task.panel.height,
+            rotation: 0, zIndex: 2, objectFit: 'cover', filter: 'none', opacity: 1, visible: true,
+          })
         const after = useComicStore.getState().project.director!
         const lineage = useComicStore.getState().project.provenance
         latest.patchProject({
@@ -402,6 +445,17 @@ export async function generateDirectorArtwork(options: {
           } : {}),
           director: {
             ...after,
+            ...(override?.writeBackPrompt && override.prompt?.trim() ? {
+              plan: {
+                ...after.plan,
+                pages: after.plan.pages.map(planPage => ({
+                  ...planPage,
+                  panels: planPage.panels.map(planned => planned.id === task.plan.id
+                    ? { ...planned, imagePrompt: override.prompt!.trim() }
+                    : planned),
+                })),
+              },
+            } : {}),
             completedPanelIds: Array.from(new Set([...after.completedPanelIds, task.plan.id])),
             failedPanelIds: (after.failedPanelIds || []).filter(id => id !== task.plan.id),
             panelJobs: Object.fromEntries(
@@ -409,6 +463,11 @@ export async function generateDirectorArtwork(options: {
             ),
           },
         })
+        if (undoBase) {
+          useComicStore.setState({
+            history: { past: [...undoBase.past.slice(-39), undoBase.snapshot], future: [] },
+          })
+        }
         generated += 1
         if (!options.drawPanel) await useStore.getState().loadOutputs()
       } catch (error) {

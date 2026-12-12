@@ -3,7 +3,7 @@ import type { ParseKeys } from 'i18next'
 import {
   BookOpen, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Download, Eye, EyeOff, FileJson,
   History as HistoryIcon, ImagePlus, Loader2, Lock, PanelTop, Plus, Redo2, Save, Sparkles, Trash2,
-  Maximize2, Type, Undo2, Unlock, Upload, WandSparkles, X,
+  Maximize2, RefreshCw, Type, Undo2, Unlock, Upload, WandSparkles, X,
 } from 'lucide-react'
 import { useUiTranslation } from '../../i18n'
 import { getModelMode, useStore } from '../../stores/useStore'
@@ -30,6 +30,8 @@ import {
 } from './model'
 import { COMIC_EFFECTS, COMIC_LAYOUTS, createEffect } from './presets'
 import { useComicStore } from './store'
+import { ComicRegenerateDialog } from './ComicRegenerateDialog'
+import { useRegenerateDialog } from './regenerateStore'
 import { AssetInput } from '../asset-picker/AssetInput.tsx'
 import { asImageOutput, useWorkspaceImageOutputs } from '../../lib/labsImagePick'
 import { clearStagedComicHandoffs, comicProvenanceAfterReplan, readStagedComicDirectorRequest } from './provenance'
@@ -433,6 +435,7 @@ function InspectorPanel() {
   const patchProject = useComicStore(state => state.patchProject)
   const remove = useComicStore(state => state.removeElement)
   const addElement = useComicStore(state => state.addElement)
+  const openRegenerate = useRegenerateDialog(state => state.open)
   const page = project.pages.find(item => item.id === pageId)
   const element = page?.elements.find(item => item.id === selectedId)
   const parentPanel = element?.parentId
@@ -578,6 +581,17 @@ function InspectorPanel() {
                   {element.points ? t('inspector.rectangle') : t('inspector.polygon')}
                 </button>
               </div>
+            </div>
+          )}
+          {(element.type === 'image' || element.type === 'panel') && project.director && (
+            <div className="space-y-1 rounded-lg border border-accent-blue/30 bg-accent-blue/5 p-2">
+              <p className="text-[9px] leading-relaxed text-text-muted">{t('regenerate.inspectorHint')}</p>
+              <button
+                className={`${button} w-full border-accent-blue/60 text-accent-blue`}
+                onClick={() => openRegenerate(pageId, element.id)}
+              >
+                <RefreshCw size={12} /> {t('regenerate.button')}
+              </button>
             </div>
           )}
           {element.type === 'image' && (
@@ -2731,6 +2745,7 @@ export function ComicEditorPanel() {
           )}
         </aside>
       </div>
+      <ComicRegenerateDialog />
       {previewOpen && (
         <div className="fixed inset-0 z-[2000] flex flex-col bg-[#090a0d]/95 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={t('preview.aria')}>
           <div className="shrink-0 flex items-center gap-2 border-b border-white/10 bg-black/40 px-3 py-2 text-xs text-white/70">
