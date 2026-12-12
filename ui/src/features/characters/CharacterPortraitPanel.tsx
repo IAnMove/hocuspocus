@@ -24,6 +24,8 @@ export function CharacterPortraitPanel({ workspace, value, disabled, title, onCh
   const [message, setMessage] = useState(''), [error, setError] = useState('')
   const request = useRef<AbortController | null>(null)
   const [busy, setBusy] = useState(false)
+  // Only the mesh offers Cancel: it also stops the GPU job, while an image job keeps running when unwatched.
+  const [meshing, setMeshing] = useState(false)
   const { photos, description, drawing } = value
   useEffect(() => () => { request.current?.abort(); onBusyChange(false) }, [onBusyChange])
   const edit = (changes: Partial<PortraitDraft>) => {
@@ -57,8 +59,11 @@ export function CharacterPortraitPanel({ workspace, value, disabled, title, onCh
   const cancel = () => { request.current?.abort(); setMessage(t('portrait.cancelled')) }
   const mesh = () => run(async signal => {
     if (!drawing) return
-    const item = await meshPortrait(drawing, workspace, signal, progress => setMessage(t('portrait.meshing', { progress: `${Math.round(progress * 100)}%` })))
-    if (!signal.aborted) { onModel(item); setMessage(t('portrait.link', { file: item.name })) }
+    setMeshing(true)
+    try {
+      const item = await meshPortrait(drawing, workspace, signal, progress => setMessage(t('portrait.meshing', { progress: `${Math.round(progress * 100)}%` })))
+      if (!signal.aborted) { onModel(item); setMessage(t('portrait.link', { file: item.name })) }
+    } finally { setMeshing(false) }
   })
   return <details className="rounded-lg border border-border p-3" data-testid="portrait-profile">
     <summary className="cursor-pointer font-semibold">{t('portrait.title')} · {photos.length}/{MAX_PHOTOS}</summary>
@@ -104,7 +109,7 @@ export function CharacterPortraitPanel({ workspace, value, disabled, title, onCh
       </div>}
       <button type="button" className="underline" onClick={() => { onChange(undefined); setMessage(''); setError('') }}>{t('portrait.revert')}</button>
     </fieldset>
-    {busy && <button type="button" className={button + ' mt-2'} onClick={cancel}>{t('portrait.cancel')}</button>}
+    {meshing && <button type="button" className={button + ' mt-2'} onClick={cancel}>{t('portrait.cancel')}</button>}
     {message && <p role="status" className="mt-2 text-cyan-200">{message}</p>}
     {error && <p role="alert" className="mt-2 text-red-300">{error}</p>}
   </details>

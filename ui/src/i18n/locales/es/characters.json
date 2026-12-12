@@ -19,8 +19,8 @@
     "drop": "Descartar propuesta",
     "meshing": "Creando malla · {{progress}}",
     "working": "Procesando en local…",
-    "cancel": "Cancelar",
-    "cancelled": "Cancelado.",
+    "cancel": "Cancelar el modelo 3D",
+    "cancelled": "Modelo 3D cancelado.",
     "link": "Guarda el personaje para vincular {{file}}.",
     "revert": "Deshacer cambios de fotos, descripción y dibujo"
   },

@@ -19,8 +19,8 @@
     "drop": "Discard preview",
     "meshing": "Creating mesh · {{progress}}",
     "working": "Working locally…",
-    "cancel": "Cancel",
-    "cancelled": "Cancelled.",
+    "cancel": "Cancel the 3D model",
+    "cancelled": "3D model cancelled.",
     "link": "Save the character to link {{file}}.",
     "revert": "Reset photo, description and drawing edits"
   },
