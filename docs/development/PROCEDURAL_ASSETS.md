@@ -13,7 +13,9 @@ Para averiguar por qué se ha vuelto a generar una imagen, empieza por **quién 
 
 ## Prueba rápida
 
-Desde la raíz, con el intérprete de la aplicación y las dependencias de `ui` disponibles, ejecuta la batería de escenas.
+Durante la edición, busca el módulo afectado con `python scripts/dev/architecture_map.py --find room_paint` y ejecuta la prueba que reproduce el cambio. Para comprobar solo la puerta basta con `python -m pytest -q tests/test_room_box.py -k changes_only_the_door`.
+
+Cuando toques varias etapas a la vez, desde la raíz y con las dependencias de la aplicación y de `ui`, ejecuta la batería de escenas.
 
 ```bash
 python scripts/dev/gates.py --procedural
@@ -136,6 +138,16 @@ Con este motor cada objeto de `props` necesita su recorte. Una habitación con p
 
 En Series, [series_sets.py](../../app/services/series_sets.py) valida primero los archivos y las aprobaciones. `series.location.set3d` admite `{"image":"location"}` para una imagen de localización aprobada. Espera al estado `completed` en `series.location.set3d.status`. Durante una sustitución se conserva la última versión utilizable. Las cámaras se compilan antes de guardar sus plantillas y la publicación solo cambia la localización si el intento sigue vigente. Si falla, la toma aprobada anterior sigue disponible.
 
+### Habitaciones guardadas y reintentos
+
+[room_paint_plan.py](../../app/services/room_paint_plan.py) calcula las peticiones de cada superficie. [room_paint.py](../../app/services/room_paint.py) comprueba las huellas de los archivos y pide juntas las piezas pendientes. `scene3d.room.paint.status` distingue `painted` y `reused`. Para reintentar después de un fallo, vuelve a llamar a `scene3d.room.paint` con un `intent_id` nuevo. El mismo identificador externo devuelve su recibo original. Si solo falta el GLB, se reconstruye con las superficies disponibles.
+
+[room_store.py](../../app/services/room_store.py) publica juntos el GLB, las texturas y el registro. Si falla la escritura, restaura los archivos previos. Esta recuperación cubre errores de publicación durante la ejecución. Un apagado brusco puede requerir reconstruir el resultado.
+
+Los moldes de Series usan [set_skins.py](../../app/services/set_skins.py). La caché y el bloqueo de construcción son propios de cada espacio de trabajo. Tras un fallo confirmado, otro intento aprovecha los archivos válidos y cambia el identificador de las imágenes pendientes. Si se perdió la respuesta de la cola, conserva el identificador previo para evitar duplicados.
+
+La carpeta local `pinokio_agent/skills/api/hocuspocus/output/` contiene salidas de trabajo y se excluye de Git. Mantén fuera de los commits los medios generados y los datos de clientes.
+
 ## Editor de recetas
 
 El [segundo ejemplo](examples/procedural-scene.json) se abre como receta del editor. Usa `assets`, `scene` y `shots`. El nombre `studio.png` es ficticio y se da por resuelto en la prueba. Para una sesión real debe existir en el espacio de trabajo seleccionado. La relación importante entre las dos entradas de la receta es esta.
@@ -164,6 +176,7 @@ Se usaron entradas inventadas, colas simuladas y comprobaciones del código. Las
 | Problema que se reproducía | Efecto tras la corrección | Prueba clave |
 | --- | --- | --- |
 | Solo cambiaba el tempo y se rehacían cuatro imágenes, tres mallas y dos rigs | Cero imágenes, cero mallas y dos rigs | `test_tempo_reuses_scenery_rigid_models_and_meshes_but_retimes_animated_models` |
+| Cambiar una puerta encargaba cuatro imágenes | Una petición para la puerta y tres superficies reutilizadas | [Pintura de habitaciones](../../tests/test_room_box.py) |
 | Editar una fachada repintaba cuatro piezas | Una imagen, sin repintar el resto | `test_a_diorama_repaints_only_the_changed_facade_and_recovers_missing_geometry` |
 | Una entrada inválida al final podía llegar después del primer envío | Validación de todo el lote antes de admitir trabajos | [set_generation](../../tests/test_set_generation.py) |
 | Un fallo al preparar la última cámara dejaba seis plantillas escritas y se perdían aprobaciones | Todos los ángulos se compilan antes de guardarlos y se conserva la versión publicada | `test_a_failed_replacement_preserves_the_previous_room_and_approvals` |

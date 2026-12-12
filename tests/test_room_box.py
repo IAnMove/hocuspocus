@@ -666,13 +666,13 @@ def test_room_paint_recovers_only_failed_or_replaced_parts_and_a_missing_mesh(tm
 
 
 def test_room_paint_rolls_back_the_previous_geometry_and_surfaces_on_publication_error(tmp_path, monkeypatch):
-    from services import room_paint, room_store
+    from services import room_store
 
     root = _stored(tmp_path, monkeypatch)
     first = _paint(_Model(root), root, {"style": "blue steel"})
     paths = [root / "rooms/kitchen.glb", *(root / f"rooms/kitchen/{name}.png" for name in first["painted"])]
     original = {path: path.read_bytes() for path in paths}
-    replace = room_paint.os.replace
+    replace = room_store.os.replace
     broken = []
 
     def interrupted(source, target):
@@ -681,7 +681,7 @@ def test_room_paint_rolls_back_the_previous_geometry_and_surfaces_on_publication
             raise OSError("fixture disk failure")
         return replace(source, target)
 
-    monkeypatch.setattr(room_paint.os, "replace", interrupted)
+    monkeypatch.setattr(room_store.os, "replace", interrupted)
     result = _paint(_Model(root), root, {"style": "brushed copper", "seed": 895})
     assert result["status"] == "failed" and "fixture disk failure" in result["error"]
     assert room_store.look_of(room_store.record_of(root, "kitchen")) == first["look"]
@@ -732,3 +732,16 @@ def test_abandoned_worker_cannot_claim_a_later_build_of_the_same_request(tmp_pat
     assert not model.admitted and room_paint.status(root, "kitchen")["status"] == "queued"
     waiting.pop(0)()
     assert len(model.admitted) == 4 and room_paint.status(root, "kitchen")["status"] == "completed"
+
+
+def test_repeated_put_recovers_missing_geometry_without_losing_paint(tmp_path, monkeypatch):
+    from services.room_box_commands import put_room
+
+    root = _stored(tmp_path, monkeypatch)
+    first = _paint(_Model(root), root, {})
+    mesh = root / first["file"]
+    mesh.unlink()
+    again = put_room("default", "kitchen", BOX, "rebuild-geometry")
+    assert mesh.is_file() and again["paint"]["look"] == first["look"]
+    assert again["surfaces"] == first["surfaces"]
+    assert _paint(None, root, {})["cached"] is True

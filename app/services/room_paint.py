@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import contextlib
 import copy
-import os
 import threading
 import uuid
 from dataclasses import dataclass
@@ -28,9 +27,8 @@ from PIL import Image, ImageOps
 from services import room_materials, room_store, set_skins
 from services.diorama_set import trim_border
 from services.game_tiles import seam_error
-from services.media_publication import publication_transaction
 from services.room_paint_plan import PaintPlan, fingerprint_of, parse, plan_of
-from services.room_surfaces import default_entries, file_sha, look_fingerprint
+from services.room_surfaces import default_entries, file_sha, prop_hashes
 from services.set_generation import PictureBatchError, generate_batch
 
 __all__ = ["blend_edges", "fingerprint_of", "paint", "parse", "plan_of", "status"]
@@ -115,7 +113,8 @@ def paint(call: Call | None, workspace: str, root: Path, name: str, data: dict, 
             return status(root, name)
         reused = _reusable(root, name, record, plan)
         requests = plan.requests(reused)
-        if not requests and same and state.get("status") == "completed" and (root / "rooms" / f"{name}.glb").is_file():
+        props = prop_hashes(root, record["spec"])
+        if not requests and same and state.get("status") == "completed" and room_store.published(root, name, record, props):
             return {**status(root, name), "cached": True}
         if requests and call is None:
             raise ValueError('the image model is not reachable from this server; use engine "procedural"')
@@ -166,13 +165,8 @@ def _procedural(root: Path, name: str, record: dict, request: dict) -> dict:
     for surface, tile in request["tile_m"].items():
         if surface in entries:
             entries[surface]["tile_m"] = tile
-    with publication_transaction([root / "rooms" / f"{name}.glb"]):
-        file = room_store.rebuild(root, name, spec, entries)
-        library = room_store.read(root)
-        library["rooms"][name] = {**record, "file": file, "surfaces": entries,
-                                  "paint": {"status": "completed", "engine": "procedural", "style": request["style"],
-                                            "look": look_fingerprint(spec, entries), "warnings": []}}
-        room_store.write(root, library)
+    state = {"status": "completed", "engine": "procedural", "style": request["style"], "warnings": []}
+    room_store.publish(root, name, room_store.read(root), {**record, "surfaces": entries, "paint": state})
     return status(root, name)
 
 
@@ -213,19 +207,6 @@ def _drop_staging(root: Path, name: str, build_id: str) -> None:
         item.unlink(missing_ok=True)
     with contextlib.suppress(OSError):
         folder.rmdir()
-
-
-def _publish(root: Path, name: str, painted: dict) -> dict:
-    """Move each staged picture onto ``rooms/<name>/<surface>.png`` once this request still owns the room."""
-    published = {}
-    for surface, entry in painted.items():
-        canonical = f"rooms/{name}/{surface}.png"
-        source = root / entry["file"]
-        if not source.is_file():
-            raise FileNotFoundError(f"staged {surface} picture is missing")
-        os.replace(source, root / canonical)
-        published[surface] = {**entry, "file": canonical, "sha": file_sha(root / canonical)}
-    return published
 
 
 def _set_state(root: Path, name: str, build_id: str, changes: dict) -> bool:
@@ -340,16 +321,7 @@ def _finish(root: Path, name: str, job: _PaintJob, painted: dict, warnings: list
                                "error": "no surface could be painted; the room keeps its previous painted or procedural materials"}
             room_store.write(root, library)
             return
-        targets = [root / "rooms" / f"{name}.glb", *(root / "rooms" / name / f"{key}.png" for key in painted)]
-        # Keep the published room consistent if replacing a later picture or writing the library fails.
-        with publication_transaction(targets):
-            prior = room_store.surfaces_of(record)
-            spec = record["spec"]
-            record["file"] = room_store.rebuild(root, name, spec, {**prior, **painted})
-            entries = {**prior, **_publish(root, name, painted)}
-            record["surfaces"] = entries
-            keys = {**record["paint"]["surfaceRequests"], **{key: job.plan.keys[key] for key in painted}}
-            record["paint"] = {**record["paint"], "status": "completed", "engine": "ai", "warnings": warnings,
-                               "look": look_fingerprint(spec, entries), "painted": sorted(painted),
-                               "surfaceRequests": keys, "reused": sorted(job.reused)}
-            room_store.write(root, library)
+        keys = {**record["paint"]["surfaceRequests"], **{key: job.plan.keys[key] for key in painted}}
+        state = {**record["paint"], "status": "completed", "engine": "ai", "warnings": warnings,
+                 "painted": sorted(painted), "surfaceRequests": keys, "reused": sorted(job.reused)}
+        room_store.publish(root, name, library, {**record, "paint": state}, staged=painted)

@@ -49,12 +49,7 @@ def put_room(workspace: str, name: str, room: dict, intent_id: str) -> dict:
         stored = load_intent(root, PUT, intent, digest)
         if stored is not None:
             return stored
-        library = room_store.read(root)
-        record = library.setdefault("rooms", {}).get(name)
-        if not (isinstance(record, dict) and record.get("spec") == spec and "surfaces" in record and (root / str(record.get("file"))).is_file()):
-            record = room_store.new_record(root, name, spec)
-            library["rooms"][name] = record
-            room_store.write(root, library)
+        record = room_store.put(root, name, spec)
         result = _result(name, record)
         store_intent(root, PUT, intent, digest, result)
     return result
