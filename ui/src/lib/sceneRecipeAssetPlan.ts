@@ -1,8 +1,7 @@
 import type { SceneRecipe } from './sceneRecipe'
 import { assertSeparateTrackIds, parseRecipeAssets, type SceneRecipeAsset } from './sceneRecipeInputs'
 
-/** Only workspace files and uploads can be passed to a local 3D job. */
-export function local3DInput(source: string, workspace: string, kind: 'image' | 'glb') {
+function fileInWorkspace(source: string, workspace: string) {
   const [path, query, extra] = source.split('?')
   const params = Array.from(new URLSearchParams(query))
   if (extra !== undefined || params.length > 1 || params.some(([key, value]) => key !== 'workspace' || value !== workspace)) {
@@ -15,12 +14,18 @@ export function local3DInput(source: string, workspace: string, kind: 'image' | 
   } catch {
     throw new Error('Invalid 3D input filename.')
   }
+  return { file, upload: local?.[1] === 'uploads' }
+}
+
+/** Only workspace files and uploads can be passed to a local 3D job. */
+export function local3DInput(source: string, workspace: string, kind: 'image' | 'glb') {
+  const { file, upload } = fileInWorkspace(source, workspace)
   const parts = file.split('/')
   const valid = kind === 'glb' ? /\.glb$/i : /\.(png|jpe?g|webp|bmp|tiff?|avif)$/i
   if (!valid.test(file) || /[?#:\\%]/.test(file) || file.includes('\0') || parts.some(part => !part || part === '.' || part === '..')) {
     throw new Error(`Invalid ${kind} file for a local 3D job.`)
   }
-  if (local?.[1] === 'uploads') {
+  if (upload) {
     if (parts.length !== 1) throw new Error('Invalid upload filename.')
     return '/api/v1/uploads/' + encodeURIComponent(file)
   }
@@ -48,13 +53,21 @@ function visibleAssets(recipe: SceneRecipe): Set<string> {
   return visible
 }
 
+function validateAudio(assets: SceneRecipeAsset[], audio: SceneRecipe['audio']) {
+  assertSeparateTrackIds(assets, audio)
+  for (const track of audio ?? []) {
+    if (!track.source?.trim() && !track.prompt?.trim()) throw new Error(`Audio track “${track.id}” needs a prompt or an existing source.`)
+  }
+}
+
+function checkRigInput(asset: SceneRecipeAsset, workspace: string) {
+  if (asset.kind === 'model3d' && asset.source && asset.rig_profile) local3DInput(asset.source, workspace, 'glb')
+}
+
 /** One dependency level. Only meshes depend on other assets, and only on images. */
 export function planRecipeAssets(recipe: SceneRecipe, workspace: string, providedOnly: boolean) {
   const assets = parseRecipeAssets(recipe.assets)
-  assertSeparateTrackIds(assets, recipe.audio)
-  for (const track of recipe.audio ?? []) {
-    if (!track.source?.trim() && !track.prompt?.trim()) throw new Error(`Audio track “${track.id}” needs a prompt or an existing source.`)
-  }
+  validateAudio(assets, recipe.audio)
   const byId = new Map(assets.map(asset => [asset.id, asset]))
   const visible = visibleAssets(recipe)
   const ordered = new Set<SceneRecipeAsset>()
@@ -69,9 +82,7 @@ export function planRecipeAssets(recipe: SceneRecipe, workspace: string, provide
         ordered.add(image)
       }
     }
-    if (!providedOnly && asset.kind === 'model3d' && asset.source && asset.rig_profile) {
-      local3DInput(asset.source, workspace, 'glb')
-    }
+    if (!providedOnly) checkRigInput(asset, workspace)
     ordered.add(asset)
   }
   return { ordered, meshOnly }

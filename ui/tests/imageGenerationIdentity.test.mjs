@@ -227,3 +227,44 @@ test('aborting a running MiniMax status check stops observation with no new requ
   }), { name: 'AbortError' })
   assert.equal(calls, 2)
 })
+
+for (const provider of ['maestro', 'minimax']) {
+  test(provider + ' retries only the status read and keeps identities across partial replies', async t => {
+    const dom = createDom()
+    t.after(() => dom.window.close())
+    const { generateImageAsset } = await import('../src/lib/imageGeneration.ts')
+    const { useStore } = await import('../src/stores/useStore.ts')
+    const previous = useStore.getState()
+    t.after(() => useStore.setState(previous, true))
+    useStore.setState({ activeWorkspace: 'target', models: [], loadOutputs() {} })
+    const posts = []
+    const retries = []
+    let reads = 0
+    const mini = provider === 'minimax'
+    t.mock.method(globalThis, 'fetch', async (url, init) => {
+      if (init?.method === 'POST') {
+        posts.push(JSON.parse(init.body))
+        return jsonResponse(mini
+          ? { status: 'queued', jobId: 'original', taskId: 'task' }
+          : { status: 'queued', job_id: 'original', task_id: 'task' })
+      }
+      assert.match(url, /original$/)
+      reads++
+      if (reads === 1 || reads === 3) throw new Error('brief outage')
+      if (reads === 2) return jsonResponse(mini
+        ? { status: 'running', jobId: 'original', rootTaskId: 'root' }
+        : { status: 'running', job_id: 'original', root_task_id: 'root' })
+      return jsonResponse(mini
+        ? { status: 'completed', jobId: 'original', result: { asset: { name: 'plate.png', source: '/api/v1/file/plate.png' } } }
+        : { status: 'completed', output_files: ['plate.png'] })
+    })
+    const result = await generateImageAsset(provider, 'fixture', 'qwen_image_21_turbo', undefined, '', {
+      workspace: 'target', onPollRetry: attempt => retries.push(attempt),
+    })
+    assert.deepEqual(result.metadata, { jobId: 'original', taskId: 'task', rootTaskId: 'root' })
+    assert.deepEqual(retries, [1, 1])
+    assert.equal(posts.length, 1)
+    assert.equal(reads, 4)
+    assertWorkspaceUrl(result.source, '/api/v1/file/plate.png', 'target')
+  })
+}

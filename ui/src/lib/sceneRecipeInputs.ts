@@ -94,6 +94,21 @@ function parseViews(raw: unknown, id: string, kind: RecipeAssetKind): ImageAsset
   return Object.fromEntries(views.map(([view, key]) => [view, asString(key)])) as ImageAssets
 }
 
+function hunyuanPreset(asset: SceneRecipeAsset, explicit?: typeof localModels.hunyuan[number]): Preset {
+  const { id, imageAssets } = asset
+  const preset = (asset.preset || explicit?.default_preset || 'balanced') as Preset
+  const defaults = localModels.presets[preset]
+  const model = explicit ?? localModels.hunyuan.find(row => row.id === defaults.model_id)
+  if (model?.multiview && !imageAssets) throw new Error(`Asset ${id} requires a front image.`)
+  if (imageAssets && Object.keys(imageAssets).length > 1 && !model?.multiview) {
+    throw new Error(`Asset ${id} needs a multi-view model for more than one image.`)
+  }
+  if (defaults.texture_mode === 'pbr' && model?.engine !== 'v21') {
+    throw new Error(`Asset ${id} needs Hunyuan3D 2.1 for the quality preset.`)
+  }
+  return preset
+}
+
 /** Use the same defaults and input restrictions as the local worker catalog. */
 export function meshSettings(asset: SceneRecipeAsset) {
   const { id, model_id, imageAssets } = asset
@@ -106,16 +121,7 @@ export function meshSettings(asset: SceneRecipeAsset) {
   }
   const explicit = localModels.hunyuan.find(row => row.id === model_id)
   if (imageAssets && model_id && !explicit) throw new Error(`Asset ${id} needs a supported local model for its images.`)
-  const preset = (asset.preset || explicit?.default_preset || 'balanced') as Preset
-  const defaults = localModels.presets[preset]
-  const model = explicit ?? localModels.hunyuan.find(row => row.id === defaults.model_id)
-  if (model?.multiview && !imageAssets) throw new Error(`Asset ${id} requires a front image.`)
-  if (imageAssets && Object.keys(imageAssets).length > 1 && !model?.multiview) {
-    throw new Error(`Asset ${id} needs a multi-view model for more than one image.`)
-  }
-  if (defaults.texture_mode === 'pbr' && model?.engine !== 'v21') {
-    throw new Error(`Asset ${id} needs Hunyuan3D 2.1 for the quality preset.`)
-  }
+  const preset = hunyuanPreset(asset, explicit)
   return {
     ...(imageAssets || explicit ? { provider: 'local' } : {}),
     model_id, preset, prompt: asset.prompt, remove_background: true,
@@ -139,52 +145,63 @@ export function assertSeparateTrackIds(assets: SceneRecipeAsset[], audio?: { id:
   }
 }
 
+function optionalText(value: unknown): string | undefined {
+  return asString(value) || undefined
+}
+
+function parseRigSettings(id: string, asset: Record<string, unknown>) {
+  const rigProfile = asString(asset.rig_profile) as RecipeRigProfile
+  if (rigProfile && !RECIPE_RIG_PROFILES.includes(rigProfile)) throw new Error(`Asset ${id} has an unknown rig profile.`)
+  const animations = Array.isArray(asset.animations)
+    ? [...new Set(asset.animations.map(entry => asString(entry)).filter(Boolean) as RecipeRigAnimation[])]
+    : []
+  const invalidAnimation = animations.find(animation => !RECIPE_RIG_ANIMATIONS.includes(animation))
+  if (invalidAnimation) throw new Error(`Asset ${id} has an unknown rig animation: ${invalidAnimation}`)
+  if (rigProfile) {
+    const incompatible = animations.find(animation => !supportsRigAnimation(rigProfile, animation))
+    if (incompatible) throw new Error(`Animation "${incompatible}" is not available for rig profile ${rigProfile}.`)
+  }
+  return {
+    rig_profile: rigProfile || undefined,
+    animations: animations.length ? animations : undefined,
+  }
+}
+
+function parseAsset(item: unknown, index: number): SceneRecipeAsset {
+  if (!item || typeof item !== 'object') throw new Error(`Asset ${index} is invalid.`)
+  const asset = item as Record<string, unknown>
+  const id = asString(asset.id)
+  const kind = asString(asset.kind) as RecipeAssetKind
+  if (!id) throw new Error(`Asset ${index} needs an id.`)
+  if (kind !== 'image' && kind !== 'video' && kind !== 'model3d') {
+    throw new Error(`Asset ${id} kind must be image, video or model3d.`)
+  }
+  const prompt = optionalText(asset.prompt)
+  const source = optionalText(asset.source)
+  const imageAssets = parseViews(asset.imageAssets, id, kind)
+  if (!prompt && !source && !imageAssets) throw new Error(`Asset ${id} needs a prompt or an existing source.`)
+  const preset = optionalText(asset.preset)
+  if (preset && !Object.hasOwn(localModels.presets, preset)) {
+    throw new Error(`Asset ${id} has an unknown Hunyuan preset.`)
+  }
+  return {
+    id,
+    kind,
+    prompt, source,
+    ...(imageAssets ? { imageAssets } : {}),
+    // Only a model can carry an identity across shots.
+    identity: kind === 'model3d' ? optionalText(asset.identity) : undefined,
+    preset,
+    model: optionalText(asset.model),
+    model_id: optionalText(asset.model_id),
+    ...parseRigSettings(id, asset),
+    seamlessHorizontal: asset.seamlessHorizontal === true ? true : undefined,
+  }
+}
+
 export function parseRecipeAssets(raw: unknown): SceneRecipeAsset[] {
   if (!Array.isArray(raw)) throw new Error('Recipe assets must be an array.')
-  const assets: SceneRecipeAsset[] = raw.map((item, index) => {
-    if (!item || typeof item !== 'object') throw new Error(`Asset ${index} is invalid.`)
-    const asset = item as Record<string, unknown>
-    const id = asString(asset.id)
-    const kind = asString(asset.kind) as RecipeAssetKind
-    if (!id) throw new Error(`Asset ${index} needs an id.`)
-    if (kind !== 'image' && kind !== 'video' && kind !== 'model3d') {
-      throw new Error(`Asset ${id} kind must be image, video or model3d.`)
-    }
-    const prompt = asString(asset.prompt)
-    const source = asString(asset.source)
-    const imageAssets = parseViews(asset.imageAssets, id, kind)
-    if (!prompt && !source && !imageAssets) throw new Error(`Asset ${id} needs a prompt or an existing source.`)
-    const preset = asString(asset.preset)
-    if (preset && !Object.hasOwn(localModels.presets, preset)) {
-      throw new Error(`Asset ${id} has an unknown Hunyuan preset.`)
-    }
-    const rigProfile = asString(asset.rig_profile) as RecipeRigProfile
-    if (rigProfile && !RECIPE_RIG_PROFILES.includes(rigProfile)) throw new Error(`Asset ${id} has an unknown rig profile.`)
-    const animations = Array.isArray(asset.animations)
-      ? [...new Set(asset.animations.map(entry => asString(entry)).filter(Boolean) as RecipeRigAnimation[])]
-      : []
-    const invalidAnimation = animations.find(animation => !RECIPE_RIG_ANIMATIONS.includes(animation))
-    if (invalidAnimation) throw new Error(`Asset ${id} has an unknown rig animation: ${invalidAnimation}`)
-    if (rigProfile) {
-      const incompatible = animations.find(animation => !supportsRigAnimation(rigProfile, animation))
-      if (incompatible) throw new Error(`Animation "${incompatible}" is not available for rig profile ${rigProfile}.`)
-    }
-    return {
-      id,
-      kind,
-      prompt: prompt || undefined,
-      source: source || undefined,
-      ...(imageAssets ? { imageAssets } : {}),
-      // Only a model can carry an identity across shots.
-      identity: kind === 'model3d' ? asString(asset.identity) || undefined : undefined,
-      preset: preset || undefined,
-      model: asString(asset.model) || undefined,
-      model_id: asString(asset.model_id) || undefined,
-      rig_profile: rigProfile || undefined,
-      animations: animations.length ? animations : undefined,
-      seamlessHorizontal: asset.seamlessHorizontal === true ? true : undefined,
-    }
-  })
+  const assets = raw.map(parseAsset)
   const assetIds = assets.map(asset => asset.id)
   if (new Set(assetIds).size !== assetIds.length) throw new Error('Recipe asset ids must be unique.')
   const identities = assets.map(asset => asset.identity).filter((identity): identity is string => Boolean(identity))
