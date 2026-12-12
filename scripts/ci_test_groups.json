@@ -3688,6 +3688,33 @@
         "tests/test_room_integration.py",
         "tests/test_production_sets.py"
       ]
+    },
+    {
+      "prefix": "app/services/production_spec.py",
+      "paths": [
+        "tests/test_production_dry_run.py",
+        "tests/test_music_production.py",
+        "tests/test_production_style_presets.py",
+        "tests/test_production_shot_plan.py",
+        "tests/test_production_preview.py",
+        "tests/test_production_video_model.py",
+        "tests/test_production_structure.py",
+        "tests/test_production_quality_gate.py",
+        "tests/test_production_models.py",
+        "tests/test_production_sets.py",
+        "tests/test_production_scene2d.py",
+        "tests/test_production_scene3d.py"
+      ]
+    },
+    {
+      "prefix": "app/services/production_quality.py",
+      "paths": [
+        "tests/test_production_dry_run.py",
+        "tests/test_production_preview.py",
+        "tests/test_production_shot_plan.py",
+        "tests/test_music_production.py",
+        "tests/test_production_quality_gate.py"
+      ]
     }
   ]
 }

@@ -338,3 +338,51 @@ def test_picture_preflight_does_not_decode_or_hash_and_defers_unavailable_roots(
     plan = dry_run(spec, root=tmp_path, workspace="w")
     assert plan["procedural_assets"]["first_pass"]["images"] == 4
     assert [path.name for path in tmp_path.iterdir()] == ["ref.png"]
+
+
+@pytest.mark.parametrize("extra, field", [
+    ({"style": {"image": ["invalid"]}}, "style.image"),
+    ({"song": {"duration": {}}}, "song.duration"),
+    ({"song": {"bpm": "no tempo"}}, "song.bpm"),
+    ({"shots": [{"key": "bad", "kind": [], "t0": 0}]}, "shots[0].kind"),
+    ({"shots": [{"key": ["bad"], "kind": "scene3d"}]}, "shots[0].key"),
+    ({"shots": [{"key": "bad", "kind": "still", "t0": None}]}, "shots[0].t0"),
+    ({"shots": [{"key": "bad", "kind": "still", "t1": float("inf")}]}, "shots[0].t1"),
+    ({"shots": [{"key": "bad", "kind": "still", "line": 0, "span": -1}]}, "shots[0].span"),
+    ({"fill": [{"kind": ["still"]}]}, "fill[0].kind"),
+    ({"quality": []}, "quality"),
+    ({"shots": "auto", "cast": 4}, "cast"),
+    ({"max_takes": []}, "max_takes"),
+    ({"style": {"preset": "missing-preset"}}, "preset"),
+])
+def test_bad_plan_fields_block_preview_and_execution_with_one_diagnostic(monkeypatch, extra, field):
+    from services.music_production import ProductionError, validate_spec
+    from services import production_image_defaults
+    monkeypatch.setattr(production_image_defaults, "default_image_model", lambda: pytest.fail("unexpected GPU probe"))
+    spec = _spec(sets={"stage": {"prompt": "plain backdrop"}}, **extra)
+    report = dry_run(spec, allow_thin=True)
+    assert not report["running"] and report["procedural_assets"] == {"blocked": True}
+    assert report["windows"] == [] and report["warnings"] == []
+    with pytest.raises(ProductionError) as caught:
+        validate_spec(spec)
+    assert report["blocking"] == [{"code": caught.value.code, "message": str(caught.value)}]
+    assert field in str(caught.value)
+
+
+@pytest.mark.parametrize("auto", [False, True])
+def test_preview_expands_the_same_painted_look_without_probing_the_gpu(monkeypatch, auto):
+    import copy
+    from services import production_image_defaults
+    from services.music_production import validate_spec
+    from services.production_models import set_report
+    spec = _spec(style={"preset": "anime"}, sets={"stage": {"prompt": "a hall"}})
+    if auto:
+        spec["shots"] = "auto"
+    before = copy.deepcopy(spec)
+    monkeypatch.setattr(production_image_defaults, "default_image_model", lambda: "qwen_image_21_turbo")
+    expected = set_report(validate_spec(spec))
+    monkeypatch.setattr(production_image_defaults, "default_image_model", lambda: pytest.fail("unexpected GPU probe"))
+    report = dry_run(spec)
+    assert report["sets"] == expected
+    assert report["procedural_assets"]["sets"]["stage"]["image_model"] == "auto"
+    assert spec == before

@@ -202,6 +202,7 @@ def test_cli_refuses_unknown_group():
 def test_procedural_source_changes_select_their_stage_and_boundary_tests():
     manifest = load_manifest(MANIFEST)
     cases = {
+        "app/services/production_spec.py": {"production_dry_run", "production_style_presets", "music_production"},
         "app/services/production_assets/models.py": {"production_models", "production_model_reuse"},
         "app/services/production_assets/report.py": {"production_dry_run", "production_quality_gate"},
         "app/services/production_diorama.py": {"diorama_set", "production_sets"},

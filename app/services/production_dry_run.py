@@ -29,12 +29,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from services.music_production import ProductionError, h3_frames_for, shot_windows
+from services.music_production import h3_frames_for, shot_windows
+from services.production_spec import ProductionError, prepare_plan
 from services.production_preview import preview_extras
 from services.production_quality_gate import gate, plan_warnings
-from services.production_quality import expand_quality, profile_of
+from services.production_quality import profile_of
 from services.production_treatment import treatment_warnings
-from services.production_style_presets import expand_style_preset
 from services.production_rooms import dry_run_images
 from services.song_analysis import lyric_lines
 
@@ -54,9 +54,12 @@ def dry_run(spec: Any, mcp: Any = None, *, root: Any = None, production_id: str 
             workspace: str | None = None, allow_thin: bool = False) -> dict[str, Any]:
     """Report the spec. ``mcp`` is accepted so tests can pass a spy and is never called."""
     _ = mcp
-    spec = spec if isinstance(spec, dict) else {}
-    auto = _auto_plan(spec)
-    spec, expanded, pending = _expand_shots(spec)
+    try:
+        spec = prepare_plan(spec, preview=True)
+        auto = _auto_plan(spec)
+        spec, expanded, pending = _expand_shots(spec)
+    except ProductionError as error:
+        return _blocked_preview(spec, error)
     shots = spec.get("shots") if isinstance(spec.get("shots"), list) else []
     usable = [shot for shot in shots if isinstance(shot, dict)]
     file_s = _song_file_seconds(spec, root)
@@ -101,6 +104,14 @@ def dry_run(spec: Any, mcp: Any = None, *, root: Any = None, production_id: str 
     }
 
 
+def _blocked_preview(spec: Any, error: ProductionError) -> dict:
+    report = {"dry_run": True, "running": False, "expanded": False, "windows": [], "warnings": [],
+              "blocking": [{"code": error.code, "message": str(error)}]}
+    if isinstance(spec, dict) and (spec.get("models") or spec.get("sets")):
+        report["procedural_assets"] = {"blocked": True}
+    return report
+
+
 def _visible_defaults(spec: dict, auto: dict | None) -> dict[str, Any]:
     """The defaults a spec can change, as this spec gets them."""
     from services.production_models import set_report
@@ -126,7 +137,7 @@ def _auto_plan(spec: dict) -> dict | None:
         from services.production_shot_plan import plan_report
     except ImportError:
         return None
-    return plan_report(expand_quality(expand_style_preset(spec)))
+    return plan_report(spec)
 
 
 def _expand_shots(spec: dict) -> tuple[dict, bool, list[dict]]:
@@ -137,7 +148,7 @@ def _expand_shots(spec: dict) -> tuple[dict, bool, list[dict]]:
         from services.production_shot_plan import plan_shots
     except ImportError:
         return spec, False, [{"code": "shots_auto_unavailable"}]
-    planned = plan_shots(expand_quality(expand_style_preset(spec)))
+    planned = plan_shots(spec)
     if isinstance(planned, list):
         planned = {**spec, "shots": planned}
     if not isinstance(planned, dict):
