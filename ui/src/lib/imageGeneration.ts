@@ -1,3 +1,4 @@
+/** Submit one Studio or MiniMax image request and observe its original job. */
 import * as api from '../api/client'
 import { getModelMode, useStore, type AppState } from '../stores/useStore'
 import { comicId } from '../features/comics/model'

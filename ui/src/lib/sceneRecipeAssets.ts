@@ -1,3 +1,4 @@
+/** Resolve a frozen recipe in one workspace, saving completed stages for retries. */
 import * as api from '../api/client'
 import { contentLanguageForUi } from './contentLanguage'
 import { useStore } from '../stores/useStore'

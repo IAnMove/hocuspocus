@@ -1,3 +1,4 @@
+/** Parse asset declarations and check local mesh, view and rig compatibility. */
 import rigCatalog from '../../../../app/shared/rig_profiles.json' with { type: 'json' }
 import localModels from '../../../../app/shared/local_models_3d.json' with { type: 'json' }
 

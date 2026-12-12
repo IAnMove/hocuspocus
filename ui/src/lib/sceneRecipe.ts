@@ -1,3 +1,4 @@
+/** Public scene recipe API. Parse a plan and compile editable shots from resolved files. */
 import { sceneFxFields } from '../features/sceneFx/types'
 import { FINISH_PRESETS } from './scene2d/finish'
 import { kineticTextFields, lyricFields, TEXT_TEMPLATES, textTemplatesFromRecipe, type KineticText, type SceneLyrics } from './kineticText'

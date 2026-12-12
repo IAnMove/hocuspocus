@@ -1,3 +1,4 @@
+/** Watch admitted jobs with cancellation, deadlines and a GPU idle check. */
 import * as api from '../../api/client'
 
 export type JobObserver = {

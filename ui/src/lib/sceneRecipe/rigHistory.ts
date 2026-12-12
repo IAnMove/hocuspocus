@@ -1,3 +1,4 @@
+/** Remember completed rigs for one editor and reuse their original meshes after edits. */
 import type { SceneRecipeAsset } from './inputs'
 
 type CompletedRig = { mesh: string; output: string; settings: string }

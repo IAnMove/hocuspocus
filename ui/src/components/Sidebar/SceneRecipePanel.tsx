@@ -1,3 +1,4 @@
+/** Plan, run and mount scene recipes under the current generation policy. */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { Box, FileJson, Image as ImageIcon, Loader2, Play, Sparkles, Square, Video, X } from 'lucide-react'

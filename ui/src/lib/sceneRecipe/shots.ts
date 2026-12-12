@@ -1,3 +1,4 @@
+/** Parse shot controls and slots, then connect templates and layers to their assets. */
 import { getNarrativeTemplate, NARRATIVE_SCENE_TEMPLATES, type NarrativeSceneControls, type NarrativeSceneId } from '../sceneNarrative'
 import { asString, boundedNumber, type RecipeRigAnimation, type SceneRecipeAsset } from './inputs'
 import { parseLayers, validateLayerAssets, validateLayerRelationships, type SceneRecipeLayer } from './layers'

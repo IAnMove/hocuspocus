@@ -179,3 +179,39 @@ def test_architecture_check_detects_staleness_on_a_temp_copy(tmp_path: Path):
     assert map_main(["--check", "--output", str(target), "--root", str(ROOT)]) == 0
     target.write_text(target.read_text(encoding="utf-8") + "stale line\n", encoding="utf-8")
     assert map_main(["--check", "--output", str(target), "--root", str(ROOT)]) == 1
+
+
+def test_map_find_is_read_only_and_uses_the_mapped_python_tests(tmp_path, capsys):
+    target = tmp_path / "map.md"
+    target.write_text("unchanged", encoding="utf-8")
+    assert map_main(["--find", "production_assets/models", "--output", str(target)]) == 0
+    output = capsys.readouterr().out
+    assert "app/services/production_assets/models.py" in output
+    assert "tests/test_production_model_reuse.py" in output
+    assert "app/services/production_assets/sets.py" not in output
+    assert target.read_text(encoding="utf-8") == "unchanged"
+
+
+def test_map_find_includes_ui_modules_and_ignores_non_source_folders(tmp_path, capsys):
+    for name in ("app/_launch_runtime.py", "app/core_runtime.py", "ui/src/stores/useStore.ts",
+                 "ui/src/lib/SceneRecipe.ts", "ui/src/lib/SceneRecipeAssets.ts", "outputs/SceneRecipe.ts"):
+        file = tmp_path / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("", encoding="utf-8")
+    tests = tmp_path / "ui/tests"
+    tests.mkdir()
+    internal = tmp_path / "ui/src/lib/recipe/evaluate.ts"
+    internal.parent.mkdir()
+    internal.write_text("export function evaluate() {}", encoding="utf-8")
+    (tmp_path / "ui/src/lib/SceneRecipe.ts").write_text("export { evaluate } from './recipe/evaluate'", encoding="utf-8")
+    (tests / "recipe.test.mjs").write_text("import { parse } from '../src/lib/SceneRecipe.ts'", encoding="utf-8")
+    (tests / "assets.test.ts").write_text("await import('../src/lib/SceneRecipeAssets')", encoding="utf-8")
+    args = ["--root", str(tmp_path), "--output", str(tmp_path / "untouched.md")]
+    assert map_main([*args, "--find", "scenerecipe.ts"]) == 0
+    output = capsys.readouterr().out
+    assert "ui/src/lib/SceneRecipe.ts" in output and "ui/tests/recipe.test.mjs" in output
+    assert "outputs/" not in output and "assets.test.ts" not in output
+    assert map_main([*args, "--find", "evaluate.ts"]) == 0
+    assert "ui/tests/recipe.test.mjs" in capsys.readouterr().out
+    assert map_main([*args, "--find", "missing_module"]) == 1
+    assert not (tmp_path / "untouched.md").exists()

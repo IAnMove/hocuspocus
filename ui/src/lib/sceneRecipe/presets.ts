@@ -1,3 +1,4 @@
+/** Motion, camera and atmosphere presets shared by the planner, schema and compiler. */
 import atmospheres from '../../../../app/shared/atmospheres.json' with { type: 'json' }
 import motionPresets from '../../../../app/shared/motion_presets.json' with { type: 'json' }
 import type { SceneAtmosphereKind, SceneCurve, SceneLayer } from '../../types'

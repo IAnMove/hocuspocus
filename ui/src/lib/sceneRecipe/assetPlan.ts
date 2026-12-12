@@ -1,3 +1,4 @@
+/** Order image dependencies before meshes and validate workspace inputs before any job. */
 import type { SceneRecipe } from '../sceneRecipe'
 import { assertSeparateTrackIds, parseRecipeAssets, type SceneRecipeAsset } from './inputs'
 

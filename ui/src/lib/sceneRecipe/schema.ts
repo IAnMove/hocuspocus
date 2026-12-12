@@ -1,3 +1,4 @@
+/** Structured output contract for the scene planner. */
 import { SCENE_FX_SCHEMA } from '../../features/sceneFx/types'
 import { CHARACTER_MOUTH_STATES, MOUTH_MAPPING_SCHEMA } from '../characterMouthStates'
 import { CUTOUT_LIP_SYNC_SCHEMA } from '../cutoutPhonetic'

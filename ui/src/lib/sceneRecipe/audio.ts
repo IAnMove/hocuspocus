@@ -1,3 +1,4 @@
+/** Validate audio scopes and compile speech, cutout mouth keyframes and sound tracks. */
 import type { Scene, SceneKeyframe, SceneLayer } from '../../types'
 import { applyCutoutDialogue, findCutoutMouthLayers, mapCutoutDialoguePlan, planCutoutDialogue } from '../cutoutDialogue'
 import { parseCutoutLipSync, planPhoneticCutoutDialogue } from '../cutoutPhonetic'

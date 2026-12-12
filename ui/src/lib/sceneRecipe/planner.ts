@@ -1,3 +1,4 @@
+/** Assemble planner instructions from the selected inventory and template catalogs. */
 import fontCatalog from '../../../../app/shared/fonts.json' with { type: 'json' }
 import { FX_CATALOG } from '../../features/sceneFx/types'
 import { TEXT_TEMPLATES } from '../kineticText'

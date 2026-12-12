@@ -1,3 +1,4 @@
+/** Normalize custom layers, infer a camera and validate relationships and clips. */
 import type { SceneAtmosphereKind, SceneBlendMode, SceneCurve, SceneKeyframe, SceneLayer, SceneLayerType, SceneMask } from '../../types'
 import { normalizeFaceBinding } from '../cutoutDialogue'
 import {

@@ -1,3 +1,4 @@
+/** Turn validated layer presets and resolved sources into scene animation tracks. */
 import type { SceneLayer } from '../../types'
 import { resolveSceneGrade, type SceneGrade } from '../sceneGrade'
 import type { SceneRecipe } from '../sceneRecipe'
