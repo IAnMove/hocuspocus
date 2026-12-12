@@ -74,10 +74,12 @@ def dry_run(spec: Any, mcp: Any = None, *, root: Any = None, production_id: str 
     titles = _spec_title(spec) + _field_hits(usable, _TITLE_FIELDS, TITLE_LIMIT)
     captions = _song_caption(spec) + _field_hits(usable, _CAPTION_FIELDS, CAPTION_LIMIT) + _lyric_captions(texts)
     minutes, source = _minutes(spec, sum(1 for row in rows if row.get("kind") == "h3"), root)
-    blocking, allowed = gate(spec, root, allow_thin=allow_thin)
+    from services.production_assets.report import asset_report
+    blocking, allowed = gate(spec, root, workspace=workspace, allow_thin=allow_thin)
     return {
         "dry_run": True,
         **dry_run_images(spec),
+        **asset_report(spec, usable, blocking),
         **_visible_defaults(spec, auto),
         "running": False,
         "expanded": expanded,

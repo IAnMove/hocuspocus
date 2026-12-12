@@ -85,8 +85,8 @@ def _url(path, root, workspace):
     return f"/api/v1/file/{quote(path.relative_to(root).as_posix())}?workspace={quote(workspace)}"
 
 
-def source_digests(skin, location_image, provided, root, workspace):
-    """Hash only inputs this skin consumes, including pictures from the production's shared batch."""
+def source_files(skin, location_image, provided, root, workspace):
+    """Resolve supplied surfaces before work starts, including pictures from the production's shared batch."""
     files = {}
     for name, value in skin.items():
         media = value.get('image', value.get('texture', value.get('video')))
@@ -100,8 +100,13 @@ def source_digests(skin, location_image, provided, root, workspace):
             source = provided[name]
         else:
             continue
-        files[name] = file_sha256(asset_path(str(source), root, workspace))
+        files[name] = asset_path(str(source), root, workspace)
     return files
+
+
+def source_digests(skin, location_image, provided, root, workspace):
+    files = source_files(skin, location_image, provided, root, workspace)
+    return {name: file_sha256(path) for name, path in files.items()}
 
 
 def _identity(room, skin, style, files):

@@ -712,7 +712,7 @@ def command_handlers(workspace_dir: Callable[[str], str], uploads_dir: Callable[
             except ProductionError as error:
                 raise HTTPException(422, {"code": error.code, "message": str(error), "retryable": False}) from error
             from services.production_quality_gate import gate_run
-            allowed = gate_run(production.state, spec, production.root, allow_thin=data.get("allow_thin") is True)
+            allowed = gate_run(production.state, spec, production.root, workspace=production.ws, allow_thin=data.get("allow_thin") is True)
             through = data.get("through", "all")
             if through not in ("all", "frames", "animatic"):
                 raise HTTPException(422, {"code": "invalid_stage", "message": "through must be all, frames or animatic", "retryable": False})

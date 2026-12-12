@@ -75,7 +75,7 @@ def repeated_templates(shots: list[dict], samey: list[list[str]]) -> list[dict]:
 
 def fit_problems(spec: dict, shots: list[dict]) -> list[dict]:
     """The blocking checks: a card that does not exist, a role it does not have."""
-    uses = _uses(spec, shots)
+    uses = scene_uses(spec, shots)
     if not uses:
         return []
     cards = _catalogue()
@@ -84,7 +84,7 @@ def fit_problems(spec: dict, shots: list[dict]) -> list[dict]:
 
 def fit_warnings(spec: dict, shots: list[dict]) -> list[dict]:
     """The format warnings, one per template and frame."""
-    uses = _uses(spec, shots)
+    uses = scene_uses(spec, shots)
     if not uses:
         return []
     cards = _catalogue()
@@ -98,12 +98,36 @@ def fit_warnings(spec: dict, shots: list[dict]) -> list[dict]:
              "hint": _format_hint(wanted, drawn, explicit)} for (template, drawn, wanted, explicit), keys in found.items()]
 
 
-def _uses(spec: dict, shots: list[dict]) -> list[tuple[str, dict]]:
+def scene_uses(spec: dict, shots: list[dict]) -> list[tuple[str, dict]]:
     """``(shot key, scene3d)`` of the plan's native 3D shots and of its fill, named as ``unknown_camera`` names them."""
     fills = spec.get("fill") if isinstance(spec.get("fill"), list) else []
     rows = [(str(shot.get("key")), shot) for shot in shots] + [(f"fill[{index}]", item) for index, item in enumerate(fills)
                                                                if isinstance(item, dict)]
     return [(label, shot["scene3d"]) for label, shot in rows if shot.get("kind") == "scene3d" and isinstance(shot.get("scene3d"), dict)]
+
+
+def model_bindings(config: dict) -> list[tuple[str, dict]]:
+    """Expand named subjects, group members and document slots without compiling a scene."""
+    entries = []
+    if isinstance(config.get("subject"), str):
+        entries.append(("subject_1", {"source": config["subject"], "clip": config.get("clip")}))
+    cast = config.get("cast") if isinstance(config.get("cast"), dict) else {}
+    for key, value in cast.items():
+        entry = value if isinstance(value, dict) else {"source": value}
+        if isinstance(entry.get("sources"), list):
+            entries.extend((f"{key}_{i}", {**entry, "source": source}) for i, source in enumerate(entry["sources"], 1))
+        else:
+            entries.append((key, entry))
+    for container in (config, config.get("document")):
+        if isinstance(container, dict):
+            entries.extend(_model_slots(container))
+    return entries
+
+
+def _model_slots(container: dict) -> list[tuple[str, dict]]:
+    slots = container.get("slots") if isinstance(container.get("slots"), list) else []
+    return [(str(slot.get("id")), {"source": slot["sourceUrl"], "clip": slot.get("clip"), "clips": slot.get("clips")})
+            for slot in slots if isinstance(slot, dict) and slot.get("media", "model3d") == "model3d" and slot.get("sourceUrl")]
 
 
 def _catalogue() -> dict[str, dict]:

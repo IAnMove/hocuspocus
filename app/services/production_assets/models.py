@@ -98,9 +98,9 @@ def _source(production: Any, spec: dict, name: str, entry: dict) -> str | None:
             if not isinstance(table[wanted], str) or not table[wanted]:
                 raise ModelError(f"models.{name}.from: no usable picture for {wanted!r}")
             return table[wanted]
-    if wanted.startswith(("/api/", "http://", "https://")):
+    if wanted.startswith("/api/"):
         return wanted
-    raise ModelError(f"models.{name}.from: {wanted!r} is not a cast id, a stills name or a picture URL")
+    raise ModelError(f"models.{name}.from must refer to a cast member, still or local picture URL")
 
 
 def requested_clips(entry: dict, rig: str) -> list[str]:

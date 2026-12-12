@@ -253,3 +253,55 @@ def test_dry_run_shows_what_auto_planning_filled_in_and_the_trailer_beats():
     assert set(beats) == {"presentation", "tension", "escalation", "reveal", "close"}
     assert beats["presentation"]["action"].startswith("Slow establishing shot of the world")
     assert trailer["auto_plan"]["structure"] == "trailer"
+
+
+def test_asset_plan_counts_first_pass_and_connects_templates_without_exposing_inputs():
+    import copy
+    import json
+    mcp, calls = _spy()
+    spec = _spec(
+        style={"image_model": "qwen_image_21_turbo", "image_steps": 42},
+        models={"hero": {"prompt": "private description", "rig": "humanoid"},
+                "bird": {"glb": "private-folder/bird.glb", "rig": "flying"},
+                "boat": {"prompt": "wooden toy"}},
+        sets={"stage": {"kind": "room", "mold": "despacho", "skin": {"wall_back": {"image": "painted cabinets"}}},
+              "kitchen": {"kind": "room", "prompt": "plain kitchen", "size": {"w": 4, "d": 5}, "floor": "oak", "walls": "white"},
+              "village": {"kind": "diorama", "prompt": "village", "houses": ["cafe", "bakery"], "ground": "meadow", "sky": "sunny"},
+              "forest": {"kind": "parallax", "prompt": "trees", "far": "hills", "mid": "oaks", "ground": "mossy rocks"},
+              "hall": {"kind": "splat", "file": "private-folder/hall.ply"},
+              "sea": {"prompt": "sea"}},
+        shots=[{"kind": "scene3d", "key": "intro", "t0": 0, "scene3d": {
+            "template": "dance-stage", "background": {"source": "stage"},
+            "cast": {"subject_1": {"source": "hero", "clip": "idle"}, "group": {"sources": ["bird", "boat"]}}}}],
+        fill=[{"kind": "scene3d", "scene3d": {"template": "product-orbit", "subject": "boat", "background": "sea"}}],
+    )
+    before = copy.deepcopy(spec)
+    result = dry_run(spec, mcp=mcp)
+    plan = result["procedural_assets"]
+    assert calls == [] and spec == before
+    assert plan["first_pass"] == {"images": 12, "meshes": 2, "rigs": 2}
+    assert [row["kind"] for row in plan["sets"].values()] == ["room", "room_box", "diorama", "parallax", "splat", "painted"]
+    assert plan["sets"]["village"]["images"] == {"house-1": "768x1024", "house-2": "768x1024", "sky": "1664x928"}
+    assert plan["sets"]["hall"]["images"] == {} and plan["models"]["bird"]["source"] == "glb"
+    assert plan["models"]["hero"]["image_steps"] == 8
+    assert plan["models"]["hero"]["uses"] == [{"shot": "intro", "template": "dance-stage", "slot": "subject_1"}]
+    assert [use["slot"] for use in plan["models"]["boat"]["uses"]] == ["group_2", "subject_1"]
+    assert plan["sets"]["sea"]["uses"][0]["shot"] == "fill[0]"
+    assert plan["sets"]["stage"]["uses"][0]["slot"] == "background"
+    assert result["room_skin_images"] == 1 and result["room_box_images"] == 2
+    assert "private" not in json.dumps(plan)
+    assert "procedural_assets" not in dry_run(_spec())
+
+
+def test_asset_preflight_in_dry_run_reports_shape_and_workspace_errors_without_mcp(tmp_path):
+    mcp, calls = _spy()
+    for entry in ({"models": {"late": {"glb": "missing.glb"}}},
+                  {"models": {"late": {"from": "unknown"}}},
+                  {"sets": {"late": {"kind": "splat", "prompt": "a hall"}}},
+                  {"sets": {"late": {"kind": "splat", "file": "missing.ply"}}},
+                  {"sets": {"late": {"kind": "room", "mold": "despacho", "skin": {"wall_back": {"image": {"asset": "missing.png"}}}}}},
+                  {"models": {"late": {"prompt": "van", "rig": "vehicle", "animations": ["walk"]}}}):
+        plan = dry_run(_spec(**entry), mcp=mcp, root=tmp_path, workspace="w", allow_thin=True)
+        errors = [problem for problem in plan["blocking"] if problem["code"] == "invalid_asset"]
+        assert errors and "late" in errors[0]["message"]
+    assert calls == [] and not list(tmp_path.iterdir())

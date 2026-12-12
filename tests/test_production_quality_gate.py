@@ -304,3 +304,31 @@ def test_a_frame_the_card_is_not_drawn_for_is_a_warning_with_a_hint_not_a_refusa
     assert "cropped" in found[("d",)]["hint"], "no width or height: the production frame is 16:9"
     assert "adapts its camera" in found[("f",)]["hint"]
     assert blocking_problems(spec) == [], "the compiler adapts the camera"
+
+
+def test_group_and_fill_clips_are_checked_using_the_same_bindings_as_the_asset_plan():
+    group = {"kind": "scene3d", "key": "flock", "scene3d": {
+        "template": "dance-stage", "cast": {"birds": {"sources": ["tern", "jay"], "clip": "hover"}}}}
+    fill = {"kind": "scene3d", "scene3d": {"template": "dance-stage",
+            "cast": {"subject_1": {"source": "tern", "clips": [{"clip": "walk"}]}}}}
+    spec = {"models": {"tern": {"prompt": "tern", "rig": "flying"},
+                       "jay": {"prompt": "jay", "rig": "flying", "animations": ["strafe"]}},
+            "shots": [group], "fill": [fill]}
+    errors = [row for row in blocking_problems(spec) if row["code"] == "clip_not_baked"]
+    assert errors[0]["shots"] == ["flock:birds_2 hover", "fill[0]:subject_1 walk"]
+
+
+def test_a_missing_glb_blocks_a_new_production_before_song_or_cast(tmp_path, monkeypatch):
+    from services import music_production
+    monkeypatch.setattr(music_production, "require_free_disk", lambda _root: None)
+    monkeypatch.setattr(music_production.threading, "Thread", lambda *args, **kwargs: pytest.fail("worker started"))
+    handlers = command_handlers(lambda _: str(tmp_path), lambda: str(tmp_path), lambda: "", lambda: "",
+                                mcp=lambda *args: pytest.fail("MCP called"))
+    spec = {"title": "Short", "song": SONG, "style": {}, "shots": [h3("a", 0)],
+            "models": {"late": {"glb": "missing.glb"}}}
+    body = {"version": 1, "input": {"workspace": "w", "production_id": "test", "spec": spec, "allow_thin": True}}
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(handlers["production.run"](body))
+    assert error.value.status_code == 422 and error.value.detail["code"] == "quality_gate"
+    assert error.value.detail["problems"][0]["code"] == "invalid_asset"
+    assert not list(tmp_path.iterdir())
