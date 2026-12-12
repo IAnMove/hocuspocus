@@ -208,3 +208,101 @@ def test_invalid_procedural_material_is_refused_before_any_other_surface(tmp_pat
         with pytest.raises(ValueError, match=name):
             skins.build_skin("despacho", "medium", {"wall_left": {"image": "wall"}, name: value},
                              "", root=tmp_path, call=object())
+
+
+def test_a_room_only_paints_changed_or_lost_walls_and_reuses_their_jobs(tmp_path, monkeypatch):
+    calls = []
+
+    def batch(call, workspace, requests, tag):
+        calls.append((requests, tag))
+        for index in range(len(requests)):
+            Image.new("RGB", (32, 16), "teal").save(tmp_path / f"{tag}-{index}.png")
+        return [{"files": [f"{tag}-{index}.png"]} for index in range(len(requests))]
+
+    def build(title, speed=12):
+        return skins.build_skin("despacho", "medium", {
+            "desk_front": {"image": "brass handles"}, "wall_back": {"image": title},
+            "window_view": {"view": "road_day", "speed_mps": speed},
+        }, "ink", root=tmp_path, call=object())
+
+    monkeypatch.setattr(skins, "generate_batch", batch)
+    first = build("blue panels")
+    revised = build("red panels")
+    assert [len(rows) for rows, tag in calls] == [2, 1]
+    assert "red panels" in calls[1][0][0]["prompt"] and calls[1][0][0]["seed"] == calls[0][0][1]["seed"]
+    assert revised["desk_front"] == first["desk_front"]
+    assert revised["wall_back"] != first["wall_back"]
+    moving = build("red panels", speed=9)
+    assert moving["window_view"]["speed_mps"] == 9 and len(calls) == 2
+
+    # A missing picture must not let tag-0 replay the original batch's first job for a different wall.
+    skins.asset_path(revised["wall_back"]["image"]["asset"], tmp_path, "default").unlink()
+    assert build("red panels", speed=9)["wall_back"] == revised["wall_back"]
+    assert len(calls) == 3 and calls[2][0] == calls[1][0]
+    assert calls[2][1] != calls[0][1]
+    assert all("panels" not in file.read_text() for file in (tmp_path / ".set-skins").rglob("*.json"))
+
+
+def test_reusing_a_supplied_floor_does_not_repeat_the_seam_pass(tmp_path, monkeypatch):
+    _small_textures(monkeypatch)
+    calls = []
+
+    def heal(call, workspace, requests, tag):
+        assert len(requests) == 1 and requests[0].get("guide")
+        calls.append(tag)
+        Image.new("RGB", (128, 128), "orange").save(tmp_path / "smooth.png")
+        return [{"files": ["smooth.png"]}]
+
+    def build(colour, tile_m):
+        return skins.build_skin("despacho", "medium", {
+            "floor": {"texture": "clay", "tile_m": tile_m}, "wall_left": {"color": colour},
+        }, "ink", provided={"floor": "floor.png"}, root=tmp_path, call=object())
+
+    monkeypatch.setattr(skins, "generate_batch", heal)
+    Image.new("RGB", (128, 128), "yellow").save(tmp_path / "floor.png")
+    first = build("#aa0000", 1)
+    revised = build("#0000aa", 0.75)
+    assert len(calls) == 1
+    assert revised["floor"] == {**first["floor"], "tile_m": 0.75}
+
+    Image.new("RGB", (128, 128), "green").save(tmp_path / "floor.png")
+    changed = build("#0000aa", 0.75)
+    assert len(set(calls)) == 2 and changed["floor"]["texture"] != first["floor"]["texture"]
+
+
+def test_after_a_failed_fit_only_unfinished_surfaces_are_requested(tmp_path, monkeypatch):
+    import pytest
+    calls = []
+
+    def batch(call, workspace, requests, tag):
+        calls.append((requests, tag))
+        return [{"files": ["valid.png" if "plain" in request["prompt"] or len(calls) > 1 else "corrupt.png"]}
+                for request in requests]
+
+    monkeypatch.setattr(skins, "generate_batch", batch)
+    Image.new("RGB", (32, 16), "teal").save(tmp_path / "valid.png")
+    (tmp_path / "corrupt.png").write_bytes(b"synthetic error")
+    room = skins.resolve_mold("despacho")
+    first, second = [key for key in room["surfaces"] if key in ("wall_back", "desk_front")]
+    skin = {first: {"image": "plain"}, second: {"image": "dots"}}
+    with pytest.raises(OSError):
+        skins.build_skin("despacho", "medium", skin, "", root=tmp_path, call=object())
+    result = skins.build_skin("despacho", "medium", skin, "", root=tmp_path, call=object())
+    assert all(result[key]["image"] for key in skin)
+    assert [len(rows) for rows, tag in calls] == [2, 1] and "dots" in calls[1][0][0]["prompt"]
+    assert calls[0][1] != calls[1][1]
+
+
+def test_invalid_saved_seam_metrics_cannot_poison_a_room_or_its_partial_cache(tmp_path):
+    import json
+    from services.prop_library import atomic_json
+
+    Image.new("RGB", (32, 16), "navy").save(tmp_path / "panel.png")
+    skin = {"wall_back": {"image": {"asset": "panel.png"}}}
+    expected = skins.build_skin("despacho", "medium", skin, "", root=tmp_path)
+    for cache in (tmp_path / ".set-skins").rglob("*.json"):
+        broken = json.loads(cache.read_text())
+        broken["wall_back"]["metrics"] = {"fallback": "image"}
+        atomic_json(cache, broken)
+    rebuilt = skins.build_skin("despacho", "medium", skin, "", root=tmp_path)
+    assert rebuilt == expected and not skins.skin_warnings(rebuilt)

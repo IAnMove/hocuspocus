@@ -3,8 +3,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import threading
+from collections.abc import Callable
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit, parse_qs
@@ -95,14 +98,16 @@ def validate_skin(mold, skin, *, allow_location=True):
         _validate_material(mold, surface, value, allow_location)
 
 
-def wall_resolution(width, height):
-    cfg=defaults()['wall']; step=cfg['multiple']; long=cfg['longSide']
+def wall_resolution(width, height, *, config=None):
+    cfg = (config or defaults())["wall"]
+    step, long = cfg["multiple"], cfg["longSide"]
     factor=long/max(width,height)
     return tuple(max(step, round(n*factor/step)*step) for n in (width,height))
 
 
-def image_requests(mold, skin, style):
+def image_requests(mold, skin, style, *, config=None):
     """JSON key order must not change the surface assigned to a seed or a journal intent."""
+    config = config or defaults()
     sizes = surface_sizes(mold)
     requests = {}
     for name, value in sorted(skin.items()):
@@ -110,10 +115,10 @@ def image_requests(mold, skin, style):
         if not kind or not isinstance(value[kind], str) or value[kind] == 'location':
             continue
         if kind == 'texture':
-            resolution = defaults()['texture']['resolution']
+            resolution = config['texture']['resolution']
             staging = TEXTURE
         else:
-            resolution = 'x'.join(map(str, wall_resolution(*sizes[name])))
+            resolution = 'x'.join(map(str, wall_resolution(*sizes[name], config=config)))
             staging = ELEVATION
         requests[name] = {
             'prompt': f"{style}. {staging.format(description=value[kind])}",
@@ -160,18 +165,11 @@ def source_files(skin, location_image, provided, root, workspace):
     return files
 
 
-def source_digests(skin, location_image, provided, root, workspace):
-    files = source_files(skin, location_image, provided, root, workspace)
-    return {name: file_sha256(path) for name, path in files.items()}
+def _digest(data):
+    return hashlib.sha256(json.dumps(data, sort_keys=True, allow_nan=False).encode()).hexdigest()[:24]
 
 
-def _identity(room, skin, style, files):
-    data = [room, skin, style, files, defaults()]
-    return hashlib.sha256(json.dumps(data, sort_keys=True, allow_nan=False).encode()).hexdigest()
-
-
-def _heal_pass(picture, request, root, workspace, call, tag, index):
-    cfg=defaults()['texture']
+def _heal_pass(picture, request, root, workspace, call, tag, index, cfg):
     rolled=roll_half(picture)
     guide=root/f'{tag}-guide-{index}.png';mask=root/f'{tag}-mask-{index}.png'
     rolled.save(guide);Image.fromarray(seam_mask(*picture.size,max(2,min(picture.size)//cfg['bandDivisor']))).save(mask)
@@ -180,58 +178,109 @@ def _heal_pass(picture, request, root, workspace, call, tag, index):
         return unroll(image.convert('RGB'))
 
 
-def _heal_texture(picture, request, root, workspace, call, tag):
+def _heal_texture(picture, request, root, workspace, call, tag, *, config=None):
     """Inpaint the wrap seam: ``1 + extraPasses`` passes, and one more while the last pass still lowered the error
     (a turbo pass costs seconds). The caller decides what a seam still over ``seamMax`` becomes."""
-    cfg=defaults()['texture']; error=seam_error(picture); configured=1+cfg['extraPasses']; passes=configured
+    cfg = config or defaults()["texture"]
+    error = seam_error(picture)
+    passes = configured = 1 + cfg["extraPasses"]
     for index in range(configured+1):
         if index == passes: break
         before=error
-        picture=_heal_pass(picture,request,root,workspace,call,tag,index); error=seam_error(picture)
+        picture = _heal_pass(picture, request, root, workspace, call, tag, index, cfg)
+        error = seam_error(picture)
         if error <= cfg['seamMax']: break
         if index+1 == configured and error < before: passes+=1      # still improving: one last pass
     return picture,error
 
 
-def _pictures(mold, skin, style, workspace, call, tag, provided):
-    requests = image_requests(mold, skin, style)
-    pending = {name: request for name, request in requests.items() if name not in provided}
-    if pending and call is None:
-        raise ValueError('generation callback required for skin prompts')
-    made = generate_batch(call, workspace, list(pending.values()), tag) if pending else []
-    sources = {**provided, **{name: row['files'][0] for name, row in zip(pending, made, strict=True)}}
-    return requests, sources
+def _surface_tags(mold, skin, requests, files, config):
+    """Key fitted artwork by its actual inputs. A repeat length changes mapping, never pixels."""
+    tags = {}
+    sizes = surface_sizes(mold)
+    art_config = {key: config[key] for key in ("imageModel", "imageModelOrder", "imageParams", "imageNegativePrompt", "wall", "texture")}
+    for name, value in skin.items():
+        if "image" not in value and "texture" not in value:
+            continue
+        key = [
+            mold["id"], mold["size"], name, sizes[name],
+            {k: v for k, v in value.items() if k != "tile_m"},
+            requests.get(name), files.get(name), art_config,
+        ]
+        tags[name] = "skin-" + _digest(key)
+    return tags
 
 
-def _painted_by_the_room(value):
-    """A colour, a tile the room paints, or a moving window: nothing to generate."""
-    return 'color' in value or 'pattern' in value or 'view' in value
+def _cached_art(root, workspace, tags, skin, config):
+    """Only derived workspace URLs and seam metrics are persisted, with no request text."""
+    resolved = {}
+    for name, tag in tags.items():
+        path = root / ".set-skins" / "parts" / f"{tag}.json"
+        hit = _cached_skin(path, root, workspace, {"surfaces": [name]})
+        if not hit:
+            continue
+        value = hit[name]
+        expected = _url(root / f"{tag}-{name}.png", root, workspace)
+        if value.get("texture", value.get("image", {})).get("asset") != expected:
+            continue
+        if "texture" in value:
+            value["tile_m"] = skin[name].get("tile_m", config["texture"]["tile_m"])
+        resolved[name] = value
+    return resolved
 
 
-def _surface(name,value,mold,requests,sources,root,workspace,call,tag,location_image):
-    if _painted_by_the_room(value): return dict(value)
-    kind=next(k for k in ('texture','image','video') if k in value); source=value[kind]
-    raw=location_image if source=='location' else source.get('asset') if isinstance(source,dict) else sources.get(name)
-    if not raw: raise ValueError(f'{name}: location image must be approved')
-    path=asset_path(str(raw),root,workspace)
-    if kind=='video': return {'video':{'asset':_url(path,root,workspace)}}
-    with Image.open(path) as opened: picture=opened.convert('RGB')
-    metrics={}
-    if kind=='texture':
-        if name in requests: picture,metrics['seam_error']=_heal_texture(picture,requests[name],root,workspace,call,f'{tag}-{name}')
-        target=tuple(map(int,defaults()['texture']['resolution'].split('x')))
-        picture=picture.resize(target,Image.Resampling.LANCZOS)
-        metrics['seam_error']=round(seam_error(picture),3)
-        if metrics['seam_error']>defaults()['texture']['seamMax']:
-            # A texture that will not tile must not cost the production: it is painted once over the surface instead.
-            kind='image';metrics['fallback']='image'
-            picture=ImageOps.fit(picture,wall_resolution(*surface_sizes(mold)[name]),method=Image.Resampling.LANCZOS)
-    else:
-        from services.diorama_set import trim_border
-        if name in requests: picture=trim_border(picture)
-        picture=ImageOps.fit(picture,wall_resolution(*surface_sizes(mold)[name]),method=Image.Resampling.LANCZOS)
-    destination=root/f'{tag}-{name}.png';picture.save(destination)
-    return {kind:{'asset':_url(destination,root,workspace)}, **({'tile_m':value.get('tile_m',defaults()['texture']['tile_m'])} if kind=='texture' else {}), **({'metrics':metrics} if metrics else {})}
+def _pictures(requests, builder, tags, provided, cached):
+    pending = {name: request for name, request in requests.items() if name not in provided and name not in cached}
+    if not pending:
+        return provided
+    if builder.call is None:
+        raise ValueError("generation callback required for skin prompts")
+    # generate_batch gives each request an index. A shorter retry must not replay a different index 0.
+    key = [tags[name] for name in pending]
+    intent = "skin-batch-" + _digest(key)
+    made = generate_batch(builder.call, builder.workspace, list(pending.values()), intent)
+    generated = {name: asset_path(row["files"][0], builder.root, builder.workspace)
+                 for name, row in zip(pending, made, strict=True)}
+    return {**provided, **generated}
+
+
+@dataclass(frozen=True)
+class _SurfaceBuilder:
+    root: Path
+    workspace: str
+    call: Callable | None
+    sizes: dict
+    config: dict
+
+    def fit(self, name, value, source, request, tag):
+        if "video" in value:
+            return {"video": {"asset": _url(source, self.root, self.workspace)}}
+        with Image.open(source) as opened:
+            picture = opened.convert("RGB")
+        kind, art = "image", {}
+        if "texture" in value:
+            kind, picture, art = self._texture(picture, value, request, f"{tag}-{name}")
+        elif request:
+            from services.diorama_set import trim_border
+            picture = trim_border(picture)
+        # A texture whose seam still shows is fitted once as a wall picture.
+        if kind == "image":
+            extent = wall_resolution(*self.sizes[name], config=self.config)
+            picture = ImageOps.fit(picture, extent, method=Image.Resampling.LANCZOS)
+        destination = self.root / f"{tag}-{name}.png"
+        picture.save(destination)
+        return {kind: {"asset": _url(destination, self.root, self.workspace)}, **art}
+
+    def _texture(self, picture, value, request, tag):
+        cfg = self.config["texture"]
+        if request:
+            picture, _ = _heal_texture(picture, request, self.root, self.workspace, self.call, tag, config=cfg)
+        target = tuple(map(int, cfg["resolution"].split("x")))
+        picture = picture.resize(target, Image.Resampling.LANCZOS)
+        error = round(seam_error(picture), 3)
+        if error > cfg["seamMax"]:
+            return "image", picture, {"metrics": {"seam_error": error, "fallback": "image"}}
+        return "texture", picture, {"metrics": {"seam_error": error}, "tile_m": value.get("tile_m", cfg["tile_m"])}
 
 
 def skin_warnings(resolved):
@@ -246,7 +295,7 @@ def _hex(rgb):
     return '#'+''.join(f'{int(round(v)):02x}' for v in rgb)
 
 
-def _auto_color(resolved,requested,mold_defaults,root,workspace):
+def _auto_color(resolved, requested, mold_defaults, root, workspace, *, config=None):
     """Walls the request leaves alone follow the back wall's mean tone; the floor keeps the mold's colour, else a darker tone."""
     back=resolved.get('wall_back',{})
     if back.get('pattern'): return      # a patterned room keeps the patterns it was authored with: there is no picture whose tone the other walls could follow
@@ -257,7 +306,18 @@ def _auto_color(resolved,requested,mold_defaults,root,workspace):
     else: return
     for name in ('wall_left','wall_right','wall_front'):
         if name in resolved and name not in requested: resolved[name]={'color':_hex(tone)}
-    if 'floor' in resolved and 'floor' not in requested and 'floor' not in mold_defaults: resolved['floor']={'color':_hex(tone*defaults()['skin']['floorShade'])}
+    if 'floor' in resolved and 'floor' not in requested and 'floor' not in mold_defaults: resolved['floor']={'color':_hex(tone * (config or defaults())['skin']['floorShade'])}
+
+
+def _validate_metrics(value):
+    if "metrics" not in value:
+        return
+    metrics = value["metrics"]
+    error = metrics.get("seam_error")
+    if type(error) not in (int, float) or not 0 <= error < math.inf:
+        raise ValueError("invalid seam error")
+    if "fallback" in metrics and (metrics["fallback"] != "image" or "image" not in value):
+        raise ValueError("invalid texture fallback")
 
 
 def skin_available(result, root, workspace, mold):
@@ -266,6 +326,7 @@ def skin_available(result, root, workspace, mold):
         if not isinstance(result, dict) or set(result) != set(mold["surfaces"]):
             return False
         for name, value in result.items():
+            _validate_metrics(value)
             _validate_material(mold, name, {key: item for key, item in value.items() if key != "metrics"}, False)
             for kind in ("image", "texture", "video"):
                 if kind in value:
@@ -289,23 +350,36 @@ def build_skin(mold, size, skin, style, *, location_image=None, root=None, works
     validate_skin(room, skin)
     if root is None:
         raise ValueError('workspace root is required to persist a skin')
-    root = Path(root)
+    root = Path(root).resolve()
     root.mkdir(parents=True, exist_ok=True)
-    provided = provided or {}
-    files = source_digests(skin, location_image, provided, root, workspace)
-    tag = 'skin-' + _identity(room, skin, style, files)[:24]
+    config = defaults()
+    supplied = source_files(skin, location_image, provided or {}, root, workspace)
+    files = {name: file_sha256(path) for name, path in supplied.items()}
+    tag = 'skin-' + _digest([room, skin, style, files, config])
     cache = root / '.set-skins' / f'{tag}.json'
     with _LOCK:
         cached = _cached_skin(cache, root, workspace, room)
         if cached is not None:
             return cached
-        requests, sources = _pictures(room, skin, style, workspace, call, tag, provided)
+        builder = _SurfaceBuilder(root, workspace, call, surface_sizes(room), config)
+        requests = image_requests(room, skin, style, config=config)
+        tags = _surface_tags(room, skin, requests, files, config)
+        hits = _cached_art(root, workspace, tags, skin, config)
+        sources = _pictures(requests, builder, tags, supplied, hits)
         base = {name: {'color': '#d8d2c4'} for name in room['surfaces']}
         values = {**base, **room['defaultSkin'], **skin}
-        resolved = {
-            name: _surface(name, value, room, requests, sources, root, workspace, call, tag, location_image)
-            for name, value in values.items()
-        }
-        _auto_color(resolved, skin, room['defaultSkin'], root, workspace)
+        resolved = {}
+        for name, value in values.items():
+            if name in hits:
+                resolved[name] = hits[name]
+                continue
+            if name not in sources:
+                resolved[name] = dict(value)  # Colours, procedural patterns and animated views.
+                continue
+            part_tag = tags.get(name, tag)
+            resolved[name] = builder.fit(name, value, sources[name], requests.get(name), part_tag)
+            if name in tags:
+                atomic_json(cache.parent / "parts" / f"{part_tag}.json", {name: resolved[name]})
+        _auto_color(resolved, skin, room['defaultSkin'], root, workspace, config=config)
         atomic_json(cache, resolved)
         return resolved
