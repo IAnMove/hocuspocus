@@ -8,7 +8,7 @@ import type { NarrativeSceneControls, NarrativeTemplateInput } from './sceneNarr
 import { parseSceneGenerationPolicy, sceneGenerationPolicyFields, type SceneGenerationPolicy } from './sceneGenerationPolicy'
 import { canonicalSceneFps } from './sceneFps.ts'
 import {
-  asString, assertSeparateTrackIds, boundedNumber, parseRecipeAssets, RECIPE_RIG_ANIMATIONS,
+  asString, assertSeparateTrackIds, boundedNumber, parseRecipeAssets, resolvedFile, RECIPE_RIG_ANIMATIONS,
   type RecipeAssetKind, type RecipeRigAnimation, type RecipeRigProfile, type SceneRecipeAsset,
 } from './sceneRecipe/inputs'
 import type { SceneRecipeLayer } from './sceneRecipe/layers'
@@ -303,7 +303,7 @@ export function compileRecipeShot(
       if (!id) return undefined
       const asset = assetById.get(id)
       if (!asset) throw new Error(`Template slot ${slot} references unknown asset "${id}".`)
-      const source = resolved[id] || asset.source || ''
+      const source = resolvedFile(resolved, id) || asset.source || ''
       if (!source) throw new Error(`Template slot ${slot} needs the resolved asset "${id}".`)
       return {
         source: fileUrl(source, fileUrlFor), name: asset.id,
@@ -443,11 +443,11 @@ export function withResolvedSources(recipe: SceneRecipe, resolved: Record<string
     ...recipe,
     assets: recipe.assets.map(asset => ({
       ...asset,
-      source: resolved[asset.id] || asset.source,
+      source: resolvedFile(resolved, asset.id) || asset.source,
     })),
     audio: recipe.audio?.map(track => ({
       ...track,
-      source: resolved[track.id] || track.source,
+      source: resolvedFile(resolved, track.id) || track.source,
     })),
   }
 }

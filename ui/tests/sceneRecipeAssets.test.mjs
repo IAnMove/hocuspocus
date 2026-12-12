@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { useStore } from '../src/stores/useStore.ts'
-import { recipeAudioGenerationParams, resolveRecipeAssets } from '../src/lib/sceneRecipeAssets.ts'
+import { recipeAudioGenerationParams, RecipeRigHistory, resolveRecipeAssets } from '../src/lib/sceneRecipeAssets.ts'
 import { compileRecipeShot, parseSceneRecipe, withResolvedSources } from '../src/lib/sceneRecipe.ts'
 
 test('recipe speech uses the proven HocusPocus voice-generation contract', () => {
@@ -347,4 +347,86 @@ test('one image can drive a shared 3D hero across narrative templates without du
     assert.equal(scene.layers.find(layer => layer.type === 'model3d').source, 'shape.glb')
     assert.ok(scene.layers.some(layer => layer.source === 'studio.png'))
   }
+})
+
+test('a failed rig keeps the design and mesh and a retry submits only the failed stage', async t => {
+  let failing = true
+  const lab = fakeLab(t, url => {
+    if (failing && url === '/api/v1/rig/status/rig') return Response.json({ status: 'failed', error: 'rig fixture' })
+  })
+  const recipe = parseSceneRecipe(meshRecipe([
+    { id: 'first', kind: 'model3d', model_id: 'pixal3d', imageAssets: { front: 'design' }, rig_profile: 'prop' },
+    { id: 'design', kind: 'image', prompt: 'A green wooden toy' },
+  ]))
+  const checkpoints = []
+  const options = { workspace: 'target', rigs: new RecipeRigHistory('target'), onCheckpoint: data => checkpoints.push(data) }
+  await assert.rejects(resolveRecipeAssets(recipe, options), /rig fixture/)
+  const design = '/api/v1/file/plate.png?workspace=target'
+  assert.deepEqual(checkpoints, [{ design }, { design, first: 'shape.glb' }])
+  assert.equal(recipe.assets[0].source, undefined)
+  assert.equal(lab.submissions().length, 3)
+  failing = false
+  const partial = parseSceneRecipe(withResolvedSources(recipe, checkpoints.at(-1)))
+  const resolved = await resolveRecipeAssets(partial, options)
+  assert.equal(lab.submissions().length, 4)
+  assert.equal(lab.submissions().at(-1).source, 'shape.glb')
+  assert.deepEqual(resolved, { design, first: 'rigged.glb' })
+  const completed = parseSceneRecipe(withResolvedSources(partial, resolved))
+  assert.deepEqual(await resolveRecipeAssets(completed, options), resolved)
+  assert.equal(lab.submissions().length, 4)
+})
+
+test('rig edits start from the original mesh and an editor cannot share a receipt across workspaces', async t => {
+  const lab = fakeLab(t)
+  const recipe = fixtureRecipe([{ id: 'actor', kind: 'model3d', source: 'original.glb', rig_profile: 'humanoid', animations: ['walk'] }])
+  const options = { workspace: 'target', rigs: new RecipeRigHistory('target') }
+  const resolved = await resolveRecipeAssets(recipe, options)
+  const stored = withResolvedSources(recipe, resolved)
+  stored.assets[0].animations = ['idle']
+  await resolveRecipeAssets(stored, options)
+  assert.equal(lab.submissions()[1].source, 'original.glb')
+  assert.deepEqual(lab.submissions()[1].animations, ['idle'])
+  await resolveRecipeAssets(stored, { ...options, workspace: 'other' })
+  assert.equal(lab.submissions()[2].source, 'rigged.glb')
+  assert.equal(lab.submissions()[2].workspace, 'other')
+  stored.assets[0].source = 'edited.glb'
+  await resolveRecipeAssets(stored, options)
+  assert.equal(lab.submissions()[3].source, 'edited.glb')
+  await resolveRecipeAssets(stored, { ...options, policy: 'provided_only' })
+  assert.equal(lab.submissions().length, 4)
+})
+
+test('a checkpoint is detached and can stop the run before the next stage', async t => {
+  const lab = fakeLab(t)
+  const input = fixtureRecipe([
+    { id: 'object', kind: 'model3d', prompt: 'toy', rig_profile: 'prop' },
+    { id: 'constructor', kind: 'image', prompt: 'test' },
+  ])
+  const abort = new AbortController()
+  let partial
+  await assert.rejects(resolveRecipeAssets(input, {
+    workspace: 'target', signal: abort.signal, onCheckpoint(files) {
+      partial = withResolvedSources(input, files)
+      files.object = 'changed.glb'
+      abort.abort()
+    },
+  }), /cancel|abort/i)
+  assert.equal(lab.submissions().length, 1)
+  assert.equal(partial.assets[0].source, 'shape.glb')
+  assert.equal(partial.assets[1].source, undefined)
+})
+
+test('a failed audio job leaves completed sources for the next run', async t => {
+  const lab = fakeLab(t, url => {
+    if (url === '/api/v1/status/audio') return Response.json({ status: 'failed', error: 'audio fixture' })
+  })
+  const recipe = fixtureRecipe([{ id: 'film', kind: 'video', prompt: 'background' }],
+    [{ id: 'sound', kind: 'sfx', prompt: 'Wind' }])
+  let partial
+  await assert.rejects(resolveRecipeAssets(recipe, {
+    workspace: 'target', onCheckpoint: files => { partial = withResolvedSources(recipe, files) },
+  }), /audio fixture/)
+  assert.equal(lab.submissions().length, 2)
+  assert.equal(partial.assets[0].source, 'clip.mp4')
+  assert.equal(partial.audio[0].source, undefined)
 })

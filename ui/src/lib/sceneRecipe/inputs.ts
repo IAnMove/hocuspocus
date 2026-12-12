@@ -79,6 +79,10 @@ export const RECIPE_ASSETS_SCHEMA = {
   },
 } as const
 
+export function resolvedFile(files: Readonly<Record<string, string>>, id: string) {
+  return Object.hasOwn(files, id) ? files[id] : undefined
+}
+
 export function asString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
 }

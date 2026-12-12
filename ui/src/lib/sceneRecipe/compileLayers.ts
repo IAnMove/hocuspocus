@@ -1,6 +1,7 @@
 import type { SceneLayer } from '../../types'
 import { resolveSceneGrade, type SceneGrade } from '../sceneGrade'
 import type { SceneRecipe } from '../sceneRecipe'
+import { resolvedFile } from './inputs'
 import type { SceneRecipeLayer } from './layers'
 import { ATMOSPHERE_DEFAULTS, RECIPE_CAMERA_PRESETS, RECIPE_MOTION_PRESETS } from './presets'
 
@@ -30,7 +31,7 @@ export function fileUrl(source: string, fileUrlFor: FileUrl): string {
 function layerSource(layer: SceneRecipeLayer, resolved: Record<string, string>, fileUrlFor: FileUrl) {
   if (layer.type === 'camera') return ''
   if (layer.type === 'effect') return `maestro-effect:${layer.atmosphere || 'fog'}`
-  const source = layer.source || (layer.asset ? resolved[layer.asset] : undefined)
+  const source = layer.source || (layer.asset ? resolvedFile(resolved, layer.asset) : undefined)
   if (!source) throw new Error(`Layer ${layer.id} has no source. Generate or attach asset "${layer.asset || layer.id}".`)
   return fileUrl(source, fileUrlFor)
 }

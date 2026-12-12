@@ -27,7 +27,7 @@ import {
   type SceneRecipe,
   type SceneRecipeShot,
 } from '../../lib/sceneRecipe'
-import { resolveRecipeAssets } from '../../lib/sceneRecipeAssets'
+import { RecipeRigHistory, resolveRecipeAssets } from '../../lib/sceneRecipeAssets'
 import {
   effectiveSceneGenerationPolicy,
   SceneGenerationPolicyError,
@@ -236,6 +236,7 @@ export function SceneRecipePanel({
 }) {
   const { t } = useUiTranslation('scene3d')
   const workspace = useStore(s => s.activeWorkspace)
+  const rigs = useMemo(() => new RecipeRigHistory(workspace), [workspace])
   // A natural-language request should work without first understanding the
   // asset picker. Manual remains available for deterministic compositions.
   const [mode, setMode] = useState<'manual' | 'auto'>('auto')
@@ -513,19 +514,22 @@ export function SceneRecipePanel({
     abortRef.current?.abort()
     const abort = new AbortController()
     abortRef.current = abort
+    let checkpoint: SceneRecipe | undefined
     setPanelBusy('run')
     setError(null)
     try {
       const recipe = withSceneGenerationPolicy(parseSceneRecipeText(recipeText), callerPolicy)
       setStatus(mode === 'manual' ? t('recipe.usingLoaded') : t('recipe.resolving'))
       const resolved = await resolveRecipeAssets(recipe, {
-        workspace,
+        workspace, rigs,
+        onCheckpoint: sources => { checkpoint = withResolvedSources(recipe, sources) },
         onStatus: setStatus,
         signal: abort.signal,
         generateMissing: mode === 'auto',
         policy: callerPolicy,
       })
       if (abort.signal.aborted || workspaceRef.current !== workspace) return
+      checkpoint = undefined
       const stored = withSceneGenerationPolicy(withResolvedSources(recipe, resolved), callerPolicy)
       setRecipeText(JSON.stringify(stored, null, 2))
       setPlannedRecipe(stored)
@@ -535,7 +539,14 @@ export function SceneRecipePanel({
       await applyShot(stored, nextShots[0], resolved)
       if (!abort.signal.aborted && workspaceRef.current === workspace) setStatus(t('recipe.mounted', { name: nextShots[0].name }))
     } catch (reason) {
-      if (workspaceRef.current === workspace && abortRef.current === abort) setError(recipeErrorMessage(reason, t))
+      if (workspaceRef.current !== workspace || abortRef.current !== abort) return
+      if (checkpoint) {
+        setRecipeText(JSON.stringify(checkpoint, null, 2))
+        setPlannedRecipe(checkpoint)
+        setShots([])
+        setActiveShot(0)
+      }
+      setError(recipeErrorMessage(reason, t))
     } finally {
       if (abortRef.current === abort) {
         abortRef.current = null

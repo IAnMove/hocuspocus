@@ -2,7 +2,7 @@ import type { Scene, SceneKeyframe, SceneLayer } from '../../types'
 import { applyCutoutDialogue, findCutoutMouthLayers, mapCutoutDialoguePlan, planCutoutDialogue } from '../cutoutDialogue'
 import { parseCutoutLipSync, planPhoneticCutoutDialogue } from '../cutoutPhonetic'
 import type { SceneRecipe, SceneRecipeShot } from '../sceneRecipe'
-import { asString, boundedNumber } from './inputs'
+import { asString, boundedNumber, resolvedFile } from './inputs'
 
 /** Audio lives outside the visual layer inventory and is mixed on the shot timeline. */
 export interface SceneRecipeAudio {
@@ -119,7 +119,7 @@ export function validateAudioScopes(
 
 export function compileRecipeAudio(recipe: SceneRecipe, resolved: Record<string, string>, duration: number): NonNullable<Scene['audioTracks']> {
   return (recipe.audio ?? []).map(track => {
-    const source = track.source || resolved[track.id] || ''
+    const source = track.source || resolvedFile(resolved, track.id) || ''
     if (!source) {
       throw new Error(`Audio track "${track.id}" has no source. Attach or generate ${track.prompt ? `"${track.prompt}"` : `"${track.id}"`} first.`)
     }

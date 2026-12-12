@@ -418,3 +418,56 @@ test('changing workspace while a recipe is preparing an image prevents submissio
     useStore.setState(previous, true)
   }
 })
+
+test('retrying from the editor keeps a finished mesh, preserves policy and does not rig the result again', async t => {
+  const { render, screen, fireEvent, waitFor, cleanup, setUiLanguage, SceneRecipePanel } = await panelModules()
+  await setUiLanguage('en')
+  let meshes = 0
+  let rigs = 0
+  const mounted: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+    if (url === '/api/v1/jobs') return Response.json({ jobs: [] })
+    if (url === '/api/v1/model3d/capabilities') return Response.json({ active_jobs: 0 })
+    if (url === '/api/v1/model3d/generate') {
+      meshes++
+      return Response.json({ job_id: 'mesh' })
+    }
+    if (url === '/api/v1/model3d/status/mesh') return Response.json({ status: 'completed', filename: 'base.glb' })
+    if (url === '/api/v1/rig/generate') {
+      assert.equal(JSON.parse(String(init?.body)).source, 'base.glb')
+      rigs++
+      return Response.json({ job_id: 'rig' })
+    }
+    if (url === '/api/v1/rig/status/rig') {
+      return Response.json(rigs === 1
+        ? { status: 'failed', error: 'Rig fixture failed' }
+        : { status: 'completed', filename: 'walk.glb' })
+    }
+    throw new Error('Unexpected request ' + url)
+  })
+  try {
+    render(<SceneRecipePanel outputs={[]} onApply={async recipe => { mounted.push(recipe.assets[0].source || '') }} />)
+    const input = {
+      ...providedGlbRecipe(),
+      assets: [{ id: 'hero', kind: 'model3d', prompt: 'A wooden humanoid', rig_profile: 'humanoid', animations: ['walk'] }],
+    }
+    const field = screen.getByRole('textbox', { name: 'Recipe JSON' }) as HTMLTextAreaElement
+    const run = () => fireEvent.click(screen.getByRole('button', { name: 'Generate + compose' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Do not generate video clips' }))
+    fireEvent.change(field, { target: { value: JSON.stringify(input) } })
+    run()
+    await waitFor(() => screen.getByText('Rig fixture failed'))
+    assert.equal(JSON.parse(field.value).assets[0].source, 'base.glb')
+    assert.equal(JSON.parse(field.value).generationPolicy, 'no_video_generation')
+    assert.deepEqual(mounted, [])
+    run()
+    await waitFor(() => assert.equal(mounted.length, 1))
+    run()
+    await waitFor(() => assert.equal(mounted.length, 2))
+    assert.deepEqual(mounted, ['walk.glb', 'walk.glb'])
+    assert.equal(meshes, 1)
+    assert.equal(rigs, 2)
+  } finally {
+    cleanup()
+  }
+})
