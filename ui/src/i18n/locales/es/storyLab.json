@@ -237,6 +237,7 @@
     "generateAll": "Generar todas en secuencia",
     "newSongHint": "“Prompts” no genera audio. “Nueva canción” reescribe prompt y letra y lanza una nueva versión automáticamente; las canciones anteriores se conservan.",
     "songModel": "Modelo de canción",
+    "flashModel": "ACE Music V1 Flash",
     "aceStepDefault": "ACE-Step 1.5 XL · predeterminado",
     "music30Local": "MiniMax Music 3 · CUDA local",
     "music30Unavailable": "MiniMax Music 3.0 · MiniMax API (de pago) · no disponible para cuentas nuevas",

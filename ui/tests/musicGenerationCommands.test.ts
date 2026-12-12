@@ -434,6 +434,14 @@ test('Music3 still rejects blank or omitted captions before submission', () => {
   }
 })
 
+test('Flash is added once in version 19 without re-enabling previously hidden models', async () => {
+  const { DEFAULTS_VERSION, DEFAULTS_ADDED_IN, DEFAULT_ENABLED_MODELS } = await import('../src/stores/modelVisibility.ts')
+  assert.ok(DEFAULTS_VERSION >= 19)
+  assert.ok(DEFAULT_ENABLED_MODELS.has('ace_music_v1_flash'))
+  assert.deepEqual(DEFAULTS_ADDED_IN[19], ['ace_music_v1_flash'])
+  assert.equal(Object.values(DEFAULTS_ADDED_IN).flat().filter(id => id === 'ace_music_v1_flash').length, 1)
+})
+
 test('Flash keeps Spanish lyrics verbatim and counts Unicode points across both fields', () => {
   const song = { ...nativeParams(), model_type: 'ace_music_v1_flash', alt_prompt: 'Pop', prompt: '🎵'.repeat(4093) }
   const command = createStudioMusicGenerationCommand(song, 'flash-boundary')
