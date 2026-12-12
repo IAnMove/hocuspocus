@@ -1,4 +1,27 @@
 {
+  "portrait": {
+    "title": "Personaje a partir de fotos",
+    "privacy": "Usa fotos y voces con permiso. Para menores, pide autorización a su responsable. Solo se usa la foto principal para dibujar. Quitar una foto de la ficha conserva el archivo subido.",
+    "description": "Rasgos, ropa y estilo para las escenas",
+    "example": "Flequillo castaño, gafas redondas, peto azul y una mochila de tela.",
+    "add": "Añadir fotos locales",
+    "formats": "Se admiten hasta 8 fotos PNG, JPEG o WebP.",
+    "photo": "Foto {{index}}",
+    "primary": "Principal",
+    "choose": "Usar esta foto",
+    "remove": "Quitar",
+    "needModel": "Instala un modelo local que admita imágenes de referencia.",
+    "draw": "Dibujar en 2D",
+    "sculpt": "Diseñar para 3D",
+    "candidate": "Propuesta de personaje",
+    "review": "Al guardar, la imagen quedará pendiente de revisión como base o como pose si ya hay una base. Para crear una malla, revisa la imagen y pulsa Crear GLB.",
+    "mesh": "Crear GLB con Hunyuan3D local",
+    "drop": "Descartar propuesta",
+    "meshing": "Creando malla · {{progress}}",
+    "working": "Procesando en local…",
+    "link": "Guarda el personaje para vincular {{file}}.",
+    "revert": "Deshacer cambios de fotos, descripción y dibujo"
+  },
   "sheet": {
     "stillAlt": "Identidad de biblioteca de {{name}}",
     "ttsVoice": "TTS · {{engine}} {{voiceId}}",

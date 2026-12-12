@@ -24,8 +24,13 @@ test('Series opens the exact character in Character Creator, preserves a draft a
   const { openSeriesCharacterEditor, useSeriesCharacterReturn } = await import('../src/features/series/seriesCharacterEditor')
   const originalFetch = globalThis.fetch
   let library = emptyCharacterKitLibrary(), writes = 0
+  let uploads = 0
   globalThis.fetch = async (input, init) => {
     const url = String(input)
+    if (url.endsWith('/api/v1/upload')) {
+      const filename = String(++uploads).repeat(32) + '.png'
+      return Response.json({ filename, url: '/api/v1/uploads/' + filename, path: 'uploads/' + filename })
+    }
     if (url.includes('/character-kits/library')) {
       if (init?.method === 'PATCH') {
         const body = JSON.parse(String(init.body))
@@ -66,6 +71,13 @@ test('Series opens the exact character in Character Creator, preserves a draft a
   assert.equal(useStore.getState().mediaFilter, 'characters')
   assert.equal((view.getByTestId('saved-character') as HTMLSelectElement).disabled, true)
   assert.equal(view.queryByRole('button', { name: 'Configure in Character Creator' }), null, 'no compressed inline editor')
+  const panel = view.getByTestId('portrait-profile')
+  fireEvent.click(panel.querySelector('summary')!)
+  fireEvent.change(panel.querySelector('textarea')!, { target: { value: 'Round glasses, teal jacket' } })
+  const photo = (name: string) => new File(['mock'], name, { type: 'image/png' })
+  fireEvent.change(panel.querySelector('input[type=file]')!, { target: { files: [photo('a.png'), photo('b.png')] } })
+  fireEvent.click(await view.findByText('Make primary'))
+  assert.equal(panel.querySelector('img')?.getAttribute('src'), '/api/v1/uploads/' + '2'.repeat(32) + '.png')
   fireEvent.change(voice, { target: { value: 'serena' } })
   assert.equal((view.getByRole('button', { name: 'Return to the character in Series Lab' }) as HTMLButtonElement).disabled, true)
   const draftId = useCharacterEditorHandoff.getState().request!.kit.id
@@ -78,6 +90,8 @@ test('Series opens the exact character in Character Creator, preserves a draft a
   await waitFor(() => assert.equal(useSeriesStore.getState().library.seriesById[series.id].characters[0].voiceProfile?.characterKitRef?.workspace, 'source'))
   const ref = useSeriesStore.getState().library.seriesById[series.id].characters[0].voiceProfile!.characterKitRef!
   assert.equal(library.kits[ref.id].voice?.voiceId, 'serena')
+  assert.equal(library.kits[ref.id].lookNotes, 'Round glasses, teal jacket')
+  assert.deepEqual(library.kits[ref.id].portraitPhotos, ['2', '1'].map(id => '/api/v1/uploads/' + id.repeat(32) + '.png'))
   assert.equal(writes, 1)
   await waitFor(() => assert.equal((reopened.getByRole('button', { name: 'Return to the character in Series Lab' }) as HTMLButtonElement).disabled, false))
   fireEvent.click(reopened.getByRole('button', { name: 'Return to the character in Series Lab' }))
