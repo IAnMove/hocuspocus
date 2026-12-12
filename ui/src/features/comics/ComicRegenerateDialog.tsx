@@ -28,9 +28,13 @@ function RegenerateForm({ pageId, elementId }: { pageId: string; elementId: stri
   const close = useRegenerateDialog(state => state.close)
   const project = useComicStore(state => state.project)
   const models = useStore(state => state.models)
+  // The clicked picture is replaced by a new element after a re-roll; the panel stays.
+  const [panelId] = useState(() =>
+    resolveRegenerationTarget(useComicStore.getState().project, pageId, elementId)?.panel.id ?? elementId)
   const target = useMemo(
-    () => resolveRegenerationTarget(project, pageId, elementId),
-    [project, pageId, elementId],
+    () => resolveRegenerationTarget(project, pageId, elementId)
+      ?? resolveRegenerationTarget(project, pageId, panelId),
+    [project, pageId, elementId, panelId],
   )
   const [initial] = useState(() => {
     const found = resolveRegenerationTarget(useComicStore.getState().project, pageId, elementId)
