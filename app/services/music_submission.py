@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
+from .music_model_contract import LOCAL_STORY_MUSIC_MODELS
 from .minimax_music_service import ALLOWED_MODELS, COVER_MODELS
 from .story_library import read_story_library
 from .task_manager import TaskRegistry, get_task_registry
@@ -25,7 +26,7 @@ from .task_manager import TaskRegistry, get_task_registry
 SCHEMA_NAME = "hocuspocus.music-submission"
 SCHEMA_VERSION = 1
 STORE_DIRNAME = "music-submissions"
-LOCAL_MODELS = frozenset({"ace_step_v1_5_xl_sft_lm_4b", "minimax_music3"})
+LOCAL_MODELS = frozenset(LOCAL_STORY_MUSIC_MODELS)
 REMOTE_MODELS = frozenset(ALLOWED_MODELS)
 INTENTS = frozenset({"retransmit", "retry", "new_version"})
 _STORE_LOCK = threading.RLock()

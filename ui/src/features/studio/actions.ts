@@ -120,6 +120,9 @@ export async function selectAudioModel(
   let state = useStore.getState()
   if (!state.modelsLoaded) await state.loadModels()
   state = useStore.getState()
+  if (preferred === 'ace_music_v1_flash' && !state.models.some(m => m.model_type === preferred && m.is_downloaded)) {
+    throw new Error(i18n.t('settings:system.flashSetup'))
+  }
   const fallback = audioSubModeFallback(subMode, state.models)
   const requested = preferred && state.models.some(model => model.model_type === preferred)
     ? preferred

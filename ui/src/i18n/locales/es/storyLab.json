@@ -247,6 +247,8 @@
     "oneResultHint": "Un resultado de audio por propuesta y clic. Repetir una cue añade otro candidato sin borrar el anterior.",
     "minimaxReady": "MiniMax está configurado. La generación de audio está disponible y siempre permanece explícita.",
     "minimaxLocalReady": "MiniMax Music 3 local seleccionado. Descarga el modelo desde Settings → Models antes de generar.",
+    "flashReady": "Abre ACE Music o ejecuta acemusic service start y recarga HocusPocus.",
+    "flashRequest": "Petición a ACE Music V1 Flash",
     "aceLocalReady": "ACE-Step local seleccionado. Descarga el modelo desde Settings → Models antes de generar.",
     "minimaxMissing": "Configura la clave compartida de MiniMax en Settings → Services antes de generar audio.",
     "rewriteAllTitle": "Crear una nueva versión de cada propuesta musical",

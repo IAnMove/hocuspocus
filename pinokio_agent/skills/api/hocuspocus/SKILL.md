@@ -1,9 +1,27 @@
 ---
-name: hocuspocus-native-backplates
-description: Generate Qwen background plates and export editable Video 3D shots through the native HTTP contracts.
+name: api-hocuspocus
+description: Generate local ACE Music V1 Flash songs and instrumentals, create Qwen background plates and export editable Video 3D shots through the native HTTP contracts.
 ---
 
 # HocusPocus API
+
+## Local songs from the terminal, MCP or Ask the Wizard
+
+Read [the Flash guide](../../../../docs/generation/ACE_MUSIC_FLASH.md) for a runnable example.
+Discover the running HocusPocus URL. Check `media.options` for `ace_music_v1_flash`.
+If absent or offline, open the official ACE Music app or run `acemusic service start`,
+wait for `acemusic ps` to report ready and refresh. Respect the requested model.
+For `generation.music` v2 set `input.params.model_type` to `ace_music_v1_flash`.
+Write `alt_prompt` in English (genre, voice, instrumentation, BPM, mood and mix).
+Put the exact singable lines in `prompt` in the requested language, with English
+tags such as [Verse 1] and [Chorus - Group Vocals] on separate lines. Write every
+repeat in full. For instrumental music describe an instrumental and set `prompt`
+to [Instrumental]. Both fields together fit 4096 characters. Set `duration_seconds`
+(1–600), optional `seed`. Only text inputs are supported. Submit with
+`clients/creation_job.py` or MCP. Keep the intent ID for retries. Poll the returned
+task or use `jobs.wait` with the job ID. Report actual output files or the error.
+Wizard uses `prepare_audio` with `audio_sub_mode=music`, followed by
+`start_generation` when the user requests rendering.
 
 ## Clients
 

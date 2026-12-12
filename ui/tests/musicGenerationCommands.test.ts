@@ -156,6 +156,7 @@ test('music builder preserves literal fields, collection provenance and detached
   assert.equal('provenance' in command.input.params, false)
   assert.ok(STUDIO_MUSIC_PARAM_KEYS.includes('lyrics_language'))
   assert.deepEqual(STUDIO_MUSIC_MODEL_TYPES, [
+    'ace_music_v1_flash',
     'ace_step_v1_5_xl_sft_lm_4b',
     'minimax_music3',
     'yue2',
@@ -431,4 +432,12 @@ test('Music3 still rejects blank or omitted captions before submission', () => {
   for (const caption of ['', '  ', undefined]) {
     assert.throws(() => command('music3-caption', { model_type: 'minimax_music3', alt_prompt: caption }), /alt_prompt/)
   }
+})
+
+test('Flash keeps Spanish lyrics verbatim and counts Unicode points across both fields', () => {
+  const song = { ...nativeParams(), model_type: 'ace_music_v1_flash', alt_prompt: 'Pop', prompt: '🎵'.repeat(4093) }
+  const command = createStudioMusicGenerationCommand(song, 'flash-boundary')
+  assert.equal(command.input.params.prompt, song.prompt)
+  assert.throws(() => createStudioMusicGenerationCommand({ ...song, prompt: song.prompt + 'á' }, 'too-long'), /4096/)
+  assert.throws(() => createStudioMusicGenerationCommand({ ...song, alt_prompt: '' }, 'no-caption'), /alt_prompt/)
 })

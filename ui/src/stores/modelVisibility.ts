@@ -137,6 +137,7 @@ export const DEFAULT_ENABLED_MODELS = new Set([
   'voxcpm2_base',
   'voxcpm2_voicedesign',
   // Audio — Music
+  'ace_music_v1_flash',
   'ace_step_v1_5_turbo_lm_4b',
   'ace_step_v1_5_xl',
   'ace_step_v1_5_xl_turbo_lm_4b',
@@ -158,8 +159,9 @@ export const DEFAULT_ENABLED_MODELS = new Set([
  * a user who then disables them stays disabled forever. (This is
  * deliberately narrower than auto-enabling every unknown model — only
  * the curated list's own additions are pushed.) */
-export const DEFAULTS_VERSION = 18
+export const DEFAULTS_VERSION = 19
 export const DEFAULTS_ADDED_IN: Record<number, string[]> = {
+  19: ['ace_music_v1_flash'],
   18: ['minimax:image-01', 'minimax_h3_fasth3_v2', 'minimax_h3_fasth3_trim'],
   17: ['voxcpm2_base', 'voxcpm2_voicedesign'],
   16: ['qwen_image_21_turbo'],

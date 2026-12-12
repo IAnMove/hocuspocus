@@ -83,7 +83,7 @@ SPEC_SCHEMA: dict[str, Any] = {
             "lyrics": {"type": "string", "maxLength": 20000}, "caption": {"type": "string", "maxLength": 2000},
             "duration": {"type": "number", "minimum": 10, "maximum": 300}, "bpm": {"type": "integer", "minimum": 60, "maximum": 200},
             "key": {"type": "string"}, "seeds": {"type": "array", "items": {"type": "integer"}, "maxItems": 6},
-            "model": {"type": "string", "description": "local music model: ace_step_v1_5_xl_sft_lm_4b (default), minimax_music3 or yue2; paid MiniMax API music is refused"},
+            "model": {"type": "string", "description": "local music model: ace_step_v1_5_xl_sft_lm_4b (default), ace_music_v1_flash, minimax_music3 or yue2; paid MiniMax API music is refused"},
             "file": {"type": "string", "description": "Use an existing workspace song instead of generating"},
             "language": {"type": "string", "description": "sung language (es, en, Spanish, ...). Default: told from the lyrics, else en"}}},
         "style": {"type": "object", "properties": {"image": {"type": "string"}, "video": {"type": "string"},

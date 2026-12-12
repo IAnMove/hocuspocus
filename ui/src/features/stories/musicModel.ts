@@ -1,13 +1,13 @@
 // The i18next instance src/i18n initializes at app start. Importing src/i18n here
 // would pull its locale JSON into stories/model.ts, which E2E specs load in Node.
 import i18n from 'i18next'
-import { isPaidMinimaxMusicModel } from '../../lib/musicGenerationSpec'
+import { FLASH_MODEL, isPaidMinimaxMusicModel } from '../../lib/musicGenerationSpec'
 import type { StoryMusicDraft } from './types'
 
 export const ACE_STEP_MUSIC_MODEL = 'ace_step_v1_5_xl_sft_lm_4b' as const
 export const MINIMAX_MUSIC3_LOCAL_MODEL = 'minimax_music3' as const
 /** Local, free Story music models; the first is the default, as in Studio and production.*. */
-export const LOCAL_STORY_MUSIC_MODELS = [ACE_STEP_MUSIC_MODEL, MINIMAX_MUSIC3_LOCAL_MODEL] as const
+export const LOCAL_STORY_MUSIC_MODELS = [ACE_STEP_MUSIC_MODEL, MINIMAX_MUSIC3_LOCAL_MODEL, FLASH_MODEL] as const
 
 export type StoryMusicModel = StoryMusicDraft['model']
 export type LocalStoryMusicModel = typeof LOCAL_STORY_MUSIC_MODELS[number]
@@ -36,7 +36,7 @@ export function isAceStepMusicModel(model: string | undefined): boolean {
 }
 
 export function isLocalMusicModel(model: string | undefined): boolean {
-  return isAceStepMusicModel(model) || String(model || '') === MINIMAX_MUSIC3_LOCAL_MODEL
+  return model === FLASH_MODEL || isAceStepMusicModel(model) || String(model || '') === MINIMAX_MUSIC3_LOCAL_MODEL
 }
 
 export const STORY_MUSIC_DURATION_MIN = 20
@@ -44,6 +44,7 @@ export const STORY_MUSIC_DURATION_MAX = 360
 export const MINIMAX_MUSIC3_DURATION_MAX = 300
 
 export function storyMusicDurationMax(model: string | undefined): number {
+  if (model === FLASH_MODEL) return 600
   return String(model || '') === MINIMAX_MUSIC3_LOCAL_MODEL
     ? MINIMAX_MUSIC3_DURATION_MAX
     : STORY_MUSIC_DURATION_MAX
@@ -82,8 +83,9 @@ export function storyMusicReadyMessageKey(
   model: string | undefined,
   minimaxConfigured: boolean,
   mode?: string,
-): 'music.aceLocalReady' | 'music.minimaxLocalReady' | 'music.minimaxReady' | 'music.minimaxMissing' {
+): 'music.flashReady' | 'music.aceLocalReady' | 'music.minimaxLocalReady' | 'music.minimaxReady' | 'music.minimaxMissing' {
   if (mode === 'cover') return minimaxConfigured ? 'music.minimaxReady' : 'music.minimaxMissing'
+  if (model === FLASH_MODEL) return 'music.flashReady'
   if (isAceStepMusicModel(model)) return 'music.aceLocalReady'
   if (String(model || '') === MINIMAX_MUSIC3_LOCAL_MODEL) return 'music.minimaxLocalReady'
   return minimaxConfigured ? 'music.minimaxReady' : 'music.minimaxMissing'
@@ -94,7 +96,7 @@ export function isPaidStoryMusicModel(model: unknown): model is PaidStoryMusicMo
 }
 
 export function isLocalStoryMusicModel(model: unknown): model is LocalStoryMusicModel {
-  return model === ACE_STEP_MUSIC_MODEL || model === MINIMAX_MUSIC3_LOCAL_MODEL
+  return LOCAL_STORY_MUSIC_MODELS.some(id => model === id)
 }
 
 /** What an agent gets when it asks for paid MiniMax music: a refusal, never a provider call. */
@@ -112,7 +114,7 @@ export function paidMusicDisabledError(model: string): Error {
 export function normalizeStoryMusicModel(model: unknown, paidModelChosen = false): StoryMusicDraft['model'] {
   const value = String(model || '')
   if (isPaidStoryMusicModel(value)) return paidModelChosen ? value : ACE_STEP_MUSIC_MODEL
-  if (value === MINIMAX_MUSIC3_LOCAL_MODEL) return value
+  if (isLocalStoryMusicModel(value)) return value
   return ACE_STEP_MUSIC_MODEL
 }
 
@@ -168,7 +170,8 @@ export function resolveStoryMusicModel(
   )
 }
 
-export function songWriteTarget(model: string | undefined): 'ace-step' | 'minimax' | 'minimax-music3' {
+export function songWriteTarget(model: string | undefined): 'ace-step' | 'ace-music-flash' | 'minimax' | 'minimax-music3' {
+  if (model === FLASH_MODEL) return 'ace-music-flash'
   if (String(model || '') === MINIMAX_MUSIC3_LOCAL_MODEL) return 'minimax-music3'
   return isAceStepMusicModel(model) ? 'ace-step' : 'minimax'
 }
