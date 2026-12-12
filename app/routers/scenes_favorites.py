@@ -23,25 +23,26 @@ _UPLOAD_TRANSCODE_SLOTS = None
 _safe_join = None
 
 
-def list_favorites():
-    """List all favorited filenames in the active workspace."""
-    return {"favorites": sorted(_load_favorites())}
+def list_favorites(workspace: str | None = None):
+    """List all favorited filenames in the requested or active workspace."""
+    return {"favorites": sorted(_load_favorites(_workspace_dir(workspace or None)))}
 
-def toggle_favorite(name: str):
+def toggle_favorite(name: str, workspace: str | None = None):
     """Toggle favorite status for a file. Returns new state."""
     from services.win_safe_files import favorites_lock
     # Hold across the whole read-modify-write so a concurrent pipeline
     # delete sweep can't be clobbered by this stale set (RLock — the
     # load/save helpers re-acquire internally).
+    root = _workspace_dir(workspace or None)
     with favorites_lock:
-        favs = _load_favorites()
+        favs = _load_favorites(root)
         if name in favs:
             favs.discard(name)
             is_fav = False
         else:
             favs.add(name)
             is_fav = True
-        _save_favorites(favs)
+        _save_favorites(favs, root)
     return {"name": name, "favorite": is_fav}
 
 def save_scene_output(body: dict):
@@ -98,14 +99,14 @@ def create_favorites_router(*, _workspace_dir, _get_active_workspace):
     impl = {name: globals()[name] for name in ("list_favorites", "toggle_favorite")}
 
     @router.get("/api/v1/favorites")
-    def list_favorites():
-        """List all favorited filenames in the active workspace."""
-        return impl["list_favorites"]()
+    def list_favorites(workspace: str | None = None):
+        """List all favorited filenames in the requested or active workspace."""
+        return impl["list_favorites"](workspace)
 
     @router.post("/api/v1/favorites/{name}")
-    def toggle_favorite(name: str):
+    def toggle_favorite(name: str, workspace: str | None = None):
         """Toggle favorite status for a file. Returns new state."""
-        return impl["toggle_favorite"](name)
+        return impl["toggle_favorite"](name, workspace)
 
     return router
 

@@ -31,7 +31,8 @@ class SearchIndex:
 
         Returns a set of matching filenames (not full paths).
         """
-        if not query.strip():
+        tokens = self._tokenize(query)
+        if not tokens:
             return set()
 
         with self._lock:
@@ -40,11 +41,7 @@ class SearchIndex:
             else:
                 self._incremental_update(workspace_dir)
 
-        tokens = self._tokenize(query)
-        if not tokens:
-            return set()
-
-        with self._lock:
+            # Keep lookup under the same lock as the workspace switch.
             result: Optional[set[str]] = None
             for token in tokens:
                 matches = self._prefix_matches(token)

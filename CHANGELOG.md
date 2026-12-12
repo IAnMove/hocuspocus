@@ -6,6 +6,8 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 ## [Unreleased]
 
+**Studio and gallery recovery.** Late media downloads respect the current video and manual edits. Favorites and clip groups follow the visible workspace. Filtered searches keep only matching outputs and cached pages refresh file sizes for visible rows. Rejoining a group asks before skipping shots and publishes each completed cut separately. Queue recovery keeps a copy of damaged data and reports it in Studio and MCP.
+
 **Added ACE Music V1 Flash.** Studio, Story Lab, production, MCP and Ask the Wizard can generate original songs or instrumentals through the official local service. See the [terminal and prompting guide](docs/generation/ACE_MUSIC_FLASH.md). Existing music defaults stay the same.
 
 **Plan shots for the whole cast.** Video 3D suggestions and multi-shot plans check open positions for listeners as well as speakers. Series checks pose availability, kit revisions and model clips. The read-only `series.shot.direct` command compares camera moves and estimates face visibility before rendering. See the [animation review](docs/development/ANIMATION_AUDIT.md) and [sample episode](scripts/examples/luz_de_guardia/README.md).

@@ -68,7 +68,10 @@ def get_generation_queue_recovery():
         _image_generation_commands.restore_recovery(item["name"] for item in _list_workspaces())
         candidates = _image_generation_commands.filter_recovery(
             _durable_generation_queue.list(exclude_ids=_jobs.keys()))
-    return {"jobs": [_recovery_job_summary(record) for record in candidates]}
+        result = {"jobs": [_recovery_job_summary(record) for record in candidates]}
+        if _durable_generation_queue.warning:
+            result["warning"] = _durable_generation_queue.warning
+        return result
 
 def _queue_recovered_generation(record: dict):
     """Put one durable leftover back on the live queue without starting it.

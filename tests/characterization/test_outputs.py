@@ -386,3 +386,69 @@ def test_gallery_output_routes_keep_their_openapi_text(server) -> None:
     assert "description" not in paths["/api/v1/outputs/{name}/alternative-songs/{song_id}"]["delete"]
     mount = paths["/api/v1/outputs/{name}/alternative-songs/{song_id}/mount"]["post"]
     assert "202" in mount["responses"] and "200" not in mount["responses"]
+
+
+def test_favorites_stay_in_the_listed_workspace(server):
+    other = server.outputs / "other"
+    other.mkdir(exist_ok=True)
+    for folder in (server.outputs, other):
+        media.image(folder / "same.png")
+    client = server.client
+    assert client.post("/api/v1/favorites/same.png").json()["favorite"]
+    assert client.get("/api/v1/outputs?workspace=other&favorites_only=true").json()["total"] == 0
+    assert client.post("/api/v1/favorites/same.png?workspace=other").json()["favorite"]
+    assert client.get("/api/v1/favorites?workspace=other").json()["favorites"] == ["same.png"]
+    assert client.delete("/api/v1/outputs/same.png?workspace=other").is_success
+    assert client.get("/api/v1/favorites?workspace=other").json()["favorites"] == []
+    assert client.get("/api/v1/favorites").json()["favorites"] == ["same.png"]
+    assert client.post("/api/v1/favorites/same.png?workspace=__uploads__").status_code == 400
+
+
+def test_partial_join_is_explicit_scoped_and_atomic(server, monkeypatch):
+    from pathlib import Path
+    from services import mix_concat
+
+    other = server.outputs / "other"
+    other.mkdir(exist_ok=True)
+    for folder, indices in ((server.outputs, [0, 1, 2]), (other, [0, 2])):
+        for index in indices:
+            path = folder / f"clip{index}.mp4"
+            path.write_bytes(b"clip")
+            media.sidecar(path, {"params": {"multi_clip_info": {
+                "group_id": "demo", "index": index, "total": 3,
+            }}})
+    calls = []
+
+    def join(paths, target, *args, **kwargs):
+        assert [Path(path) for path in paths] == [other / "clip0.mp4", other / "clip2.mp4"]
+        assert Path(target).name.startswith(".")
+        calls.append(target)
+        Path(target).write_bytes(b"joined")
+        if len(calls) == 3:
+            Path(paths[-1]).unlink()
+        return True
+
+    monkeypatch.setattr(mix_concat, "concatenate_multi_clip_videos", join)
+    client = server.client
+    group = client.get("/api/v1/outputs/group/demo?workspace=other").json()
+    assert [clip["index"] for clip in group["clips"]] == [0, 2]
+    endpoint = "/api/v1/outputs/rejoin"
+    body = {"group_id": "demo", "workspace": "other"}
+    blocked = client.post(endpoint, json=body)
+    assert blocked.status_code == 409 and blocked.json()["detail"]["missing_indices"] == [1]
+    body["confirm_partial"] = {"missing_indices": [0], "total": 3}
+    assert client.post(endpoint, json=body).status_code == 409
+    assert not calls
+    body["confirm_partial"]["missing_indices"] = [1]
+    # The active workspace now has all shots. Stale consent must not start a different edit.
+    complete = {**body, "workspace": "default"}
+    assert client.post(endpoint, json=complete).status_code == 409
+    assert not calls
+    results = [client.post(endpoint, json=body).json() for _ in range(2)]
+    assert results[0]["filename"] != results[1]["filename"]
+    for result in results:
+        assert result["clip_count"] == 2
+        assert (other / result["filename"]).read_bytes() == b"joined"
+    assert client.post(endpoint, json=body).status_code == 409
+    assert len(list(other.glob("*multiclip.mp4"))) == 2
+    assert not any(Path(path).exists() for path in calls)

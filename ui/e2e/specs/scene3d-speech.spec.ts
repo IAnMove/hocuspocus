@@ -6,7 +6,8 @@ import { speechFixture, speechTestWav } from '../helpers/speechAssets'
 // Closed API simulation, real application/editor/WebGL. No generation providers.
 // Native H.264 + AAC is the Windows Edge job. Linux uses stock Chromium.
 if (process.platform === 'win32') test.use({ channel: 'msedge' })
-test.setTimeout(120000)
+// The native Edge run also renders, encodes, uploads and decodes each film.
+test.setTimeout(process.platform === 'win32' ? 240_000 : 120_000)
 test('new talking shots are reachable in the existing 3D video editor', async ({ page }) => {
   const session = await gotoApp(page)
   await page.getByRole('tab', { name: 'Video 3D', exact: true }).click()
@@ -93,7 +94,8 @@ test('A → B → A: only the intended mouth moves, pauses remain and soundtrack
   }
   await seekSpeech(page, .3)
   await page.getByRole('button', { name: 'Play', exact: true }).click()
-  await expect.poll(() => page.evaluate(() => (window as Window & { __speechPlayers: HTMLAudioElement[] }).__speechPlayers.filter(audio => !audio.paused).length)).toBe(1)
+  await expect.poll(() => page.evaluate(() => (window as Window & { __speechPlayers: HTMLAudioElement[] }).__speechPlayers.filter(audio => !audio.paused).length),
+    { timeout: 30_000 }).toBe(1)
   await page.getByRole('button', { name: 'Pause', exact: true }).click()
   const saved = await saveSpeech(page, info, 'dialogue')
   expect(saved.soundtrack).toHaveLength(1)

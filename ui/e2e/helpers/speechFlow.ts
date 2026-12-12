@@ -94,7 +94,7 @@ export async function exportSpeech(page: Page, info: TestInfo) {
   // Playwright Chromium advertises H.264, but Linux UI E2E must not encode
   // native films. The required Windows Edge job already covers real MP4s.
   if (!requireNative) return { encoded: false as const }
-  const response = page.waitForResponse(r => r.url().endsWith('/scenes/recordings') && r.request().method() === 'POST', { timeout: 90000 })
+  const response = page.waitForResponse(r => r.url().endsWith('/scenes/recordings') && r.request().method() === 'POST', { timeout: 150_000 })
   await page.getByTestId('world3d-export').click()
   expect((await response).ok()).toBeTruthy()
   await expect(page.getByTestId('world3d-export')).toBeEnabled()

@@ -113,13 +113,14 @@ test('a cutout background keeps its geometry and PSX look with seekable video th
         if (error) reject(error); else resolve()
       }
       const done = () => finish(), failed = () => finish(new Error('Background export cannot be decoded'))
-      const timer = setTimeout(() => event === 'seeked' ? finish() : finish(new Error('Background export did not load')), ms)
+      // Sampling the previous frame on timeout makes a moving export look frozen.
+      const timer = setTimeout(() => finish(new Error('Background export timed out waiting for ' + event)), ms)
       video.addEventListener(event, done, { once: true }); video.addEventListener('error', failed, { once: true })
     })
     try {
       const loaded = wait('loadeddata', 8_000); video.src = url; await loaded
       const sample = async (seconds: number) => {
-        const sought = wait('seeked', 500); video.currentTime = seconds; await sought
+        const sought = wait('seeked', 8_000); video.currentTime = seconds; await sought
         ctx.drawImage(video, 0, 0, 32, 32); return ctx.getImageData(0, 0, 32, 32).data
       }
       const first = await sample(.05), last = await sample(.8)

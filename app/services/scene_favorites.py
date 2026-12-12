@@ -18,14 +18,14 @@ _get_active_workspace = None
 _read_kit_library = None
 
 
-def _favorites_path() -> str:
-    """Path to favorites JSON file for the active workspace."""
-    return os.path.join(_workspace_dir(), ".favorites.json")
+def _favorites_path(root: str | None = None) -> str:
+    """Path to favorites JSON file for a resolved workspace."""
+    return os.path.join(root or _workspace_dir(), ".favorites.json")
 
-def _load_favorites() -> set:
-    """Load favorites set for the active workspace."""
+def _load_favorites(root: str | None = None) -> set:
+    """Load favorites set for a resolved workspace."""
     from services.win_safe_files import favorites_lock
-    fp = _favorites_path()
+    fp = _favorites_path(root)
     if os.path.isfile(fp):
         try:
             with favorites_lock:
@@ -36,14 +36,14 @@ def _load_favorites() -> set:
             pass
     return set()
 
-def _save_favorites(favs: set):
-    """Save favorites set for the active workspace.
+def _save_favorites(favs: set, root: str | None = None):
+    """Save favorites set for a resolved workspace.
 
     favorites_lock (shared with director_pipeline's delete sweep, which
     rewrites the same file) serializes read-modify-write cycles so a
     concurrent pipeline delete can't be clobbered by a stale write."""
     from services.win_safe_files import favorites_lock
-    fp = _favorites_path()
+    fp = _favorites_path(root)
     with favorites_lock:
         with open(fp, "w", encoding="utf-8") as f:
             json.dump(sorted(favs), f)

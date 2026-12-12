@@ -2,7 +2,7 @@ import * as api from '../../../api/client'
 import { restoredH3ExtendedDuration } from '../../../lib/h3ExtendedDuration'
 import { restoreSemanticBridgeSettings } from '../../../lib/h3OptionalSettings'
 import { restoreWan1300AudioRecipe } from '../../../lib/wan1300Audio'
-import { restoredEditingTrim, restoreWangpSettings } from '../../../lib/wangpUi'
+import { restoreWangpSettings } from '../../../lib/wangpUi'
 import { beginWangpRestore, legacyEditingPath, restoredGenericImageRefs } from '../../../lib/wangpRestore'
 import type { GenerateParams, H3WindowPlan, MultiClip, RecastCharacterMapping, RepaintRegionMapping } from '../../../types'
 import { getModelMode, sfxModelTypes } from '../../../stores/modelCatalog'
@@ -13,6 +13,7 @@ import { restoredStudioMusicForm } from '../../../stores/studioMusicSlice'
 import type { AppState } from '../../../stores/useStore'
 import { audioReferenceParams, stashAudioReferences } from '../audioReferenceState'
 import { imageSettingsMode, restoreStudioImageSettings } from '../imageSettingsRestore'
+import { videoAssetRestore, watchInputs } from '../videoAssetRestore'
 import { beginOutputSettingsRestore, type OutputSettingsSource } from '../outputSettingsRestore'
 import {
   extractSingleClipStudioParams,
@@ -75,15 +76,17 @@ export type OutputRestoreSliceHost = AppState
 
 export const createOutputRestoreSlice: SliceCreator<OutputRestoreSlice, OutputRestoreSliceHost> = (set, get) => ({
   loadSettingsFromOutput: async (source) => {
+    const inputsUnchanged = watchInputs(get, 'startImage', 'endImage', 'imageRefs', 'clips', 'editVideoFile',
+      'editVideoPath', 'editRecastRefFile', 'editRecastRefPath', 'editRepaintFrameFile', 'editRepaintFramePath')
     const restore = await beginOutputSettingsRestore(get, api.fetchOutputMetadata, source)
-    if (!restore) return false
+    if (!restore || !inputsUnchanged()) return false
     const selectedOutputMeta = restore.metadata
     const { models } = get()
     const p = selectedOutputMeta.params as Record<string, unknown>
     if (get().generationMode === 'audio') {
       set({ audioReferenceStash: stashAudioReferences(get()) })
     }
-    const finishWangpRestore = beginWangpRestore(p, get, set)
+    const finishWangpRestore = beginWangpRestore(p, get, set, restore.isCurrent, restore.signal)
     const uploadFilenames = selectedOutputMeta.upload_filenames as Record<string, string> | undefined
     console.log('[LoadSettings] applying settings — model_type:', p.model_type, '| param keys:', Object.keys(p).length)
 
@@ -167,8 +170,11 @@ export const createOutputRestoreSlice: SliceCreator<OutputRestoreSlice, OutputRe
     // LoRAs either, so drop the previous model's list (as selectModel does).
     if (!sfxModelTypes.has(modelType)) get().loadLoras(modelType)
     else set({ availableLoras: [] })
+    const modeUnchanged = watchInputs(get, 'generationMode')
     await get().loadModelOptions(modelType)
-    if (!restore.isCurrent()) return false
+    if (!restore.isCurrent() || !inputsUnchanged() || !modeUnchanged()) return false
+    const editSubMode = (p.edit_sub_mode as string) || ''
+    const assets = videoAssetRestore(get, set, restore, modelType, editSubMode ? 'avatar' : get().generationMode)
 
     // Detect I2V: if image_start was used or image_prompt_type contains "S"
     const hadStartImage = !!(p.image_start || (p.image_prompt_type as string || '').includes('S'))
@@ -345,16 +351,7 @@ export const createOutputRestoreSlice: SliceCreator<OutputRestoreSlice, OutputRe
       for (let i = 0; i < clipCount; i++) {
         const fname = uploadNames[i]
         if (fname) {
-          const idx = i
-          const storedPath = imagePaths[i] || fname
-          api.fetchStoredAsset(storedPath)
-            .then(r => r.ok ? r.blob() : null)
-            .then(blob => {
-              if (!blob) return
-              const file = new File([blob], fname, { type: blob.type })
-              get().setClipStartImage(idx, file)
-            })
-            .catch(() => {})
+          void assets.clip(i, imagePaths[i] || fname, fname)
         }
       }
     } else {
@@ -469,19 +466,7 @@ export const createOutputRestoreSlice: SliceCreator<OutputRestoreSlice, OutputRe
       const refType = vpt.includes('K') && vpt.includes('I') ? 'KI' : vpt.includes('I') ? 'I' : 'KI'
       set({ imageRefType: refType })
 
-      // Fetch all ref images in parallel, then set in original order
-      const refPromises = imageRefPaths.map(refPath => {
-        const fname = refPath.replace(/\\/g, '/').split('/').pop() || ''
-        if (!fname) return Promise.resolve(null)
-        return api.fetchStoredAsset(refPath)
-          .then(r => r.ok ? r.blob() : null)
-          .then(blob => blob ? new File([blob], fname, { type: blob.type || 'image/png' }) : null)
-          .catch(() => null)
-      })
-      Promise.all(refPromises).then(files => {
-        const ordered = files.filter((f): f is File => f !== null)
-        set({ imageRefs: ordered, imageRefRows: [] })
-      })
+      void assets.references(imageRefPaths)
     }
 
     // Derive duration and sliding window from video_length and fps
@@ -515,30 +500,8 @@ export const createOutputRestoreSlice: SliceCreator<OutputRestoreSlice, OutputRe
     const endFile = (typeof uploadFilenames?.image_end === 'string'
       ? uploadFilenames.image_end
       : null) || _deriveBase(newParams.image_end)
-    if (hadStartImage && startFile) {
-      api.fetchStoredAsset(typeof newParams.image_start === 'string' && newParams.image_start
-        ? newParams.image_start
-        : startFile)
-        .then(r => r.ok ? r.blob() : null)
-        .then(blob => {
-          if (!blob) return
-          const file = new File([blob], startFile, { type: blob.type })
-          set({ startImage: file })
-        })
-        .catch(() => {})
-    }
-    if (hadEndImage && endFile) {
-      api.fetchStoredAsset(typeof newParams.image_end === 'string' && newParams.image_end
-        ? newParams.image_end
-        : endFile)
-        .then(r => r.ok ? r.blob() : null)
-        .then(blob => {
-          if (!blob) return
-          const file = new File([blob], endFile, { type: blob.type })
-          set({ endImage: file })
-        })
-        .catch(() => {})
-    }
+    if (hadStartImage && startFile) void assets.frame('startImage', newParams.image_start, startFile)
+    if (hadEndImage && endFile) void assets.frame('endImage', newParams.image_end, endFile)
 
     // ── Edit Mode restore ───────────────────────────────────────────────
     // If the sidecar carries edit_sub_mode, this output was made by the
@@ -547,44 +510,14 @@ export const createOutputRestoreSlice: SliceCreator<OutputRestoreSlice, OutputRe
     // sub-mode-specific controls. The standard restore above already set
     // generationMode from the model family, so we override here when the
     // sidecar tag is authoritative.
-    const editSubMode = (p.edit_sub_mode as string) || ''
     if (editSubMode) {
       set({
         generationMode: 'avatar',
         editSubMode: editSubMode as 'retake' | 'inpaint' | 'restyle' | 'outpaint' | 'edit_anything' | 'recast',
       })
 
-      // Re-link the source video. The sidecar stores either edit_video_path
-      // (preferred — set by the new endpoints) or falls back to retake_video.
-      // We fetch the file by URL so the EditVideoUpload UI shows the same
-      // clip the user originally edited.
-      const editVideoPath = legacyEditingPath(p, 'edit_video_path', String(p.retake_video || ''))
-      if (editVideoPath) {
-        const fname = editVideoPath.replace(/\\/g, '/').split('/').pop() || ''
-        if (fname) {
-          // Fetch first so basename-only legacy sidecars can fall back between
-          // outputs and uploads before probing browser video metadata.
-          api.fetchStoredAsset(editVideoPath)
-            .then(r => r.ok ? r.blob() : null)
-            .then(blob => {
-              if (!blob) return
-              const file = new File([blob], fname, { type: blob.type || 'video/mp4' })
-              const url = URL.createObjectURL(file)
-              const video = document.createElement('video')
-              video.src = url
-              video.muted = true
-              video.onloadedmetadata = () => {
-                const duration = video.duration && isFinite(video.duration) ? video.duration : 0
-                const resolution = `${video.videoWidth}x${video.videoHeight}`
-                get().setEditVideo(file, editVideoPath, url, duration, resolution)
-                set(restoredEditingTrim(p, duration))
-              }
-              set({ editVideoPath, editVideoUrl: url })
-            })
-            .catch(() => {})
-        }
-      }
-
+      // An older edit must not supply a source while its replacement is loading.
+      if (modelType !== 'viggle_animate') get().clearEditVideo()
       // Trim range — applies to retake, inpaint, edit_anything, outpaint.
       const trimStart = (p.edit_start_time as number) ?? (p.outpaint_trim_start as number)
       const trimEnd = (p.edit_end_time as number) ?? (p.outpaint_trim_end as number)
@@ -595,6 +528,16 @@ export const createOutputRestoreSlice: SliceCreator<OutputRestoreSlice, OutputRe
       if (trimEnd != null && trimEnd > 0) {
         set({ editEndTime: trimEnd })
         if (editSubMode === 'outpaint') set({ outpaintTrimEnd: trimEnd })
+      }
+
+      // Re-link the source video. The sidecar stores either edit_video_path
+      // (preferred — set by the new endpoints) or falls back to retake_video.
+      // We fetch the file by URL so the EditVideoUpload UI shows the same
+      // clip the user originally edited.
+      const editVideoPath = legacyEditingPath(p, 'edit_video_path', String(p.retake_video || ''))
+      if (editVideoPath) {
+        const fname = editVideoPath.replace(/\\/g, '/').split('/').pop() || ''
+        if (fname) void assets.video(editVideoPath, fname, p)
       }
 
       // Sub-mode-specific knobs
@@ -641,22 +584,9 @@ export const createOutputRestoreSlice: SliceCreator<OutputRestoreSlice, OutputRe
               : '480p',
           editRepaintFrameFile: null,
           editRepaintFramePath: repaintFrame,
-          editRepaintFrameUrl: repaintFrameName ? api.getFileUrl(repaintFrameName) : '',
+          editRepaintFrameUrl: repaintFrameName ? api.getFileUrl(repaintFrameName, restore.workspace) : '',
         })
-        if (repaintFrame && repaintFrameName) {
-          const repaintUrl = api.getFileUrl(repaintFrameName)
-          fetch(repaintUrl)
-            .then(r => r.ok ? r.blob() : null)
-            .then(blob => {
-              if (!blob) return
-              get().setEditRepaintFrame(
-                new File([blob], repaintFrameName, { type: blob.type || 'image/png' }),
-                repaintFrame,
-                URL.createObjectURL(blob),
-              )
-            })
-            .catch(() => {})
-        }
+        if (repaintFrame && repaintFrameName) void assets.repaint(repaintFrame, repaintFrameName)
       }
       if (editSubMode === 'recast') {
         const savedMappings = p.edit_recast_character_mappings
@@ -678,10 +608,10 @@ export const createOutputRestoreSlice: SliceCreator<OutputRestoreSlice, OutputRe
                 target,
                 refFile: null,
                 refPath,
-                refUrl: api.getFileUrl(refName),
+                refUrl: api.getFileUrl(refName, restore.workspace),
                 additionalRefs: additionalPaths.map(path => {
                   const name = path.replace(/\\/g, '/').split('/').pop() || ''
-                  return { file: null, path, url: api.getFileUrl(name) }
+                  return { file: null, path, url: api.getFileUrl(name, restore.workspace) }
                 }),
                 referenceAlignedToSource: mapping.reference_aligned_to_source === true,
               }
@@ -733,21 +663,7 @@ export const createOutputRestoreSlice: SliceCreator<OutputRestoreSlice, OutputRe
         const recastRef = legacyEditingPath(p, 'edit_recast_ref_path')
         if (recastRef) {
           const refName = recastRef.replace(/\\/g, '/').split('/').pop() || ''
-          // Recast references can be either uploads or Image-mode outputs.
-          const refUrl = api.getFileUrl(refName)
-          fetch(refUrl)
-            .then(r => r.ok ? r.blob() : null)
-            .then(blob => {
-              if (!blob) return
-              const file = new File([blob], refName, { type: blob.type || 'image/png' })
-              get().setEditRecastRef(
-                file,
-                recastRef,
-                URL.createObjectURL(file),
-                p.edit_recast_ref_aligned === true,
-              )
-            })
-            .catch(() => {})
+          void assets.recast(recastRef, refName, p.edit_recast_ref_aligned === true)
         }
       }
       if (editSubMode === 'outpaint') {

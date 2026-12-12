@@ -144,9 +144,13 @@ Director auto-rejoins when ≥2 clips finish. Manual rejoin:
 
 | Method | Path | Body |
 |---|---|---|
-| `POST` | `/api/v1/outputs/rejoin` | `{ "group_id": "...", "audio_file"?: "..." }` → `{ filename, clip_count }` |
+| `POST` | `/api/v1/outputs/rejoin` | `{ "group_id": "...", "workspace"?: "...", "audio_file"?: "..." }` → `{ filename, clip_count }` |
 | `POST` | `/api/v1/director/pipelines/{pid}/rejoin` | — → `{ filename, assembly_time_sec, total_time_sec }` |
-| `GET` | `/api/v1/outputs/group/{group_id}` | clip list |
+| `GET` | `/api/v1/outputs/group/{group_id}` | clip list, optional `?workspace=film` |
+
+Pass the workspace displayed in the gallery when listing a group and rejoining it. The same query parameter selects favorites on `GET /api/v1/favorites` and `POST /api/v1/favorites/{name}`. Omitting the workspace uses the active folder.
+
+When a take is missing, the rejoin request returns HTTP 409 with `detail.code = "incomplete_clip_group"`, `total` and zero-based `missing_indices`. Show the user the missing shots numbered from one. Only if they agree, retry in the same workspace with the exact positions they approved. For example, when shot 2 of 3 is missing, add `"confirm_partial": {"total":3,"missing_indices":[1]}` to the request. At least two clips must remain. If the selection changes, inspect the group again. Each successful join produces a separate file.
 
 Soft join (`app/services/mix_concat.py`): last-frame hold **0.5 s** + crossfade **~0.4 s**, only when joining ≥2 clips **without** external `audio_path`. On FFmpeg failure the caller falls back to a hard concat.
 
