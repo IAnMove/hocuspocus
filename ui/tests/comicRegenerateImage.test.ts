@@ -177,3 +177,73 @@ test('a failed re-roll keeps the old picture and does not mark the panel as fail
   assert.equal((project.pages[0].elements.find(element => element.id === 'image-first') as unknown as Record<string, unknown>).assetId, 'asset-1')
   assert.deepEqual(project.director!.failedPanelIds ?? [], [])
 })
+
+
+test('regenerating a selected layer keeps its own crop, the other layers and the selection', async () => {
+  const project = fixture()
+  const page = project.pages[0]
+  const lower = page.elements[3]
+  assert.equal(lower.type, 'image')
+  if (lower.type !== 'image') throw new Error('fixture needs a picture')
+  const top = { ...lower, id: 'foreground', x: 172, zIndex: 9, assetId: 'asset-1' }
+  page.elements.push(top)
+  useComicStore.getState().setProject(project)
+  useComicStore.getState().setSelected(top.id)
+  const result = await generateDirectorArtwork({
+    target: { pageNumber: 1, panelNumber: 2 },
+    override: { imageId: top.id, keepFrame: true },
+    drawPanel: async () => ({ ...project.assets['asset-1'], id: 'new-art' }),
+  })
+  assert.equal(result.generated, 1)
+  const after = useComicStore.getState()
+  assert.equal(after.selectedId, top.id)
+  assert.deepEqual(after.project.pages[0].elements.slice(3), [lower, { ...top, assetId: 'new-art' }])
+  assert.equal(after.history.past.length, 1)
+  after.undo()
+  assert.deepEqual(useComicStore.getState().project, project)
+})
+
+test('fresh results and errors cannot edit a different comic or a reloaded copy with the same IDs', async () => {
+  for (const fail of [false, true]) {
+    const project = fixture()
+    useComicStore.getState().setProject(project)
+    const replacement = structuredClone(project)
+    replacement.title = 'Reopened'
+    if (fail) replacement.id = 'other-comic'
+    const result = await generateDirectorArtwork({
+      target: { pageNumber: 1, panelNumber: 2 },
+      override: fail ? undefined : { imageId: 'image-second', prompt: 'new prompt', writeBackPrompt: true },
+      drawPanel: async () => {
+        useComicStore.getState().setProject(replacement)
+        if (fail) throw new Error('old job failed')
+        return { ...project.assets['asset-1'], id: 'late-art' }
+      },
+    })
+    assert.deepEqual(result, { generated: 0, failed: 0, total: 1, cancelled: true })
+    const after = useComicStore.getState()
+    assert.equal(after.dirty, false)
+    assert.equal(after.history.past.length, 0)
+    assert.deepEqual(after.project, replacement)
+  }
+})
+
+test('a late result cannot restore a deleted image or overwrite a newer edit', async () => {
+  for (const remove of [false, true]) {
+    const project = fixture()
+    useComicStore.getState().setProject(project)
+    const result = await generateDirectorArtwork({
+      target: { pageNumber: 1, panelNumber: 2 },
+      override: { imageId: 'image-second' },
+      drawPanel: async () => {
+        const state = useComicStore.getState()
+        if (remove) state.removeElement(project.pages[0].id, 'image-second')
+        else state.updateElement(project.pages[0].id, 'image-second', { x: 123 })
+        return { ...project.assets['asset-1'], id: 'late-art' }
+      },
+    })
+    assert.equal(result.cancelled, true)
+    const after = useComicStore.getState().project
+    assert.equal(after.assets['late-art'], undefined)
+    assert.equal(after.pages[0].elements.find(item => item.id === 'image-second')?.x, remove ? undefined : 123)
+  }
+})

@@ -933,6 +933,7 @@
     "artworkFailed": "Failed {{progress}}: {{message}}"
   },
   "regenerate": {
+    "changed": "The comic or selected picture changed. The new image was not applied.",
     "title": "Regenerate image",
     "where": "Page {{page}} · panel {{panel}}",
     "noPlan": "This panel is not tied to a Director plan, so I do not know what made it. Generate it from the Director tab or place the picture by hand.",

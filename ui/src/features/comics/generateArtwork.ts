@@ -36,6 +36,8 @@ export const MINIMAX_ASPECT_RATIOS = MINIMAX_RATIOS.map(([name]) => name) as Min
 
 /** Changes the owner picked in the «regenerate this picture» dialog. */
 export interface ComicArtworkOverride {
+  /** Exact image clicked on a layered panel. */
+  imageId?: string
   /** Sent to the provider exactly as written (no Director locks, no re-composition). */
   prompt?: string
   provider?: 'maestro' | 'minimax'
@@ -148,10 +150,11 @@ export function buildDirectorImagePrompt(
   return compactPrompt
 }
 
-function rememberPanelJob(panelId: string, jobId?: string): void {
+function rememberPanelJob(task: ComicArtworkTask, jobId?: string): void {
   const state = useComicStore.getState()
   const director = state.project.director
-  if (!director) return
+  if (!director || !ownsPanel(state.project, task)) return
+  const panelId = task.plan.id
   const panelJobs = { ...(director.panelJobs || {}) }
   if (jobId) panelJobs[panelId] = jobId
   else delete panelJobs[panelId]
@@ -382,7 +385,7 @@ async function drawArtworkPanel(
         panelId: task.plan.id,
         existingJobId,
         // The owner's own re-roll is not resumable, and remembering the job would add undo steps.
-        onJobSubmitted: override ? undefined : jobId => rememberPanelJob(task.plan.id, jobId),
+        onJobSubmitted: override ? undefined : jobId => rememberPanelJob(task, jobId),
         onPollRetry: attempt => options.onProgress?.(
           i18n.t('comics:replies.artworkConnectionInterrupted', {
             progress,
@@ -407,29 +410,43 @@ async function drawArtworkPanel(
   return asset
 }
 
-function replacePanelArtwork(task: ComicArtworkTask, asset: ComicAsset, override?: ComicArtworkOverride) {
+// A reload clones the document, even when the new comic reuses all of its IDs.
+// Ordinary asset and job updates keep the original panel and planned entry.
+function ownsPanel(project: ComicProject, task: ComicArtworkTask): boolean {
+  const page = project.pages[task.pageIndex]
+  return page?.id === task.pageId && page.elements.includes(task.panel)
+    && project.director?.plan.pages[task.pageIndex]?.panels[task.panelIndex] === task.plan
+}
+
+function panelImage(project: ComicProject, task: ComicArtworkTask, imageId?: string) {
+  const images = project.pages[task.pageIndex].elements.filter((item): item is ComicImageElement =>
+    item.type === 'image' && item.parentId === task.panel.id)
+  return imageId ? images.find(image => image.id === imageId) : images.sort((a, b) => b.zIndex - a.zIndex)[0]
+}
+
+function replacePanelArtwork(
+  task: ComicArtworkTask, asset: ComicAsset, previous: ComicImageElement | undefined, override?: ComicArtworkOverride,
+) {
   const latest = useComicStore.getState()
-  // The whole swap is one undo step when the owner picked the settings themselves.
-  const undoBase = override
-    ? { snapshot: structuredClone(latest.project), past: latest.history.past }
-    : null
-  const latestPage = latest.project.pages.find(page => page.id === task.pageId)
-  const replaced = latestPage?.elements
-    .filter((element): element is ComicImageElement =>
-      element.parentId === task.panel.id && element.type === 'image') ?? []
-  replaced.forEach(element => latest.removeElement(task.pageId, element.id))
-  latest.addAsset(asset)
-  const previous = override?.keepFrame ? replaced[0] : undefined
-  latest.addElement(task.pageId, previous
-    ? { ...previous, id: comicId('image'), assetId: asset.id }
+  const { project } = latest
+  if (!ownsPanel(project, task) || panelImage(project, task, override?.imageId) !== previous) return false
+  const image: ComicImageElement = previous && override?.keepFrame
+    ? { ...previous, assetId: asset.id }
     : {
-      id: comicId('image'), type: 'image', assetId: asset.id, parentId: task.panel.id,
+      id: previous?.id ?? comicId('image'), type: 'image', assetId: asset.id, parentId: task.panel.id,
       x: 0, y: 0, width: task.panel.width, height: task.panel.height,
-      rotation: 0, zIndex: 2, objectFit: 'cover', filter: 'none', opacity: 1, visible: true,
-    })
-  const after = useComicStore.getState().project.director!
-  const lineage = useComicStore.getState().project.provenance
+      rotation: 0, zIndex: previous?.zIndex ?? 2, objectFit: 'cover', filter: 'none', opacity: 1, visible: true,
+    }
+  const after = project.director!
+  const lineage = project.provenance
+  const page = project.pages[task.pageIndex]
+  const elements = previous
+    ? page.elements.map(element => element === previous ? image : element)
+    : [...page.elements, image]
+  // One store update keeps the picture, plan and provenance in the same undo step.
   latest.patchProject({
+    assets: { ...project.assets, [asset.id]: asset },
+    pages: project.pages.map(item => item === page ? { ...page, elements } : item),
     ...(lineage ? {
       provenance: {
         ...lineage,
@@ -461,11 +478,7 @@ function replacePanelArtwork(task: ComicArtworkTask, asset: ComicAsset, override
       ),
     },
   })
-  if (undoBase) {
-    useComicStore.setState({
-      history: { past: [...undoBase.past.slice(-39), undoBase.snapshot], future: [] },
-    })
-  }
+  return true
 }
 
 export async function generateDirectorArtwork(options: ArtworkOptions): Promise<ComicArtworkBatchResult> {
@@ -501,20 +514,26 @@ export async function generateDirectorArtwork(options: ArtworkOptions): Promise<
         index + 1,
         tasks.length,
       )
+      const project = useComicStore.getState().project
+      if (!ownsPanel(project, task)) return { generated, failed, total: tasks.length, cancelled: true }
+      const previous = panelImage(project, task, override?.imageId)
+      if (override?.imageId && !previous) return { generated, failed, total: tasks.length, cancelled: true }
       try {
-        const project = useComicStore.getState().project
         const identityReference = panelReference(project, task, override)
         const asset = options.drawPanel
           ? await options.drawPanel(task)
           : await drawArtworkPanel(project, task, options, override, identityReference, { progress, current: index + 1, total: tasks.length })
         if (!asset) throw new Error(i18n.t('comics:actionErrors.providerEmpty'))
         if (identityReference.characterId) asset.characterIds = [identityReference.characterId]
-        replacePanelArtwork(task, asset, override)
+        if (!replacePanelArtwork(task, asset, previous, override)) {
+          return { generated, failed, total: tasks.length, cancelled: true }
+        }
         generated += 1
         if (!options.drawPanel) await useStore.getState().loadOutputs()
       } catch (error) {
-        failed += 1
         const latest = useComicStore.getState()
+        if (!ownsPanel(latest.project, task)) return { generated, failed, total: tasks.length, cancelled: true }
+        failed += 1
         const after = latest.project.director
         // A failed re-roll leaves the existing picture valid; only batch runs mark panels as failed.
         if (after && !override) {

@@ -29,16 +29,12 @@ function RegenerateForm({ pageId, elementId }: { pageId: string; elementId: stri
   const { t } = useUiTranslation('comics')
   const close = useRegenerateDialog(state => state.close)
   const project = useComicStore(state => state.project)
-  const [{ panelId, initial }] = useState(() => {
+  const [initial] = useState(() => {
     const found = resolveRegenerationTarget(project, pageId, elementId)
-    return {
-      panelId: found?.panel.id ?? elementId,
-      initial: found ? regenerationDefaults(project, found) : null,
-    }
+    return found ? regenerationDefaults(project, found) : null
   })
-  // The replacement gets a new image ID, but the panel and initial settings stay the same.
+  // A deleted layer must never silently select a different picture.
   const target = resolveRegenerationTarget(project, pageId, elementId)
-    ?? resolveRegenerationTarget(project, pageId, panelId)
   if (target && initial) return <ImageSettings target={target} initial={initial} />
   return (
     <Backdrop onClose={close}>
@@ -116,6 +112,7 @@ function ImageSettings({ target, initial }: { target: RegenerationTarget; initia
       const result = await generateDirectorArtwork({
         target: { pageNumber: target.pageIndex + 1, panelNumber: target.panelIndex + 1 },
         override: {
+          imageId: target.image?.id,
           prompt,
           provider: isMiniMax ? 'minimax' : 'maestro',
           model,
@@ -134,7 +131,7 @@ function ImageSettings({ target, initial }: { target: RegenerationTarget; initia
         setMessage(t('regenerate.done'))
       } else {
         setMessage('')
-        setError(lastMessage || t('regenerate.failed'))
+        setError(result.cancelled ? t('regenerate.changed') : lastMessage || t('regenerate.failed'))
       }
     } catch (failure) {
       setMessage('')

@@ -933,6 +933,7 @@
     "artworkFailed": "Falló {{progress}}: {{message}}"
   },
   "regenerate": {
+    "changed": "El cómic o la imagen seleccionada ha cambiado. No se ha aplicado la imagen nueva.",
     "title": "Regenerar imagen",
     "where": "Página {{page}} · viñeta {{panel}}",
     "noPlan": "Esta viñeta no está ligada a un plan de Director, así que no sé con qué se generó. Genérala desde la pestaña Director o coloca la imagen a mano.",
