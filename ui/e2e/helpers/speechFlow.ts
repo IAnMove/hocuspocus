@@ -6,13 +6,51 @@ import type { Scene3DDocument } from '../../src/features/scene3d/types'
 import { emptyCharacterKitLibrary, type CharacterKitLibrary } from '../../src/lib/characterKit'
 import { finalizeSpeechRecording } from './finalizeSpeechRecording'
 
+declare global {
+  interface Window { __speechPreview?: { peak: number; started: boolean; deadline: number } }
+}
+
+export async function checkSpeechPreview(page: Page) {
+  // Time the first playing event from the real click. A slow trace/screenshot
+  // round trip on software WebGL can otherwise discard a successful observation.
+  await page.evaluate(() => {
+    document.addEventListener('click', () => {
+      window.__speechPreview = { peak: 0, started: false, deadline: performance.now() + 30_000 }
+    }, { capture: true, once: true })
+  })
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  const started = await page.evaluate(async () => {
+    const meter = window.__speechPreview
+    if (!meter) return false
+    while (!meter.started && performance.now() < meter.deadline) {
+      await new Promise(resolve => window.setTimeout(resolve, 50))
+    }
+    return meter.started
+  })
+  expect(started, 'The speech preview should reach the playing event').toBe(true)
+  await page.getByRole('button', { name: 'Pause', exact: true }).click()
+  expect(await page.evaluate(() => window.__speechPreview?.peak)).toBe(1)
+}
+
 export async function speechApp(page: Page) {
   // Observe real audio elements without changing their playback behavior.
   await page.addInitScript(() => {
-    const OriginalAudio = window.Audio
     const observed: HTMLAudioElement[] = []
-    Object.assign(window, { __speechPlayers: observed })
-    window.Audio = function(source?: string) { const audio = new OriginalAudio(source); observed.push(audio); return audio } as typeof Audio
+    window.Audio = new Proxy(window.Audio, {
+      construct(AudioElement, args) {
+        const audio = new AudioElement(...args)
+        observed.push(audio)
+        const sample = (event: Event) => {
+          const meter = window.__speechPreview
+          if (!meter || audio.paused) return
+          meter.peak = Math.max(meter.peak, observed.filter(player => !player.paused).length)
+          if (event.type === 'playing' && performance.now() <= meter.deadline) meter.started = true
+        }
+        audio.addEventListener('play', sample)
+        audio.addEventListener('playing', sample)
+        return audio
+      },
+    })
   })
   const session = await gotoApp(page), requests: Record<string, unknown>[] = []
   let library: CharacterKitLibrary = emptyCharacterKitLibrary()
