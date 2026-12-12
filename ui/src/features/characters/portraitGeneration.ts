@@ -1,6 +1,6 @@
 import { generateImageAsset } from '../../lib/imageGeneration'
 import { getFileUrl, type ApiOutput } from '../../api/client'
-import { startHunyuan3DJob, fetchHunyuan3DJob } from '../../api/model3d'
+import { startHunyuan3DJob, fetchHunyuan3DJob, cancelHunyuan3DJob } from '../../api/model3d'
 import type { CharacterKitAsset } from '../../lib/characterKit'
 import { portraitPrompt, type PortraitDraft } from './portraitProfile'
 
@@ -26,14 +26,21 @@ export async function meshPortrait(asset: CharacterKitAsset, workspace: string, 
     operation: 'generate', provider: 'local', preset: 'balanced', model_id: 'hunyuan3d-2-turbo',
     images: { front: asset.name }, workspace, remove_background: true, output_format: 'glb',
   })
-  while (!['completed', 'failed', 'cancelled'].includes(job.status)) {
+  const finished = () => ['completed', 'failed', 'cancelled'].includes(job.status)
+  try {
+    while (!finished()) {
+      signal.throwIfAborted()
+      onProgress(job.progress)
+      await new Promise(resolve => setTimeout(resolve, 2000))
+      signal.throwIfAborted()
+      job = await fetchHunyuan3DJob(job.job_id)
+    }
     signal.throwIfAborted()
-    onProgress(job.progress)
-    await new Promise(resolve => setTimeout(resolve, 2000))
-    signal.throwIfAborted()
-    job = await fetchHunyuan3DJob(job.job_id)
+  } catch (error) {
+    // Cancel or closing the editor must free the GPU, not only stop watching the job.
+    if (signal.aborted && !finished()) void cancelHunyuan3DJob(job.job_id).catch(() => undefined)
+    throw error
   }
-  signal.throwIfAborted()
   if (job.status !== 'completed' || !job.filename) throw new Error(job.error || job.message || job.status)
   return { name: job.filename, type: 'model3d', mode: 'model3d', size: job.size ?? 0,
     created_at: Date.now() / 1000, url: getFileUrl(job.filename, workspace), workspace_id: workspace }

@@ -56,7 +56,7 @@ export function CharacterPortraitPanel({ workspace, value, disabled, title, onCh
   })
   const mesh = () => run(async signal => {
     if (!drawing) return
-    const item = await meshPortrait(drawing, workspace, signal, progress => setMessage(t('portrait.meshing', { progress })))
+    const item = await meshPortrait(drawing, workspace, signal, progress => setMessage(t('portrait.meshing', { progress: `${Math.round(progress * 100)}%` })))
     if (!signal.aborted) { onModel(item); setMessage(t('portrait.link', { file: item.name })) }
   })
   return <details className="rounded-lg border border-border p-3" data-testid="portrait-profile">

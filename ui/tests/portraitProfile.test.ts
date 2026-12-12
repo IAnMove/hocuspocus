@@ -63,3 +63,27 @@ test('local drawing uses only the chosen portrait, then the mesh receives only t
   assert.equal(posts[1].provider, 'local')
   assert.doesNotMatch(JSON.stringify(posts[1]), /uploads|voice/)
 })
+
+test('cancelling the mesh also cancels the GPU job, not only the polling', async t => {
+  const { JSDOM } = await import('jsdom')
+  const dom = new JSDOM('<!doctype html><html><body /></html>', { url: 'http://localhost/' })
+  Object.assign(globalThis, { window: dom.window, document: dom.window.document })
+  const { meshPortrait } = await import('../src/features/characters/portraitGeneration')
+  const original = globalThis.fetch
+  t.after(() => { globalThis.fetch = original; dom.window.close() })
+  const calls: string[] = []
+  globalThis.fetch = async (input, init) => {
+    const url = String(input)
+    calls.push(`${init?.method ?? 'GET'} ${url}`)
+    if (url === '/api/v1/model3d/generate') return Response.json({ job_id: 'mesh-1', status: 'running', progress: 0.37 })
+    if (url === '/api/v1/model3d/jobs/mesh-1/cancel') return Response.json({ job_id: 'mesh-1', status: 'cancelled' })
+    throw new Error('Unexpected request ' + url)
+  }
+  const controller = new AbortController()
+  const picture = { ...drawing, name: 'turn.png', source: '/api/v1/file/turn.png?workspace=book', workspace: 'book' }
+  const seen: number[] = []
+  await assert.rejects(meshPortrait(picture, 'book', controller.signal, progress => { seen.push(progress); controller.abort() }))
+  await new Promise(resolve => setTimeout(resolve, 0))
+  assert.deepEqual(seen, [0.37])
+  assert.ok(calls.includes('POST /api/v1/model3d/jobs/mesh-1/cancel'), calls.join(', '))
+})
