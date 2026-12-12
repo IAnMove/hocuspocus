@@ -2259,6 +2259,8 @@ export function ComicEditorPanel() {
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
       if (previewOpen) return
+      // The regenerate dialog owns the keyboard: Delete/arrows/Ctrl+Z must not touch the picture behind it.
+      if (useRegenerateDialog.getState().request) return
       const target = event.target as HTMLElement | null
       if (target?.matches('input, textarea, select, [contenteditable="true"]')) return
       const state = useComicStore.getState()

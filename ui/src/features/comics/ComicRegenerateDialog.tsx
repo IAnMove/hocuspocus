@@ -104,7 +104,7 @@ function RegenerateForm({ pageId, elementId }: { pageId: string; elementId: stri
     setBusy(true)
     setError('')
     setMessage(t('regenerate.working'))
-    setBefore(currentAsset?.thumbnail || currentAsset?.source || null)
+    const previousPicture = currentAsset?.thumbnail || currentAsset?.source || null
     let lastMessage = ''
     try {
       const result = await generateDirectorArtwork({
@@ -123,8 +123,10 @@ function RegenerateForm({ pageId, elementId }: { pageId: string; elementId: stri
           setMessage(text)
         },
       })
-      if (result.generated > 0) setMessage(t('regenerate.done'))
-      else {
+      if (result.generated > 0) {
+        setBefore(previousPicture)
+        setMessage(t('regenerate.done'))
+      } else {
         setMessage('')
         setError(lastMessage || t('regenerate.failed'))
       }

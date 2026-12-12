@@ -474,7 +474,8 @@ export async function generateDirectorArtwork(options: {
         failed += 1
         const latest = useComicStore.getState()
         const after = latest.project.director
-        if (after) {
+        // A failed re-roll leaves the existing picture valid; only batch runs mark panels as failed.
+        if (after && !override) {
           latest.patchProject({
             director: {
               ...after,
