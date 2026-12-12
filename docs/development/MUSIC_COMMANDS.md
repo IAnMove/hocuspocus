@@ -36,9 +36,10 @@ runtime adapter supplies the existing generation queue and worker.
 `prompt` is the native lyrics field and `alt_prompt` is the native Music
 Caption. Both values are retained byte-for-byte, including surrounding spaces
 and newlines. `_music_description` is UI metadata and is never used as a
-fallback for `alt_prompt`. `_music_instrumental` is retained as metadata and
-does not rewrite the lyrics; the caller must send the native
-`[Instrumental]` literal when that is the intended prompt. When supplied,
+fallback for `alt_prompt`. When `_music_instrumental` is true, the effective
+`prompt` is the native `[Instrumental]` literal, whatever lyrics were sent or
+left out. A prompt that is already that literal stays as sent. The receipt keeps
+the original command. The UI command builder applies the same rule. When supplied,
 `lyrics_language` is retained literally and passed to the existing language
 guard; it does not translate or rewrite the lyrics.
 
