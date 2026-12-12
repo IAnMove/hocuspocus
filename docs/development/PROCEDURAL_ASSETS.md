@@ -13,7 +13,15 @@ Para averiguar por qué se ha vuelto a generar una imagen, empieza por **quién 
 
 ## Prueba rápida
 
-Desde la raíz de la copia de desarrollo, con el intérprete de la aplicación y las dependencias de `ui` disponibles, ejecuta el recorrido que te interese. Los ejemplos usan un estudio simulado, un directorio temporal y recursos sintéticos. Ninguno de estos comandos necesita un proyecto de cliente ni una cola de generación activa.
+Desde la raíz, con el intérprete de la aplicación y las dependencias de `ui` disponibles, ejecuta la batería de escenas.
+
+```bash
+python scripts/dev/gates.py --procedural
+```
+
+Comprueba las dos rutas con colas simuladas, directorios temporales y recursos sintéticos. No arranca Studio ni instala dependencias. Los informes detallados quedan en `.dev-gates/procedural-python.log` y `.dev-gates/procedural-ui.log`. Si falta Node o `tsx`, el comando lo indica y conserva el resultado de Python.
+
+Para ubicar un módulo o repetir solo una parte del recorrido, usa estos comandos.
 
 ```bash
 python scripts/dev/architecture_map.py --find production_assets
@@ -74,6 +82,8 @@ El nuevo bloque muestra identificadores de usuario, usos y parámetros, sin copi
 | Escala de repetición de una baldosa o velocidad de una ventana | Se reaplica el material. La textura ya corregida sigue siendo válida |
 | Fallo tras crear la malla, antes del rig | La reanudación continúa con la malla. El registro de clips marca el final de la etapa |
 | Fallo explícito de generación de malla | El reintento puede pedir un dibujo nuevo. Un fallo de rig conserva la malla |
+
+Si el registro de intentos está dañado, la comprobación indica el campo y se detiene antes de enviar trabajo. Una ruta a una imagen en el campo que debería contener el GLB obliga a recuperar la malla a partir de la referencia válida.
 
 La identidad de la imagen incluye encuadre, texto, referencia, tamaño, semilla, modelo y pasos efectivos. Consulta [pictures.py](../../app/services/production_assets/pictures.py) antes de cambiar una decisión de encuadre. Las claves de imagen, malla y rig se guardan por separado. Un GLB local se referencia con una ruta relativa del espacio de trabajo, por ejemplo `pack/toy.glb`. Las URL antiguas que solo apuntan a una subida externa al directorio de trabajo pueden depender de la validación de Studio.
 
@@ -143,8 +153,9 @@ El [segundo ejemplo](examples/procedural-scene.json) se abre como receta del edi
 - [shots.ts](../../ui/src/lib/sceneRecipe/shots.ts), [layers.ts](../../ui/src/lib/sceneRecipe/layers.ts) y [compileLayers.ts](../../ui/src/lib/sceneRecipe/compileLayers.ts) preparan composición y movimiento. Si el primer plano especifica capas o una plantilla con `plate`, se puede omitir `scene.layers`. Los controles de cámara se calculan aunque haya capas con nombres reservados.
 - [assetPlan.ts](../../ui/src/lib/sceneRecipe/assetPlan.ts) ordena las referencias antes del modelo. `imageAssets` admite `front` y, en motores multivista compatibles, `left`, `right` y `back`. TRELLIS.2 y Pixal3D reciben una sola frontal, sin `preset` ni `prompt` de malla. Un modelo del editor usa `rig_profile` para el rig procedural. Producción usa `rig`.
 - [sceneRecipeAssets.ts](../../ui/src/lib/sceneRecipeAssets.ts) ejecuta el plan. [imageGeneration.ts](../../ui/src/lib/imageGeneration.ts) separa envío y seguimiento de imágenes. Repetir una consulta de estado que falló no vuelve a enviar la petición original. El espacio de trabajo y los ajustes se fijan al inicio.
-- [SceneRecipePanel.tsx](../../ui/src/components/Sidebar/SceneRecipePanel.tsx) conserva las fuentes ya resueltas cuando falla una etapa. [rigHistory.ts](../../ui/src/lib/sceneRecipe/rigHistory.ts) recuerda la malla original **durante esa sesión del panel y ese espacio**. Al recargar se pierde ese historial. Una fuente `source` ya resuelta tiene prioridad. Para redibujar desde el texto hay que quitar la fuente de las etapas que deban cambiar.
-- `provided_only` se reserva para archivos proporcionados. Al cancelar se interrumpen la espera y los envíos siguientes. Los trabajos ya admitidos pueden terminar en el servidor.
+- [RecipePlanningControls.tsx](../../ui/src/features/scene3d/RecipePlanningControls.tsx) presenta la intención y las opciones de generación. [requestPlan.ts](../../ui/src/lib/sceneRecipe/requestPlan.ts) fija el inventario, la política y el espacio para la petición de texto y sus dos posibles reparaciones.
+- [SceneRecipePanel.tsx](../../ui/src/components/Sidebar/SceneRecipePanel.tsx) conserva las fuentes ya resueltas cuando falla una etapa. [rigHistory.ts](../../ui/src/lib/sceneRecipe/rigHistory.ts) recuerda la malla original **durante esa sesión del panel y ese espacio**. Los borradores del editor quedan separados por espacio de trabajo mientras el panel permanece abierto. La preparación del asistente se descarta al cambiar de espacio. Al desmontar el panel se pierden los borradores y ese historial. Una fuente `source` ya resuelta tiene prioridad. Para redibujar desde el texto hay que quitar la fuente de las etapas que deban cambiar.
+- `provided_only` se reserva para archivos proporcionados. Al cancelar se interrumpen la espera y los envíos siguientes. Los trabajos ya admitidos pueden terminar en el servidor. Si el servidor devuelve `leftover` o `interrupted`, el editor muestra el aviso de recuperación y deja de consultar ese trabajo.
 
 ## Revisión y siguientes cambios
 
@@ -156,6 +167,7 @@ Se usaron entradas inventadas, colas simuladas y comprobaciones del código. Las
 | Editar una fachada repintaba cuatro piezas | Una imagen, sin repintar el resto | `test_a_diorama_repaints_only_the_changed_facade_and_recovers_missing_geometry` |
 | Una entrada inválida al final podía llegar después del primer envío | Validación de todo el lote antes de admitir trabajos | [set_generation](../../tests/test_set_generation.py) |
 | Un fallo al preparar la última cámara dejaba seis plantillas escritas y se perdían aprobaciones | Todos los ángulos se compilan antes de guardarlos y se conserva la versión publicada | `test_a_failed_replacement_preserves_the_previous_room_and_approvals` |
+| Cancelar la planificación dejaba la petición activa y podía enviar otra corrección al modelo | Se cancela la espera y se descartan respuestas tardías al cambiar de espacio | [Panel de recetas](../../ui/tests/sceneRecipePolicyPanel.test.tsx) |
 | Un identificador de cámara repetido podía bloquear el editor | Se elige un nombre libre y se conservan las capas existentes | [sceneRecipe](../../ui/tests/sceneRecipe.test.mjs) |
 
 ### Orden propuesto para continuar

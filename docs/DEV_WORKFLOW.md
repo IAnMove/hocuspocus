@@ -23,6 +23,14 @@ the first five test ids (or the first error line) and the log in `.dev-gates/`. 
 code 1 on any failure. Raw pytest output stays in the log. Changed files that
 `scripts/select_local_tests.py` cannot map are not expanded to the full suite.
 
+For scene recipe, room, template and model work, run both synthetic suites together.
+This focused command works without a Git base. It uses the installed UI dependencies,
+leaves the architecture fixtures alone and reports both Python and UI results.
+
+```bash
+$PY scripts/dev/gates.py --procedural
+```
+
 When `origin/development` moves, merge it and resolve the usual conflicts:
 
 ```bash

@@ -182,12 +182,12 @@ Mount is `launch`, `core`, `both`, or `ui` when `useStore.ts` imports the slice.
 
 | Module | Doc | Lines | Mount | Tests |
 | --- | --- | ---: | --- | --- |
-| `app/services/production_assets/__init__.py` | Planning and reuse of the pictures, sets, meshes and rigs used by production scenes. | 5 | — | tests/test_production_models.py, tests/test_production_model_reuse.py, tests/test_production_sets.py |
-| `app/services/production_assets/files.py` | Workspace-relative paths shared by planning, clip checks and model assembly. | 78 | — | tests/test_production_models.py, tests/test_production_model_reuse.py, tests/test_production_sets.py |
-| `app/services/production_assets/models.py` | Validate the entire cast and decide which production stages can be reused before submitti… | 291 | — | tests/test_production_models.py, tests/test_production_model_reuse.py, tests/test_production_sets.py |
+| `app/services/production_assets/__init__.py` | Planning and reuse of the pictures, sets, meshes and rigs used by production scenes. | 33 | — | tests/test_production_models.py, tests/test_production_model_reuse.py, tests/test_production_sets.py |
+| `app/services/production_assets/files.py` | Workspace-relative paths shared by planning, clip checks and model assembly. | 84 | — | tests/test_production_models.py, tests/test_production_model_reuse.py, tests/test_production_sets.py |
+| `app/services/production_assets/models.py` | Validate the entire cast and decide which production stages can be reused before submitti… | 292 | — | tests/test_production_models.py, tests/test_production_model_reuse.py, tests/test_production_sets.py |
 | `app/services/production_assets/pictures.py` | Pure picture recipes and the effective parameters shared by admission, cache keys and pre… | 143 | — | tests/test_production_models.py, tests/test_production_model_reuse.py, tests/test_production_sets.py |
 | `app/services/production_assets/report.py` | Early checks and a read-only job and binding report for production.run with dry_run. | 115 | — | tests/test_production_dry_run.py, tests/test_production_quality_gate.py, tests/test_production_sets.py |
-| `app/services/production_assets/sets.py` | One registry for set validation, ordered picture recipes, assembly and the dry-run report. | 311 | — | tests/test_production_sets.py, tests/test_room_integration.py, tests/test_set_skins.py |
+| `app/services/production_assets/sets.py` | One registry for set validation, ordered picture recipes, assembly and the dry-run report. | 310 | — | tests/test_production_sets.py, tests/test_room_integration.py, tests/test_set_skins.py |
 
 ## services/anime_face
 
@@ -332,7 +332,7 @@ Mount is `launch`, `core`, `both`, or `ui` when `useStore.ts` imports the slice.
 `app/services/output_ops.py` (627 launch), `app/services/output_origin.py` (59 —), `app/services/output_result_kind.py` (152 —), `app/services/output_siblings.py` (16 —), `app/services/perf_recommend.py` (745 launch), `app/services/phoneme_analysis.py` (49 —), `app/services/phoneme_commands.py` (60 —)
 `app/services/phoneme_ctc.py` (101 —), `app/services/phoneme_runtime.py` (56 —), `app/services/phoneme_worker.py` (107 —), `app/services/platform_capabilities.py` (260 core), `app/services/pose_facing.py` (181 —), `app/services/production_backplates.py` (64 —), `app/services/production_camera.py` (163 —)
 `app/services/production_cast_portrait.py` (86 —), `app/services/production_clip_qa.py` (213 —), `app/services/production_close.py` (33 —), `app/services/production_commands.py` (224 —), `app/services/production_control.py` (73 —), `app/services/production_diorama.py` (113 —), `app/services/production_disk.py` (112 —)
-`app/services/production_dry_run.py` (389 —), `app/services/production_enhance.py` (49 —), `app/services/production_estimate.py` (140 —), `app/services/production_frame_clock.py` (18 —), `app/services/production_generation_link.py` (69 —), `app/services/production_image_defaults.py` (116 —)
+`app/services/production_dry_run.py` (383 —), `app/services/production_enhance.py` (49 —), `app/services/production_estimate.py` (140 —), `app/services/production_frame_clock.py` (18 —), `app/services/production_generation_link.py` (69 —), `app/services/production_image_defaults.py` (116 —)
 `app/services/production_lyric_looks.py` (106 —), `app/services/production_media_commands.py` (59 both), `app/services/production_media_common.py` (306 —), `app/services/production_models.py` (275 —), `app/services/production_package.py` (157 —), `app/services/production_parallax.py` (111 —)
 `app/services/production_perf.py` (31 —), `app/services/production_plan.py` (230 —), `app/services/production_preview.py` (566 —), `app/services/production_producer_link.py` (66 —), `app/services/production_profile.py` (247 —), `app/services/production_profile_defaults.py` (51 —)
 `app/services/production_progress.py` (63 —), `app/services/production_project_link.py` (845 —), `app/services/production_publication.py` (240 —), `app/services/production_quality.py` (43 —), `app/services/production_quality_gate.py` (533 —), `app/services/production_resolution.py` (79 —)

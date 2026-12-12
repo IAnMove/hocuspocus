@@ -222,3 +222,41 @@ def test_catalog_search_shows_both_sides_of_the_data_contract(capsys):
     output = capsys.readouterr().out
     assert "tests/test_set_skins.py" in output
     assert "ui/tests/roomPatternsViews.test.ts" in output
+
+
+def test_procedural_gate_runs_both_synthetic_suites_without_git_or_a_build(monkeypatch, tmp_path, capsys):
+    from scripts.dev import gates
+
+    commands = []
+    monkeypatch.setattr(gates, "LOG_DIR", tmp_path)
+    monkeypatch.setattr(gates, "_git", lambda *_args: pytest.fail("the focused gate needs no branch"))
+    monkeypatch.setattr(gates, "_run", lambda command, cwd: (commands.append((command, cwd)) or (0, "", 0.1)))
+    monkeypatch.setattr(gates, "_tsx", lambda: "tsx-local")
+    assert gates.main(["--procedural"]) == 0
+    assert len(commands) == 2
+    python, editor = commands
+    assert python[1] == ROOT and editor[1] == ROOT / "ui"
+    assert "pytest" in python[0] and "tests/test_production_model_reuse.py" in python[0]
+    assert editor[0][0] == "tsx-local" and "tests/sceneRecipePolicyPanel.test.tsx" in editor[0]
+    for command, root in commands:
+        paths = [item for item in command if item.startswith("tests/")]
+        assert paths and all((root / path).is_file() for path in paths)
+        assert all("anthem-fixture" not in option for option in command)
+    out = capsys.readouterr().out
+    assert "PASS procedural-python" in out and "PASS procedural-ui" in out
+
+
+def test_procedural_gate_reports_missing_ui_tools_and_still_runs_python(monkeypatch, tmp_path, capsys):
+    from scripts.dev import gates
+
+    monkeypatch.setattr(gates, "LOG_DIR", tmp_path)
+    monkeypatch.setattr(gates, "_tsx", lambda: None)
+    monkeypatch.setattr(gates, "_run", lambda command, cwd: (0, "", 0.1))
+    assert gates.main(["--procedural"]) == 1
+    out = capsys.readouterr().out
+    assert "PASS procedural-python" in out and "FAIL procedural-ui" in out and "tsx" in out
+
+
+def test_failure_details_show_node_test_names_instead_of_the_first_passing_test():
+    assert failure_details("✔ passed (5ms)\n✖ failed setup (0ms)\n✖ failing tests:\n✖ failed setup (0ms)") == ["failed setup"]
+    assert failure_details("TAP version 13\nok 1 - fine\nnot ok 2 - missing wall") == ["missing wall"]
