@@ -70,6 +70,10 @@ cuerpo e identificador para reintentar una petición interrumpida.
 }
 ```
 
+Para una instrumental, mantén el estilo en `alt_prompt` y añade
+`"_music_instrumental": true` dentro de `input.params`. Puedes omitir `prompt`.
+El servidor usa `[Instrumental]` aunque haya quedado una letra en el formulario.
+
 Desde la raíz del proyecto, define `HP` con la URL de HocusPocus que muestra
 Pinokio, sin barra final. Este cliente Python envía la orden, espera la tarea y
 guarda el recibo y los archivos resultantes en un informe local.
@@ -120,7 +124,7 @@ sobre un barco de papel. Pop acústico con guitarra, palmas y una voz cálida a 
 
 En Studio, el asistente usa `prepare_audio` con `audio_sub_mode: "music"`,
 `model_type: "ace_music_v1_flash"`, `alt_prompt`, `prompt` y `duration_seconds`.
-Añade `music_instrumental: true` para instrumentales. Para ejecutar la toma
+Añade `music_instrumental: true` para instrumentales y omite `prompt`. Para ejecutar la toma
 le sigue `start_generation`. En Story Lab, `configure_story_song` usa
 `music_style`, `lyrics`, `lyrics_language` y el mismo `model_type`, seguido de
 `generate_story_song` con `confirm: true` cuando se pide generar.

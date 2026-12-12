@@ -13,7 +13,7 @@ type CatalogRecord = Record<string, unknown>
 const studioCatalog = musicCommandCatalog.studio as unknown as CatalogRecord
 const inputSchema = studioCatalog.input as CommandSchema
 const paramsSchema = (inputSchema.$defs?.StudioMusicParams || {}) as CommandSchema
-const assertCatalogValue = createCatalogValidator(paramsSchema.$defs, STUDIO_MUSIC_OPERATION)
+const assertCatalogValue = createCatalogValidator(inputSchema.$defs, STUDIO_MUSIC_OPERATION)
 
 /** The browser key type is generated from the native Pydantic schema. */
 export type StudioMusicParamKey = keyof typeof musicCommandCatalog.studio.input.$defs.StudioMusicParams.properties
@@ -341,15 +341,15 @@ function assertMusicParams(value: unknown): asserts value is StudioMusicParams {
       throw new Error(`input.params.${key} is not supported by generation.music`)
     }
   }
+  if (value._music_instrumental !== true) requiredText(value.prompt, 'input.params.prompt', MAX_PROMPT_LENGTH)
   assertCatalogValue(value, paramsSchema, 'input.params')
-  requiredText(value.prompt, 'input.params.prompt', MAX_PROMPT_LENGTH)
   // ACE-Step's caption is optional; MiniMax requires it before admission.
   if (value.model_type === FLASH_MODEL || value.model_type === 'minimax_music3' || value.model_type === 'yue2') {
     requiredText(value.alt_prompt, 'input.params.alt_prompt', MAX_PROMPT_LENGTH)
   }
   requiredText(value.model_type, 'input.params.model_type', MAX_WORKSPACE_LENGTH)
   if (value.model_type === FLASH_MODEL) {
-    const lyrics = String(value.prompt).trim()
+    const lyrics = value._music_instrumental === true ? '' : String(value.prompt).trim()
     const words = lyrics.toLowerCase() === '[instrumental]' ? '' : lyrics
     if (Array.from(String(value.alt_prompt).trim() + words).length > FLASH_LIMIT) {
       throw new Error('ACE Music style and lyrics together must fit 4096 characters.')

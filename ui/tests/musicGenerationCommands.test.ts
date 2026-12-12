@@ -457,3 +457,15 @@ test('an instrumental command sends [Instrumental] instead of leftover or empty 
   assert.equal(createStudioMusicGenerationCommand({ ...song, prompt: '' }, 'flash-empty').input.params.prompt, '[Instrumental]')
   assert.throws(() => createStudioMusicGenerationCommand({ ...song, _music_instrumental: false }, 'flash-vocals'), /4096/)
 })
+
+
+test('instrumental and vocal command alternatives both validate seed, nested music settings and native flags', () => {
+  for (const instrumental of [true, false]) {
+    const params = { ...nativeParams(), _music_instrumental: instrumental }
+    const valid = createStudioMusicGenerationCommand({ ...params, custom_settings: { bpm: 105 } }, 'tempo')
+    assert.deepEqual(valid.input.params.custom_settings, { bpm: 105 })
+    assert.throws(() => createStudioMusicGenerationCommand({ ...params, custom_settings: { bpm: 999 } }, 'bad-tempo'), /custom_settings/)
+    assert.throws(() => createStudioMusicGenerationCommand({ ...params, seed: 1.5 }, 'bad-seed'), /seed/)
+    assert.throws(() => createStudioMusicGenerationCommand({ ...params, _music_instrumental: 1 }, 'bad-flag'), /_music_instrumental/)
+  }
+})

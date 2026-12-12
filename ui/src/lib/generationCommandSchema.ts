@@ -130,10 +130,8 @@ export function createCatalogValidator(
 
   function assertCatalogValue(value: unknown, schema: unknown, field: string): void {
     const resolved = resolveSchema(schema)
-    if (Array.isArray(resolved.anyOf)) {
-      assertCatalogUnion(value, resolved, field)
-      return
-    }
+    // JSON Schema applies anyOf alongside the enclosing type, properties and bounds.
+    if (Array.isArray(resolved.anyOf)) assertCatalogUnion(value, resolved, field)
     assertCatalogIdentity(value, resolved, field)
     assertCatalogString(value, resolved, field)
     assertCatalogNumber(value, resolved, field)

@@ -478,6 +478,14 @@ def freeze_studio_music_spec(command: Any) -> dict[str, Any]:
 def studio_music_schema() -> dict[str, Any]:
     """Return the discovery schema for the implemented local music boundary."""
     input_schema = StudioMusicInput.model_json_schema()
+    # Discovery runs before the Pydantic pre-validator can supply [Instrumental].
+    params = input_schema["$defs"]["StudioMusicParams"]
+    params["required"].remove("prompt")
+    params["properties"]["prompt"].pop("minLength")
+    params["anyOf"] = [
+        {"required": ["prompt"], "properties": {"prompt": {"pattern": r"\S"}}},
+        {"required": ["_music_instrumental"], "properties": {"_music_instrumental": {"const": True}}},
+    ]
     envelope_schema = _StudioMusicEnvelope.model_json_schema()
     return {
         "version": SCHEMA_VERSION,
