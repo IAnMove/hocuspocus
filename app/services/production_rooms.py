@@ -5,7 +5,7 @@ import copy
 from pathlib import Path
 from urllib.parse import quote
 from services.set_molds import defaults, resolve_mold, validate_mold
-from services.set_skins import build_skin, image_requests, skin_warnings, validate_skin
+from services.set_skins import asset_path, build_skin, image_requests, skin_warnings, source_files, validate_skin
 from services.prop_library import get_prop
 from services.scene3d_items import change_items
 from services.set_generation import image_model
@@ -59,6 +59,14 @@ def prop_objects(entry,root):
         rows,_=change_items(rows,'add',{'at':{'anchor':asked['anchor']},**{k:asked[k] for k in ('heightM','rotationY','billboard','shadow') if k in asked}},
                             {**prop,'prop':prop['id'],'media':'image'},room)
     return rows
+
+
+def room_source_files(entry, objects, root, workspace, location_image=None):
+    """The same checks apply to a production set and to a Series location."""
+    files = source_files(entry.get("skin", {}), location_image, {}, root, workspace)
+    for item in objects:
+        files[f"prop:{item['objectId']}"] = asset_path(item["file"], root, workspace)
+    return files
 
 
 def picture_parts(entry, look):

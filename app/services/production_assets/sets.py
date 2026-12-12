@@ -24,7 +24,7 @@ from services.production_assets.pictures import (
 from services.production_seeds import default_seed
 from services.room_box import is_box_room
 from services.media_publication import file_sha256
-from services.set_skins import asset_path, skin_available, source_files
+from services.set_skins import skin_available
 
 Parts = dict[str, tuple[str, str]]
 
@@ -135,11 +135,8 @@ def supplied_inputs(kind: SetKind | None, name: str, entry: dict, root, workspac
     """Resolve supplied inputs without hashing or opening pictures during the admission check."""
     try:
         if kind and kind.name == "room":
-            files = source_files(entry.get("skin", {}), None, {}, root, workspace)
             objects = rooms.prop_objects(entry, root) if entry.get("props") else []
-            for item in objects:
-                files[f"prop:{item['objectId']}"] = asset_path(item["file"], root, workspace)
-            return files, objects
+            return rooms.room_source_files(entry, objects, root, workspace), objects
         if kind and kind.name == "room_box":
             return box.supplied_files(entry, root), []
     except (HTTPException, OSError, ValueError, TypeError, KeyError, RuntimeError) as error:
