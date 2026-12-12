@@ -25,12 +25,12 @@ def resolve_model3d_input_path(
     value, workspace = parse_media_ref(value, workspace)
     if not value:
         return None
+    # parse_media_ref already decoded the URL. Keep subfolders so that a
+    # same-named root file cannot silently replace the selected reference.
     if value.startswith("/api/v1/uploads/"):
-        value = value.rsplit("/", 1)[-1]
-        return safe_join(os.path.join(os.getcwd(), "uploads"), value)
+        return safe_join(os.path.join(os.getcwd(), "uploads"), value.removeprefix("/api/v1/uploads/"))
     if value.startswith("/api/v1/file/"):
-        value = value.rsplit("/", 1)[-1]
-        return safe_join(workspace_dir(workspace), value)
+        return safe_join(workspace_dir(workspace), value.removeprefix("/api/v1/file/"))
     if os.path.isabs(value):
         uploads_root = os.path.realpath(os.path.join(os.getcwd(), "uploads"))
         outputs_root = os.path.realpath(save_path())
