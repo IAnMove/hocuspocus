@@ -306,3 +306,56 @@ def test_invalid_saved_seam_metrics_cannot_poison_a_room_or_its_partial_cache(tm
         atomic_json(cache, broken)
     rebuilt = skins.build_skin("despacho", "medium", skin, "", root=tmp_path)
     assert rebuilt == expected and not skins.skin_warnings(rebuilt)
+
+
+def test_generating_one_room_shares_its_workspace_cache_but_never_blocks_another(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    entered, finish = Event(), Event()
+    calls = []
+
+    def batch(call, workspace, requests, tag):
+        calls.append(workspace)
+        entered.set()
+        assert finish.wait(10)
+        Image.new("RGB", (32, 16), "silver").save(tmp_path / workspace / "wall.png")
+        return [{"files": ["wall.png"]}]
+
+    def make(workspace):
+        skin = {"wall_back": {"image": "silver"}} if workspace == "one" else {"floor": {"pattern": "wood"}}
+        return skins.build_skin("despacho", "medium", skin, "", workspace=workspace, root=tmp_path / workspace, call=object())
+
+    monkeypatch.setattr(skins, "generate_batch", batch)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        first = pool.submit(make, "one")
+        try:
+            assert entered.wait(5)
+            same = pool.submit(make, "one")
+            other = pool.submit(make, "two")
+            assert other.result(timeout=3)["floor"]["pattern"] == "wood"
+        finally:
+            finish.set()
+        assert first.result() == same.result()
+    assert calls == ["one"]
+
+
+def test_a_failed_surface_write_does_not_publish_a_truncated_picture(tmp_path, monkeypatch):
+    import pytest
+    from pathlib import Path
+
+    Image.new("RGB", (32, 16), "silver").save(tmp_path / "input.png")
+
+    def failed_save(self, output, *args, **kwargs):
+        if hasattr(output, "write"):
+            output.write(b"partial")
+        else:
+            Path(output).write_bytes(b"partial")
+        raise OSError("storage unavailable")
+
+    monkeypatch.setattr(Image.Image, "save", failed_save)
+    with pytest.raises(OSError, match="storage unavailable"):
+        skins.build_skin("despacho", "medium", {"wall_back": {"image": {"asset": "input.png"}}}, "", root=tmp_path)
+    assert not list(tmp_path.glob("skin-*.png"))
+    assert not list(tmp_path.rglob("*.tmp"))
+    assert not list((tmp_path / ".set-skins").rglob("*.json"))

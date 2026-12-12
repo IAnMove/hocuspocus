@@ -5,7 +5,7 @@ import hashlib
 import json
 import math
 import re
-import threading
+from tempfile import NamedTemporaryFile
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
@@ -19,8 +19,8 @@ from services.media_publication import file_sha256
 from services.prop_library import atomic_json
 from services.set_generation import generate_batch
 from services.set_molds import SHARED, defaults, resolve_mold, surface_sizes
+from services.workspace_store_lock import workspace_store_lock
 
-_LOCK = threading.RLock()
 ELEVATION = 'Straight-on elevation of {description}, flat, no perspective, edges are the wall\'s corners, no floor, no ceiling, no people'
 TEXTURE = 'Seamless tileable surface texture of {description}, straight-on orthographic view, flat even light, edge to edge, no perspective, no objects, no people'
 
@@ -169,11 +169,25 @@ def _digest(data):
     return hashlib.sha256(json.dumps(data, sort_keys=True, allow_nan=False).encode()).hexdigest()[:24]
 
 
+def _publish_png(picture: Image.Image, destination: Path) -> None:
+    """Readers must see either the entire previous surface or the entire new one."""
+    with NamedTemporaryFile(dir=destination.parent, prefix=".surface-", suffix=".tmp", delete=False) as handle:
+        temporary = Path(handle.name)
+    try:
+        picture.save(temporary, format="PNG")
+        temporary.replace(destination)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def _heal_pass(picture, request, root, workspace, call, tag, index, cfg):
-    rolled=roll_half(picture)
-    guide=root/f'{tag}-guide-{index}.png';mask=root/f'{tag}-mask-{index}.png'
-    rolled.save(guide);Image.fromarray(seam_mask(*picture.size,max(2,min(picture.size)//cfg['bandDivisor']))).save(mask)
-    response=generate_batch(call,workspace,[{**request,'guide':_url(guide,root,workspace),'mask':_url(mask,root,workspace)}],f'{tag}-heal-{index}')
+    guide = root / f"{tag}-guide-{index}.png"
+    mask = root / f"{tag}-mask-{index}.png"
+    band = max(2, min(picture.size) // cfg["bandDivisor"])
+    _publish_png(roll_half(picture), guide)
+    _publish_png(Image.fromarray(seam_mask(*picture.size, band)), mask)
+    params = {**request, "guide": _url(guide, root, workspace), "mask": _url(mask, root, workspace)}
+    response = generate_batch(call, workspace, [params], f"{tag}-heal-{index}")
     with Image.open(asset_path(response[0]['files'][0],root,workspace)) as image:
         return unroll(image.convert('RGB'))
 
@@ -268,7 +282,7 @@ class _SurfaceBuilder:
             extent = wall_resolution(*self.sizes[name], config=self.config)
             picture = ImageOps.fit(picture, extent, method=Image.Resampling.LANCZOS)
         destination = self.root / f"{tag}-{name}.png"
-        picture.save(destination)
+        _publish_png(picture, destination)
         return {kind: {"asset": _url(destination, self.root, self.workspace)}, **art}
 
     def _texture(self, picture, value, request, tag):
@@ -353,11 +367,13 @@ def build_skin(mold, size, skin, style, *, location_image=None, root=None, works
     root = Path(root).resolve()
     root.mkdir(parents=True, exist_ok=True)
     config = defaults()
-    supplied = source_files(skin, location_image, provided or {}, root, workspace)
-    files = {name: file_sha256(path) for name, path in supplied.items()}
-    tag = 'skin-' + _digest([room, skin, style, files, config])
-    cache = root / '.set-skins' / f'{tag}.json'
-    with _LOCK:
+    # The generator may take minutes. Serialize duplicates, including other
+    # processes, without making unrelated workspaces wait on this build.
+    with workspace_store_lock(root / ".set-skins" / "build"):
+        supplied = source_files(skin, location_image, provided or {}, root, workspace)
+        files = {name: file_sha256(path) for name, path in supplied.items()}
+        tag = "skin-" + _digest([room, skin, style, files, config])
+        cache = root / ".set-skins" / f"{tag}.json"
         cached = _cached_skin(cache, root, workspace, room)
         if cached is not None:
             return cached
