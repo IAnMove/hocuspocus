@@ -23,7 +23,6 @@ from services.character_create import (
 )
 from services.character_kit_library import normalize_character_kit, read_character_kit_library
 
-pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs the ffmpeg program")
 
 
 def _photo(path: Path, colour=(200, 120, 60)) -> None:
@@ -33,6 +32,8 @@ def _photo(path: Path, colour=(200, 120, 60)) -> None:
 
 
 def _tone(path: Path, seconds: float, rate: int = 44100, channels: int = 2) -> None:
+    if shutil.which("ffmpeg") is None:
+        pytest.skip("needs the ffmpeg program")  # only the recording tests; validation, ids and MCP run without it
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"sine=frequency=220:duration={seconds}:sample_rate={rate}",
                     "-ac", str(channels), str(path)], check=True, capture_output=True)
 
@@ -188,3 +189,61 @@ def test_both_runtimes_mount_the_route():
         assert "list_workspaces" in text
     router_source = (Path(__file__).resolve().parents[1] / "app" / "routers" / "character_kit_library.py").read_text(encoding="utf-8")
     assert "create_character_create_router" in router_source
+
+
+def test_the_mcp_tools_run_through_the_real_dispatcher(tmp_path):
+    """The MCP door as an agent reaches it: schema validation, the loopback request and the tool list."""
+    import asyncio
+    import io
+
+    from routers.wangp_mcp import tool_definitions
+    from services.series_commands import command_catalog, command_handlers
+
+    class Response(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    calls, replies = [], [{"created": True, "character": {"id": "juanita", "name": "Juanita"}, "warnings": []},
+                          {"characters": [], "total": 0, "workspaces": []}]
+
+    def opener(request, timeout):
+        calls.append((request.get_method(), request.full_url, json.loads(request.data) if request.data else None))
+        return Response(json.dumps(replies.pop(0)).encode())
+
+    (tmp_path / "serie").mkdir()
+    handlers = command_handlers(lambda: "http://127.0.0.1:9", lambda name: str(tmp_path / name), lambda: str(tmp_path / "uploads"), opener=opener)
+    run = lambda name, data: asyncio.run(handlers[name]({"version": 1, "input": data}))  # noqa: E731
+    body = {"workspace": "serie", "name": "Juanita", "personKind": "real", "photos": ["/api/v1/uploads/a.png"],
+            "voice": {"audio": "/api/v1/uploads/v.mp3", "language": "spanish"}}
+    made = run("characters.create", body)
+    assert made["result"]["created"] is True
+    assert calls[0] == ("POST", "http://127.0.0.1:9/api/v1/character-kits/create", body)
+    found = run("characters.find", {"query": "juan"})
+    assert "error" not in found
+    method, url, sent = calls[1]
+    assert method == "GET" and sent is None
+    assert url.startswith("http://127.0.0.1:9/api/v1/character-kits/references?") and "workspace=%2A" in url and "q=juan" in url
+    # Unknown keys stop at the MCP schema, before any request.
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException):
+        run("characters.create", {"workspace": "serie", "name": "Juanita", "photo": "/api/v1/uploads/a.png"})
+    assert len(calls) == 2
+    # Values are checked by the route (the one validator for every door); its 400 reaches the agent as a 400.
+    import urllib.error
+    replies.append(urllib.error.HTTPError("http://127.0.0.1:9/api/v1/character-kits/create", 400, "Bad Request", {},
+                                          io.BytesIO(b'{"detail": "personKind must be fictional, real or inspired"}')))
+
+    def failing(request, timeout):
+        calls.append((request.get_method(), request.full_url, None))
+        raise replies.pop(0)
+
+    handlers_failing = command_handlers(lambda: "http://127.0.0.1:9", lambda name: str(tmp_path / name), lambda: str(tmp_path / "uploads"), opener=failing)
+    with pytest.raises(HTTPException) as refused:
+        asyncio.run(handlers_failing["characters.create"]({"version": 1, "input": {"workspace": "serie", "name": "J", "personKind": "famous"}}))
+    assert refused.value.status_code == 400 and "personKind" in json.dumps(refused.value.detail)
+    tools = {tool["name"]: tool for tool in tool_definitions({"characters.create", "characters.find"}, command_catalog())}
+    assert tools["characters.create"]["annotations"]["readOnlyHint"] is False
+    assert tools["characters.find"]["annotations"]["readOnlyHint"] is True
