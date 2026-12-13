@@ -85,6 +85,13 @@ export type ModelsSlice = {
 /** loadModels passes get and set into _syncGlobalProductionVideoFormat, which is typed as AppState. */
 export type ModelsSliceHost = AppState
 
+function coreModelDefaults(models: ModelDef[]) {
+  return {
+    image: models.find(model => model.family === 'minimax')?.model_type ?? '',
+    model3d: models.find(model => model.family === 'hunyuan3d')?.model_type ?? '',
+  }
+}
+
 function availableMode(mode: GenerationMode, enabled?: string[]): GenerationMode {
   const local = ['image', 'video', 'audio'] as const
   if (!enabled || !local.some(value => value === mode) || enabled.includes(mode)) return mode
@@ -191,8 +198,7 @@ export const createModelsSlice: SliceCreator<ModelsSlice, ModelsSliceHost> = (se
       if (data.runtime === 'core') {
         // This catalog is read-only. Boot directly into an available editor,
         // without persisting placeholder WanGP choices or probing LoRAs.
-        const image = backendModels.find(m => m.family === 'minimax')?.model_type ?? ''
-        const model3d = backendModels.find(m => m.family === 'hunyuan3d')?.model_type ?? ''
+        const { image, model3d } = coreModelDefaults(backendModels)
         set(s => ({
           families, models, modelsLoaded: true, generationMode: 'image',
           enabledModels: new Set(backendModels.map(m => m.model_type)),
