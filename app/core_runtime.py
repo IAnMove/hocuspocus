@@ -14,6 +14,7 @@ from routers.character_kit_face import create_character_kit_face_router
 from routers.comics import create_comics_router
 from routers import core_labs as labs
 from routers.core_labs import create_core_labs_router
+from routers.core_models import create_core_models_router
 from routers.core_mcp import create_core_mcp_router
 from routers.core_remote import create_core_remote_router
 from routers.image_generation_commands import create_image_generation_commands_router
@@ -50,7 +51,6 @@ from services import (
     upload_stream,
     upload_video_metadata,
 )
-from routers.core_models import router as core_models_router
 from services.mcp_access import McpAccess
 from services.agent_activity import ActorHeaderMiddleware, AgentActivity
 from services.production_media_commands import command_handlers as production_media_handlers
@@ -68,7 +68,7 @@ api.add_middleware(ActorHeaderMiddleware)
 from services.request_guards import install_local_browser_guards
 install_local_browser_guards(api)
 api.include_router(create_lan_auth_router())
-api.include_router(core_models_router)
+api.include_router(create_core_models_router())
 api.include_router(create_system_capabilities_router())
 api.include_router(create_user_diagnostics_router(
     load_receipt=lambda workspace, intent_id: core_generation_commands.service().receipt(workspace, intent_id),

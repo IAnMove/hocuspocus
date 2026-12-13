@@ -34,6 +34,7 @@ CORE = APP / "core_runtime.py"
 PENDING = "Pending owner decision (2026-10-13): neither wired nor deleted."
 # Router factories the main server does not mount, as "module:factory".
 CORE_SERVER_ONLY = {
+    "core_models:create_core_models_router": "The lightweight catalog and download handlers use no WanGP runtime.",
     "core_labs:create_core_labs_router": "Core server only: the main server serves these Labs routes itself.",
     "core_remote:create_core_remote_router": "Core server only: remote generation routes without a local engine.",
     "core_gallery:create_core_gallery_router": (
