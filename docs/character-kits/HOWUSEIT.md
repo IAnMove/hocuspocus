@@ -52,6 +52,31 @@ and the description in `lookNotes`. Removing a reference unlinks it from the
 current definition. Uploaded media, older revisions and outputs can still exist.
 Keep private assets, kit JSON and workspace backups out of public repositories.
 
+## Use a character as a reference anywhere
+
+Make a character once, then reuse its pictures. Every field that takes a
+reference image has **From character** next to **From my computer** and
+**From HocusPocus**.
+
+1. Select **From character**. The dialog opens on the field's workspace. If
+   that workspace has no characters, it shows all workspaces.
+2. Use the workspace menu to show another workspace. Search by name or by the
+   description in `lookNotes`.
+3. Order the list by **Creation date**, **Last used**, **Most used** or
+   **Name**. Select **Descending**/**Ascending** to reverse the order. The
+   dialog keeps your choice for the next picker.
+4. Select a character, then select one of its pictures: the base, the identity
+   reference, a pose or a source photo.
+
+A picture from another workspace is read where it lives. It is not copied.
+Each pick counts one use, stored in `.character-kit-usage-v1.json` next to the
+library. The count never changes the kit or its revision.
+
+Agents read the same list from `GET /api/v1/character-kits/references`
+(`workspace=*` or a workspace name, `q`, `sort=created|used|uses|name`,
+`order=desc|asc`). Each picture URL names its source workspace, and generation
+doors accept it as a reference.
+
 ## 1. What this system is
 
 | Tool | Tab | Job |
