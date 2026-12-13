@@ -218,9 +218,11 @@ export function CharacterReferenceDialog({ open, title, workspace: fieldWorkspac
         ) : <Empty t={t} status={state.status} error={state.error} filtered={Boolean(q.trim())} />}
         {state.data && (offset > 0 || state.data.total > 200) && (
           <div className="flex items-center justify-center gap-3 p-1 text-xs">
-            <button type="button" className={field} disabled={!offset} onClick={() => changePage(Math.max(0, offset - 200))}>{t('referencePicker.previous')}</button>
+            <button type="button" className={field} disabled={!offset}
+              title={t(offset ? 'referencePicker.previous' : 'referencePicker.firstPage')} onClick={() => changePage(Math.max(0, offset - 200))}>{t('referencePicker.previous')}</button>
             <span>{offset + 1}–{offset + items.length} / {state.data.total}</span>
-            <button type="button" className={field} disabled={offset + 200 >= state.data.total} onClick={() => changePage(offset + 200)}>{t('referencePicker.next')}</button>
+            <button type="button" className={field} disabled={offset + 200 >= state.data.total}
+              title={t(offset + 200 >= state.data.total ? 'referencePicker.lastPage' : 'referencePicker.next')} onClick={() => changePage(offset + 200)}>{t('referencePicker.next')}</button>
           </div>
         )}
         <p className="border-t border-border px-3 py-1.5 text-[9px] text-text-muted">{t('referencePicker.hint')}</p>
