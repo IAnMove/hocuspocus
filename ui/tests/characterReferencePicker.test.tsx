@@ -36,19 +36,26 @@ const LIST = {
   workspaces: [{ name: 'here', characters: 1 }, { name: 'other', characters: 1 }],
 }
 
-test('a pick from the field workspace is a plain library pick; from another one it names its source', async () => {
-  const { characterReferenceOutput } = await import('../src/api/characterReferences')
-  const same = characterReferenceOutput('/api/v1/file/kit-ana.png?workspace=here', 'here', 'here')
-  assert.equal(same.name, 'kit-ana.png')
-  assert.equal(same.path, 'kit-ana.png')
-  assert.equal(same.workspace_id, 'here')
-  const foreign = characterReferenceOutput('/api/v1/file/kit-bo.png?workspace=other', 'other', 'here')
-  assert.equal(foreign.path, '/api/v1/file/kit-bo.png?workspace=other')
-  assert.equal(foreign.workspace_id, 'other')
-  const upload = characterReferenceOutput(`/api/v1/uploads/${'a'.repeat(32)}.jpg`, 'other', 'here')
-  assert.equal(upload.path, undefined)
-  assert.equal(upload.workspace_id, undefined)
-  assert.equal(upload.type, 'image')
+test('a pick from the field workspace is a library pick; from another one it becomes a content-named upload', async () => {
+  const { chooseCharacterPicture } = await import('../src/api/characterReferences')
+  const original = globalThis.fetch
+  const requests: string[] = []
+  globalThis.fetch = async (url, init) => {
+    requests.push(`${init?.method} ${url} ${init?.body}`)
+    return Response.json({ filename: `${'c'.repeat(32)}.png`, path: `/srv/uploads/${'c'.repeat(32)}.png`, url: `/api/v1/uploads/${'c'.repeat(32)}.png` })
+  }
+  try {
+    const same = await chooseCharacterPicture('/api/v1/file/kit-ana.png?workspace=here', 'here', 'here')
+    assert.deepEqual([same.name, same.path, same.workspace_id], ['kit-ana.png', 'kit-ana.png', 'here'])
+    const upload = await chooseCharacterPicture(`/api/v1/uploads/${'a'.repeat(32)}.jpg`, 'other', 'here')
+    assert.deepEqual([upload.path, upload.workspace_id, upload.type], [undefined, undefined, 'image'])
+    assert.deepEqual(requests, [])
+    const foreign = await chooseCharacterPicture('/api/v1/file/kit-bo.png?workspace=other', 'other', 'here')
+    assert.deepEqual(requests, ['POST /api/v1/character-kits/references/stage {"url":"/api/v1/file/kit-bo.png?workspace=other"}'])
+    assert.equal(foreign.url, `/api/v1/uploads/${'c'.repeat(32)}.png`)
+    assert.equal(foreign.path, `/srv/uploads/${'c'.repeat(32)}.png`)
+    assert.equal(foreign.workspace_id, 'here')
+  } finally { globalThis.fetch = original }
 })
 
 test('the list starts on the field workspace and widens to all when that one has no characters', async () => {
@@ -71,6 +78,7 @@ test('choosing a picture returns it, counts the use and keeps the chosen order',
   globalThis.fetch = async (url, init) => {
     requests.push(`${init?.method ?? 'GET'} ${url}${init?.body ? ` ${init.body}` : ''}`)
     if (String(url).includes('/used')) return Response.json({ count: 1 })
+    if (String(url).includes('/stage')) return Response.json({ filename: 'staged.png', path: '/srv/uploads/staged.png', url: '/api/v1/uploads/staged.png' })
     return Response.json(LIST)
   }
   localStorage.clear()
@@ -86,8 +94,9 @@ test('choosing a picture returns it, counts the use and keeps the chosen order',
     assert.deepEqual(names(), ['Boother · Never used', 'Anahere · Never used'])
     fireEvent.click(within(screen.getByRole('list', { name: 'Characters' })).getAllByRole('button')[0])
     fireEvent.click(screen.getByTitle('Use Bo base'))
-    assert.equal(chosen.length, 1)
-    assert.equal(chosen[0].path, '/api/v1/file/kit-bo.png?workspace=other')
+    await waitFor(() => assert.equal(chosen.length, 1))
+    assert.equal(chosen[0].url, '/api/v1/uploads/staged.png')
+    assert.equal(chosen[0].workspace_id, 'here')
     await waitFor(() => assert.equal(requests.some(line => line.startsWith('POST /api/v1/character-kits/references/used') && line.includes('"kitId":"bo"')), true))
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Order by' }), { target: { value: 'uses' } })

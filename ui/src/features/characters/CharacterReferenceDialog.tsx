@@ -5,7 +5,7 @@ import { ModalShell } from '../../components/common/ModalShell'
 import { useUiTranslation } from '../../i18n'
 import type { ApiOutput } from '../../api/outputs'
 import {
-  characterReferenceOutput,
+  chooseCharacterPicture,
   markCharacterUsed,
   type CharacterReference,
   type CharacterReferenceSort,
@@ -94,13 +94,13 @@ function CharacterList({ t, items, selected, showWorkspace, onSelect }: {
   )
 }
 
-function Pictures({ t, item, onPick }: { t: Translate; item: CharacterReference; onPick: (url: string) => void }) {
+function Pictures({ t, item, busy, onPick }: { t: Translate; item: CharacterReference; busy: boolean; onPick: (url: string) => void }) {
   if (!item.pictures.length) return null
   return (
     <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5">
       {item.pictures.map(picture => (
-        <button key={picture.url} type="button" onClick={() => onPick(picture.url)}
-          title={t('referencePicker.useThis', { name: picture.label })}
+        <button key={picture.url} type="button" disabled={busy} onClick={() => onPick(picture.url)}
+          title={busy ? t('referencePicker.preparing') : t('referencePicker.useThis', { name: picture.label })}
           className="group overflow-hidden rounded border border-border bg-bg-active text-left hover:border-accent focus:border-accent">
           <span className="flex aspect-square items-center justify-center bg-[repeating-conic-gradient(#0000_0_25%,#ffffff0d_0_50%)] bg-[length:16px_16px]">
             <img src={picture.url} alt={picture.label} loading="lazy" className="max-h-full max-w-full object-contain" />
@@ -114,7 +114,13 @@ function Pictures({ t, item, onPick }: { t: Translate; item: CharacterReference;
   )
 }
 
-function Detail({ t, item, onPick }: { t: Translate; item: CharacterReference | undefined; onPick: (url: string) => void }) {
+function Detail({ t, item, busy, error, onPick }: {
+  t: Translate
+  item: CharacterReference | undefined
+  busy: boolean
+  error: string
+  onPick: (url: string) => void
+}) {
   if (!item) return <p className="p-4 text-[11px] text-text-muted">{t('referencePicker.chooseCharacter')}</p>
   return (
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
@@ -122,7 +128,9 @@ function Detail({ t, item, onPick }: { t: Translate; item: CharacterReference | 
         <div className="text-sm font-medium text-text-primary">{item.name}</div>
         {item.lookNotes && <p className="mt-0.5 line-clamp-2 text-[10px] text-text-muted">{item.lookNotes}</p>}
       </div>
-      <Pictures t={t} item={item} onPick={onPick} />
+      <Pictures t={t} item={item} busy={busy} onPick={onPick} />
+      {busy && <p className="text-[10px] text-text-muted">{t('referencePicker.preparing')}</p>}
+      {error && <p className="text-[10px] text-red-300">{t('referencePicker.pickFailed', { error })}</p>}
     </div>
   )
 }
@@ -149,6 +157,7 @@ export function CharacterReferenceDialog({ open, title, workspace: fieldWorkspac
   const [q, setQ] = useState('')
   const [order, setOrder] = useState<ReferenceOrder>(rememberedReferenceOrder)
   const [selectedKey, setSelectedKey] = useState('')
+  const [picking, setPicking] = useState({ busy: false, error: '' })
   const state = useCharacterReferences(q, order)
   const workspace = shownWorkspace(choice, fieldWorkspace, state.data)
   const items = usableCharacters(state.data?.characters ?? [], workspace)
@@ -156,9 +165,13 @@ export function CharacterReferenceDialog({ open, title, workspace: fieldWorkspac
 
   const changeOrder = (next: ReferenceOrder) => { setOrder(next); rememberReferenceOrder(next) }
   const pick = (url: string) => {
-    if (!selected) return
-    void markCharacterUsed(selected.workspace, selected.id)
-    onChoose(characterReferenceOutput(url, selected.workspace, fieldWorkspace))
+    if (!selected || picking.busy) return
+    setPicking({ busy: true, error: '' })
+    chooseCharacterPicture(url, selected.workspace, fieldWorkspace).then(item => {
+      void markCharacterUsed(selected.workspace, selected.id)
+      setPicking({ busy: false, error: '' })
+      onChoose(item)
+    }, (error: unknown) => setPicking({ busy: false, error: error instanceof Error ? error.message : String(error) }))
   }
 
   return (
@@ -177,7 +190,7 @@ export function CharacterReferenceDialog({ open, title, workspace: fieldWorkspac
           <div className="flex min-h-0 flex-1 flex-col md:flex-row">
             <CharacterList t={t} items={items} selected={selected} showWorkspace={workspace === ALL_WORKSPACES}
               onSelect={item => setSelectedKey(`${item.workspace}/${item.id}`)} />
-            <Detail t={t} item={selected} onPick={pick} />
+            <Detail t={t} item={selected} busy={picking.busy} error={picking.error} onPick={pick} />
           </div>
         ) : <Empty t={t} status={state.status} error={state.error} filtered={Boolean(q.trim())} />}
         <p className="border-t border-border px-3 py-1.5 text-[9px] text-text-muted">{t('referencePicker.hint')}</p>

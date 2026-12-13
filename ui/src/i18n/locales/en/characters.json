@@ -1002,6 +1002,8 @@
     "noMatch": "No character matches this search.",
     "none": "No characters yet. Make them once in Character Creator and choose them here from any field.",
     "close": "Close",
-    "hint": "The picture is read where it lives, in its own workspace: nothing is copied."
+    "hint": "A picture of this workspace, or a source photo, is read where it lives. One from another workspace is added once to the uploads folder, like a file from your computer, and reused after that.",
+    "preparing": "Preparing the picture…",
+    "pickFailed": "Could not use this picture: {{error}}"
   }
 }

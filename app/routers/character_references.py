@@ -6,19 +6,22 @@
   ``characters.find`` MCP tool and the Wizard read this one route.
 * ``POST /api/v1/character-kits/references/used`` counts one use of a kit (``{workspace, kitId}``). It writes a sidecar
   file, never the kit, so an open editor keeps its library revision.
+* ``POST /api/v1/character-kits/references/stage`` puts a picture of another workspace (``{url}``) in the uploads folder
+  under a name taken from its content, so every reference field can read it. The same picture is never copied twice.
 
 Mounted by ``create_character_kit_library_router`` (both the full launch and the core runtime).
 """
 from __future__ import annotations
 
 import json
+import os
 import re
 from collections.abc import Callable
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
-from services.character_references import list_character_references, record_character_use
+from services.character_references import list_character_references, record_character_use, stage_character_picture
 
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 
@@ -32,6 +35,7 @@ def create_character_references_router(
     *,
     workspace_dir: Callable[[str | None], str],
     list_workspaces: Callable[[], list[dict[str, Any]]],
+    uploads_dir: Callable[[], str] = lambda: os.path.join(os.getcwd(), "uploads"),
 ) -> APIRouter:
     router = APIRouter(prefix="/api/v1/character-kits/references", tags=["Character kits"])
 
@@ -62,5 +66,15 @@ def create_character_references_router(
             raise HTTPException(status_code=404, detail="Unknown character") from exc
         except (OSError, ValueError, json.JSONDecodeError) as exc:
             raise HTTPException(status_code=500, detail=f"Could not record the use: {exc}") from exc
+
+    @router.post("/stage")
+    def stage_character_reference(body: dict):
+        """Make a picture of another workspace readable by every reference field (an upload named by its content)."""
+        try:
+            return stage_character_picture(str(body.get("url") or ""), workspace_dir, _workspace_names(list_workspaces), uploads_dir())
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="The picture is no longer there") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return router

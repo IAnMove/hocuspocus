@@ -1002,6 +1002,8 @@
     "noMatch": "Ningún personaje coincide con la búsqueda.",
     "none": "Aún no hay personajes. Créalos una vez en Character Creator y elígelos aquí desde cualquier campo.",
     "close": "Cerrar",
-    "hint": "La imagen se lee donde está, en su propio espacio de trabajo: no se copia nada."
+    "hint": "Una imagen de este espacio de trabajo, o una foto de origen, se lee donde está. Una de otro espacio se añade una sola vez a la carpeta de subidas, como un archivo de tu ordenador, y se reutiliza después.",
+    "preparing": "Preparando la imagen…",
+    "pickFailed": "No se pudo usar esta imagen: {{error}}"
   }
 }

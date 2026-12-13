@@ -68,14 +68,19 @@ reference image has **From character** next to **From my computer** and
 4. Select a character, then select one of its pictures: the base, the identity
    reference, a pose or a source photo.
 
-A picture from another workspace is read where it lives. It is not copied.
-Each pick counts one use, stored in `.character-kit-usage-v1.json` next to the
+A picture of the field's workspace, or a source photo, is read where it
+lives. Most Studio fields read files of the active workspace only, so a picture
+of another workspace is added to the uploads folder, like a file from your
+computer. Its name comes from its content (`POST
+/api/v1/character-kits/references/stage`), so choosing the same picture again
+reuses that file. Each pick counts one use, stored in `.character-kit-usage-v1.json` next to the
 library. The count never changes the kit or its revision.
 
 Agents read the same list from `GET /api/v1/character-kits/references`
 (`workspace=*` or a workspace name, `q`, `sort=created|used|uses|name`,
-`order=desc|asc`). Each picture URL names its source workspace, and generation
-doors accept it as a reference.
+`order=desc|asc`). Each picture URL names its source workspace. The typed
+generation doors (`generation.image`, `generation.video`) accept it as a
+reference.
 
 ## 1. What this system is
 

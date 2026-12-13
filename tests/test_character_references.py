@@ -15,6 +15,7 @@ from services.character_references import (
     read_character_usage,
     record_character_use,
     sort_character_references,
+    stage_character_picture,
 )
 
 
@@ -156,6 +157,7 @@ def test_the_route_lists_one_or_every_workspace_and_counts_a_use(tmp_path):
     app.include_router(create_character_references_router(
         workspace_dir=lambda name: str(tmp_path / str(name)),
         list_workspaces=lambda: [{"name": "w1"}, {"name": "w2"}, {"name": "../escape"}],
+        uploads_dir=lambda: str(tmp_path / "uploads"),
     ))
     client = TestClient(app)
 
@@ -170,6 +172,32 @@ def test_the_route_lists_one_or_every_workspace_and_counts_a_use(tmp_path):
     assert client.post("/api/v1/character-kits/references/used", json={"workspace": "w1", "kitId": "bo"}).status_code == 404
     assert client.post("/api/v1/character-kits/references/used", json={"workspace": "nope", "kitId": "ana"}).status_code == 404
     assert json.loads((tmp_path / "w1" / USAGE_FILENAME).read_text(encoding="utf-8"))["kits"]["ana"]["count"] == 1
+
+    (tmp_path / "w2" / "b.png").write_bytes(b"bo")
+    staged = client.post("/api/v1/character-kits/references/stage", json={"url": "/api/v1/file/b.png?workspace=w2"})
+    assert staged.status_code == 200 and staged.json()["url"].startswith("/api/v1/uploads/")
+    assert client.post("/api/v1/character-kits/references/stage", json={"url": "/api/v1/file/nope.png?workspace=w2"}).status_code == 404
+    assert client.post("/api/v1/character-kits/references/stage", json={"url": "/etc/passwd"}).status_code == 400
+
+
+def test_a_picture_of_another_workspace_becomes_one_content_named_upload(tmp_path):
+    workspace, uploads = tmp_path / "w1", tmp_path / "uploads"
+    workspace.mkdir()
+    (workspace / "kit-ana-base.png").write_bytes(b"picture bytes")
+    (workspace / "notes.txt").write_text("x", encoding="utf-8")
+    folders = lambda name: str(tmp_path / name)  # noqa: E731
+    first = stage_character_picture("/api/v1/file/kit-ana-base.png?workspace=w1", folders, ["w1"], str(uploads))
+    assert first["url"].startswith("/api/v1/uploads/") and first["url"].endswith(".png")
+    assert len(first["filename"]) == 32 + len(".png")
+    assert (uploads / first["filename"]).read_bytes() == b"picture bytes"
+    again = stage_character_picture("/api/v1/file/kit-ana-base.png?workspace=w1", folders, ["w1"], str(uploads))
+    assert again == first and len(list(uploads.iterdir())) == 1
+    for refused in ("/api/v1/file/notes.txt?workspace=w1", "/api/v1/file/kit-ana-base.png?workspace=w2",
+                    "/api/v1/file/../w1/kit-ana-base.png?workspace=w1", "https://example.com/a.png", ""):
+        with pytest.raises((ValueError, FileNotFoundError)):
+            stage_character_picture(refused, folders, ["w1"], str(uploads))
+    with pytest.raises(FileNotFoundError):
+        stage_character_picture("/api/v1/file/gone.png?workspace=w1", folders, ["w1"], str(uploads))
 
 
 def test_both_runtimes_bind_the_workspace_list_so_the_route_is_mounted():
