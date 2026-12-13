@@ -288,35 +288,56 @@ def list_character_references(workspaces: Iterable[tuple[str, str]], *, query: s
 
 # ---------------------------------------------------------------- a picture from another workspace
 
-def stage_character_picture(url: str, workspace_dir: Callable[[str], str], workspace_names: Iterable[str],
-                            uploads_dir: str) -> dict[str, str]:
-    """Put a picture of another workspace in the uploads folder, the one every reference field reads.
+_UPLOAD_NAME = re.compile(r"^[0-9a-f]{32}\.(?:png|jpg|webp)$")
 
-    Most Studio doors resolve a file name in the active workspace only, so a pick from another workspace
-    becomes an upload, exactly like «From my computer». The name comes from the content (the first 32 hex
-    digits of its SHA-256), so choosing the same picture again reuses the same file instead of copying it
-    again. Returns the upload route's shape: ``{filename, path, url}``."""
+
+def _picture_source(url: str, workspace_dir: Callable[[str], str], workspace_names: Iterable[str],
+                    uploads_dir: str) -> tuple[str, str]:
+    """The file behind a picture URL of a workspace or of the uploads folder, and its root folder."""
     parsed = urlparse(url if isinstance(url, str) else "")
-    owner = (parse_qs(parsed.query).get("workspace") or [""])[0]
-    if parsed.scheme or parsed.netloc or not parsed.path.startswith("/api/v1/file/") or owner not in set(workspace_names):
+    if parsed.scheme or parsed.netloc:
         raise ValueError("Choose a character picture of a workspace")
-    name = unquote(parsed.path[len("/api/v1/file/"):])
+    if parsed.path.startswith("/api/v1/uploads/"):
+        root, name = uploads_dir, unquote(parsed.path[len("/api/v1/uploads/"):])
+    elif parsed.path.startswith("/api/v1/file/"):
+        owner = (parse_qs(parsed.query).get("workspace") or [""])[0]
+        if owner not in set(workspace_names):
+            raise ValueError("Choose a character picture of a workspace")
+        root, name = workspace_dir(owner), unquote(parsed.path[len("/api/v1/file/"):])
+    else:
+        raise ValueError("Choose a character picture of a workspace")
     if not name or name.startswith("/") or ".." in name.replace("\\", "/").split("/"):
         raise ValueError("Choose a character picture of a workspace")
-    extension = os.path.splitext(name)[1].lower()
-    if extension not in _PICTURE_EXTENSIONS:
+    if os.path.splitext(name)[1].lower() not in _PICTURE_EXTENSIONS:
         raise ValueError("Only PNG, JPEG or WebP pictures can be used as a reference")
-    root = os.path.realpath(workspace_dir(owner))
+    root = os.path.realpath(root)
     source = os.path.realpath(os.path.join(root, name))
     if os.path.commonpath((root, source)) != root or not os.path.isfile(source):
         raise FileNotFoundError(name)
+    return source, root
+
+
+def stage_character_picture(url: str, workspace_dir: Callable[[str], str], workspace_names: Iterable[str],
+                            uploads_dir: str) -> dict[str, str]:
+    """Give a character picture the shape of a file from «From my computer»: an upload, ``{filename, path, url}``.
+
+    Most Studio doors resolve a file name in the active workspace only, so a picture of another workspace is
+    copied to the uploads folder. Its name comes from the content (the first 32 hex digits of its SHA-256), so
+    choosing the same picture again reuses that file. An upload whose name already has that form (a source
+    photo) is returned where it is, never copied."""
+    source, root = _picture_source(url, workspace_dir, workspace_names, uploads_dir)
+    uploads_root = os.path.realpath(uploads_dir)
+    if root == uploads_root and _UPLOAD_NAME.fullmatch(os.path.basename(source)):
+        name = os.path.basename(source)
+        return {"filename": name, "path": source, "url": f"/api/v1/uploads/{name}"}
     digest = hashlib.sha256()
     with open(source, "rb") as handle:
         for block in iter(lambda: handle.read(1 << 20), b""):
             digest.update(block)
+    extension = os.path.splitext(source)[1].lower()
     filename = f"{digest.hexdigest()[:32]}{'.jpg' if extension == '.jpeg' else extension}"
-    os.makedirs(uploads_dir, exist_ok=True)
-    target = os.path.join(uploads_dir, filename)
+    os.makedirs(uploads_root, exist_ok=True)
+    target = os.path.join(uploads_root, filename)
     with _LOCK:
         if not os.path.isfile(target):
             temporary = f"{target}.{uuid.uuid4().hex}.tmp"

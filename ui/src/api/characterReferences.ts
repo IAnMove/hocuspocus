@@ -76,17 +76,16 @@ function fileName(url: string): string {
 }
 
 /**
- * The picked picture, shaped like the field's own picks.
- * From the field's workspace, or a source photo (an upload), it is read where it lives, like a library pick.
- * From another workspace most Studio doors could not read it, so the server puts it in the uploads folder
- * under a name taken from its content (the same picture is never copied twice): it then works like
- * «From my computer» in every field.
+ * The picked picture, shaped exactly like the field's own picks.
+ * A picture of the field's workspace is a library pick («From HocusPocus»): it is read where it lives.
+ * Any other picture (another workspace, or a source photo in the uploads folder) becomes what «From my
+ * computer» hands the field: `{name: filename, url, path}` of an upload. The server copies a picture of
+ * another workspace once, under a name taken from its content, and returns a source photo where it is.
+ * `scope` is the field's own `workspaceId`, kept as `workspace_id` like AssetInput does for an upload.
  */
-export async function chooseCharacterPicture(url: string, sourceWorkspace: string, fieldWorkspace: string): Promise<ApiOutput> {
-  const now = Date.now() / 1000
-  const base = { type: 'image' as const, mode: null, size: 0, created_at: now }
-  if (url.startsWith('/api/v1/uploads/')) return { ...base, name: fileName(url), url, thumbnail_url: url }
-  if (sourceWorkspace === fieldWorkspace) {
+export async function chooseCharacterPicture(url: string, sourceWorkspace: string, fieldWorkspace: string, scope?: string): Promise<ApiOutput> {
+  const base = { type: 'image' as const, mode: null, size: 0, created_at: Date.now() / 1000 }
+  if (url.startsWith('/api/v1/file/') && sourceWorkspace === fieldWorkspace) {
     const name = fileName(url)
     return { ...base, name, url, thumbnail_url: url, workspace_id: sourceWorkspace, path: name }
   }
@@ -100,5 +99,5 @@ export async function chooseCharacterPicture(url: string, sourceWorkspace: strin
     throw new Error(typeof error.detail === 'string' ? error.detail : 'Could not use this picture')
   }
   const staged = await response.json() as { filename: string; path: string; url: string }
-  return { ...base, name: staged.filename, url: staged.url, thumbnail_url: staged.url, workspace_id: fieldWorkspace, path: staged.path }
+  return { ...base, name: staged.filename, url: staged.url, thumbnail_url: staged.url, workspace_id: scope ?? fieldWorkspace, path: staged.path }
 }

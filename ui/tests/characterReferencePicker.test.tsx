@@ -36,25 +36,33 @@ const LIST = {
   workspaces: [{ name: 'here', characters: 1 }, { name: 'other', characters: 1 }],
 }
 
-test('a pick from the field workspace is a library pick; from another one it becomes a content-named upload', async () => {
+test('every pick has the shape of a library pick or of «From my computer», for both Studio path helpers', async () => {
   const { chooseCharacterPicture } = await import('../src/api/characterReferences')
+  const studioInputs = await import('../src/lib/studioInputsPick')
+  const studioAssets = await import('../src/lib/studioAssetPick')
   const original = globalThis.fetch
   const requests: string[] = []
+  const staged = (name: string) => ({ filename: name, path: `/srv/uploads/${name}`, url: `/api/v1/uploads/${name}` })
   globalThis.fetch = async (url, init) => {
-    requests.push(`${init?.method} ${url} ${init?.body}`)
-    return Response.json({ filename: `${'c'.repeat(32)}.png`, path: `/srv/uploads/${'c'.repeat(32)}.png`, url: `/api/v1/uploads/${'c'.repeat(32)}.png` })
+    const body = String(init?.body)
+    requests.push(`${init?.method} ${url} ${body}`)
+    return Response.json(body.includes('/uploads/') ? staged(`${'a'.repeat(32)}.jpg`) : staged(`${'c'.repeat(32)}.png`))
   }
   try {
-    const same = await chooseCharacterPicture('/api/v1/file/kit-ana.png?workspace=here', 'here', 'here')
+    const same = await chooseCharacterPicture('/api/v1/file/kit-ana.png?workspace=here', 'here', 'here', 'here')
     assert.deepEqual([same.name, same.path, same.workspace_id], ['kit-ana.png', 'kit-ana.png', 'here'])
-    const upload = await chooseCharacterPicture(`/api/v1/uploads/${'a'.repeat(32)}.jpg`, 'other', 'here')
-    assert.deepEqual([upload.path, upload.workspace_id, upload.type], [undefined, undefined, 'image'])
+    assert.deepEqual([studioInputs.studioMediaPath(same), studioAssets.studioMediaPath(same)], ['kit-ana.png', 'kit-ana.png'])
     assert.deepEqual(requests, [])
-    const foreign = await chooseCharacterPicture('/api/v1/file/kit-bo.png?workspace=other', 'other', 'here')
-    assert.deepEqual(requests, ['POST /api/v1/character-kits/references/stage {"url":"/api/v1/file/kit-bo.png?workspace=other"}'])
-    assert.equal(foreign.url, `/api/v1/uploads/${'c'.repeat(32)}.png`)
-    assert.equal(foreign.path, `/srv/uploads/${'c'.repeat(32)}.png`)
-    assert.equal(foreign.workspace_id, 'here')
+
+    const foreign = await chooseCharacterPicture('/api/v1/file/kit-bo.png?workspace=other', 'other', 'here', '__studio')
+    const photo = await chooseCharacterPicture(`/api/v1/uploads/${'a'.repeat(32)}.jpg`, 'other', 'here', '__studio')
+    assert.deepEqual(requests.map(line => line.split(' ').slice(0, 2).join(' ')), [
+      'POST /api/v1/character-kits/references/stage', 'POST /api/v1/character-kits/references/stage'])
+    for (const [item, name] of [[foreign, `${'c'.repeat(32)}.png`], [photo, `${'a'.repeat(32)}.jpg`]] as const) {
+      // Exactly what AssetInput hands the field after «From my computer».
+      assert.deepEqual([item.name, item.url, item.path, item.workspace_id], [name, `/api/v1/uploads/${name}`, `/srv/uploads/${name}`, '__studio'])
+      assert.deepEqual([studioInputs.studioMediaPath(item), studioAssets.studioMediaPath(item)], [`uploads/${name}`, `/srv/uploads/${name}`])
+    }
   } finally { globalThis.fetch = original }
 })
 

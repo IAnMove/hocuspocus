@@ -6,8 +6,9 @@
   ``characters.find`` MCP tool and the Wizard read this one route.
 * ``POST /api/v1/character-kits/references/used`` counts one use of a kit (``{workspace, kitId}``). It writes a sidecar
   file, never the kit, so an open editor keeps its library revision.
-* ``POST /api/v1/character-kits/references/stage`` puts a picture of another workspace (``{url}``) in the uploads folder
-  under a name taken from its content, so every reference field can read it. The same picture is never copied twice.
+* ``POST /api/v1/character-kits/references/stage`` gives a character picture (``{url}``) the shape of a file from «From my
+  computer»: a picture of another workspace is copied once to the uploads folder under a name taken from its content, and
+  a source photo already there is returned where it is.
 
 Mounted by ``create_character_kit_library_router`` (both the full launch and the core runtime).
 """
@@ -69,7 +70,7 @@ def create_character_references_router(
 
     @router.post("/stage")
     def stage_character_reference(body: dict):
-        """Make a picture of another workspace readable by every reference field (an upload named by its content)."""
+        """A character picture as an upload every reference field can read (copied once if it is in another workspace)."""
         try:
             return stage_character_picture(str(body.get("url") or ""), workspace_dir, _workspace_names(list_workspaces), uploads_dir())
         except FileNotFoundError as exc:

@@ -145,10 +145,12 @@ function Empty({ t, status, error, filtered }: { t: Translate; status: string; e
  * Choose a reference picture from a character made in Character Creator, in this or any other workspace.
  * `workspace` is the field's own workspace: the list starts there. The pick is read where it lives.
  */
-export function CharacterReferenceDialog({ open, title, workspace: fieldWorkspace, onChoose, onClose }: {
+export function CharacterReferenceDialog({ open, title, workspace: fieldWorkspace, scope, onChoose, onClose }: {
   open: boolean
   title: string
   workspace: string
+  /** The field's own `workspaceId`, kept on an upload like AssetInput keeps it. */
+  scope?: string
   onChoose: (item: ApiOutput) => void
   onClose: () => void
 }) {
@@ -167,7 +169,7 @@ export function CharacterReferenceDialog({ open, title, workspace: fieldWorkspac
   const pick = (url: string) => {
     if (!selected || picking.busy) return
     setPicking({ busy: true, error: '' })
-    chooseCharacterPicture(url, selected.workspace, fieldWorkspace).then(item => {
+    chooseCharacterPicture(url, selected.workspace, fieldWorkspace, scope).then(item => {
       void markCharacterUsed(selected.workspace, selected.id)
       setPicking({ busy: false, error: '' })
       onChoose(item)

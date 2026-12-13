@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 
 import pytest
 
@@ -198,6 +199,39 @@ def test_a_picture_of_another_workspace_becomes_one_content_named_upload(tmp_pat
             stage_character_picture(refused, folders, ["w1"], str(uploads))
     with pytest.raises(FileNotFoundError):
         stage_character_picture("/api/v1/file/gone.png?workspace=w1", folders, ["w1"], str(uploads))
+
+
+def test_a_source_photo_is_returned_where_it_is_and_an_odd_upload_name_is_copied_once(tmp_path):
+    uploads = tmp_path / "uploads"
+    uploads.mkdir()
+    photo = f"{'a' * 32}.jpg"
+    (uploads / photo).write_bytes(b"photo")
+    (uploads / "odd.jpeg").write_bytes(b"other photo")
+    folders = lambda name: str(tmp_path / name)  # noqa: E731
+    same = stage_character_picture(f"/api/v1/uploads/{photo}", folders, [], str(uploads))
+    assert same == {"filename": photo, "path": str((uploads / photo).resolve()), "url": f"/api/v1/uploads/{photo}"}
+    copied = stage_character_picture("/api/v1/uploads/odd.jpeg", folders, [], str(uploads))
+    assert copied["filename"].endswith(".jpg") and copied["filename"] != "odd.jpeg"
+    assert (uploads / copied["filename"]).read_bytes() == b"other photo"
+    assert sorted(path.name for path in uploads.iterdir()) == sorted([photo, "odd.jpeg", copied["filename"]])
+
+
+def test_every_pick_shape_resolves_in_the_field_workspace_doors(tmp_path):
+    """The legacy door refuses a file of another workspace; a staged pick is an upload both doors read."""
+    from services.wangp_submission import resolve_wangp_media
+    for name in ("here", "other", "uploads"):
+        (tmp_path / name).mkdir()
+    (tmp_path / "here" / "kit-ana.png").write_bytes(b"ana")
+    (tmp_path / "other" / "kit-bo.png").write_bytes(b"bo")
+    folders = lambda name: str(tmp_path / name)  # noqa: E731
+    roots = {"uploads_dir": str(tmp_path / "uploads"), "workspace_dir": str(tmp_path / "here")}
+    with pytest.raises(ValueError, match="another workspace"):
+        resolve_wangp_media("/api/v1/file/kit-bo.png?workspace=other", "here", **roots)
+    staged = stage_character_picture("/api/v1/file/kit-bo.png?workspace=other", folders, ["here", "other"], str(tmp_path / "uploads"))
+    for value in (staged["path"], staged["url"]):
+        assert Path(resolve_wangp_media(value, "here", **roots)).read_bytes() == b"bo"
+    for value in ("kit-ana.png", "/api/v1/file/kit-ana.png?workspace=here"):
+        assert Path(resolve_wangp_media(value, "here", **roots)).read_bytes() == b"ana"
 
 
 def test_both_runtimes_bind_the_workspace_list_so_the_route_is_mounted():
