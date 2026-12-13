@@ -115,7 +115,9 @@ The same operation has three doors. All of them post the same body to
   on the command line uploads the files first with `assets.upload` or
   `POST /api/v1/upload`, then passes their URLs;
 - the Wizard action `create_character`, which takes photo and recording URLs.
-  To use files from your computer, use the form.
+  An image attached as visual evidence (one per message, with a
+  vision-capable model) is passed by its URL. To use files from your computer,
+  and for the voice, use the form.
 
 The MCP tool `characters.find` searches saved characters by name in one
 workspace or in all of them. It returns their pictures as reference URLs and

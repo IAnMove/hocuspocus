@@ -44,7 +44,7 @@ export function registerCharacterCreateCapabilities(register: typeof defineCapab
   register<AgentCreateCharacterAction>({
     name: 'create_character',
     title: 'Create a person or character from photos and voice',
-    description: 'Make one person or character in the active workspace in one go: a name, whether it is a real person, inspired by one or fictional, up to 8 photo URLs and an optional voice recording URL (/api/v1/uploads/... or /api/v1/file/...?workspace=W). Without a transcript the server transcribes the recording with Whisper. A name that already exists returns that character and changes nothing. Files on the computer go through Character Creator › "A person or character from photos and voice".',
+    description: 'Make one person or character in the active workspace in one go: a name, whether it is a real person, inspired by one or fictional, up to 8 photo URLs and an optional voice recording URL (/api/v1/uploads/... or /api/v1/file/...?workspace=W). Without a transcript the server transcribes the recording with Whisper. A name that already exists returns that character and changes nothing. An image the user attached as visual evidence lists its source URL in the evidence: put that URL in photos. A voice recording cannot be attached here; take its URL, or send the user to Character Creator › "A person or character from photos and voice" for files on the computer.',
     useWhen: 'The user says who someone is and gives their photos or voice ("esta es Juanita, usa estas fotos", "crea a mi abuelo con esta grabación") or asks to save a person to reuse later.',
     parameters: ['name', 'person_kind', 'photos', 'voice_audio', 'transcript', 'language', 'look_notes'],
     inputSchema: {
