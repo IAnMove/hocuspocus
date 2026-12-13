@@ -982,6 +982,8 @@
       "uses": "Most used",
       "name": "Name"
     },
+    "firstPage": "This is the first page",
+    "lastPage": "This is the last page",
     "previous": "Previous",
     "next": "Next",
     "reverse": "Reverse the order",
