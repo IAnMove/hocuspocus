@@ -398,9 +398,43 @@ def test_a_series_mix_dips_music_and_effects_under_speech(tmp_path):
     tracks = [{"id": "vo", "filename": "vo.wav", "name": "vo", "kind": "speech", "startTime": 1.0, "volume": 1},
               {"id": "bed", "filename": "bed.wav", "name": "bed", "kind": "music", "startTime": 0, "volume": 1}]
     during, before = music_during_and_before(_document(audioTracks=tracks))
-    assert during > 0.8 * before, "without audioMix nothing dips"
+    assert during > 0.8 * before, "music keeps its level by default"
     during, before = music_during_and_before(_document(audioTracks=tracks, audioMix={"duckDb": 10}))
     assert during < 0.15 * before, "10 dB is a tenth of the power"
+
+
+def test_default_mix_protects_speech_from_both_fx_sources_and_respects_opt_out(tmp_path):
+    service = _service(tmp_path)
+    root = Path(service.workspace_dir(WORKSPACE))
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    encoded = staging / "silent.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=64x36:d=2:r=24",
+                    "-pix_fmt", "yuv420p", str(encoded)], check=True)
+    _tone(root / "speech.wav", 330, duration=0.6)
+    _tone(root / "effect.wav", 550, duration=1.75)
+    _tone(staging / "fx.wav", 770, duration=2)
+
+    def levels(volume=1, **mix):
+        tracks = [{"filename": "speech.wav", "kind": "speech", "startTime": 0.8, "volume": volume},
+                  {"filename": "effect.wav", "kind": "sfx", "startTime": 0.25, "volume": 1}]
+        video = service.finish_media({"workspace": WORKSPACE, "document": _document(audioTracks=tracks, **mix),
+                                      "plan": {"duration": 2}}, staging, encoded)
+        section = staging / "speech-window.wav"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "0.82", "-t", "0.50", "-i", str(video), str(section)], check=True)
+        return [_tone_energy(section, hz) for hz in (330, 550, 770)]
+
+    mixed, plain, muted = levels(), levels(audioMix={"duckDb": 0}), levels(volume=0)
+    quiet = levels(volume=0.1)
+    series = levels(volume=0.1, audioMix={"duckDb": 10})
+    assert mixed[0] == pytest.approx(plain[0], rel=0.05)
+    assert quiet[0] == pytest.approx(plain[0] * 0.01, rel=0.07)
+    for channel in (1, 2):
+        assert 0 < mixed[channel] / plain[channel] < 0.07
+        assert muted[channel] == pytest.approx(plain[channel], rel=0.05)
+    for window in (mixed, quiet):
+        assert 0.05 < sum(window[1:]) / window[0] < 0.07, "combined effects should sit 12 dB below speech"
+    assert 0.08 < sum(series[1:]) / series[0] < 0.11, "a Series shot keeps its authored 10 dB target"
 
 
 def test_scene_documents_save_2d_and_3d_revisions(tmp_path):

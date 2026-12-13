@@ -276,8 +276,10 @@ class Scene2DExportService(World3DExportService):
             return _mix_wav(encoded, fx, duration)
         if not tracks:
             return encoded
-        return mix_audio_tracks(encoded, tracks, Path(self.workspace_dir(snapshot["workspace"])), duration, extras=extras,
-                                duck=duck_db(snapshot["document"]))
+        document = snapshot["document"]
+        mix = document.get("audioMix")
+        duck = duck_db(document) if isinstance(mix, dict) and "duckDb" in mix else None
+        return mix_audio_tracks(encoded, tracks, Path(self.workspace_dir(snapshot["workspace"])), duration, extras=extras, duck=duck)
 
     def output_name(self, snapshot: dict) -> str:
         # A Series shot is "<series> · <episode> · <shot>": the shot id survives the length cap (readable_names).
@@ -330,7 +332,7 @@ def command_catalog() -> list[dict]:
     return [
         entry(OPERATION, True, "Render a version 1 Video 2D scene (layers with keyframes, camera, atmosphere, screen FX, kinetic "
               "texts and audioTracks) to MP4 on the server with the Scene Animator's own painter, on a CPU lane. "
-              "audioMix {duckDb} dips every track that is not speech under the speech tracks (10 is a good start). Media must be "
+              "During speech, effects dip 12 dB by default. audioMix {duckDb} sets the dip for all background tracks (0 disables it). Media must be "
               "durable workspace/example URLs. Returns a receipt; poll the receipt for the published MP4. output_name publishes it "
               "under a stable file name (fg-fog.mp4) that a later export with the same name replaces, keeping the replaced "
               "file as fg-fog.previous.mp4.",

@@ -136,6 +136,22 @@ when it is good. The finished job copies the render's `cleanliness` and `warning
 `voice_out_of_band`, `expression_moved_for_speech` is a render-item warning, not this job). Nothing records while
 the episode renders on the server.
 
+## Dialogue and effects in a rendered scene
+
+Keep dialogue and effects separate until export. In Video 2D, use `audioTracks` with `kind: "speech"` for
+voice and `kind: "sfx"` for effects. The mixer combines file effects and the scene's generated effects,
+then measures them against speech every 20 ms. The default effect reduction is 12 dB. A loud hit over a quiet
+voice gets additional attenuation. Music keeps its original level unless the scene specifies `audioMix.duckDb`.
+That setting gives the reduction for all background tracks, including the 10 dB chosen by Series for spoken 2D
+shots. An explicit zero disables ducking.
+
+Video 3D applies the same 12 dB target to screen and world effects, Series sound cues and shot ambience.
+Audible character clips, `world3d.scene.talk` lines and production audio used for lip sync supply the voice
+reference. Preview uses clip times and volume. Export measures the decoded samples, including trims and playback
+speed. Both scene exporters protect the 300 ms around speech, with a gradual fade down and recovery.
+The adjustment leaves the original voice untouched. It cannot separate sounds already mixed in an imported
+video or adjust a new layer added later at episode assembly.
+
 ## Staged review (production modes)
 
 Series Lab → **5 · Validation** lets the user validate every shot from inside HocusPocus, also from a phone over the

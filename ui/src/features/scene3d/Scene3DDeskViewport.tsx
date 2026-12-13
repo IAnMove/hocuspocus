@@ -1,7 +1,6 @@
 import { useUiTranslation } from '../../i18n'
 import { KineticTextOverlay } from '../../components/common/KineticTextOverlay'
 import { SceneFxOverlay } from '../sceneFx/SceneFxOverlay'
-import { worldSfxAudioCues } from '../sceneFx/world'
 import { PROP_DRAG_TYPE, type LibraryProp } from './propLibrary'
 import { defaultSpeech } from './speech/types'
 import { LipsPickOverlay } from './speech/LipsPickOverlay'
@@ -51,7 +50,7 @@ export function Scene3DDeskViewport({ model, stage }: {
             onSlotClips={(slotId, clips) => model.setCatalogs(current => ({ ...current, [slotId]: clips }))}
             onSlotMeshes={(slotId, meshes, nodes) => model.setScreenTargets(current => ({ ...current, [slotId]: { meshes, nodes } }))}
           />
-          <SceneFxOverlay cues={model.sceneDoc.sfx} soundCues={[...(model.sceneDoc.sfx ?? []), ...worldSfxAudioCues(model.sceneDoc.worldSfx)]} seconds={model.seconds} width={model.sceneDoc.width} height={model.sceneDoc.height} duration={model.sceneDoc.duration} playing={model.playing} speed={model.speed} getSource={() => stage.current?.canvas() ?? null} />
+          <SceneFxOverlay cues={model.sceneDoc.sfx} seconds={model.seconds} width={model.sceneDoc.width} height={model.sceneDoc.height} duration={model.sceneDoc.duration} getSource={() => stage.current?.canvas() ?? null} />
           <KineticTextOverlay cues={model.sceneDoc.texts} seconds={model.seconds} width={model.sceneDoc.width} height={model.sceneDoc.height} />
           <LipsLayer model={model} pickKey={pickKey} stage={stage} />
           {model.sceneDoc.clipNumber && <div className="pointer-events-none absolute right-3 top-3 z-10 rounded bg-black/80 px-3 py-2 font-mono text-sm text-cyan-50">CLIP {String(model.sceneDoc.clipNumber).padStart(2, '0')}</div>}
