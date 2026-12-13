@@ -970,5 +970,38 @@
       "back": "back"
     },
     "contract": "For 3D sets: {{motion}} · {{dir}} (the left-facing version is this sheet mirrored)"
+  },
+  "referencePicker": {
+    "workspace": "Workspace",
+    "allWorkspaces": "All workspaces",
+    "search": "Search by name or description",
+    "sortBy": "Order by",
+    "sort": {
+      "created": "Creation date",
+      "used": "Last used",
+      "uses": "Most used",
+      "name": "Name"
+    },
+    "reverse": "Reverse the order",
+    "descending": "Descending",
+    "ascending": "Ascending",
+    "characters": "Characters",
+    "uses_one": "Used once",
+    "uses_other": "Used {{count}} times",
+    "neverUsed": "Never used",
+    "useThis": "Use {{name}}",
+    "role": {
+      "base": "Base",
+      "identity": "Identity",
+      "pose": "Pose",
+      "photo": "Photo"
+    },
+    "chooseCharacter": "Choose a character.",
+    "loading": "Loading characters…",
+    "failed": "Could not load the characters: {{error}}",
+    "noMatch": "No character matches this search.",
+    "none": "No characters yet. Make them once in Character Creator and choose them here from any field.",
+    "close": "Close",
+    "hint": "The picture is read where it lives, in its own workspace: nothing is copied."
   }
 }

@@ -8,6 +8,8 @@ import type { AssetConstraints } from './types.ts'
 import { rememberLocalImage } from '../../lib/localEditImages'
 import { createUploadSession, fileMatchesConstraints } from './upload.ts'
 import { ImageCropButton } from '../../components/common/ImageCropButton'
+import { CharacterReferenceButton } from '../characters/CharacterReferenceButton.tsx'
+import { takesCharacterPictures } from '../characters/useCharacterReferences.ts'
 
 const AssetExplorerDialog = lazy(() =>
   import('../../components/common/AssetExplorerDialog.tsx').then(module => ({ default: module.AssetExplorerDialog })),
@@ -118,6 +120,8 @@ export function AssetInput({
         <button type="button" disabled={disabled || busy} title={held} onClick={() => setOpen(true)} className="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-[9px] text-text-secondary disabled:opacity-40">
           <FolderOpen size={10} />{t('picker.fromLibrary')}
         </button>
+        {takesCharacterPictures(constraints, accept) && <CharacterReferenceButton label={label} workspaceId={workspaceId}
+          disabled={disabled || busy} title={held} onChoose={onChoose} />}
         {optional && value && (
           <button type="button" disabled={disabled || busy} title={held} onClick={() => onChoose(null)} className="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-[9px] text-text-secondary disabled:opacity-40">
             <X size={10} />{t('picker.remove')}

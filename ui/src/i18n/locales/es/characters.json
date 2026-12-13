@@ -970,5 +970,38 @@
       "back": "espaldas"
     },
     "contract": "Para decorados 3D: {{motion}} · {{dir}} (la versión que mira a la izquierda es esta hoja espejada)"
+  },
+  "referencePicker": {
+    "workspace": "Espacio de trabajo",
+    "allWorkspaces": "Todos los espacios",
+    "search": "Buscar por nombre o descripción",
+    "sortBy": "Ordenar por",
+    "sort": {
+      "created": "Fecha de creación",
+      "used": "Último uso",
+      "uses": "Más usados",
+      "name": "Nombre"
+    },
+    "reverse": "Invertir el orden",
+    "descending": "Descendente",
+    "ascending": "Ascendente",
+    "characters": "Personajes",
+    "uses_one": "Usado una vez",
+    "uses_other": "Usado {{count}} veces",
+    "neverUsed": "Sin usar",
+    "useThis": "Usar {{name}}",
+    "role": {
+      "base": "Base",
+      "identity": "Identidad",
+      "pose": "Pose",
+      "photo": "Foto"
+    },
+    "chooseCharacter": "Elige un personaje.",
+    "loading": "Cargando personajes…",
+    "failed": "No se pudieron cargar los personajes: {{error}}",
+    "noMatch": "Ningún personaje coincide con la búsqueda.",
+    "none": "Aún no hay personajes. Créalos una vez en Character Creator y elígelos aquí desde cualquier campo.",
+    "close": "Cerrar",
+    "hint": "La imagen se lee donde está, en su propio espacio de trabajo: no se copia nada."
   }
 }

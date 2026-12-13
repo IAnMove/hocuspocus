@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import React from 'react'
+import { JSDOM } from 'jsdom'
+
+Object.assign(globalThis, { React })
+
+const dom = new JSDOM('<!doctype html><html><body /></html>', { url: 'http://localhost/' })
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  HTMLElement: dom.window.HTMLElement,
+  HTMLButtonElement: dom.window.HTMLButtonElement,
+  HTMLInputElement: dom.window.HTMLInputElement,
+  HTMLSelectElement: dom.window.HTMLSelectElement,
+  Event: dom.window.Event,
+  MouseEvent: dom.window.MouseEvent,
+  KeyboardEvent: dom.window.KeyboardEvent,
+  MutationObserver: dom.window.MutationObserver,
+  localStorage: dom.window.localStorage,
+  ResizeObserver: class { observe() {} disconnect() {} },
+})
+Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator })
+
+function character(workspace: string, id: string, name: string, extra: Record<string, unknown> = {}) {
+  const url = `/api/v1/file/kit-${id}.png?workspace=${workspace}`
+  return {
+    workspace, id, name, style: 'cutout', createdAt: '2026-01-01T00:00:00Z', createdAtExact: true, useCount: 0, lastUsedAt: '',
+    cover: url, pictures: [{ role: 'base', id: `${id}-base`, label: `${name} base`, url }], voices: [], ...extra,
+  }
+}
+
+const LIST = {
+  characters: [character('other', 'bo', 'Bo'), character('here', 'ana', 'Ana')],
+  total: 2,
+  workspaces: [{ name: 'here', characters: 1 }, { name: 'other', characters: 1 }],
+}
+
+test('a pick from the field workspace is a plain library pick; from another one it names its source', async () => {
+  const { characterReferenceOutput } = await import('../src/api/characterReferences')
+  const same = characterReferenceOutput('/api/v1/file/kit-ana.png?workspace=here', 'here', 'here')
+  assert.equal(same.name, 'kit-ana.png')
+  assert.equal(same.path, 'kit-ana.png')
+  assert.equal(same.workspace_id, 'here')
+  const foreign = characterReferenceOutput('/api/v1/file/kit-bo.png?workspace=other', 'other', 'here')
+  assert.equal(foreign.path, '/api/v1/file/kit-bo.png?workspace=other')
+  assert.equal(foreign.workspace_id, 'other')
+  const upload = characterReferenceOutput(`/api/v1/uploads/${'a'.repeat(32)}.jpg`, 'other', 'here')
+  assert.equal(upload.path, undefined)
+  assert.equal(upload.workspace_id, undefined)
+  assert.equal(upload.type, 'image')
+})
+
+test('the list starts on the field workspace and widens to all when that one has no characters', async () => {
+  const { shownWorkspace, takesCharacterPictures, ALL_WORKSPACES } = await import('../src/features/characters/useCharacterReferences')
+  assert.equal(shownWorkspace(null, 'here', null), 'here')
+  assert.equal(shownWorkspace(null, 'here', LIST), 'here')
+  assert.equal(shownWorkspace(null, 'empty', LIST), ALL_WORKSPACES)
+  assert.equal(shownWorkspace('other', 'here', LIST), 'other')
+  assert.equal(takesCharacterPictures({ kinds: ['image', 'video'], maxCount: 1, optional: false }, undefined), true)
+  assert.equal(takesCharacterPictures({ kinds: ['audio'], maxCount: 1, optional: false }, '.png'), false)
+  assert.equal(takesCharacterPictures(undefined, '.png,.jpg'), true)
+  assert.equal(takesCharacterPictures(undefined, '.wav,.mp3'), false)
+})
+
+test('choosing a picture returns it, counts the use and keeps the chosen order', async () => {
+  const { render, screen, fireEvent, waitFor, cleanup, within } = await import('@testing-library/react')
+  const { CharacterReferenceDialog } = await import('../src/features/characters/CharacterReferenceDialog')
+  const original = globalThis.fetch
+  const requests: string[] = []
+  globalThis.fetch = async (url, init) => {
+    requests.push(`${init?.method ?? 'GET'} ${url}${init?.body ? ` ${init.body}` : ''}`)
+    if (String(url).includes('/used')) return Response.json({ count: 1 })
+    return Response.json(LIST)
+  }
+  localStorage.clear()
+  const chosen: { url: string; path?: string; workspace_id?: string }[] = []
+  try {
+    render(<CharacterReferenceDialog open title="Reference" workspace="here" onClose={() => {}} onChoose={item => chosen.push(item)} />)
+    const names = () => within(screen.getByRole('list', { name: 'Characters' })).getAllByRole('button').map(button => button.textContent)
+    await screen.findByRole('list', { name: 'Characters' })
+    assert.deepEqual(names(), ['Ana' + 'Never used'])
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Workspace' }), { target: { value: '*' } })
+    await waitFor(() => assert.equal(names().length, 2))
+    assert.deepEqual(names(), ['Boother · Never used', 'Anahere · Never used'])
+    fireEvent.click(within(screen.getByRole('list', { name: 'Characters' })).getAllByRole('button')[0])
+    fireEvent.click(screen.getByTitle('Use Bo base'))
+    assert.equal(chosen.length, 1)
+    assert.equal(chosen[0].path, '/api/v1/file/kit-bo.png?workspace=other')
+    await waitFor(() => assert.equal(requests.some(line => line.startsWith('POST /api/v1/character-kits/references/used') && line.includes('"kitId":"bo"')), true))
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Order by' }), { target: { value: 'uses' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Reverse the order' }))
+    await waitFor(() => assert.equal(requests.some(line => line.includes('sort=uses') && line.includes('order=asc')), true))
+    assert.deepEqual(JSON.parse(localStorage.getItem('hocuspocus.characterReferences.order.v1') || '{}'), { sort: 'uses', order: 'asc' })
+    assert.equal(requests.every(line => line.startsWith('POST') || line.includes('workspace=*')), true)
+  } finally {
+    cleanup()
+    globalThis.fetch = original
+  }
+})
+
+test('every image field offers «From character», an audio-only field does not', async () => {
+  const { render, screen, cleanup } = await import('@testing-library/react')
+  const { AssetInput } = await import('../src/features/asset-picker/AssetInput')
+  try {
+    render(<AssetInput label="Reference" placeholder="Reference" items={[]} workspaceId="here"
+      constraints={{ kinds: ['image'], maxCount: 1, optional: false }} onChoose={() => {}} />)
+    assert.ok(screen.getByRole('button', { name: 'From character' }))
+    cleanup()
+    render(<AssetInput label="Voice" placeholder="Voice" items={[]} workspaceId="here"
+      constraints={{ kinds: ['audio'], maxCount: 1, optional: false }} onChoose={() => {}} />)
+    assert.equal(screen.queryByRole('button', { name: 'From character' }), null)
+  } finally {
+    cleanup()
+  }
+})
