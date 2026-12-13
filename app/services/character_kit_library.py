@@ -287,6 +287,28 @@ def _pose_anchors(anchors_raw: Any) -> dict[str, dict[str, Any]]:
     return anchors
 
 
+def _identity_fields(value: dict[str, Any]) -> dict[str, Any]:
+    result = {}
+    if "portraitPhotos" in value:
+        photos = _portrait_photos(value["portraitPhotos"])
+        if photos:
+            result["portraitPhotos"] = photos
+    if value.get("lookNotes"):
+        result["lookNotes"] = _text(value["lookNotes"], "Character look notes", 4000)
+    if "portraitTags" in value:
+        tags = portrait_tags(value["portraitTags"], result.get("portraitPhotos", []))
+        result["portraitTags"] = tags
+    if "identityId" in value:
+        if not isinstance(value["identityId"], str) or not re.fullmatch(r"[a-f0-9]{32}", value["identityId"]):
+            raise ValueError("Invalid character identity")
+        result["identityId"] = value["identityId"]
+    if value.get("personKind") is not None:
+        if not isinstance(value["personKind"], str) or value["personKind"] not in PERSON_KINDS:
+            raise ValueError("Character personKind must be fictional, real or inspired")
+        result["personKind"] = value["personKind"]
+    return result
+
+
 def normalize_character_kit(value: Any, fallback_id: str = "") -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ValueError("Character Kit must be a JSON object")
@@ -344,23 +366,7 @@ def normalize_character_kit(value: Any, fallback_id: str = "") -> dict[str, Any]
             result["animations"] = normalize_kit_animations(value["animations"])
         except CharacterAnimationError as exc:
             raise ValueError(str(exc)) from exc
-    if "portraitPhotos" in value:
-        photos = _portrait_photos(value["portraitPhotos"])
-        if photos:
-            result["portraitPhotos"] = photos
-    if value.get("lookNotes"):
-        result["lookNotes"] = _text(value["lookNotes"], "Character look notes", 4000)
-    if "portraitTags" in value:
-        tags = portrait_tags(value["portraitTags"], result.get("portraitPhotos", []))
-        result["portraitTags"] = tags
-    if "identityId" in value:
-        if not isinstance(value["identityId"], str) or not re.fullmatch(r"[a-f0-9]{32}", value["identityId"]):
-            raise ValueError("Invalid character identity")
-        result["identityId"] = value["identityId"]
-    if value.get("personKind") is not None:
-        if not isinstance(value["personKind"], str) or value["personKind"] not in PERSON_KINDS:
-            raise ValueError("Character personKind must be fictional, real or inspired")
-        result["personKind"] = value["personKind"]
+    result.update(_identity_fields(value))
     if value.get("asymmetric") is True:
         result["asymmetric"] = True  # a badge or a scar on one side: mirroring a sheet flips it (the engine warns ``mirror_flips_detail``)
     if value.get("restPose") is not None:

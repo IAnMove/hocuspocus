@@ -114,6 +114,17 @@ def _look_notes(request: dict[str, Any]) -> str:
     return notes
 
 
+def _stage_photo(url: object, ctx: CreateContext) -> str:
+    if not isinstance(url, str):
+        raise CharacterCreateError("Photo URLs must be strings")
+    try:
+        return stage_character_picture(url, ctx.workspace_dir, ctx.workspace_names, ctx.uploads_dir)["url"]
+    except FileNotFoundError as exc:
+        raise CharacterCreateError(f"Photo not found: {url}", 404) from exc
+    except ValueError as exc:
+        raise CharacterCreateError(f"Photo {url}: {exc}") from exc
+
+
 def _photos(value: Any, tags: Any, ctx: CreateContext) -> tuple[list[str], dict]:
     if not isinstance(value, list) or len(value) > MAX_PHOTOS:
         raise CharacterCreateError(f"photos is a list of at most {MAX_PHOTOS} picture URLs")
@@ -126,20 +137,13 @@ def _photos(value: Any, tags: Any, ctx: CreateContext) -> tuple[list[str], dict]
         raise CharacterCreateError(str(exc)) from exc
     keyed = {}
     for url, label in zip(value, labels):
-        if not isinstance(url, str):
-            raise CharacterCreateError("Photo URLs must be strings")
-        try:
-            staged = stage_character_picture(str(url or ""), ctx.workspace_dir, ctx.workspace_names, ctx.uploads_dir)
-        except FileNotFoundError as exc:
-            raise CharacterCreateError(f"Photo not found: {url}", 404) from exc
-        except ValueError as exc:
-            raise CharacterCreateError(f"Photo {url}: {exc}") from exc
-        if staged["url"] not in photos:
-            photos.append(staged["url"])
+        source = _stage_photo(url, ctx)
+        if source not in photos:
+            photos.append(source)
         if label:
-            if staged["url"] in keyed and keyed[staged["url"]] != label:
+            if source in keyed and keyed[source] != label:
                 raise CharacterCreateError("Duplicate photo has conflicting tags")
-            keyed[staged["url"]] = label
+            keyed[source] = label
     return photos, keyed
 
 
@@ -185,6 +189,10 @@ def _audio_source(url: str, ctx: CreateContext) -> str:
         root, name = ctx.workspace_dir(owner), unquote(parsed.path[len("/api/v1/file/"):])
     else:
         raise CharacterCreateError("The voice must be an audio file of the uploads folder or of a workspace")
+    return _recording_path(root, name)
+
+
+def _recording_path(root: str, name: str) -> str:
     if not name or "\x00" in name or name.startswith("/") or ".." in name.replace("\\", "/").split("/"):
         raise CharacterCreateError("Invalid voice file name")
     if os.path.splitext(name)[1].lower() not in _AUDIO_EXTENSIONS:

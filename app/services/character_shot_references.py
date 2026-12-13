@@ -30,6 +30,18 @@ def _rank(picture, requested, kit_style):
     return {**picture, "tags": tags, "score": score, "matched": matched, "mismatched": mismatched}
 
 
+def _resolve_kit(root, kits, key, revision):
+    kit = kits.get(key)
+    if revision is not None:
+        if type(revision) is not int or revision < 1:
+            raise ValueError("kitRevision must be a positive integer")
+        if not kit or kit_revision(kit) != revision:
+            kit = read_kit_revision(root, key, revision)
+    if not kit:
+        raise ValueError(f"Unknown character kit or revision: {key}")
+    return kit
+
+
 def for_cast(data: dict, root: str, uploads: str) -> dict:
     workspace = data["workspace"]
     kits = read_character_kit_library(root)["kits"]
@@ -42,15 +54,7 @@ def for_cast(data: dict, root: str, uploads: str) -> dict:
             continue
         if not isinstance(key, str) or not key:
             raise ValueError("kitId must be a non-empty id")
-        kit = kits.get(key)
-        revision = actor.get("kitRevision")
-        if revision is not None:
-            if type(revision) is not int or revision < 1:
-                raise ValueError("kitRevision must be a positive integer")
-            if not kit or kit_revision(kit) != revision:
-                kit = read_kit_revision(root, key, revision)
-        if not kit:
-            raise ValueError(f"Unknown character kit or revision: {key}")
+        kit = _resolve_kit(root, kits, key, actor.get("kitRevision"))
         requested = _request(actor, data.get("mood"))
         options, unavailable = [], []
         for picture in character_pictures(kit, workspace):

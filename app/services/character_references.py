@@ -131,6 +131,13 @@ def _local_file(url: str, workspace: str, workspace_dir: str) -> str:
 
 # ---------------------------------------------------------------- one kit as a reference
 
+def _picture_tags(asset: dict[str, Any]) -> dict[str, str]:
+    tags = dict(asset.get("referenceTags") or {})
+    if asset.get("facing") in ("left", "right", "front"):
+        tags.setdefault("view", asset["facing"])
+    return tags
+
+
 def _picture(role: str, asset: Any, workspace: str, label: str = "") -> dict[str, Any] | None:
     if not isinstance(asset, dict) or asset.get("kind") == "overlay":
         return None
@@ -141,9 +148,7 @@ def _picture(role: str, asset: Any, workspace: str, label: str = "") -> dict[str
     if not url:
         return None
     entry = {"role": role, "id": str(asset.get("id") or role), "label": label or str(asset.get("name") or role), "url": url}
-    tags = dict(asset.get("referenceTags") or {})
-    if asset.get("facing") in ("left", "right", "front"):
-        tags.setdefault("view", asset["facing"])
+    tags = _picture_tags(asset)
     if tags:
         entry["tags"] = tags
     if asset.get("reviewState"):
