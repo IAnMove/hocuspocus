@@ -10,6 +10,10 @@
     "soundtrackHint": "Se muestran los modelos que pueden seguir la canción o los diálogos cargados."
   },
   "queueRecovery": {
+    "warningTitle": "Revisa la cola de generación",
+    "damaged": "Parte de la cola tiene un formato inválido. Conservamos el original en la carpeta de salidas con el nombre {{backup}}. Con la aplicación cerrada, puedes revisar esa copia y recuperar los registros dañados. Solo se ofrecerán los trabajos válidos.",
+    "unreadable": "No se pudo leer o proteger la cola. El original sigue intacto. Comprueba los permisos, el espacio libre y la versión de HocusPocus antes de reiniciar.",
+    "continue": "Continuar",
     "titleBusy": "Hay restos antiguos además de la generación actual",
     "titleIdle": "Hay una cola de generación por recuperar",
     "bodyBusy_one": "Ya hay {{count}} generación en curso. Estos trabajos son un resto de un cierre anterior, no el clip que se está decodeando ahora. Retomarlos los pondrá en cola detrás y los rehará desde cero.",

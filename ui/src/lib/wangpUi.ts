@@ -15,13 +15,13 @@ export function restoreWangpSettings(params: Record<string, unknown>): Partial<G
 }
 
 export function fetchEditingRestoreAsset(params: Record<string, unknown>, field: string, path: string,
-  legacyFetch: (path: string) => Promise<Response>): Promise<Response> {
+  legacyFetch: (path: string) => Promise<Response>, signal?: AbortSignal): Promise<Response> {
   if (params.model_type !== 'viggle_animate') return legacyFetch(path)
   const url = String(params[field] || path)
   if (!/^\/api\/v1\/(uploads|file)\//.test(url)) {
     return Promise.reject(new Error('Select the original Viggle asset again; this sidecar has no canonical media URL'))
   }
-  return fetch(url)
+  return fetch(url, { signal })
 }
 
 export function restoredEditingTrim(params: Record<string, unknown>, duration: number) {

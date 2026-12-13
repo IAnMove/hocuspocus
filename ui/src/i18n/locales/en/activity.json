@@ -147,6 +147,9 @@
   },
   "editInVideoEditor": "Edit video in Video Editor",
   "gallery": {
+    "joinPartial": "Missing shots {{positions}} out of {{total}}. Join only the available shots?",
+    "tooFewClips": "Missing shots {{positions}}. At least two shots are needed to join.",
+    "joinFailed": "Could not join the shots. Refresh the group and try again.",
     "ready_one": "{{count}} new item ready",
     "ready_other": "{{count}} new items ready"
   },

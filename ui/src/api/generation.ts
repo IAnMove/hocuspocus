@@ -374,7 +374,9 @@ export interface RecoverableGenerationJob {
   prompt_preview: string
 }
 
-export async function fetchGenerationQueueRecovery(): Promise<{ jobs: RecoverableGenerationJob[] }> {
+export type QueueRecoveryWarning = { code: 'damaged_queue'; backup: string } | { code: 'unreadable_queue' }
+
+export async function fetchGenerationQueueRecovery(): Promise<{ jobs: RecoverableGenerationJob[]; warning?: QueueRecoveryWarning }> {
   const res = await fetch(`${BASE}/api/v1/jobs/recovery`)
   if (!res.ok) throw new Error('Could not inspect the saved generation queue')
   return res.json()

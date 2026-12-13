@@ -37,6 +37,7 @@ export interface ApiOutput {
    *  introduced it. Optional so the type compiles even when the
    *  backend hasn't been updated to emit this yet. */
   edit_sub_mode?: string | null
+  sliding_window_final?: boolean
   result_kind?: 'music_video' | 'trailer' | 'series_episode' | 'chapter' | null
   /** A title to show instead of the one derived from the file name (a working scene in an Open dialog). */
   display_title?: string
@@ -82,8 +83,9 @@ export async function fetchOutputFacts(names: string[], workspace?: string, sign
 
 // --- Favorites ---
 
-export async function toggleFavorite(name: string): Promise<{ name: string; favorite: boolean }> {
-  const res = await fetch(`${BASE}/api/v1/favorites/${encodeURIComponent(name)}`, { method: 'POST' })
+export async function toggleFavorite(name: string, workspace?: string): Promise<{ name: string; favorite: boolean }> {
+  const query = workspace ? `?workspace=${encodeURIComponent(workspace)}` : ''
+  const res = await fetch(`${BASE}/api/v1/favorites/${encodeURIComponent(name)}${query}`, { method: 'POST' })
   if (!res.ok) throw new Error('Failed to toggle favorite')
   return res.json()
 }
@@ -199,15 +201,13 @@ export function getStoredAssetUrl(pathOrFilename: string, workspace?: string): s
  * or outputs.
  */
 
-export async function fetchStoredAsset(pathOrFilename: string): Promise<Response> {
+export async function fetchStoredAsset(pathOrFilename: string, workspace?: string, signal?: AbortSignal): Promise<Response> {
   const filename = storedAssetFilename(pathOrFilename)
-  const primary = getStoredAssetUrl(pathOrFilename)
-  const fallback = primary === getFileUrl(filename)
-    ? getUploadUrl(filename)
-    : getFileUrl(filename)
-  const first = await fetch(primary)
-  if (first.ok || primary === fallback) return first
-  return fetch(fallback)
+  const primary = getStoredAssetUrl(pathOrFilename, workspace)
+  const fallback = primary === getUploadUrl(filename) ? getFileUrl(filename, workspace) : getUploadUrl(filename)
+  const first = await fetch(primary, { signal })
+  if (first.ok || signal?.aborted) return first
+  return fetch(fallback, { signal })
 }
 
 export async function fetchOutputMetadata(
@@ -377,18 +377,36 @@ export async function deleteOutput(name: string, workspace?: string): Promise<vo
   if (!res.ok) throw new Error('Failed to delete output')
 }
 
-export async function rejoinClips(groupId: string, audioFile?: string): Promise<{ filename: string; clip_count: number }> {
+interface PartialJoin { total: number; missing_indices: number[] }
+
+export class MissingClipsError extends Error {
+  readonly group: PartialJoin
+
+  constructor(group: PartialJoin) {
+    super('Incomplete clip group')
+    this.group = group
+  }
+}
+
+export async function rejoinClips(groupId: string, audioFile?: string, workspace?: string, confirmPartial?: PartialJoin): Promise<{ filename: string; clip_count: number }> {
   const res = await fetch(`${BASE}/api/v1/outputs/rejoin`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ group_id: groupId, audio_file: audioFile }),
+    body: JSON.stringify({ group_id: groupId, audio_file: audioFile, workspace, confirm_partial: confirmPartial }),
   })
+  if (res.status === 409) {
+    const { detail } = await res.json()
+    if (detail?.code === 'incomplete_clip_group' && Array.isArray(detail.missing_indices)) {
+      throw new MissingClipsError({ total: detail.total, missing_indices: detail.missing_indices })
+    }
+  }
   if (!res.ok) throw new Error('Failed to rejoin clips')
   return res.json()
 }
 
-export async function fetchGroupClips(groupId: string): Promise<{ group_id: string; clips: Array<{ filename: string; index: number; total: number; prompt: string }> }> {
-  const res = await fetch(`${BASE}/api/v1/outputs/group/${encodeURIComponent(groupId)}`)
+export async function fetchGroupClips(groupId: string, workspace?: string): Promise<{ group_id: string; clips: Array<{ filename: string; index: number; total: number; prompt: string }> }> {
+  const query = workspace ? `?workspace=${encodeURIComponent(workspace)}` : ''
+  const res = await fetch(`${BASE}/api/v1/outputs/group/${encodeURIComponent(groupId)}${query}`)
   if (!res.ok) throw new Error('Failed to fetch group clips')
   return res.json()
 }

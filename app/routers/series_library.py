@@ -17,6 +17,8 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
+from services.media_publication import publish_imports
+
 
 _resolve_workspace: Callable[..., str]
 _library_lock: Any
@@ -290,7 +292,6 @@ def duplicate_series_project_endpoint(series_id: str, body: dict | None = None):
 def import_story_as_series_endpoint(body: dict):
     from services.series_library import import_story_project
     from services.story_library import read_story_library
-    import shutil
 
     workspace = _series_library_workspace(body.get("workspace"))
     story = body.get("story") if isinstance(body.get("story"), dict) else None
@@ -335,6 +336,7 @@ def import_story_as_series_endpoint(body: dict):
                 # before the authoritative library is written.
                 asset["source"] = f"assets/story-import/{uuid.uuid4().hex}.bin"
         imported = import_story_project(story_for_import, workspace)
+        copies = []
         for asset_id, local_source in upload_sources.items():
             imported_asset = imported.get("assets", {}).get(asset_id)
             if not isinstance(imported_asset, dict):
@@ -344,10 +346,9 @@ def import_story_as_series_endpoint(body: dict):
             destination = _safe_join(_workspace_dir(workspace), relative)
             if not destination:
                 raise ValueError("Invalid imported Story asset destination")
-            os.makedirs(os.path.dirname(destination), exist_ok=True)
-            shutil.copy2(local_source, destination)
+            copies.append((local_source, destination))
             imported_asset["uri"] = relative
-        with _series_library_lock:
+        with publish_imports(copies), _series_library_lock:
             library = _read_series_workspace(workspace)
             library["seriesById"][imported["id"]] = imported
             library["seriesOrder"].append(imported["id"])
@@ -424,7 +425,6 @@ def delete_series_episode_endpoint(series_id: str, episode_id: str, workspace: s
 
 def import_series_asset_endpoint(series_id: str, body: dict):
     """Copy a Maestro upload into the authoritative workspace asset tree."""
-    import shutil
     from services.series_plate_checks import with_plate_warning
     from services.series_production import attach_series_import, existing_generated_reference
 
@@ -489,13 +489,12 @@ def import_series_asset_endpoint(series_id: str, body: dict):
             attach_series_import(series, asset, as_take=body.get("asTake") is True, source_path=source)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        os.makedirs(os.path.dirname(destination), exist_ok=True)
-        shutil.copy2(source, destination)
         now = _series_iso_now()
         series["revision"] = int(series.get("revision") or 1) + 1
         series["updatedAt"] = now
         library["seriesById"][series_id] = series
-        stored = _write_series_workspace(workspace, library)
+        with publish_imports([(source, destination)]):
+            stored = _write_series_workspace(workspace, library)
     stored_series = stored["seriesById"][series_id]
     return with_plate_warning(
         {"asset": stored_series["assets"][asset_id], "series": stored_series}, source, body, stored_series)

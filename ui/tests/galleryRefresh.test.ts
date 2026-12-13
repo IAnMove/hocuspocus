@@ -126,3 +126,111 @@ test('legacy original-file thumbnail URLs cannot load full images in the gallery
   assert.match(src, /workspace=archive/)
   assert.match(src, /size=sm/)
 })
+
+test('partial rejoin requires consent for the exact missing shots in the listed workspace', async () => {
+  const { fetchGroupClips } = await import('../src/api/outputs.ts')
+  const posts: Record<string, unknown>[] = []
+  const prompts: string[] = []
+  const previous = globalThis.window
+  let consent = false
+  Object.assign(globalThis, { window: { confirm: (message: string) => { prompts.push(message); return consent } } })
+  try {
+    useStore.setState({ activeWorkspace: 'film', browsingUploads: false, outputs: [] })
+    globalThis.fetch = async (input, init) => {
+      const url = new URL(String(input), 'http://test')
+      if (url.pathname.endsWith('/rejoin')) {
+        const body = JSON.parse(String(init?.body))
+        posts.push(body)
+        if (!body.confirm_partial) return Response.json({
+          detail: { code: 'incomplete_clip_group', total: 3, missing_indices: [1] },
+        }, { status: 409 })
+        return Response.json({ filename: 'joined.mp4', clip_count: 2 })
+      }
+      assert.equal(url.searchParams.get('workspace'), 'film')
+      return Response.json({ outputs: [], total: 0 })
+    }
+    await fetchGroupClips('demo', 'film')
+    await useStore.getState().rejoinClipGroup('demo')
+    assert.deepEqual(posts, [{ group_id: 'demo', workspace: 'film' }])
+    assert.match(prompts[0], /2.*3/)
+    consent = true
+    await useStore.getState().rejoinClipGroup('demo')
+    assert.equal(posts.length, 3)
+    assert.deepEqual(posts[2], {
+      group_id: 'demo', workspace: 'film', confirm_partial: { total: 3, missing_indices: [1] },
+    })
+  } finally {
+    Object.assign(globalThis, { window: previous })
+  }
+})
+
+test('refresh after a deletion and an in-place replacement loads the visible file’s settings', async () => {
+  const b = file('b.png')
+  useStore.setState({ activeWorkspace: 'film', browsingUploads: false, mediaFilter: 'images',
+    outputs: [file('a.png'), b], selectedOutput: 0, outputsTotal: 2,
+    selectedOutputMeta: { params: { prompt: 'A' } } as never })
+  let revision = 1
+  const requests: string[] = []
+  globalThis.fetch = async input => {
+    const url = new URL(String(input), 'http://test')
+    if (url.pathname.endsWith('/metadata')) {
+      requests.push(url.pathname)
+      return Response.json({ params: { prompt: 'B' + revision } })
+    }
+    return Response.json({ outputs: [{ ...b, created_at: revision }], total: 1 })
+  }
+  await useStore.getState().refreshOutputs()
+  await flush()
+  assert.equal(useStore.getState().selectedOutputMeta?.params?.prompt, 'B1')
+  revision++
+  await useStore.getState().refreshOutputs()
+  await flush()
+  assert.equal(useStore.getState().selectedOutputMeta?.params?.prompt, 'B2')
+  await useStore.getState().refreshOutputs()
+  assert.deepEqual(requests, ['/api/v1/outputs/b.png/metadata', '/api/v1/outputs/b.png/metadata'])
+})
+
+test('an empty search clears the selection and ignores the last late metadata response', async () => {
+  useStore.setState({ activeWorkspace: 'film', browsingUploads: false, mediaFilter: 'images',
+    outputs: [file('a.png')], selectedOutput: 0, outputsTotal: 1 })
+  let release!: (response: Response) => void
+  globalThis.fetch = async input => String(input).includes('/metadata')
+    ? new Promise<Response>(resolve => { release = resolve })
+    : Response.json({ outputs: [], total: 0 })
+  const pending = useStore.getState().loadOutputMetadata('a.png')
+  await useStore.getState().loadOutputs()
+  assert.equal(useStore.getState().metadataLoading, false)
+  release(Response.json({ params: { prompt: 'old' } }))
+  await pending
+  assert.equal(useStore.getState().selectedOutputMeta, null)
+  assert.equal(useStore.getState().outputsTotal, 0)
+})
+
+test('removing a favorite adjusts the selection and total within Favorites', async () => {
+  const outputs = ['a.png', 'b.png'].map(name => ({ ...file(name), favorite: true }))
+  useStore.setState({ activeWorkspace: 'film', browsingUploads: false, mediaFilter: 'favorites',
+    outputs, selectedOutput: 1, outputsTotal: 2, selectedOutputMeta: { params: { prompt: 'B' } } as never })
+  globalThis.fetch = async input => String(input).includes('/metadata')
+    ? Response.json({ params: { prompt: 'A' } })
+    : Response.json({ name: 'b.png', favorite: false })
+  await useStore.getState().toggleFavorite('b.png')
+  await flush()
+  const state = useStore.getState()
+  assert.equal(state.outputsTotal, 1)
+  assert.equal(state.selectedOutput, 0)
+  assert.equal(state.selectedOutputMeta?.params?.prompt, 'A')
+  await state.toggleFavorite('a.png')
+  assert.equal(useStore.getState().outputsTotal, 0)
+  assert.equal(useStore.getState().selectedOutputMeta, null)
+})
+
+test('the Multiclip tab keeps a server-selected sliding-window final with a regular seed filename', async () => {
+  const name = '2026-12-10-12h00m02s_seed42_winter.mp4'
+  useStore.setState({ mediaFilter: 'multiclip', activeWorkspace: 'film', browsingUploads: false,
+    selectedOutput: 0, outputs: [], outputSearchQuery: 'winter' })
+  globalThis.fetch = async input => String(input).includes('/metadata')
+    ? Response.json({ params: { prompt: 'winter' } })
+    : Response.json({ outputs: [{ ...file(name), type: 'video', sliding_window_final: true }], total: 1 })
+  await useStore.getState().loadOutputs()
+  assert.deepEqual(useStore.getState().filteredOutputs().map(row => row.name), [name])
+})

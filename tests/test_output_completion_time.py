@@ -37,7 +37,7 @@ def list_test_outputs(tmp_path, favorites=(), cache=None, **kwargs):
         "Response": object,
         "wgp": SimpleNamespace(server_config={"save_path": str(tmp_path)}),
         "_workspace_dir": lambda workspace=None: str(tmp_path),
-        "_load_favorites": lambda: set(favorites),
+        "_load_favorites": lambda _root: set(favorites),
         "_output_scan_cache": {} if cache is None else cache,
         "_output_scan_cache_lock": threading.Lock(),
         "_OUTPUT_SCAN_CACHE_MAX_AGE_SECONDS": 5.0,
@@ -131,3 +131,43 @@ def test_output_list_edits_only_keeps_tagged_and_legacy_avatar_files(tmp_path):
 
     names = {item["name"] for item in list_test_outputs(tmp_path, edits_only=True)}
     assert names == {"retake.mp4", "legacy-edit.mp4"}
+
+
+def test_search_intersects_filters_and_keeps_all_filtered_hits(tmp_path):
+    names = ["winter_multiclip.mp4", "spring_multiclip.mp4", "winter2_multiclip.mp4"]
+    for i, name in enumerate(names):
+        video = tmp_path / name
+        video.write_bytes(b"clip")
+        os.utime(video, (10 + i, 10 + i))
+        video.with_suffix(".meta.json").write_text(json.dumps({"params": {
+            "pipeline_type": "music_video", "director_pipeline_id": "demo", "edit_sub_mode": "retake",
+        }}))
+    (tmp_path / "winter.mp4").write_bytes(b"other")
+    for options in ({"favorites_only": True}, {"edits_only": True}, {"result_kind": "music_video"},
+                    {"multiclip_only": True}):
+        rows = list_test_outputs(tmp_path, favorites=names, limit=1, search="winter", order="oldest", **options)
+        assert [row["name"] for row in rows] == [names[0], names[2]]
+
+
+def test_warm_page_only_stats_visible_media_and_refreshes_thumbnail(tmp_path, monkeypatch):
+    cache = {}
+    for i in range(120):
+        (tmp_path / f"{i}.mp4").write_bytes(b"clip")
+    old = time.time() - 20
+    os.utime(tmp_path, (old, old))
+    page = list_test_outputs(tmp_path, cache=cache, limit=4, offset=8)
+    changed = tmp_path / page[0]["name"]
+    changed.write_bytes(b"new content")
+    calls = set()
+    original = os.stat
+
+    def track(path, *args, **kwargs):
+        if str(path).endswith(".mp4"):
+            calls.add(Path(path).name)
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "stat", track)
+    updated = list_test_outputs(tmp_path, cache=cache, limit=4, offset=8)
+    assert calls == {row["name"] for row in page}
+    assert updated[0]["size"] == len(b"new content")
+    assert updated[0]["thumbnail_url"] != page[0]["thumbnail_url"]

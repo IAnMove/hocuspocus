@@ -26,6 +26,8 @@ test('approved old takes expose draft regeneration and link directly to missing 
     metadata: { productionMethod: 'animation_2d', sceneFilename: 'fixture.json' } }
   series.assets['saved-master'] = { ...series.assets.video, id: 'saved-master', uri: 'fixture-master.mp4',
     ownerType: 'episode', ownerId: episode.id }
+  series.assets['short-edit'] = { ...series.assets['saved-master'], id: 'short-edit', uri: 'assets/demo/short.mp4',
+    metadata: { referenceRole: 'episode-master', name: 'Short with captions' } }
   episode.latestAssemblyAssetId = 'saved-master'
   episode.shots = series.characters.map((character, index) => ({ ...template, id: `shot-${index}`, order: index + 1,
     productionMethod: 'animation_2d', approvedAttemptId: `take-${index}`, visibleCharacterIds: [character.id],
@@ -44,6 +46,11 @@ test('approved old takes expose draft regeneration and link directly to missing 
   await page.getByRole('button', { name: '6 · Results', exact: true }).click()
   await expect(page.getByRole('link', { name: 'Watch full episode' })).toHaveAttribute('href', /fixture-master\.mp4\?workspace=default/)
   await expect(page.getByRole('link', { name: 'Download joined episode' })).toBeVisible()
+  const versions = page.getByRole('combobox', { name: 'Select a version', exact: true })
+  await versions.selectOption({ label: 'Short with captions' })
+  await expect(page.getByRole('link', { name: 'Open in a new tab', exact: true })).toHaveAttribute('href', /short\.mp4\?workspace=default/)
+  await expect(page.getByRole('link', { name: 'Download video', exact: true })).toHaveAttribute('download', '')
+  await versions.selectOption('saved-master')
   await page.getByRole('button', { name: '4 · Shots', exact: true }).click()
   const panel = page.getByRole('region', { name: '2D shots', exact: true })
   await expect(panel.getByText('2 2D shots already have video.')).toBeVisible()

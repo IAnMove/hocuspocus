@@ -575,7 +575,7 @@ export async function installApiRoutes(page: Page, options: ApiRouteOptions = {}
         }
         conversations.set(workspace, { ...body.conversation, revision: current.revision + 1 })
       }
-      await route.fulfill(json(conversations.get(workspace) ?? current))
+      await route.fulfill({ json: conversations.get(workspace) ?? current })
       return
     }
     if (method === 'GET' && pathname === '/api/v1/assets') {

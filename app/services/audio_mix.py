@@ -9,6 +9,8 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+from services.effect_duck import Track, effect_control, track_filter
+
 LIMIT = 0.97
 AUDIO_FILTER_TAIL = f"alimiter=limit={LIMIT}:attack=5:release=50"
 # Same envelope as Video 3D dialogue ducking (ui/src/features/scene3d/speech/audio.ts).
@@ -53,14 +55,22 @@ def duck_expression(windows: list[tuple[float, float]], depth_db: float) -> str 
     return f"1-{depth:.4f}*{combined}"
 
 
-def _usable_tracks(tracks: list[dict], workspace_root: Path, duration: float) -> list[tuple[Path, float, float, bool]]:
+def _usable_tracks(tracks: list[dict], workspace_root: Path, duration: float) -> list[Track]:
     usable = []
     for track in tracks:
         source = track_source(workspace_root, track.get("filename"))
         start = float(track.get("startTime") or 0)
         if source is not None and source.is_file() and 0 <= start < duration:
-            usable.append((source, start, max(0.0, min(2.0, float(track.get("volume", 1) or 0))), track.get("kind") == "speech"))
+            usable.append((source, start, max(0.0, min(2.0, float(track.get("volume", 1) or 0))), str(track.get("kind", "audio"))))
     return usable
+
+
+def _bed_envelope(usable: list[Track], duck: float | None) -> str | None:
+    if not duck or not any(kind in ("music", "audio") for _, _, _, kind in usable):
+        return None
+    windows = [(start, start + seconds) for source, start, volume, kind in usable
+               if kind == "speech" and volume > 0 and (seconds := audio_seconds(source)) > 0]
+    return duck_expression(windows, duck)
 
 
 def mux_wav_audio(video: Path, wav: Path, duration: float, *, label: str = "Audio mix") -> Path:
@@ -77,31 +87,37 @@ def mux_wav_audio(video: Path, wav: Path, duration: float, *, label: str = "Audi
 
 
 def mix_audio_tracks(video: Path, tracks: list[dict], workspace_root: Path, duration: float,
-                     extras: list[Path] | None = None, duck: float = 0.0) -> Path:
+                     extras: list[Path] | None = None, duck: float | None = None) -> Path:
     """Mix scene audio tracks (startTime, volume) and optional extra WAVs under the silent render.
 
-    With ``duck`` (dB), every track that is not speech, and the extras, dips under the speech tracks.
+    Effects dip automatically. An explicit ``duck`` (dB) sets the depth for all background tracks.
     """
-    usable = [(extra, 0.0, 1.0, False) for extra in extras or [] if extra.is_file()] + _usable_tracks(tracks, workspace_root, duration)
+    usable = [(extra, 0.0, 1.0, "sfx") for extra in extras or [] if extra.is_file()] + _usable_tracks(tracks, workspace_root, duration)
     if not usable:
         return video
-    windows = [(start, start + audio_seconds(source)) for source, start, _, speech in usable if speech] if duck else []
-    envelope = duck_expression(windows, duck)
+    envelope = _bed_envelope(usable, duck)
+    control = effect_control(usable, duration, duck)
     command = ["ffmpeg", "-v", "error", "-y", "-i", str(video)]
-    parts, labels = [], []
-    for index, (source, start, volume, speech) in enumerate(usable, start=1):
+    parts, labels, effects = [], [], []
+    for index, (source, start, volume, kind) in enumerate(usable, start=1):
         command += ["-i", str(source)]
-        delay = int(round(start * 1000))
-        ducked = f",volume='{envelope}':eval=frame" if envelope and not speech else ""
-        parts.append(f"[{index}:a]aresample=48000,aformat=channel_layouts=stereo,volume={volume:.4f},adelay={delay}|{delay}{ducked}[a{index}]")
-        labels.append(f"[a{index}]")
+        ducked = f",volume='{envelope}':eval=frame" if envelope and kind in ("music", "audio") else ""
+        parts.append(f"{track_filter(index, start, volume)}{ducked}[a{index}]")
+        group = effects if control and kind == "sfx" else labels
+        group.append(f"[a{index}]")
+    if control:
+        command += ["-f", "f32le", "-ar", "1000", "-ac", "1", "-i", "pipe:0"]
+        parts.append(f"[{len(usable) + 1}:a]aresample=48000,pan=stereo|c0=c0|c1=c0[gain]")
+        parts.append(f"{''.join(effects)}amix=inputs={len(effects)}:normalize=0[effects]")
+        parts.append("[effects][gain]amultiply[ducked]")
+        labels.append("[ducked]")
     parts.append(f"{''.join(labels)}amix=inputs={len(labels)}:normalize=0,{AUDIO_FILTER_TAIL},apad,atrim=0:{duration:.4f}[mix]")
     mixed = video.with_name("mixed.mp4")
     command += ["-filter_complex", ";".join(parts), "-map", "0:v:0", "-map", "[mix]", "-c:v", "copy",
                 "-c:a", "aac", "-b:a", "192k", "-t", f"{duration:.4f}", "-movflags", "+faststart", str(mixed)]
-    result = subprocess.run(command, capture_output=True, text=True, timeout=1800, check=False)
+    result = subprocess.run(command, input=control, capture_output=True, timeout=1800, check=False)
     if result.returncode != 0 or not mixed.is_file():
-        raise RuntimeError(("Audio track mix failed: " + (result.stderr or "")).strip()[-800:])
+        raise RuntimeError("Audio track mix failed: " + result.stderr.decode(errors="replace").strip()[-800:])
     return mixed
 
 

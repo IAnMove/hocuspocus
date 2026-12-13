@@ -49,6 +49,31 @@ The `/api/v1/series` resource (routes in `tests/fixtures/route_table.json`) incl
 
 All mutating requests carry a workspace in their JSON body, or a workspace query parameter for DELETE. Generated video metadata records the exact effective prompt, negative prompt, H3 model, seed, settings/frame count, reference manifest, request hash, job ID, creation/submission/completion timestamps and elapsed milliseconds.
 
+## Finished episode videos
+
+Series Lab → Review shows the latest local assembly, earlier exports, and imported episode videos marked as masters. Choose a version to play it inline, open it in a new tab or download it. For a delivery assembled outside the shot editor, use `series.asset.import` once for each cut, even if the episode has no native assembly. Give each version a distinct name.
+
+```json
+{
+  "version": 1,
+  "intent_id": "import-episode-1-subtitled-v1",
+  "input": {
+    "workspace": "documentary",
+    "series_id": "series_1",
+    "owner_type": "episode",
+    "owner_id": "episode_1",
+    "kind": "video",
+    "reference_role": "episode-master",
+    "name": "Episode 1 · Spanish subtitles",
+    "file": "episode-1-es.mp4"
+  }
+}
+```
+
+Use the actual IDs from the project and an existing workspace file. Record the returned `result.asset.id` and reuse that ID for the same cut. A new import can create another copy. This works from an MCP client, the Wizard or a terminal client invoking the tool. For the HTTP import endpoint use `referenceRole` and a valid `uploadPath`. Keep `as_take` for shot-level clips. Importing an episode master leaves approved shots, native assembly history and canon unchanged.
+
+Older projects can already have an episode delivery brief with `delivery.masters[].assetId`. Review resolves those IDs against local episode-owned video assets too. It ignores remote links and bare filenames from the brief. If local playback fails, the other versions and the file actions remain available.
+
 ## MCP surface
 
 The same operations are published as `series.*` tools on `/api/v1/mcp` and on the reduced `/api/v1/mcp/series` profile, which serves only the series tools and tells the agent to start with `series.guide`; a single-user OAuth 2.1 sign-in lets connectors such as ChatGPT connect with their own revocable token (see [CHATGPT_MCP](CHATGPT_MCP.md)). The catalog and its descriptions live in `app/services/series_commands.py`:
@@ -110,6 +135,22 @@ speaking cast member's object must stay), then writes it with the shot edit and 
 when it is good. The finished job copies the render's `cleanliness` and `warnings` (`voice_unclean`,
 `voice_out_of_band`, `expression_moved_for_speech` is a render-item warning, not this job). Nothing records while
 the episode renders on the server.
+
+## Dialogue and effects in a rendered scene
+
+Keep dialogue and effects separate until export. In Video 2D, use `audioTracks` with `kind: "speech"` for
+voice and `kind: "sfx"` for effects. The mixer combines file effects and the scene's generated effects,
+then measures them against speech every 20 ms. The default effect reduction is 12 dB. A loud hit over a quiet
+voice gets additional attenuation. Music keeps its original level unless the scene specifies `audioMix.duckDb`.
+That setting gives the reduction for all background tracks, including the 10 dB chosen by Series for spoken 2D
+shots. An explicit zero disables ducking.
+
+Video 3D applies the same 12 dB target to screen and world effects, Series sound cues and shot ambience.
+Audible character clips, `world3d.scene.talk` lines and production audio used for lip sync supply the voice
+reference. Preview uses clip times and volume. Export measures the decoded samples, including trims and playback
+speed. Both scene exporters protect the 300 ms around speech, with a gradual fade down and recovery.
+The adjustment leaves the original voice untouched. It cannot separate sounds already mixed in an imported
+video or adjust a new layer added later at episode assembly.
 
 ## Staged review (production modes)
 

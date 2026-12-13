@@ -1,3 +1,4 @@
+import i18n from '../i18n'
 import * as api from '../api/client'
 import { GALLERY_LIST_FILTERS, galleryListQuery } from '../lib/galleryListQuery'
 import type { MediaFilter, OutputFile, OutputMetadata } from '../types'
@@ -132,6 +133,13 @@ function _workspaceName(state: { activeWorkspace: string; browsingUploads: boole
   return galleryWorkspaceName(state)
 }
 
+function clearSelectionMetadata() {
+  _metadataAbortController?.abort()
+  _metadataAbortController = null
+  _metadataRequestEpoch += 1
+  return { selectedOutputMeta: null, metadataLoading: false }
+}
+
 function _beginWorkspaceTransition(): number {
   _refreshAfterOutputRequest = false
   _workspaceRequestEpoch += 1
@@ -139,9 +147,7 @@ function _beginWorkspaceTransition(): number {
   _workspaceListRequestEpoch += 1
   _outputAbortController?.abort()
   _outputAbortController = null
-  _metadataAbortController?.abort()
-  _metadataAbortController = null
-  _metadataRequestEpoch += 1
+  clearSelectionMetadata()
   return _workspaceRequestEpoch
 }
 
@@ -184,7 +190,8 @@ const FILTER_PREDICATES: Partial<Record<MediaFilter, (output: OutputFile) => boo
   scenes: output => output.type === 'scene',
   comics: output => output.type === 'comic',
   avatars: output => Boolean(output.edit_sub_mode) || output.mode === 'avatar',
-  multiclip: output => output.type === 'video' && /multiclip|_mv\.mp4|_series_assembly|_movie\./i.test(output.name),
+  multiclip: output => output.type === 'video' && (output.sliding_window_final === true
+    || /multiclip|_mv\.mp4|_series_assembly|_movie\./i.test(output.name)),
   videoclips: output => output.type === 'video' && output.result_kind === 'music_video',
   trailers: output => output.type === 'video' && output.result_kind === 'trailer',
   series_episodes: output => output.type === 'video' && (output.result_kind === 'series_episode' || output.result_kind === 'chapter'),
@@ -203,6 +210,41 @@ function computeFilteredOutputs(outputs: OutputFile[], mediaFilter: MediaFilter)
   return _foCachedResult
 }
 
+type Publish = (patch: Partial<GallerySlice>) => void
+
+/** Keep the same visible file through reorders. A replacement must never
+ * inherit the previous selection's prompt or an in-flight metadata request. */
+function publishOutputs(
+  state: GallerySlice, set: Publish, outputs: OutputFile[], total: number,
+  extra: Partial<GallerySlice> = {}, reload = false,
+) {
+  const previous = state.filteredOutputs()[state.selectedOutput]
+  const visible = computeFilteredOutputs(outputs, state.mediaFilter)
+  const found = previous ? visible.findIndex(file => file.name === previous.name) : -1
+  const nearby = Math.max(0, Math.min(state.selectedOutput, visible.length - 1))
+  const selectedOutput = found >= 0 ? found : nearby
+  const next = visible[selectedOutput]
+  const changed = reload || !next || !previous || next.name !== previous.name
+    || next.created_at !== previous.created_at || next.size !== previous.size || next.url !== previous.url
+  set({
+    ...extra, outputs, outputsTotal: total, selectedOutput,
+    ...(changed ? clearSelectionMetadata() : {}),
+  })
+  if (changed && next) void state.loadOutputMetadata(next.name)
+}
+
+export function editGalleryOutputs(
+  state: GallerySlice, set: Publish, edit: (file: OutputFile) => OutputFile | null,
+) {
+  const outputs: OutputFile[] = []
+  for (const file of state.outputs) {
+    const updated = edit(file)
+    if (updated && (state.mediaFilter !== 'favorites' || updated.favorite)) outputs.push(updated)
+  }
+  const removed = state.outputs.length - outputs.length
+  publishOutputs(state, set, outputs, Math.max(outputs.length, state.outputsTotal - removed))
+}
+
 function toOutputFile(output: api.ApiOutput): OutputFile {
   return {
     name: output.name,
@@ -210,6 +252,7 @@ function toOutputFile(output: api.ApiOutput): OutputFile {
     type: output.type,
     mode: (output.mode as OutputFile['mode']) || null,
     edit_sub_mode: (output.edit_sub_mode as OutputFile['edit_sub_mode']) || null,
+    ...(output.sliding_window_final ? { sliding_window_final: true } : {}),
     result_kind: (output.result_kind as OutputFile['result_kind']) || null,
     favorite: output.favorite || false,
     size: output.size,
@@ -235,6 +278,7 @@ function outputSnapshotEquals(current: OutputFile, latest: OutputFile): boolean 
     && latest.completion_time_source === current.completion_time_source
     && latest.thumbnail_url === current.thumbnail_url
     && latest.result_kind === current.result_kind
+    && latest.sliding_window_final === current.sliding_window_final
     && latest.origin?.actor === current.origin?.actor
     && latest.origin?.capability === current.origin?.capability
     && latest.width === current.width
@@ -370,14 +414,10 @@ export const createGallerySlice: SliceCreator<GallerySlice> = (set, get) => ({
   outputsTotal: 0,
   selectedOutput: 0,
   setSelectedOutput: (i) => {
-    set({ selectedOutput: i })
+    set({ selectedOutput: i, ...clearSelectionMetadata() })
     const outputs = get().filteredOutputs()
     const output = outputs[i]
-    if (output) {
-      get().loadOutputMetadata(output.name)
-    } else {
-      set({ selectedOutputMeta: null })
-    }
+    if (output) void get().loadOutputMetadata(output.name)
   },
   mediaFilter: 'all',
   galleryView: readStoredGalleryView(),
@@ -398,7 +438,7 @@ export const createGallerySlice: SliceCreator<GallerySlice> = (set, get) => ({
   galleryOrder: readStoredGalleryOrder(),
   setGalleryOrder: (order) => {
     if (get().galleryOrder === order) return
-    set({ galleryOrder: order, selectedOutput: 0 })
+    set({ galleryOrder: order, selectedOutput: 0, ...clearSelectionMetadata() })
     try { localStorage.setItem(GALLERY_ORDER_KEY, order) } catch { /* private browsing */ }
     void get().loadOutputs()
   },
@@ -411,7 +451,7 @@ export const createGallerySlice: SliceCreator<GallerySlice> = (set, get) => ({
   galleryFocusName: null,
   setMediaFilter: (f) => {
     const prevFilter = get().mediaFilter
-    set({ mediaFilter: f, selectedOutput: 0, galleryFeedAtTop: true })
+    set({ mediaFilter: f, selectedOutput: 0, galleryFeedAtTop: true, ...clearSelectionMetadata() })
     if (GALLERY_LIST_FILTERS.has(f) || GALLERY_LIST_FILTERS.has(prevFilter)) {
       get().loadOutputs()
       return
@@ -461,10 +501,14 @@ export const createGallerySlice: SliceCreator<GallerySlice> = (set, get) => ({
   },
   setOutputSearchQuery: (q) => {
     const previous = get().outputSearchQuery.trim()
-    set({ outputSearchQuery: q, selectedOutput: 0 })
+    if (q.trim() === previous) {
+      set({ outputSearchQuery: q })
+      return
+    }
+    set({ outputSearchQuery: q, selectedOutput: 0, ...clearSelectionMetadata() })
     // Any change reloads, including clearing a search on a filtered tab,
     // which used to leave the search results on screen.
-    if (q.trim() !== previous) void get().loadOutputs()
+    void get().loadOutputs()
   },
   filteredOutputs: () => {
     const { outputs, mediaFilter } = get()
@@ -496,13 +540,7 @@ export const createGallerySlice: SliceCreator<GallerySlice> = (set, get) => ({
         : await api.fetchOutputs(PAGE_SIZE, 0, { workspace, order: get().galleryOrder, signal: request.controller.signal })
       if (!_isCurrentOutputRequest(get, request)) return
       const outputs: OutputFile[] = apiOutputs.map(toOutputFile)
-      const previousName = get().filteredOutputs()[get().selectedOutput]?.name
-      const found = previousName ? outputs.findIndex(item => item.name === previousName) : -1
-      const nextIndex = found >= 0 ? found : 0
-      set({ outputs, outputsTotal: total, selectedOutput: nextIndex, outputsLoading: false })
-      if (outputs.length > 0) {
-        void get().loadOutputMetadata(outputs[nextIndex].name)
-      }
+      publishOutputs(get(), set, outputs, total, { outputsLoading: false }, true)
     } catch (e) {
       if (!_isCurrentOutputRequest(get, request)) return
       console.error('Failed to load outputs:', e)
@@ -587,14 +625,9 @@ export const createGallerySlice: SliceCreator<GallerySlice> = (set, get) => ({
           }
           return newItems.length > 0
         }
-        const selectedName = get().filteredOutputs()[get().selectedOutput]?.name
-        const selected = computeFilteredOutputs(merged, get().mediaFilter).findIndex(file => file.name === selectedName)
         const toast = get().galleryToast
         const names = newItems.map(item => item.name)
-        set({
-          outputs: merged,
-          outputsTotal: total,
-          selectedOutput: Math.max(0, selected),
+        publishOutputs(get(), set, merged, total, {
           ...(newItems.length > 0 && (!get().galleryFeedAtTop || toast) ? { galleryToast: {
             id: toast?.id ?? Date.now(),
             message: get().galleryFeedAtTop && toast?.message
@@ -634,11 +667,9 @@ export const createGallerySlice: SliceCreator<GallerySlice> = (set, get) => ({
     const workspace = _workspaceName(get())
     const workspaceEpoch = _workspaceRequestEpoch
     try {
-      const result = await api.toggleFavorite(name)
+      const result = await api.toggleFavorite(name, workspace)
       if (workspaceEpoch !== _workspaceRequestEpoch || _workspaceName(get()) !== workspace) return
-      set(s => ({
-        outputs: s.outputs.map(o => o.name === name ? { ...o, favorite: result.favorite } : o),
-      }))
+      editGalleryOutputs(get(), set, file => file.name === name ? { ...file, favorite: result.favorite } : file)
     } catch (e) {
       console.error('Failed to toggle favorite:', e)
     }
@@ -675,19 +706,29 @@ export const createGallerySlice: SliceCreator<GallerySlice> = (set, get) => ({
     const workspace = _workspaceName(get())
     const workspaceEpoch = _workspaceRequestEpoch
     try {
-      const result = await api.rejoinClips(groupId)
+      const result = await api.rejoinClips(groupId, undefined, workspace).catch(error => {
+        if (!(error instanceof api.MissingClipsError)) throw error
+        if (workspaceEpoch !== _workspaceRequestEpoch || _workspaceName(get()) !== workspace) return null
+        const { missing_indices, total } = error.group
+        const positions = missing_indices.map(index => index + 1).join(', ')
+        if (total - missing_indices.length < 2) {
+          set({ galleryToast: { id: Date.now(), message: i18n.t('activity:gallery.tooFewClips', { positions }) } })
+          return null
+        }
+        if (!window.confirm(i18n.t('activity:gallery.joinPartial', { positions, total }))) return null
+        return api.rejoinClips(groupId, undefined, workspace, error.group)
+      })
+      if (!result) return
       if (workspaceEpoch !== _workspaceRequestEpoch || _workspaceName(get()) !== workspace) return
       // Refresh through the epoch-aware, workspace-explicit gallery loader.
       await get().loadOutputs()
       if (workspaceEpoch !== _workspaceRequestEpoch || _workspaceName(get()) !== workspace) return
       // Select the new file
-      const allOutputs = get().outputs
-      const newIdx = allOutputs.findIndex(o => o.name === result.filename)
-      if (newIdx >= 0) {
-        set({ selectedOutput: newIdx })
-        get().loadOutputMetadata(result.filename)
-      }
+      const newIdx = get().filteredOutputs().findIndex(o => o.name === result.filename)
+      if (newIdx >= 0) get().setSelectedOutput(newIdx)
     } catch (e) {
+      if (workspaceEpoch !== _workspaceRequestEpoch || _workspaceName(get()) !== workspace) return
+      set({ galleryToast: { id: Date.now(), message: i18n.t('activity:gallery.joinFailed') } })
       console.error('Failed to rejoin clips:', e)
     }
   },
@@ -703,17 +744,7 @@ export const createGallerySlice: SliceCreator<GallerySlice> = (set, get) => ({
     try {
       await api.deleteOutput(output.name, workspace)
       if (workspaceEpoch !== _workspaceRequestEpoch || _workspaceName(get()) !== workspace) return
-      // Remove from local state
-      const allOutputs = get().outputs.filter(o => o.name !== output.name)
-      const newIdx = Math.min(idx, Math.max(0, allOutputs.length - 1))
-      set({ outputs: allOutputs, selectedOutput: newIdx })
-      // Load metadata for new selection
-      const newFiltered = get().filteredOutputs()
-      if (newFiltered[newIdx]) {
-        get().loadOutputMetadata(newFiltered[newIdx].name)
-      } else {
-        set({ selectedOutputMeta: null })
-      }
+      editGalleryOutputs(get(), set, file => file.name === output.name ? null : file)
     } catch (e) {
       console.error('Failed to delete output:', e)
     }

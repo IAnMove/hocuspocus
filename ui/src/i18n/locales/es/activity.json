@@ -147,6 +147,9 @@
   },
   "editInVideoEditor": "Editar vídeo en Video Editor",
   "gallery": {
+    "joinPartial": "Faltan las tomas {{positions}} de un total de {{total}}. ¿Quieres unir solo las disponibles?",
+    "tooFewClips": "Faltan las tomas {{positions}}. Necesitas al menos dos para unirlas.",
+    "joinFailed": "No se pudieron unir las tomas. Actualiza el grupo y vuelve a intentarlo.",
     "ready_one": "{{count}} elemento nuevo listo",
     "ready_other": "{{count}} elementos nuevos listos"
   },

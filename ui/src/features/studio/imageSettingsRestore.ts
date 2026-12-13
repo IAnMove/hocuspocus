@@ -16,7 +16,7 @@ type Set = (patch: Partial<AppState>) => void
 let revision = 0
 let pending: AbortController | undefined
 const FORM_FIELDS = ['params', 'generationMode', 'imageStudioIntent', 'activeWorkspace', 'browsingUploads',
-  'imageRefs', 'imageRefType', 'removeBackgroundRefs', 'loraWeights', 'outputCount', 'resolutionPreset', 'aspectRatio',
+  'startImage', 'endImage', 'imageRefs', 'imageRefType', 'removeBackgroundRefs', 'loraWeights', 'outputCount', 'resolutionPreset', 'aspectRatio',
   'spatialUpsampling', 'filmGrainIntensity', 'filmGrainSaturation'] as const
 
 export function imageSettingsMode(params: Record<string, unknown>, state: AppState): boolean {

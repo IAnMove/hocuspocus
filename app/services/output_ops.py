@@ -349,131 +349,130 @@ async def generate_output_extra_info(name: str, request: Request):
         raise HTTPException(status_code=500, detail="Could not save generated extra info") from error
     return {"cached": False, "data": generated}
 
+def _group_entries(root: str, group_id: str) -> dict[int, dict]:
+    """Use one scan for the group preview and the actual edit."""
+    entries = {}
+    for fname in os.listdir(root):
+        if not fname.endswith(".meta.json"):
+            continue
+        try:
+            with open(os.path.join(root, fname), encoding="utf-8") as handle:
+                params = json.load(handle).get("params", {})
+            info = params.get("multi_clip_info") or {}
+            if info.get("group_id") != group_id:
+                continue
+        except (OSError, ValueError, AttributeError):
+            continue
+        stem = fname.removesuffix(".meta.json")
+        for ext in (".mp4", ".mkv", ".webm"):
+            path = os.path.join(root, stem + ext)
+            if not os.path.isfile(path):
+                continue
+            index, total = info.get("index"), info.get("total")
+            if type(index) is not int or type(total) is not int or not 0 <= index < total:
+                raise HTTPException(409, "Invalid clip numbering")
+            if index in entries:
+                raise HTTPException(409, "Duplicate clip position")
+            entries[index] = {"path": path, "total": total, "params": params}
+            break
+    return entries
+
+
+def _clip_signature(path: str):
+    try:
+        info = os.stat(path)
+        if info.st_size:
+            return info.st_ino, info.st_size, info.st_mtime_ns
+    except OSError:
+        pass
+    return None
+
+
+def _clip_audio(entries: dict, override):
+    params = entries.get(0, {}).get("params", {})
+    info = params.get("multi_clip_info", {})
+    audio = info.get("concat_audio_path") or params.get("audio_guide")
+    if override and os.path.isfile(override):
+        audio = override
+    if not audio or not os.path.isfile(audio):
+        return None, 0.0
+    try:
+        return audio, max(0.0, float(info.get("audio_start_sec", 0) or 0))
+    except (TypeError, ValueError):
+        return audio, 0.0
+
+
+def _publish_rejoin(root, inputs, audio, start):
+    import tempfile
+    from services.mix_concat import concatenate_multi_clip_videos
+
+    timestamp = time.strftime("%Y-%m-%d_%H%M%S")
+    name = f"{timestamp}_{uuid.uuid4().hex}_rejoin_multiclip.mp4"
+    fd, temporary = tempfile.mkstemp(dir=root, prefix=".rejoin-", suffix=".mp4")
+    os.close(fd)
+    try:
+        success = concatenate_multi_clip_videos(list(inputs), temporary, audio, audio_start_sec=start)
+        # The encoder may silently omit a missing or empty input. Never
+        # publish such a result, even if it reported success.
+        if any(_clip_signature(path) != signature for path, signature in inputs.items()):
+            raise HTTPException(409, "Clips changed while joining. Refresh the group and try again.")
+        if not success or not _clip_signature(temporary):
+            raise HTTPException(500, "Concatenation failed")
+        os.replace(temporary, os.path.join(root, name))
+    finally:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+    return {"filename": name, "clip_count": len(inputs)}
+
+
 def rejoin_clips(body: dict):
     """Re-concatenate clips from a multi-clip group.
 
-    Body: { group_id: str, audio_file?: str }
-    Finds all clip files matching the group_id and re-concatenates them.
+    Pass group_id, optional workspace and audio_file. For a partial join,
+    confirm the exact total and zero-based missing_indices from the 409.
     """
-    from services.mix_concat import concatenate_multi_clip_videos
     group_id = body.get("group_id")
     if not group_id:
-        raise HTTPException(status_code=400, detail="group_id is required")
-
-    out_dir = _workspace_dir()
-    # Scan all sidecar files to find clips belonging to this group
-    clips_by_index: dict[int, dict] = {}
-    audio_path = None
-    audio_start_sec = 0.0
-    for fname in os.listdir(out_dir):
-        if not fname.endswith(".meta.json"):
-            continue
-        meta_path = os.path.join(out_dir, fname)
-        try:
-            with open(meta_path, "r", encoding="utf-8") as f:
-                meta = json.load(f)
-            params = meta.get("params", {})
-            mci = params.get("multi_clip_info")
-            if not mci or mci.get("group_id") != group_id:
-                continue
-            media_name = fname.replace(".meta.json", "")
-            # Try common extensions
-            media_path = None
-            for ext in (".mp4", ".mkv", ".webm"):
-                candidate = os.path.join(out_dir, media_name + ext)
-                if os.path.isfile(candidate):
-                    media_path = candidate
-                    break
-            if not media_path:
-                continue
-            clips_by_index[mci["index"]] = {
-                "path": media_path,
-                "total": mci["total"],
-            }
-            # Get audio from first clip's params
-            if mci["index"] == 0 and not audio_path:
-                ag = mci.get("concat_audio_path") or params.get("audio_guide", "")
-                if ag and os.path.isfile(ag):
-                    audio_path = ag
-                    try:
-                        audio_start_sec = max(
-                            0.0, float(mci.get("audio_start_sec", 0) or 0),
-                        )
-                    except (TypeError, ValueError):
-                        audio_start_sec = 0.0
-        except Exception:
-            continue
-
-    if not clips_by_index:
-        raise HTTPException(status_code=404, detail=f"No clips found for group {group_id}")
-
-    total = max(c["total"] for c in clips_by_index.values())
-    # Build ordered list of clip paths
-    clip_paths = []
-    for i in range(total):
-        if i in clips_by_index:
-            clip_paths.append(clips_by_index[i]["path"])
+        raise HTTPException(400, "group_id is required")
+    root = _workspace_dir(body.get("workspace") or None)
+    entries = _group_entries(root, group_id)
+    if not entries:
+        raise HTTPException(404, f"No clips found for group {group_id}")
+    totals = {entry["total"] for entry in entries.values()}
+    # A corrupt sidecar must not allocate an unbounded missing-index array.
+    if len(totals) != 1 or max(totals) > 100_000:
+        raise HTTPException(409, "Invalid clip group size")
+    total = totals.pop()
+    inputs, missing = {}, []
+    for index in range(total):
+        path = entries.get(index, {}).get("path")
+        signature = _clip_signature(path) if path else None
+        if signature:
+            inputs[path] = signature
         else:
-            print(f"[Rejoin] Warning: missing clip index {i} for group {group_id}")
+            missing.append(index)
+    expected = {"total": total, "missing_indices": missing}
+    if missing and body.get("confirm_partial") != expected:
+        raise HTTPException(409, {"code": "incomplete_clip_group", **expected})
+    if not missing and "confirm_partial" in body:
+        raise HTTPException(409, "The group is now complete. Refresh before joining.")
+    if len(inputs) < 2:
+        raise HTTPException(400, "Need at least 2 clips to rejoin")
+    return _publish_rejoin(root, inputs, *_clip_audio(entries, body.get("audio_file")))
 
-    if len(clip_paths) < 2:
-        raise HTTPException(status_code=400, detail="Need at least 2 clips to rejoin")
 
-    # Allow override audio from request body
-    body_audio = body.get("audio_file")
-    if body_audio and os.path.isfile(body_audio):
-        audio_path = body_audio
-
-    # Generate output path
-    import time
-    timestamp = time.strftime("%Y-%m-%d_%H%M%S")
-    concat_name = f"{timestamp}_rejoin_multiclip.mp4"
-    concat_path = os.path.join(out_dir, concat_name)
-
-    success = concatenate_multi_clip_videos(
-        clip_paths,
-        concat_path,
-        audio_path,
-        audio_start_sec=audio_start_sec,
-    )
-    if not success or not os.path.isfile(concat_path):
-        raise HTTPException(status_code=500, detail="Concatenation failed")
-
-    return {"filename": concat_name, "clip_count": len(clip_paths)}
-
-def get_group_clips(group_id: str):
+def get_group_clips(group_id: str, workspace: str | None = None):
     """Get all clip files belonging to a multi-clip group."""
-    out_dir = _workspace_dir()
-    clips: list[dict] = []
-    for fname in os.listdir(out_dir):
-        if not fname.endswith(".meta.json"):
-            continue
-        meta_path = os.path.join(out_dir, fname)
-        try:
-            with open(meta_path, "r", encoding="utf-8") as f:
-                meta = json.load(f)
-            params = meta.get("params", {})
-            mci = params.get("multi_clip_info")
-            if not mci or mci.get("group_id") != group_id:
-                continue
-            media_name = fname.replace(".meta.json", "")
-            media_file = None
-            for ext in (".mp4", ".mkv", ".webm"):
-                candidate = media_name + ext
-                if os.path.isfile(os.path.join(out_dir, candidate)):
-                    media_file = candidate
-                    break
-            if media_file:
-                clips.append({
-                    "filename": media_file,
-                    "index": mci["index"],
-                    "total": mci["total"],
-                    "prompt": params.get("prompt", ""),
-                })
-        except Exception:
-            continue
-    clips.sort(key=lambda c: c["index"])
+    entries = _group_entries(_workspace_dir(workspace or None), group_id)
+    clips = [
+        {"filename": os.path.basename(entry["path"]), "index": index,
+         "total": entry["total"], "prompt": entry["params"].get("prompt", "")}
+        for index, entry in sorted(entries.items())
+    ]
     return {"group_id": group_id, "clips": clips}
+
 
 async def move_output(name: str, request: Request):
     """Move an output file and its sidecar metadata to another workspace."""
@@ -556,10 +555,10 @@ async def move_output(name: str, request: Request):
     # Update favorites (lock held across the read-modify-write)
     from services.win_safe_files import favorites_lock
     with favorites_lock:
-        favs = _load_favorites()
+        favs = _load_favorites(src_dir)
         if name in favs:
             favs.discard(name)
-            _save_favorites(favs)
+            _save_favorites(favs, src_dir)
 
     return {"moved": name, "to": target_ws}
 
@@ -618,15 +617,15 @@ def delete_output(name: str, workspace: str | None = None):
     # Remove from favorites (lock held across the read-modify-write)
     from services.win_safe_files import favorites_lock
     with favorites_lock:
-        favs = _load_favorites()
+        favs = _load_favorites(out_dir)
         if name in favs:
             favs.discard(name)
-            _save_favorites(favs)
+            _save_favorites(favs, out_dir)
 
     # Remove from search index
     try:
         from services.search_index import get_search_index
-        get_search_index().remove_file(name)
+        get_search_index().remove_file(name, out_dir)
     except Exception:
         pass
 

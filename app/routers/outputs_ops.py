@@ -75,8 +75,8 @@ def create_output_extra_router():
         "/api/v1/outputs/group/{group_id}",
         description=_description(output_ops.get_group_clips),
     )
-    def get_group_clips(group_id: str):
-        return output_ops.get_group_clips(group_id)
+    def get_group_clips(group_id: str, workspace: str | None = None):
+        return output_ops.get_group_clips(group_id, workspace)
 
     return router
 

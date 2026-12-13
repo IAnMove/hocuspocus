@@ -6,6 +6,16 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 ## [Unreleased]
 
+**Dialogue and sound effects.** Video 2D and 3D exports lower effects around speech, with extra reduction for loud hits over quiet voices. Video 3D preview keeps a single effects player running across playback ticks. [Mix settings](docs/series-lab/IMPLEMENTATION.md#dialogue-and-effects-in-a-rendered-scene).
+
+**Video 3D test reliability.** The dialogue preview test records actual playback and the peak number of simultaneous audio players in the browser. Slow trace collection on Windows can no longer consume the media check’s timeout.
+
+**Series Lab episode videos.** Review can play and download previous exports and imported masters, including subtitled versions and short edits. Agents can label each finished video with `reference_role: "episode-master"` on `series.asset.import`. Failed copies and library saves clean up new media from Series and Story imports.
+
+**Gallery search and selection.** Search song descriptions, lyrics and H3 window prompts. Updated or deleted prompts leave the search index on the next scan. Broken metadata no longer hides the gallery. The selected file keeps its settings through reorders, and replacements load their own settings. The Multi-clip tab now shows sliding-window finals with ordinary filenames.
+
+**Studio and gallery recovery.** Late media downloads respect the current video and manual edits. Favorites and clip groups follow the visible workspace. Filtered searches keep only matching outputs and cached pages refresh file sizes for visible rows. Rejoining a group asks before skipping shots and publishes each completed cut separately. Queue recovery keeps a copy of damaged data and reports it in Studio and MCP.
+
 **Added ACE Music V1 Flash.** Studio, Story Lab, production, MCP and Ask the Wizard can generate original songs or instrumentals through the official local service. See the [terminal and prompting guide](docs/generation/ACE_MUSIC_FLASH.md). Existing music defaults stay the same.
 
 **Plan shots for the whole cast.** Video 3D suggestions and multi-shot plans check open positions for listeners as well as speakers. Series checks pose availability, kit revisions and model clips. The read-only `series.shot.direct` command compares camera moves and estimates face visibility before rendering. See the [animation review](docs/development/ANIMATION_AUDIT.md) and [sample episode](scripts/examples/luz_de_guardia/README.md).

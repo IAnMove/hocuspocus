@@ -158,9 +158,21 @@ class CoreRuntimeTests(unittest.TestCase):
         self.assertEqual(refused.status_code, 400, refused.text)
         self.assertIn("Settings", refused.json()["detail"])
 
+    def _submit_fixture_rig(self, body):
+        """Keep the temporary source and outputs alive until the real rig worker finishes."""
+        import time
+        started = self.client.post("/api/v1/rig/generate", json=body)
+        self.assertEqual(started.status_code, 200, started.text)
+        job = started.json()
+        deadline = time.monotonic() + 60
+        while job["status"] not in {"completed", "failed", "cancelled"} and time.monotonic() < deadline:
+            time.sleep(0.2)
+            job = self.client.get(f"/api/v1/rig/status/{job['job_id']}").json()
+        self.assertEqual(job["status"], "completed", job.get("error"))
+        return started.json()
+
     def test_procedural_rig_runs_without_the_3d_engine(self):
         import shutil
-        import time
         capabilities = self.client.get("/api/v1/rig/capabilities").json()
         self.assertEqual([engine["id"] for engine in capabilities["engines"]], ["procedural", "humanoid", "meshy"])
         self.assertTrue(capabilities["engines"][0]["installed"], capabilities["engines"][0]["install_hint"])
@@ -169,14 +181,7 @@ class CoreRuntimeTests(unittest.TestCase):
         try:
             fixture = Path(__file__).resolve().parents[1] / "ui" / "tests" / "fixtures" / "tv-head-humanoid.glb"
             shutil.copy(fixture, core_runtime.core.outputs_root() / "prop.glb")
-            started = self.client.post("/api/v1/rig/generate", json={"source": "prop.glb", "animations": ["idle"]})
-            self.assertEqual(started.status_code, 200, started.text)
-            job = started.json()
-            deadline = time.monotonic() + 60
-            while job["status"] not in {"completed", "failed", "cancelled"} and time.monotonic() < deadline:
-                time.sleep(0.2)
-                job = self.client.get(f"/api/v1/rig/status/{job['job_id']}").json()
-            self.assertEqual(job["status"], "completed", job.get("error"))
+            self._submit_fixture_rig({"source": "prop.glb", "animations": ["idle"]})
             self.assertTrue(list(core_runtime.core.outputs_root().glob("*_rigged_prop_*.glb")))
         finally:
             self._leave_temp_workspace(folder, previous)
@@ -191,36 +196,33 @@ class CoreRuntimeTests(unittest.TestCase):
         folder, previous = self._in_temp_workspace()
         try:
             self._copy_rig_fixture(core_runtime.core.outputs_root() / "prop.glb")
-            started = self.client.post("/api/v1/rig/generate", json={
+            submission = self._submit_fixture_rig({
                 "source": "prop.glb",
                 "animations": ["idle"],
                 "provenance": {"actor": "wizard", "capability": "rig"},
             })
         finally:
             self._leave_temp_workspace(folder, previous)
-        self.assertEqual(started.status_code, 200, started.text)
-        self.assertEqual(started.json().get("provenance", {}).get("actor"), "wizard")
+        self.assertEqual(submission.get("provenance", {}).get("actor"), "wizard")
 
     def test_rig_accepts_an_uploaded_glb(self):
         folder, previous = self._in_temp_workspace()
         try:
             self._copy_rig_fixture(Path("uploads") / "prop.glb")
-            started = self.client.post("/api/v1/rig/generate", json={
+            self._submit_fixture_rig({
                 "source": "/api/v1/uploads/prop.glb",
                 "animations": ["idle"],
             })
         finally:
             self._leave_temp_workspace(folder, previous)
-        self.assertEqual(started.status_code, 200, started.text)
 
     def test_rig_publishes_an_activity_task(self):
         folder, previous = self._in_temp_workspace()
         try:
             self._copy_rig_fixture(core_runtime.core.outputs_root() / "prop.glb")
-            started = self.client.post("/api/v1/rig/generate", json={
+            self._submit_fixture_rig({
                 "source": "prop.glb", "animations": ["idle"],
             })
-            self.assertEqual(started.status_code, 200, started.text)
             tasks = self.client.get("/api/v1/tasks", params={"status": "all", "workspace": "default"})
         finally:
             self._leave_temp_workspace(folder, previous)
@@ -669,8 +671,13 @@ class CoreRuntimeTests(unittest.TestCase):
             ("agent token with a page origin", {**evil, "authorization": "Bearer agent"}, None),
         ):
             self.assertEqual(answer(client.post("/api/v1/upload", headers=headers, content=body)), REFUSED, label)
-        referer_only = client.post("/api/v1/__guard_probe__", headers={"referer": "http://evil.example/"})
-        self.assertEqual(referer_only.status_code, 404)  # no Origin: a script or MCP client, as on the full server
+        # A nonexistent POST path returns 405 with the web UI mounted and 404 without it.
+        # Check that a request without Origin reaches the same real handler as a script.
+        endpoint = "/api/v1/rig/generate"
+        script = client.post(endpoint, json={})
+        self.assertEqual(script.status_code, 400)
+        referer_only = client.post(endpoint, json={}, headers={"referer": "http://evil.example/"})
+        self.assertEqual(answer(referer_only), answer(script))
         rebound = client.post("/api/v1/__guard_probe__", headers={"origin": "http://evil.example:42003",
                                                                   "host": "evil.example:42003"})
         self.assertEqual(rebound.status_code, 421)  # DNS rebinding passes the origin check; the Host guard stops it

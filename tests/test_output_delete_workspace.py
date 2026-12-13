@@ -41,8 +41,8 @@ def delete_namespace(active: Path, film: Path) -> dict:
         "os": os,
         "HTTPException": HTTPException,
         "_workspace_dir": lambda workspace=None: str(film if workspace == "film" else active),
-        "_load_favorites": lambda: set(),
-        "_save_favorites": lambda _favorites: None,
+        "_load_favorites": lambda _root: set(),
+        "_save_favorites": lambda _favorites, _root: None,
         "_safe_join": PathPolicy().safe_join,
     }
     load_functions(["delete_output"], namespace)
@@ -60,7 +60,7 @@ def install_delete_stubs(monkeypatch) -> None:
     win.safe_delete = safe_delete
     monkeypatch.setitem(sys.modules, "services.win_safe_files", win)
     search = types.ModuleType("services.search_index")
-    search.get_search_index = lambda: types.SimpleNamespace(remove_file=lambda _name: None)
+    search.get_search_index = lambda: types.SimpleNamespace(remove_file=lambda _name, _root: None)
     monkeypatch.setitem(sys.modules, "services.search_index", search)
 
 

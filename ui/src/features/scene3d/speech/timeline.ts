@@ -11,7 +11,7 @@ export function sceneVoiceTracks(document: Scene3DDocument) {
     ...(document.soundtrack ?? []).map(track => ({ ...track, key: 'soundtrack/' + track.id })),
     ...document.slots.flatMap(slot => slot.speech?.enabled ? speechClips(slot.speech)
       .filter(clip => clip.audio && clip.audible !== false).map(clip => ({ ...clip, key: slot.id + '/' + clip.id })) : []),
-  ].filter(track => track.audio)
+  ].filter(track => track.audio && track.gain > 0 && track.audible !== false)
 }
 export function speechEnd(speech: Scene3DSpeech) {
   return Math.max(0, ...speechClips(speech).map(clip => clip.end ?? clip.start + (clip.cues.at(-1)?.end ?? 0) - clip.offset))

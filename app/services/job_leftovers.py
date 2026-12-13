@@ -411,9 +411,12 @@ class JobLeftovers:
     def list_response(self) -> dict:
         with self.lock:
             jobs = [public_job(record) for record in self._records_unlocked()]
+            result = {"jobs": jobs}
+            if self.queue.warning:
+                result["warning"] = self.queue.warning
         if self.exports is not None:
             jobs.extend(self.exports.records())
-        return {"version": 1, "status": "completed", "operation": "jobs.leftovers", "result": {"jobs": jobs}}
+        return {"version": 1, "status": "completed", "operation": "jobs.leftovers", "result": result}
 
     def status_for(self, job_id: str) -> dict | None:
         if not isinstance(job_id, str) or not job_id.strip():
