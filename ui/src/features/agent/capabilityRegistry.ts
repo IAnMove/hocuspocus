@@ -53,6 +53,7 @@ import { registerSeriesStageCapabilities } from './seriesStageCapabilities'
 import { registerCharacterAnimationCapabilities } from './characterAnimationCapabilities'
 import { registerCharacterFaceCapabilities } from './characterFaceCapabilities'
 import { registerVoiceBandCapabilities } from './voiceBandCapabilities'
+import { registerCharacterCreateCapabilities } from './characterCreateCapabilities'
 import { registerMediaToolCapabilities } from './mediaToolCapabilities'
 import { registerLipsyncRedoCapabilities } from './lipsyncRedoCapabilities'
 import { registerWorld3DTemplateCapabilities } from './world3dTemplateCapabilities'
@@ -1230,6 +1231,7 @@ registerSeriesStageCapabilities(defineCapability)
 registerCharacterAnimationCapabilities(defineCapability)
 registerCharacterFaceCapabilities(defineCapability)
 registerVoiceBandCapabilities(defineCapability)
+registerCharacterCreateCapabilities(defineCapability)
 registerMediaToolCapabilities(defineCapability)
 registerLipsyncRedoCapabilities(defineCapability)
 registerStudioCapabilities(defineCapability)

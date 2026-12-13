@@ -28,6 +28,7 @@ export const AGENT_ACTION_TYPES = [
   'make_character_face',
   'review_character_animation',
   'set_voice_band',
+  'create_character',
   'media_tool',
   'lipsync_redo',
   'open_story_section',

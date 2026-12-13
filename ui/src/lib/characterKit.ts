@@ -89,6 +89,8 @@ export interface CharacterKit {
   lookNotes?: string
   /** Local uploads, primary first. Never rendered as poses. */
   portraitPhotos?: string[]
+  /** Who the character is: invented, a real person, or inspired by a real person. */
+  personKind?: 'fictional' | 'real' | 'inspired'
   createdAt?: string
   updatedAt?: string
 }

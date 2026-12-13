@@ -34,6 +34,7 @@ import type { AgentMakeCharacterAnimationAction, AgentMakeCharacterAnimationSetA
 import type { AgentMakeCharacterFaceAction } from './characterFaceCapabilities'
 import type { AgentMakeRealCharacterAction } from './realCharacterCapability'
 import type { AgentSetVoiceBandAction } from './voiceBandCapabilities'
+import type { AgentCreateCharacterAction } from './characterCreateCapabilities'
 import type { AgentWorld3DTemplatesAction } from './world3dTemplateCapabilities'
 import type { AgentPlan3DTemplatesAction } from './world3dTemplatePlanCapability'
 import type { AgentRoomSetsAction } from './roomSetsCapabilities'
@@ -697,6 +698,7 @@ export type AgentAction = AgentOpenTabAction
   | AgentMakeCharacterFaceAction
   | AgentReviewCharacterAnimationAction
   | AgentSetVoiceBandAction
+  | AgentCreateCharacterAction
   | AgentMediaToolAction
   | AgentLipsyncRedoAction
   | AgentPrepareProgrammaticVideoAction

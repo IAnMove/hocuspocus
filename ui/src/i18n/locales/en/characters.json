@@ -1005,5 +1005,52 @@
     "hint": "A picture of this workspace, or a source photo, is read where it lives. One from another workspace is added once to the uploads folder, like a file from your computer, and reused after that.",
     "preparing": "Preparing the picture…",
     "pickFailed": "Could not use this picture: {{error}}"
+  },
+  "personCreator": {
+    "title": "A person or character from photos and voice",
+    "loading": "Opening…",
+    "hint": "Make someone once with their photos and voice, then pick them anywhere: «From character» in every reference field, or ask an agent to «use them» by name. Character Creator draws their sheet later.",
+    "name": "Name",
+    "kind": "Who is it",
+    "kinds": {
+      "real": "A real person",
+      "inspired": "Inspired by a real person",
+      "fictional": "Fictional"
+    },
+    "photos": "Photos ({{count}} of {{max}})",
+    "addPhotos": "Add photos",
+    "photosFull": "8 photos at most",
+    "removePhoto": "Remove this photo",
+    "voice": "Voice (optional)",
+    "chooseVoice": "Import a recording",
+    "replaceVoice": "Replace the recording",
+    "removeVoice": "Remove the recording",
+    "transcript": "What the recording says",
+    "transcriptPlaceholder": "Leave empty and Whisper writes it (you can correct it later)",
+    "language": "Language of the recording",
+    "languages": {
+      "auto": "Detect",
+      "spanish": "Spanish",
+      "english": "English",
+      "french": "French",
+      "german": "German",
+      "italian": "Italian",
+      "portuguese": "Portuguese",
+      "russian": "Russian",
+      "japanese": "Japanese",
+      "korean": "Korean",
+      "chinese": "Chinese"
+    },
+    "voiceHint": "3 to 30 seconds of clear speech. A longer recording without a transcript keeps its first 30 seconds.",
+    "notes": "Look notes (optional)",
+    "notesPlaceholder": "Red hair, round glasses, blue coat…",
+    "create": "Create",
+    "creating": "Creating…",
+    "busy": "Wait for the current step to finish",
+    "needName": "Give it a name first",
+    "created": "{{name}} is ready.",
+    "exists": "{{name}} already exists in this workspace; nothing was changed.",
+    "transcribed": "Transcript written by Whisper: «{{text}}». Correct it in the voice section if needed.",
+    "next": "Next: draw their sheet in the style you want, or pick their photos with «From character»."
   }
 }
