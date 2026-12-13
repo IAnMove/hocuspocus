@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, UserRound, X } from 'lucide-react'
 import { ModalShell } from '../../components/common/ModalShell'
@@ -160,41 +160,64 @@ export function CharacterReferenceDialog({ open, title, workspace: fieldWorkspac
   const [order, setOrder] = useState<ReferenceOrder>(rememberedReferenceOrder)
   const [selectedKey, setSelectedKey] = useState('')
   const [picking, setPicking] = useState({ busy: false, error: '' })
-  const state = useCharacterReferences(q, order)
+  const [offset, setOffset] = useState(0)
+  const pending = useRef<AbortController | null>(null)
+  const cancel = () => pending.current?.abort()
+  useEffect(() => () => pending.current?.abort(), [fieldWorkspace, scope, open])
+  const close = () => { cancel(); onClose() }
+  const state = useCharacterReferences(q, order, choice, fieldWorkspace, offset)
   const workspace = shownWorkspace(choice, fieldWorkspace, state.data)
   const items = usableCharacters(state.data?.characters ?? [], workspace)
   const selected = items.find(item => `${item.workspace}/${item.id}` === selectedKey) ?? items[0]
 
-  const changeOrder = (next: ReferenceOrder) => { setOrder(next); rememberReferenceOrder(next) }
+  const changePage = (start = 0) => {
+    cancel()
+    setPicking({ busy: false, error: '' })
+    setSelectedKey('')
+    setOffset(start)
+  }
+  const changeOrder = (next: ReferenceOrder) => { changePage(); setOrder(next); rememberReferenceOrder(next) }
   const pick = (url: string) => {
     if (!selected || picking.busy) return
     setPicking({ busy: true, error: '' })
-    chooseCharacterPicture(url, selected.workspace, fieldWorkspace, scope).then(item => {
+    const controller = new AbortController()
+    pending.current = controller
+    chooseCharacterPicture(url, selected.workspace, fieldWorkspace, scope, controller.signal).then(item => {
+      if (controller.signal.aborted) return
       void markCharacterUsed(selected.workspace, selected.id)
       setPicking({ busy: false, error: '' })
       onChoose(item)
-    }, (error: unknown) => setPicking({ busy: false, error: error instanceof Error ? error.message : String(error) }))
+    }, (error: unknown) => {
+      if (!controller.signal.aborted) setPicking({ busy: false, error: error instanceof Error ? error.message : String(error) })
+    })
   }
 
   return (
-    <ModalShell open={open} title={title} onClose={onClose}
+    <ModalShell open={open} title={title} onClose={close}
       className="fixed inset-0 z-[135] flex items-center justify-center bg-black/70 p-2 sm:p-6"
-      onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
+      onMouseDown={event => { if (event.target === event.currentTarget) close() }}>
       <div className="flex h-[min(42rem,92vh)] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border bg-bg-secondary shadow-2xl">
         <div className="flex items-center gap-2 border-b border-border px-3 py-2">
           <UserRound size={14} className="text-text-muted" />
           <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-text-primary">{title}</h2>
-          <button type="button" aria-label={t('referencePicker.close')} onClick={onClose} className="rounded p-1 text-text-muted hover:bg-bg-hover"><X size={14} /></button>
+          <button type="button" aria-label={t('referencePicker.close')} onClick={close} className="rounded p-1 text-text-muted hover:bg-bg-hover"><X size={14} /></button>
         </div>
         <Toolbar t={t} workspace={workspace} workspaces={state.data?.workspaces ?? []} q={q} order={order}
-          onWorkspace={value => { setChoice(value); setSelectedKey('') }} onQuery={setQ} onOrder={changeOrder} />
+          onWorkspace={value => { changePage(); setChoice(value) }} onQuery={value => { changePage(); setQ(value) }} onOrder={changeOrder} />
         {items.length ? (
           <div className="flex min-h-0 flex-1 flex-col md:flex-row">
             <CharacterList t={t} items={items} selected={selected} showWorkspace={workspace === ALL_WORKSPACES}
-              onSelect={item => setSelectedKey(`${item.workspace}/${item.id}`)} />
+              onSelect={item => { changePage(offset); setSelectedKey(`${item.workspace}/${item.id}`) }} />
             <Detail t={t} item={selected} busy={picking.busy} error={picking.error} onPick={pick} />
           </div>
         ) : <Empty t={t} status={state.status} error={state.error} filtered={Boolean(q.trim())} />}
+        {state.data && (offset > 0 || state.data.total > 200) && (
+          <div className="flex items-center justify-center gap-3 p-1 text-xs">
+            <button type="button" className={field} disabled={!offset} onClick={() => changePage(Math.max(0, offset - 200))}>{t('referencePicker.previous')}</button>
+            <span>{offset + 1}–{offset + items.length} / {state.data.total}</span>
+            <button type="button" className={field} disabled={offset + 200 >= state.data.total} onClick={() => changePage(offset + 200)}>{t('referencePicker.next')}</button>
+          </div>
+        )}
         <p className="border-t border-border px-3 py-1.5 text-[9px] text-text-muted">{t('referencePicker.hint')}</p>
       </div>
     </ModalShell>

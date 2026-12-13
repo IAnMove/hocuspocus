@@ -48,10 +48,12 @@ export interface CharacterReferenceList {
 
 /** `workspace` is a workspace name, or `*` for every workspace. */
 export async function fetchCharacterReferences(
-  query: { workspace: string; q?: string; sort?: CharacterReferenceSort; order?: CharacterReferenceOrder },
+  query: { workspace: string; q?: string; offset?: number; picturesOnly?: boolean; sort?: CharacterReferenceSort; order?: CharacterReferenceOrder },
   signal?: AbortSignal,
 ): Promise<CharacterReferenceList> {
   const params = new URLSearchParams({ workspace: query.workspace, sort: query.sort ?? 'created', order: query.order ?? 'desc' })
+  if (query.offset) params.set('offset', String(query.offset))
+  if (query.picturesOnly) params.set('pictures_only', 'true')
   if (query.q?.trim()) params.set('q', query.q.trim())
   const response = await fetch(`${BASE}/api/v1/character-kits/references?${params}`, { signal })
   if (!response.ok) {
@@ -83,16 +85,22 @@ function fileName(url: string): string {
  * another workspace once, under a name taken from its content, and returns a source photo where it is.
  * `scope` is the field's own `workspaceId`, kept as `workspace_id` like AssetInput does for an upload.
  */
-export async function chooseCharacterPicture(url: string, sourceWorkspace: string, fieldWorkspace: string, scope?: string): Promise<ApiOutput> {
+export async function chooseCharacterPicture(url: string, sourceWorkspace: string, fieldWorkspace: string, scope?: string, signal?: AbortSignal): Promise<ApiOutput> {
   const base = { type: 'image' as const, mode: null, size: 0, created_at: Date.now() / 1000 }
-  if (url.startsWith('/api/v1/file/') && sourceWorkspace === fieldWorkspace) {
+  // A kit can point at a different workspace. Both Studio consumers reduce a
+  // library pick to a basename, so stage nested paths even in this workspace.
+  const parsed = new URL(url, 'http://localhost')
+  const owner = parsed.searchParams.get('workspace') || sourceWorkspace
+  const relative = decodeURIComponent(parsed.pathname.slice('/api/v1/file/'.length))
+  if (url.startsWith('/api/v1/file/') && owner === fieldWorkspace && !/[\\/]/.test(relative)) {
     const name = fileName(url)
-    return { ...base, name, url, thumbnail_url: url, workspace_id: sourceWorkspace, path: name }
+    return { ...base, name, url, thumbnail_url: url, workspace_id: owner, path: name }
   }
   const response = await fetch(`${BASE}/api/v1/character-kits/references/stage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ url }),
+    signal,
   })
   if (!response.ok) {
     const error = await response.json().catch(() => ({}))

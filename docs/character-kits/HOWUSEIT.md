@@ -903,3 +903,7 @@ assetId, approved, reused, superseded}, approvalNote?, exportIntent?}`. `shot` i
 | `ui/public/character-kit-presets/mouths/manifest.json` | Pack IDs and files |
 | `tests/test_character_kit_library.py` | Server contract |
 | `ui/tests/characterKitFaceRig.test.mjs` | Client Face Rig contract |
+
+### Browsing larger libraries
+
+The picture picker sends `pictures_only=true` to `GET /api/v1/character-kits/references`. Choose a workspace to filter before paging. The list uses `offset` and `limit` (200 by default). Voice-only kits remain searchable via the unfiltered API. Closing the dialog cancels a pending selection. Nested files and pictures whose URL belongs to another workspace are staged as uploads so the generator receives the correct file.

@@ -45,22 +45,25 @@ export function shownWorkspace(choice: string | null, fieldWorkspace: string, da
 
 type State = { status: 'loading' | 'ready' | 'error'; data: CharacterReferenceList | null; error: string }
 
-/** Every workspace's characters (a few dozen kits): the workspace menu filters them without asking again. */
-export function useCharacterReferences(q: string, order: ReferenceOrder): State {
+/** Filter before pagination, including when a workspace contains only voice kits. */
+export function useCharacterReferences(q: string, order: ReferenceOrder, choice: string | null, field: string, offset: number): State {
   const [state, setState] = useState<State>({ status: 'loading', data: null, error: '' })
   useEffect(() => {
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       setState(previous => ({ ...previous, status: 'loading' }))
-      fetchCharacterReferences({ workspace: ALL_WORKSPACES, q, ...order }, controller.signal)
-        .then(data => setState({ status: 'ready', data, error: '' }))
+      const load = (workspace: string) => fetchCharacterReferences(
+        { workspace, q, ...order, offset, picturesOnly: true }, controller.signal)
+      load(choice || field || ALL_WORKSPACES)
+        .then(data => !choice && field && !data.workspaces.some(row => row.name === field) ? load(ALL_WORKSPACES) : data)
+        .then(data => { if (!controller.signal.aborted) setState({ status: 'ready', data, error: '' }) })
         .catch((error: unknown) => {
           if (controller.signal.aborted) return
           setState({ status: 'error', data: null, error: error instanceof Error ? error.message : String(error) })
         })
     }, q ? 250 : 0)
     return () => { window.clearTimeout(timer); controller.abort() }
-  }, [q, order])
+  }, [q, order, choice, field, offset])
   return state
 }
 
