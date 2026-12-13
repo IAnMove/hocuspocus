@@ -95,7 +95,7 @@ export function CharacterPersonCreator({ workspace }: { workspace: string }) {
   const blocked = busy ? t('personCreator.busy') : !name.trim() ? t('personCreator.needName') : ''
 
   return (
-    <fieldset disabled={Boolean(busy)} className="min-w-0 space-y-3">
+    <fieldset disabled={Boolean(busy)} title={busy ? t('personCreator.busy') : undefined} className="min-w-0 space-y-3">
       <p className="text-[11px] text-text-muted">{t('personCreator.hint')}</p>
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
         <label className="space-y-1 text-[11px] text-text-secondary">
