@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "name": "Dos planos",
+  "assets": [
+    {
+      "id": "hero",
+      "kind": "model3d",
+      "model_id": "trellis2",
+      "imageAssets": {
+        "front": "design"
+      }
+    },
+    {
+      "id": "design",
+      "kind": "image",
+      "prompt": "A green wooden toy"
+    },
+    {
+      "id": "stage",
+      "kind": "image",
+      "source": "studio.png"
+    }
+  ],
+  "scene": {
+    "width": 1280,
+    "height": 720,
+    "fps": 24
+  },
+  "shots": [
+    {
+      "name": "intro",
+      "template": "hero-arrival",
+      "duration": 6,
+      "slots": {
+        "hero": "hero",
+        "plate": "stage"
+      }
+    },
+    {
+      "name": "orbit",
+      "template": "character-turntable",
+      "duration": 6,
+      "slots": {
+        "hero": "hero",
+        "plate": "stage"
+      }
+    }
+  ]
+}

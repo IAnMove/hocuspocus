@@ -30,14 +30,13 @@ from services.production_disk import require_free_disk
 from services.production_publication import publication_catalog, publication_handlers
 from services.production_resume import open_mcp
 from services.production_resource_gate import guard_mcp
-from services.production_shot_plan import plan_shots
 from services.production_timing import StageWatch, timing_summary
 from services.production_usage import attach_usage, usage_summary
-from services.production_structure import require_direction
-from services.production_quality import expand_quality
 from services.production_review import review_for_status
-from services.production_scene3d import export_scene3d_clips, validate_scene3d_shot
-from services.production_style_presets import expand_style_preset
+from services.production_scene3d import export_scene3d_clips
+from services.production_spec import ProductionError, SHOT_KINDS, SPEC_SCHEMA, validate_spec
+from services.production_assets.pictures import image_params, production_intent
+from services.production_image_defaults import DEFAULT_IMAGE_MODEL
 from services.production_commands import extra_catalog, extra_handlers
 from services.production_control import Cancelled, sleep_until
 from services.production_package import editable_summary
@@ -64,126 +63,6 @@ def _slot_busy(key: str) -> bool:
     run = _threads.get(key)
     edit = _edits.get(key)
     return bool(run and run.is_alive()) or bool(edit and edit.is_alive())
-
-
-class ProductionError(ValueError):
-    def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
-        self.code = code
-
-
-# ---------------------------------------------------------------- spec
-SPEC_SCHEMA: dict[str, Any] = {
-    "type": "object", "required": ["title", "song", "style", "shots"], "properties": {
-        "title": {"type": "string", "maxLength": 120},
-        "song": {"type": "object", "required": ["lyrics", "caption", "duration", "bpm"], "properties": {
-            "lyrics": {"type": "string", "maxLength": 20000}, "caption": {"type": "string", "maxLength": 2000},
-            "duration": {"type": "number", "minimum": 10, "maximum": 300}, "bpm": {"type": "integer", "minimum": 60, "maximum": 200},
-            "key": {"type": "string"}, "seeds": {"type": "array", "items": {"type": "integer"}, "maxItems": 6},
-            "model": {"type": "string"}, "file": {"type": "string", "description": "Use an existing workspace song instead of generating"}}},
-        "style": {"type": "object", "properties": {"image": {"type": "string"}, "video": {"type": "string"},
-                                                   "image_model": {"type": "string"}, "image_steps": {"type": "integer"},
-                                                   "lyric_template": {"type": "string"}, "lyric_style": {"type": "object"},
-                                                   "theme": {"type": "string", "description": "Omarchy colour theme id (app/shared/omarchy_themes.json): screen shots, lyric and footer colours"},
-                                                   "content": {"enum": ["screen"], "description": "what auto-planned non-sung shots are: the native desktop (default: a short H3 clip, or stills when given)"},
-                                                   "singer": {"type": "boolean", "description": "false: nobody sings on screen (auto-planned shots have no sung H3 shots)"},
-                                                   "title_style": {"type": "object"}, "footer": {"type": "string"},
-                                                   "footer_style": {"type": "object"}, "finish": {"type": "object"}}},
-        "cast": {"type": "array", "items": {"type": "object", "required": ["id", "sheet_prompt"],
-                                         "properties": {"image_model": {"type": "string"}, "image_steps": {"type": "integer"},
-                                                        "count": {"type": "integer", "minimum": 1, "maximum": 6, "description": "how many distinct subjects this reference stands for (a group image); default 1, or the size of its group"},
-                                                        "single_prompt": {"type": "string", "description": "plain one-subject portrait. Default: the sheet prompt plus a full-body view on a neutral background"},
-                                                        "group": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 4,
-                                                                  "description": "ids of other cast entries: one reference image with their portraits side by side (no sheet_prompt needed)"}}}},
-        "stills": {"type": "object", "description": "name -> durable media URL"},
-        "shots": {"anyOf": [{"type": "string", "const": "auto"}, {"type": "array", "maxItems": 60, "items": {"type": "object", "required": ["key", "kind"], "properties": {
-            "key": {"type": "string"}, "kind": {"enum": ["h3", "still", "clip", "screen", "scene3d"]}, "line": {"type": "integer"}, "span": {"type": "integer"},
-            "t0": {"type": "number"}, "after": {"type": "integer"}, "cast": {"type": "array"}, "sing": {"type": "boolean"},
-            "frame": {"type": "string"}, "action": {"type": "string"}, "still": {"type": "string"}, "clip": {"type": "string"},
-            "image_model": {"type": "string"}, "image_steps": {"type": "integer"}, "graphic": {"type": "object"},
-            "scene3d": {"type": "object", "description": "Native Video 3D: template or document, GLB subject/slots, camera, atmosphere and movement"},
-            "desktop": {"type": "object", "description": "kind screen: tiling desktop fields (layout, apps, focus, workspace, switch, theme)"},
-            "focus": {"type": "object"}, "zoom": {"type": "array"}, "camera": {"type": "string"}, "title": {"type": "object"},
-            "allow": {"type": "array", "maxItems": 3, "items": {"enum": ["still", "dark", "secondary"]},
-                      "description": "Deliberate: still skips frozen_shot, dark skips black_bars, secondary skips duplicate_people and appearance_changed"}}}}]},
-        "fill": {"type": "array", "description": "Shots used to fill instrumental stretches longer than a clip"},
-        "max_takes": {"type": "integer", "minimum": 1, "maximum": 5},
-        "structure": {"enum": ["clip", "trailer"], "description": "clip (default): verse/chorus shots on the song's lines; trailer: five beats on time (presentation, tension, escalation, reveal, close) with designed silence, risers and hits"},
-        "treatment": {"type": "object", "description": "what happens: arc (what changes first image to last), want, obstacle, moments [{at, event}] (at: chorus2, bridge, line:N), motifs. dry_run checks the plan carries it"},
-        "quality": {"enum": ["draft", "standard", "max"], "description": "how much the run spends to make it good: fills song seeds and max_takes the spec left out and sets the bar dry_run measures (share of stills, clips per minute)"},
-        "resolution": {"type": "object", "properties": {
-            "frames": {"enum": ["1280x704", "1152x640", "1024x576", "1536x1024", "1024x1536"]},
-            "clips": {"enum": ["1280x704", "1152x640", "1024x576"]}}},
-        "enhance": {"type": "object", "properties": {
-            "method": {"enum": ["flashvsr", "rife"]},
-            "scale": {"enum": [2, 4]}}}},
-}
-
-
-def _require_spec_fields(spec: dict) -> None:
-    for key in SPEC_SCHEMA["required"]:
-        if key not in spec:
-            raise ProductionError("invalid_spec", f"spec.{key} is required")
-    song = spec["song"]
-    if not isinstance(song, dict) or not all(k in song for k in ("lyrics", "caption", "duration", "bpm")):
-        raise ProductionError("invalid_spec", "spec.song needs lyrics, caption, duration and bpm")
-    if not isinstance(spec.get("style"), dict):
-        raise ProductionError("invalid_spec", "spec.style must be an object")
-
-
-def _image_models(spec: dict) -> list:
-    style = spec["style"]
-    cast = spec.get("cast", [])
-    return [
-        style.get("image_model"),
-        *(c.get("image_model") for c in cast if isinstance(c, dict)),
-        *(s.get("image_model") for s in spec["shots"] if isinstance(s, dict)),
-    ]
-
-
-def _require_image_models(spec: dict) -> None:
-    for model in _image_models(spec):
-        if model is not None and (not isinstance(model, str) or not 1 <= len(model) <= 120):
-            raise ProductionError("invalid_spec", "image_model must be a model selector")
-
-
-def _require_shot(shot: Any, keys: set) -> None:
-    if not isinstance(shot, dict) or not shot.get("key") or shot.get("kind") not in ("h3", "still", "clip", "screen", "scene3d"):
-        raise ProductionError("invalid_spec", "each shot needs key and kind h3|still|clip|screen|scene3d")
-    if shot["key"] in keys:
-        raise ProductionError("invalid_spec", f"duplicate shot key {shot['key']}")
-    keys.add(shot["key"])
-    if shot["kind"] == "h3" and not (shot.get("frame") and shot.get("action")):
-        raise ProductionError("invalid_spec", f"h3 shot {shot['key']} needs frame and action")
-
-
-def _require_scene3d(shot: Any) -> None:
-    if not isinstance(shot, dict) or shot.get("kind") != "scene3d":
-        return
-    try:
-        validate_scene3d_shot(shot)
-    except ValueError as error:
-        raise ProductionError("invalid_spec", str(error)) from error
-
-
-def _require_shots(spec: dict) -> None:
-    keys: set = set()
-    for shot in spec["shots"]:
-        _require_shot(shot, keys)
-    for shot in [*spec["shots"], *(spec.get("fill") or [])]:
-        _require_scene3d(shot)
-
-
-def validate_spec(spec: Any) -> dict:
-    spec = expand_quality(expand_style_preset(spec))
-    spec = plan_shots(spec)
-    if not isinstance(spec, dict):
-        raise ProductionError("invalid_spec", "spec must be an object")
-    _require_spec_fields(spec)
-    _require_image_models(spec)
-    _require_shots(spec)
-    from services.production_resolution import check_resolution
-    return require_direction(check_resolution(spec))
 
 
 # ---------------------------------------------------------------- pure planning helpers (tested)
@@ -221,12 +100,14 @@ def title_span(dur: float) -> tuple[float, float] | None:
     return start, length
 
 
-def lyric_span(line: dict, a: float, b: float, dur: float) -> tuple[float, float] | None:
-    """Scene-relative start/duration for a score line, or None if it would be rejected by edit."""
+def lyric_span(line: dict, a: float, b: float, dur: float, until: float | None = None) -> tuple[float, float] | None:
+    """Scene-relative start/duration for a score line, or None if it would be rejected by edit. A line stays 0.15 s
+    after its last word, but never past ``until`` (the next line's start): two lines in one place would overlap."""
     if line["t1"] <= a or line["t0"] >= b:
         return None
     start = round(max(0.0, line["t0"] - a), 3)
-    length = round(min(b, line["t1"] + 0.15) - max(a, line["t0"]), 3)
+    end = min(b, line["t1"] + 0.15, until if until is not None and until > line["t0"] else float("inf"))
+    length = round(end - max(a, line["t0"]), 3)
     if length <= 0 or start + length - dur > 1e-6:
         return None
     return start, length
@@ -252,10 +133,13 @@ def title_cue_count(template: str, fields: dict, start: float, length: float) ->
         return 1
 
 
+SCENE_RECIPE = 2      # 2: camera presets play on a camera layer over the whole shot (production_camera)
+
+
 def scene_fingerprint(shot: dict, style: dict, stills: dict, score: dict, start: float, end: float) -> str:
-    """Invalidate a rendered scene when its spec, window, or lyric timing changes on resume."""
+    """Invalidate a rendered scene when its spec, window, lyric timing or the scene recipe changes on resume."""
     source = {"shot": shot, "style": style, "stills": stills, "lines": score.get("lines") or [],
-              "start": round(float(start), 3), "end": round(float(end), 3)}
+              "start": round(float(start), 3), "end": round(float(end), 3), "recipe": SCENE_RECIPE}
     return hashlib.sha256(json.dumps(source, sort_keys=True).encode()).hexdigest()[:16]
 
 
@@ -348,6 +232,8 @@ class Production:
         target = self.uploads / f"{uuid.uuid4().hex}{src.suffix.lower()}"
         self.uploads.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, target)
+        # Remembered so release_uploads can drop the copy once the run is complete and nothing refers to it.
+        self.state.setdefault("uploads", []).append(target.name)
         return str(target), f"/api/v1/uploads/{target.name}"
 
     def wait(self, jobs: dict[str, str | None], poll: float = 6) -> dict[str, str | None]:
@@ -384,13 +270,11 @@ class Production:
         return done
 
     def image(self, key: str, prompt: str, refs: list[str] | None, res: str, seed: int,
-              model: str = "flux2_klein_9b", steps: int | None = None, attempt: int = 0) -> str | None:
-        params = {"prompt": prompt, "model_type": model, "resolution": res, "seed": seed, "guidance_scale": 1,
-                  "num_inference_steps": steps or (40 if model.startswith("qwen_image_21") else 4)}
-        if refs:
-            params.update(image_refs=refs, video_prompt_type="I")
-        r = self.mcp("generation.image", {"version": 2, "intent_id": f"{self.id}-{key}-{seed}" + (f"-r{attempt}" if attempt else ""),
-                                                 "input": {"workspace": self.ws, "params": params}})       # the journal answers a repeated intent with the old (maybe failed) job
+              model: str = DEFAULT_IMAGE_MODEL, steps: int | None = None, attempt: int = 0) -> str | None:
+        params = image_params(prompt, refs, res, seed, model, steps)
+        intent = f"{self.id}-{key}-{seed}" + (f"-r{attempt}" if attempt else "")
+        r = self.mcp("generation.image", {"version": 2, "intent_id": production_intent(intent),
+                                          "input": {"workspace": self.ws, "params": params}})
         return ((r.get("receipt") or {}).get("result") or {}).get("job_id")
 
     # steps
@@ -474,8 +358,10 @@ class Production:
         return title_ops(shot, dur, style)
 
     def _lyric_ops(self, shot: dict, a: float, b: float, dur: float, score: dict, style: dict, used: int) -> list[dict]:
+        from services.production_lyric_looks import line_sections
         from services.production_scene_ops import lyric_ops
-        return lyric_ops(self.log, shot, a, b, dur, score, style, used)
+        sections = line_sections(((getattr(self, "state", {}).get("spec") or {}).get("song") or {}).get("lyrics") or "")
+        return lyric_ops(self.log, shot, a, b, dur, score, style, used, sections)
 
     @staticmethod
     def _footer_ops(dur: float, style: dict) -> list[dict]:
@@ -492,7 +378,8 @@ class Production:
 
     def run(self, spec: dict, retake: tuple[str, ...] = (), through: str = "all") -> None:
         from services.production_stage_run import execute_run
-        execute_run(self, spec, retake, through)
+        from services.production_turn import run_in_turn
+        run_in_turn(self, lambda: execute_run(self, spec, retake, through))
 
 
 
@@ -517,11 +404,18 @@ def status_summary(state: dict, workspace: str, root: str | None = None, product
     counted = mismatches(state)
     if counted:
         summary["subject_counts"] = counted
+    from services.production_rooms import set_warnings
+    if set_warnings(state):
+        summary["set_warnings"] = set_warnings(state)
+    from services.production_quality_gate import allow_thin_status
+    summary.update(allow_thin_status(state))
     from services.production_smoothness import for_status
     smooth = for_status(state)
     if smooth:
         summary["smoothness"] = smooth
     summary.update(review_for_status(state, root))
+    from services.production_video_model import resolve_video
+    summary["video_model"] = resolve_video(state.get("spec"))      # "video" is the finished video's URL
     from services.production_progress import progress_summary
     summary["progress"] = progress_summary(state, root)
     from services.production_shot_review import apply_artistic
@@ -545,12 +439,18 @@ def command_catalog() -> list[dict[str, Any]]:
                                       "and their scenes re-exported); retake lists clip keys to shoot again, keeping the better take. "
                                       "Returns immediately; "
                                       "poll production.status. dry_run checks the spec before any GPU work. "
+                                      "A new or changed spec that would look static (one still in three or more shots, too much "
+                                      "still runtime, a full-frame title over a moving shot) is refused with quality_gate and a "
+                                      "message naming the shots; allow_thin true runs it anyway and returns those as warnings. "
                                       "through frames stops after the start frames (frames_ready); through animatic builds a CPU preview "
                                       "from those frames (animatic_ready) and a later run continues at the clips. "
+                                      "spec.video picks the H3 model and steps (default minimax_h3_fused_turbo, 4 steps; dry_run and "
+                                      "production.status show it as video_model). "
                                       "See docs/agents/VIDEO_PRODUCTION_RUNBOOK.md."),
          "inputSchema": envelope({"workspace": ws, "production_id": pid, "spec": SPEC_SCHEMA,
                                           "retake": {"type": "array", "items": {"type": "string", "maxLength": 80}, "maxItems": 20},
                                           "dry_run": {"type": "boolean"},
+                                          "allow_thin": {"type": "boolean", "description": "true: run a plan the quality gate refuses only for looking static (still_reused, too_static, title_card_hides_shot); they come back as warnings and production.status lists them as allow_thin. A clip a model will not have or a camera that does not exist is refused all the same. Off unless asked; dry_run takes it too."},
                                           "project": {"type": "object", "required": ["kind", "id"], "properties": {"kind": {"enum": ["story", "episode"]}, "id": {"type": "string"}}},
                                           "package": {"type": "boolean", "description": "true: make a finished production editable shot by shot (scene documents, manifest, montage origins) without any GPU or export"},
                                           "auto_resume": {"type": "boolean", "description": "true: after a server restart this production continues by itself (for 24 h). Off unless asked (or HOCUS_PRODUCTION_AUTORESUME=1)."},
@@ -561,9 +461,9 @@ def command_catalog() -> list[dict[str, Any]]:
                                               "resolution": {"type": "string"},
                                               "seeds": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer"}}}}},
                                          ["workspace", "production_id"])},
-        {"name": PLAN, "mutation": False, "description": "Turn an eight-field brief into a spec that passes a dry run. Fields: tema, publico, duracion, musica, estilo, protagonista, cta, limites, plus lyrics (required: the plan does not write them) and an optional footer (small print on every scene).",
+        {"name": PLAN, "mutation": False, "description": "Turn an eight-field brief into a spec that passes a dry run. Fields: tema, publico, duracion, musica, estilo, protagonista, cta, limites, plus lyrics (required: the plan does not write them), an optional footer (small print on every scene) and an optional idioma/language (else told from the lyrics; fills song.language). tema becomes section_actions.scene (where the planned shots take place) and cta goes on the end cards only.",
          "inputSchema": envelope({"brief": {"type": "object"}}, ["brief"])},
-        {"name": STATUS, "mutation": False, "description": "Short summary of a production: status, progress, stage timings, usage (mcp_calls, response_bytes, h3_takes, gpu_seconds, cpu_seconds, retry_seconds, reused_seconds), per-clip lip-sync verdicts, video and contact-sheet URLs, code review (execution, technical, artistic, retake_keys), last log lines. wait_s blocks until the chosen until condition or the wait elapses. A client may still poll at 300 s; the server accepts up to 1200 s.",
+        {"name": STATUS, "mutation": False, "description": "Short summary of a production: status, progress, the H3 model that shoots its clips (video_model), stage timings, usage (mcp_calls, response_bytes, h3_takes, gpu_seconds, cpu_seconds, retry_seconds, reused_seconds), per-clip lip-sync verdicts, video and contact-sheet URLs, code review (execution, technical, artistic, retake_keys), what allow_thin let through (allow_thin), last log lines. wait_s blocks until the chosen until condition or the wait elapses. A client may still poll at 300 s; the server accepts up to 1200 s.",
          "inputSchema": envelope({"workspace": ws, "production_id": pid,
                                   "wait_s": {"type": "integer", "minimum": 0, "maximum": MAX_WAIT_S, "default": 0,
                                              "description": "Seconds to wait. 0 returns at once. Maximum 1200. 300 remains a safe client poll."},
@@ -606,7 +506,8 @@ def _refuse_locked_retake(production: Production, data: dict) -> tuple[str, ...]
     return retake
 
 
-def command_handlers(workspace_dir: Callable[[str], str], uploads_dir: Callable[[], str], app_url: Callable[[], str], token: Callable[[], str]) -> dict:
+def command_handlers(workspace_dir: Callable[[str], str], uploads_dir: Callable[[], str], app_url: Callable[[], str],
+                     token: Callable[[], str], *, mcp: Callable[[str, dict], dict] | None = None) -> dict:
     from fastapi import HTTPException
 
     def _input(arguments: Any) -> dict:
@@ -619,18 +520,22 @@ def command_handlers(workspace_dir: Callable[[str], str], uploads_dir: Callable[
         data = _input(arguments)
         if data.get("dry_run") is True:
             from services.production_dry_run import dry_run
-            return {"version": 1, "status": "completed", "operation": RUN, "result": dry_run(data.get("spec"), root=workspace_dir(data["workspace"]))}
-        if not token() or not app_url():
+            return {"version": 1, "status": "completed", "operation": RUN,
+                    "result": dry_run(data.get("spec"), root=workspace_dir(data["workspace"]), production_id=data["production_id"],
+                                      workspace=data["workspace"], allow_thin=data.get("allow_thin") is True)}
+        if mcp is None and (not token() or not app_url()):
             raise HTTPException(503, {"code": "mcp_unavailable", "message": "Enable MCP access so the production can call the studio tools", "retryable": False})
         key = f"{data['workspace']}/{data['production_id']}"
         with _lock:
             busy = _slot_busy(key)
         if busy:
             raise HTTPException(409, {"code": "already_running", "message": "This production is running: wait for production.status to finish (or use another production_id) before sending a new spec", "retryable": True})
-        production = Production(data["workspace"], data["production_id"], workspace_dir=workspace_dir, uploads_dir=uploads_dir, mcp=loopback_mcp(app_url, token))
+        production = Production(data["workspace"], data["production_id"], workspace_dir=workspace_dir, uploads_dir=uploads_dir,
+                                mcp=mcp or loopback_mcp(app_url, token))
         if "auto_resume" in data:
             production.state["auto_resume"] = data["auto_resume"] is True
         preview = data.get("preview")
+        allowed: list[dict] = []
         if preview is not None:
             if (not isinstance(preview, dict) or not isinstance(preview.get("prompts"), list)
                     or len(preview["prompts"]) != 3 or any(not isinstance(p, str) or not p.strip() for p in preview["prompts"])
@@ -645,6 +550,8 @@ def command_handlers(workspace_dir: Callable[[str], str], uploads_dir: Callable[
                 spec = validate_spec(data.get("spec") or production.state.get("spec"))
             except ProductionError as error:
                 raise HTTPException(422, {"code": error.code, "message": str(error), "retryable": False}) from error
+            from services.production_quality_gate import gate_run
+            allowed = gate_run(production.state, spec, production.root, workspace=production.ws, allow_thin=data.get("allow_thin") is True)
             through = data.get("through", "all")
             if through not in ("all", "frames", "animatic"):
                 raise HTTPException(422, {"code": "invalid_stage", "message": "through must be all, frames or animatic", "retryable": False})
@@ -669,7 +576,10 @@ def command_handlers(workspace_dir: Callable[[str], str], uploads_dir: Callable[
             thread = threading.Thread(target=target, args=args, name=f"production-{data['production_id']}", daemon=True)
             _threads[key] = thread
             thread.start()
-        return {"version": 1, "status": "completed", "operation": RUN, "result": {"production_id": data["production_id"], "running": True, **(registered if data.get("package") is not True else {})}}
+        result = {"production_id": data["production_id"], "running": True, **(registered if data.get("package") is not True else {})}
+        if allowed:
+            result["warnings"] = allowed        # the thin checks allow_thin let through (production_quality_gate)
+        return {"version": 1, "status": "completed", "operation": RUN, "result": result}
 
     async def status(arguments: Any) -> dict:
         data = _input(arguments)
@@ -695,4 +605,4 @@ def command_handlers(workspace_dir: Callable[[str], str], uploads_dir: Callable[
         return {"version": 1, "status": "completed", "operation": PLAN, "result": {"spec": spec}}
 
     from services.production_shot_commands import review_handlers
-    return {RUN: run, STATUS: status, PLAN: plan, **extra_handlers(workspace_dir, uploads_dir, app_url, token), **publication_handlers(workspace_dir), **review_handlers(workspace_dir, uploads_dir, app_url, token)}
+    return {RUN: run, STATUS: status, PLAN: plan, **extra_handlers(workspace_dir, uploads_dir, app_url, token, mcp=mcp), **publication_handlers(workspace_dir), **review_handlers(workspace_dir, uploads_dir, app_url, token, mcp=mcp)}

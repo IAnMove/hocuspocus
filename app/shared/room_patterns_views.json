@@ -1,0 +1,25 @@
+{
+  "patternTileMeters": {
+    "leather": 0.35,
+    "fabric": 0.3,
+    "plastic": 0.5,
+    "quilt": 0.45,
+    "carpet": 0.3,
+    "metal": 0.8,
+    "wood": 0.9,
+    "plaster": 1.2,
+    "tile": 0.8,
+    "dials": null,
+    "radio": null,
+    "books": null
+  },
+  "views": {
+    "road_night": "wall",
+    "road_day": "wall",
+    "road_dawn": "wall",
+    "space": "wall",
+    "night_window": "opening",
+    "day_window": "opening"
+  },
+  "defaultSpeedMps": 15
+}

@@ -8,8 +8,9 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
+from .ace_music_flash import MODEL_ID as FLASH_LOCAL, TEXT_LIMIT as FLASH_LIMIT
 from .lyrics_language import repair_lyrics_language, validate_lyrics_language
-from .minimax_music_service import ALLOWED_MODELS, COVER_MODELS
+from .minimax_music_models import ALLOWED_MODELS, COVER_MODELS
 
 
 GUIDE_REVISION = "music-model-contract-v1"
@@ -18,7 +19,15 @@ SCHEMA_NAME = "hocuspocus.music-generation-spec"
 ACE_DEFAULT = "ace_step_v1_5_xl_sft_lm_4b"
 MUSIC3_LOCAL = "minimax_music3"
 YUE2_LOCAL = "yue2"
-REMOTE_DEFAULT = "music-3.0"
+# Every music default is local and free: the same model Studio, Director and
+# production.* use. The paid MiniMax API is never a default.
+DEFAULT_MUSIC_MODEL = ACE_DEFAULT
+LOCAL_STORY_MUSIC_MODELS = (ACE_DEFAULT, MUSIC3_LOCAL, FLASH_LOCAL)
+# Every MiniMax API music id costs money: the two the Story Lab offers and
+# the free-tier and cover variants the provider also accepts.
+PAID_MINIMAX_MUSIC_MODELS = frozenset(ALLOWED_MODELS)
+# A person confirms the cost in Story Lab; the browser then sends this field.
+PAID_MUSIC_CONFIRMATION = "paid_music_confirmed"
 
 ACE_PROMPT_LIMIT = 8000
 ACE_LYRICS_LIMIT = 8000
@@ -154,6 +163,12 @@ def catalog_entry(model: str | None) -> dict[str, Any] | None:
     token = _clean(model)
     if not token:
         return None
+    if token == FLASH_LOCAL:
+        return {
+            **_ace_profile(token), "family": "ace_music", "downloadable": False,
+            "duration_max": 600, "prompt_limit": FLASH_LIMIT, "lyrics_limit": FLASH_LIMIT,
+            "caption_format": "sound_description",
+        }
     if token == YUE2_LOCAL:
         return _yue2_profile()
     if token == MUSIC3_LOCAL:
@@ -165,6 +180,48 @@ def catalog_entry(model: str | None) -> dict[str, Any] | None:
     if token.startswith("ace_step") or token == "ace-step":
         return _ace_profile(ACE_DEFAULT if token == "ace-step" else token)
     return None
+
+
+def is_paid_music_model(model: Any) -> bool:
+    return _clean(model) in PAID_MINIMAX_MUSIC_MODELS
+
+
+def paid_music_disabled_message(model: Any = None) -> str:
+    asked = _clean(model)
+    return (
+        f"Paid MiniMax music is disabled{f' ({asked})' if asked else ''}; "
+        f"use a local model: {', '.join(LOCAL_STORY_MUSIC_MODELS)}. "
+        "The MiniMax API runs only when a person picks it in Story Lab and confirms the cost."
+    )
+
+
+def reject_paid_music_model(model: Any) -> None:
+    """Agents, MCP and production.* never reach the MiniMax API: refuse before any call."""
+    if is_paid_music_model(model):
+        raise MusicModelError(
+            paid_music_disabled_message(model), 403,
+            {"model": _clean(model), "local_models": list(LOCAL_STORY_MUSIC_MODELS)},
+        )
+
+
+def require_confirmed_paid_music(request: Mapping[str, Any]) -> str:
+    """The MiniMax model a person picked and confirmed in Story Lab, else a refusal.
+
+    A request with no model is not a choice: music defaults to the local model,
+    which a MiniMax endpoint does not run.
+    """
+    model = _clean(request.get("model"))
+    if not model:
+        raise MusicModelError(
+            f"No music model was chosen. Music defaults to the local {DEFAULT_MUSIC_MODEL}; "
+            "this MiniMax API endpoint never picks a paid model by itself.",
+            details={"local_models": list(LOCAL_STORY_MUSIC_MODELS)},
+        )
+    if model not in PAID_MINIMAX_MUSIC_MODELS:
+        raise MusicModelError(f"Unsupported MiniMax Music model: {model}")
+    if request.get(PAID_MUSIC_CONFIRMATION) is not True:
+        reject_paid_music_model(model)
+    return model
 
 
 def require_catalog_entry(model: str | None) -> dict[str, Any]:
@@ -214,7 +271,7 @@ def inspect_music_model(
     if compatible is None:
         compatible = not community
     configured_flag = True if local else bool(configured)
-    installed_flag = bool(installed) if local and downloadable else False
+    installed_flag = bool(installed) if local else False
     incomplete = downloadable and local and not installed_flag
     if community:
         reasons.append("Needs a validated adapter; not compatible with the bundled backend.")
@@ -222,6 +279,8 @@ def inspect_music_model(
         reasons.append("The model is disabled.")
     if not compatible:
         reasons.append("The model is not compatible with this runtime.")
+    if token == FLASH_LOCAL and not installed_flag:
+        reasons.append("Start the local ACE Music service and wait until ready.")
     if local and downloadable and not installed_flag:
         reasons.append("Required assets are not installed.")
     if not local and not configured_flag:
@@ -268,6 +327,8 @@ def compile_backend_request(
 ) -> dict[str, Any]:
     prompt_limit = int(entry["prompt_limit"])
     lyrics_limit = int(entry["lyrics_limit"])
+    if entry["id"] == FLASH_LOCAL and len(caption) + (0 if instrumental else len(lyrics)) > FLASH_LIMIT:
+        raise MusicModelError("ACE Music style and lyrics together must fit 4096 characters.")
     compiled_prompt = caption[:prompt_limit]
     compiled_lyrics = "" if instrumental else lyrics[:lyrics_limit]
     payload = {
@@ -358,7 +419,7 @@ def _protected_segments(request: Mapping[str, Any]) -> Sequence[Mapping[str, Any
 def freeze_music_spec(request: Mapping[str, Any]) -> dict[str, Any]:
     """Durable spec. Local captions are not sliced to the remote 300-char cap."""
     provenance = request.get("provenance") if isinstance(request.get("provenance"), Mapping) else {}
-    model = _clean(request.get("model")) or REMOTE_DEFAULT
+    model = _clean(request.get("model")) or DEFAULT_MUSIC_MODEL
     entry = require_catalog_entry(model)
     caption = _clean(request.get("prompt") or request.get("caption"))
     lyrics = str(request.get("lyrics") or "").strip()

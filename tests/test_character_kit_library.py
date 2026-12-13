@@ -110,3 +110,65 @@ def test_pose_dimensions_reject_invalid_sizes(width, height):
     value["base"].update(width=width, height=height)
     with pytest.raises(ValueError, match="pixel dimension"):
         normalize_character_kit(value)
+
+
+def test_a_pose_may_carry_its_own_blink_and_a_blob_is_refused(tmp_path):
+    import pytest
+    from services.character_kit_library import normalize_character_kit
+    kit = {"id": "lola", "name": "Lola", "style": "cutout", "base": {"id": "b", "name": "Lola", "source": "/api/v1/file/b.png?workspace=w", "reviewState": "approved"},
+           "poses": {}, "mouth": {}, "eyes": {}, "anchors": {"base": {"mouth": {"offsetX": 0, "offsetY": -20, "scale": 0.05, "rotation": 0},
+                                                                     "blinkSource": "/api/v1/file/kit-lola-base-blink-1.png?workspace=w"}}}
+    assert normalize_character_kit(kit)["anchors"]["base"]["blinkSource"].endswith("blink-1.png?workspace=w")
+    kit["anchors"]["base"]["blinkSource"] = "blob:http://x/1"
+    with pytest.raises(ValueError, match="persistent"):
+        normalize_character_kit(kit)
+
+
+def test_a_pose_keeps_the_flat_rig_placement_source():
+    from services.character_kit_library import normalize_character_kit
+    mouth = {"offsetX": 0, "offsetY": -20, "scale": 0.05, "rotation": 0}
+    kit = {"id": "lola", "name": "Lola", "style": "cutout",
+           "base": {"id": "b", "name": "Lola", "source": "/api/v1/file/b.png?workspace=w", "reviewState": "approved"},
+           "poses": {}, "mouth": {}, "eyes": {},
+           "anchors": {"base": {"mouth": mouth, "eyesSource": "landmarks", "mouthSource": "whites",
+                                "brows": [[10, 20, 30, 40], [50.2, 20, 80, 41]]}}}
+    saved = normalize_character_kit(kit)["anchors"]["base"]
+    assert saved["eyesSource"] == "landmarks" and saved["mouthSource"] == "whites"
+    assert saved["brows"] == [[10, 20, 30, 40], [50, 20, 80, 41]]
+    kit["anchors"]["base"]["eyesSource"] = "guess"
+    with pytest.raises(ValueError, match="eyesSource"):
+        normalize_character_kit(kit)
+
+
+def test_a_kit_keeps_asymmetric_true_and_drops_anything_else():
+    from services.character_kit_library import normalize_character_kit as normalize_kit
+    base = {"version": 1, "id": "ana", "name": "Ana", "style": "cutout"}
+    assert normalize_kit({**base, "asymmetric": True}).get("asymmetric") is True
+    assert "asymmetric" not in normalize_kit({**base, "asymmetric": False})
+    assert "asymmetric" not in normalize_kit(base)
+
+
+def test_saved_portraits_have_stable_order_and_do_not_replace_drawings(tmp_path):
+    photos = [f"/api/v1/uploads/{i:032x}.jpg" for i in [3, 1, 2]]
+    original = {**kit(), "portraitPhotos": photos, "lookNotes": "Round glasses"}
+    patch_character_kit(tmp_path, "luma", original, base_revision=0)
+    saved = read_character_kit_library(tmp_path)["kits"]["luma"]
+    assert saved["portraitPhotos"] == photos
+    assert saved["lookNotes"] == "Round glasses"
+    assert saved["base"] == original["base"]
+    assert saved["identityReference"] == original["identityReference"]
+    assert not read_character_kit_library(tmp_path / "another")["kits"]
+    saved["portraitPhotos"] = []
+    patch_character_kit(tmp_path, "luma", saved, base_revision=1)
+    assert "portraitPhotos" not in read_character_kit_library(tmp_path)["kits"]["luma"]
+
+
+@pytest.mark.parametrize("photos", [
+    "a.png", [None], ["blob:temporary"], ["https://example.test/x.jpg"],
+    ["/api/v1/uploads/../../secret.png"], ["/api/v1/uploads/" + "a" * 32 + ".svg"],
+    ["/api/v1/uploads/" + "a" * 32 + ".png"] * 2,
+    [f"/api/v1/uploads/{i:032x}.png" for i in range(9)],
+])
+def test_portrait_photos_reject_nonlocal_or_invalid_collections(photos):
+    with pytest.raises(ValueError, match="portrait"):
+        normalize_character_kit({**kit(), "portraitPhotos": photos})

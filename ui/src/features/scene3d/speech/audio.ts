@@ -4,6 +4,9 @@ import type { Scene3DDocument } from '../types'
 import { scene3dOutputDuration, scene3dPlaybackSpeed } from '../clock'
 import { safeMediaUrl } from './track'
 import { sceneVoiceTracks, speechClips } from './timeline'
+import { EffectMix, isEffectTrack } from './effectMix'
+import { hasMotionLabMusic, scheduleMotionLabMusic } from '../motionlab/musicAudio'
+import { DEFAULT_MOTION_LAB } from '../motionlab/types'
 
 export const MAX_VOICE_SECONDS = 600
 export const MAX_DECODED_VOICES = 8
@@ -172,54 +175,78 @@ function scheduleBuffer(
   schedule: ReturnType<typeof voiceSchedule>,
   gain: number,
   curve?: Float32Array,
+  destination: AudioNode = context.destination,
 ) {
   const source = context.createBufferSource()
   const node = context.createGain()
   source.buffer = buffer
   source.playbackRate.value = schedule.rate
   source.connect(node)
-  node.connect(context.destination)
+  node.connect(destination)
   if (curve) node.gain.setValueCurveAtTime(curve, schedule.when, Math.max(schedule.duration / schedule.rate, 1 / context.sampleRate))
   else node.gain.value = gain
   source.start(schedule.when, schedule.offset, schedule.duration)
 }
 
-/** Soundtrack clips are music, except the lines world3d.scene.talk adds (`talk-<object>-<n>`): those are dialogue. */
+/** Separate background tracks from dialogue. world3d.scene.talk puts spoken lines on the soundtrack. */
 export function isMusicTrack(track: { key: string }): boolean {
   return track.key.startsWith('soundtrack/') && !track.key.startsWith('soundtrack/talk-')
 }
 
+type VoiceTracks = ReturnType<typeof sceneVoiceTracks>
+
+function scheduleEffects(context: OfflineAudioContext, document: Scene3DDocument, tracks: VoiceTracks, speed: number) {
+  const cues = [...(document.sfx ?? []), ...worldSfxAudioCues(document.worldSfx)]
+  const hasEffects = cues.some(cue => cue.sound && cue.volume) || tracks.some(isEffectTrack)
+  if (!hasEffects) return
+  const hasVoice = tracks.some(track => !isMusicTrack(track) || soundtrackIsSceneTape(track.audio?.url, document))
+  const fx = hasVoice ? new EffectMix(context, scene3dOutputDuration(document)) : undefined
+  const [source] = scheduleFx(context, cues, document.duration, speed, 0, fx?.input)
+  if (source?.buffer) fx?.measure(source.buffer, { when: 0, offset: 0, duration: document.duration, rate: speed }, 1, 'fx')
+  return fx
+}
+
+function scheduleSoundtrack(
+  context: OfflineAudioContext, document: Scene3DDocument, track: VoiceTracks[number], buffer: AudioBuffer,
+  schedule: ReturnType<typeof voiceSchedule>, windows: DuckWindow[], fx?: EffectMix,
+) {
+  const tape = soundtrackIsSceneTape(track.audio?.url, document)
+  if (tape) fx?.measure(buffer, schedule, track.gain, 'voice')
+  // The production tape is the audible mix. Music fades would swallow the first word and last 400 ms.
+  if (tape && !windows.length) return scheduleBuffer(context, buffer, schedule, track.gain)
+  const effect = !tape && isEffectTrack(track)
+  if (effect) fx?.measure(buffer, schedule, track.gain, 'fx')
+  // File effects share the same gain as generated cues. Do not duck them a second time as music.
+  const span = schedule.duration / schedule.rate
+  const curve = soundtrackGainCurve(schedule.when, span, track.gain, effect ? [] : windows, !tape)
+  scheduleBuffer(context, buffer, schedule, track.gain, curve, effect ? fx?.input : undefined)
+}
+
 export async function mixSceneSpeech(document: Scene3DDocument): Promise<AudioBuffer | undefined> {
   const tracks = sceneVoiceTracks(document)
-  if (!tracks.length && !document.sfx?.some(cue => cue.sound && cue.volume) && !document.worldSfx?.some(cue => cue.sound && cue.volume)) return undefined
+  if (!tracks.length && !document.sfx?.some(cue => cue.sound && cue.volume) && !document.worldSfx?.some(cue => cue.sound && cue.volume) && !hasMotionLabMusic(document.dressing, document.motionLab)) return undefined
   const duration = scene3dOutputDuration(document), speed = scene3dPlaybackSpeed(document.playbackSpeed)
   // Bound memory explicitly; silent scenes retain the existing 600 s export contract.
   if (duration > 180) throw new Error('Voice exports support up to 180 output seconds per scene.')
   const context = new OfflineAudioContext(2, Math.ceil(duration * 48000), 48000)
-  scheduleFx(context, [...(document.sfx ?? []), ...worldSfxAudioCues(document.worldSfx)], document.duration, speed)
+  const fx = scheduleEffects(context, document, tracks, speed)
+  scheduleMotionLabMusic(context, document.dressing, document.motionLab ?? { ...DEFAULT_MOTION_LAB }, document.duration, speed)
   const music = tracks.filter(isMusicTrack)
   const spoken = tracks.filter(track => !isMusicTrack(track))
   const windows: DuckWindow[] = []
-  for (const track of spoken) {
+  for (const track of [...spoken, ...music]) {
     const buffer = await decodeVoice(track.audio!.url)
     const schedule = voiceSchedule(track.start, track.offset, buffer.duration, Math.min(document.duration, track.end ?? document.duration), speed)
     if (schedule.duration <= 0) continue
-    const window = outputWindow(schedule.when, schedule.duration, schedule.rate)
-    if (window) windows.push(window)
-    scheduleBuffer(context, buffer, schedule, track.gain)
-  }
-  for (const track of music) {
-    const buffer = await decodeVoice(track.audio!.url)
-    const schedule = voiceSchedule(track.start, track.offset, buffer.duration, Math.min(document.duration, track.end ?? document.duration), speed)
-    if (schedule.duration <= 0) continue
-    const tape = soundtrackIsSceneTape(track.audio?.url, document)
-    // The production tape is the audible mix. Music fades would swallow the first word and last 400 ms.
-    if (tape && !windows.length) {
-      scheduleBuffer(context, buffer, schedule, track.gain)
+    if (isMusicTrack(track)) {
+      scheduleSoundtrack(context, document, track, buffer, schedule, windows, fx)
       continue
     }
-    const span = schedule.duration / schedule.rate
-    scheduleBuffer(context, buffer, schedule, track.gain, soundtrackGainCurve(schedule.when, span, track.gain, windows, !tape))
+    const window = outputWindow(schedule.when, schedule.duration, schedule.rate)
+    if (window) windows.push(window)
+    fx?.measure(buffer, schedule, track.gain, 'voice')
+    scheduleBuffer(context, buffer, schedule, track.gain)
   }
+  fx?.apply()
   return context.startRendering()
 }

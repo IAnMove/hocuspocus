@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from routers.image_generation_commands import create_image_generation_commands_router, image_command_handlers
-from routers.studio_music_commands import music_command_catalog
+from services.studio_music_commands import music_command_catalog
 from services.native_generation_operation import NativeGenerationOperation
 from services.studio_music_spec import freeze_studio_music_spec
 from services.image_generation_runtime import create_image_generation_commands
@@ -15,6 +15,16 @@ from services.wangp_submission import JsonRequest, prepare_generation_inputs
 from tests.test_image_generation_commands import FakeNative, _command as image_command, _run
 from tests.test_studio_music_preparation import ACE_DEFINITION
 from tests.test_studio_speech_resources import write_wave
+
+
+def test_the_catalog_description_names_every_model_type_the_command_accepts():
+    """gen-04: the description named two of the three registered models, so an agent never tried yue2."""
+    from services.studio_music_spec import STUDIO_MUSIC_MODEL_TYPES
+
+    catalog = music_command_catalog()
+    assert set(catalog["musicModelTypes"]) == set(STUDIO_MUSIC_MODEL_TYPES)
+    for model_type in STUDIO_MUSIC_MODEL_TYPES:
+        assert model_type in catalog["description"], model_type
 
 
 def music_command(intent="music-intent"):
@@ -76,6 +86,26 @@ def test_local_music_http_and_mcp_share_literal_request_and_admission(tmp_path):
     entry = native.registry("music-test").command_admission(command["intent_id"])
     assert entry["original"] == command
     assert entry["effective"]["runtime"]["params"]["prompt"] == command["input"]["params"]["prompt"]
+
+
+@pytest.mark.parametrize("lyrics", ["", "[Verse]\nLeftover words"])
+def test_instrumental_flag_sends_the_tag_from_http_and_mcp(tmp_path, lyrics):
+    native = FakeNative(tmp_path)
+    service = music_service(native)
+    app = FastAPI()
+    app.include_router(create_image_generation_commands_router(service))
+    commands = [music_command("wizard-instrumental"), music_command("mcp-instrumental")]
+    for command in commands:
+        command["input"]["params"].update(prompt=lyrics, _music_instrumental=True)
+    with TestClient(app) as client:
+        response = client.post('/api/v1/generation/commands', json=commands[0],
+                               headers={"X-Hocus-UI-Surface": "wizard"})
+        assert response.status_code == 200, response.text
+    _run(image_command_handlers(service)["generation.music"](
+        {key: value for key, value in commands[1].items() if key != "operation"}))
+    assert [job["params"]["prompt"] for job in native.dispatch_calls] == ["[Instrumental]"] * 2
+    entry = native.registry("music-test").command_admission("mcp-instrumental")
+    assert entry["original"]["input"]["params"]["prompt"] == lyrics
 
 
 def test_new_music_intention_is_distinct_but_reused_intention_rejects_changed_lyrics(tmp_path):

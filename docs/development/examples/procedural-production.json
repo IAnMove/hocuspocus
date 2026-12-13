@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "input": {
+    "workspace": "demo",
+    "production_id": "prueba-3d",
+    "dry_run": true,
+    "spec": {
+      "title": "Taller",
+      "song": {
+        "lyrics": "",
+        "caption": "piano",
+        "duration": 12,
+        "bpm": 100
+      },
+      "style": {
+        "image": "Cut paper",
+        "image_model": "qwen_image_21_turbo"
+      },
+      "models": {
+        "toy": {
+          "prompt": "A wooden top",
+          "model_id": "trellis2",
+          "rig": "prop",
+          "animations": [
+            "spin"
+          ]
+        }
+      },
+      "sets": {
+        "study": {
+          "kind": "room",
+          "mold": "despacho",
+          "skin": {
+            "floor": {
+              "pattern": "wood",
+              "color": "#896548"
+            },
+            "window_view": {
+              "view": "night_window"
+            },
+            "wall_back": {
+              "image": "Plain pale panels"
+            }
+          }
+        }
+      },
+      "shots": [
+        {
+          "key": "first",
+          "kind": "scene3d",
+          "t0": 0,
+          "scene3d": {
+            "template": "product-orbit",
+            "subject": "toy",
+            "clip": "spin",
+            "background": "study"
+          },
+          "t1": 6
+        },
+        {
+          "key": "turn",
+          "kind": "scene3d",
+          "t0": 6,
+          "t1": 12,
+          "scene3d": {
+            "template": "dance-stage",
+            "subject": "toy",
+            "clip": "spin",
+            "background": "study"
+          }
+        }
+      ]
+    }
+  }
+}

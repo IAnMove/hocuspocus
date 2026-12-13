@@ -1,26 +1,25 @@
 // Loaded after git pull too, so Update executes the new revision's recipes.
 const runtime = require('./runtime_install')
+const components = require('./install_components')
+
+// Guard the child and its failure handler with the same stable condition.
+const only = (condition, steps) => steps.map(step => ({
+  ...step, when: '{{' + condition + (step.when ? ' && (' + step.when.slice(2, -2) + ')' : '') + '}}',
+}))
+
 module.exports = {
-  requires: {bundle: 'ai'},
   run: [
-    // Repair React before lengthy native installs, including on an unchanged Git revision.
     ...runtime.call('ui_build.js'),
-    ...runtime.preflight(),
-    {when: "{{!exists('app/postprocessing/seedvc/__init__.py')}}", method: 'shell.run', params: {
-      message: runtime.guarded('git clone --depth 1 --branch v1.0.0 https://github.com/Blizaine/maestro-seedvc app/postprocessing/seedvc'),
-    }},
-    ...runtime.installEngines(['core', 'wangp', 'minimax_h3']),
-    ...runtime.call('speech_install.js'),
-    // Optional engines, installed from the Advanced menu, are refreshed only if present.
-    ...runtime.call('hunyuan3d_install.js').map(step => ({...step,
-      when: `{{args.update && exists('app/services/hunyuan3d/env') && local.runtime.engines.hunyuan3d.supported${step.when ? ' && (' + step.when.slice(2,-2) + ')' : ''}}}`,
+    ...runtime.preflight(null, true),
+    ...only("local.runtime.selection.main === 'core'", runtime.installEngines(['core'])),
+    ...only("local.runtime.selection.main === 'wangp'", runtime.call('wangp_install.js', {
+      audio: "{{local.runtime.selection.modes.includes('audio')}}",
+      login: "{{!args.update && !local.runtime.engines.wangp.installed}}",
     })),
-    ...runtime.call('sam_install.js').map(step => ({...step,
-      when: `{{args.update && exists('app/services/sam/env') && local.runtime.engines.sam.supported${step.when ? ' && (' + step.when.slice(2,-2) + ')' : ''}}}`,
-    })),
-    ...runtime.call('rigging_install.js').map(step => ({...step,
-      when: `{{args.update && exists('app/services/rigging/env') && local.runtime.engines.rigging.supported${step.when ? ' && (' + step.when.slice(2,-2) + ')' : ''}}}`,
-    })),
+    {method: 'shell.run', params: {message: runtime.guarded('python scripts/runtime_probe.py --commit')}},
+    ...only("((args.update && exists('app/.runtime/speech')) || (',' + (args.extras || '') + ',').includes(',speech,'))",
+      runtime.call('speech_install.js')),
+    ...components.setupSteps(),
     {method: 'log', params: {
       raw: '{{"HocusPocus runtime recipes checked.\\r\\n" + local.runtime.summary.join("\\r\\n")}}',
     }},

@@ -28,6 +28,7 @@ export interface SystemCapabilities {
   platform: string
   arch: string
   profile: string
+  localModes?: string[]
   accelerators: { cuda: boolean; mps: boolean; metal: boolean }
   ui: { mode: string; show_cuda_controls: boolean }
   capabilities: Record<string, SystemCapability>

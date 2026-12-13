@@ -1,11 +1,39 @@
 ---
-name: hocuspocus-native-backplates
-description: Generate Qwen background plates and export editable Video 3D shots through the native HTTP contracts.
+name: api-hocuspocus
+description: Generate local ACE Music V1 Flash songs and instrumentals, create Qwen background plates and export editable Video 3D shots through the native HTTP contracts.
 ---
 
 # HocusPocus API
 
+## Local songs from the terminal, MCP or Ask the Wizard
+
+Read [the Flash guide](../../../../docs/generation/ACE_MUSIC_FLASH.md) for a runnable example.
+Discover the running HocusPocus URL. Check `media.options` for `ace_music_v1_flash`.
+If absent or offline, open the official ACE Music app or run `acemusic service start`,
+wait for `acemusic ps` to report ready and refresh. Respect the requested model.
+For `generation.music` v2 set `input.params.model_type` to `ace_music_v1_flash`.
+Write `alt_prompt` in English (genre, voice, instrumentation, BPM, mood and mix).
+Put the exact singable lines in `prompt` in the requested language, with English
+tags such as [Verse 1] and [Chorus - Group Vocals] on separate lines. Write every
+repeat in full. For instrumental music describe an instrumental and set `prompt`
+to [Instrumental]. Both fields together fit 4096 characters. Set `duration_seconds`
+(1–600), optional `seed`. Only text inputs are supported. Submit with
+`clients/creation_job.py` or MCP. Keep the intent ID for retries. Poll the returned
+task or use `jobs.wait` with the job ID. Report actual output files or the error.
+Wizard uses `prepare_audio` with `audio_sub_mode=music`, followed by
+`start_generation` when the user requests rendering.
+
 ## Clients
+
+`clients/creation_job.py --base-url <discovered> --command <json> --output <evidence-json>`
+submits a native image or speech command and polls the canonical task to completion.
+Reusing the identical intent resumes observation without generating again. Image editing
+and speech use version 2 with `input:{workspace,params:{...}}`; plain text-to-image also
+accepts version 1. FLUX 3 edit uses `image_guide`, optional `image_refs` and
+`video_prompt_type:"VI"` (or `"V"` without extra references). Drama cloning uses
+`audio_guide`, `audio_prompt_type:"A"` and the exact reference words in `alt_prompt`.
+Read model readiness before submitting. `POST /api/v1/qa/speech` takes a flat
+`{workspace,file,text,language,names}` body and reports transcript, signal timing and WER.
 
 `clients/native.py` provides JSON HTTP requests and a fixed-camera backplate document.
 Pass the discovered base URL, workspace, durable image URL and animated GLB URL at runtime.

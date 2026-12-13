@@ -1,4 +1,37 @@
 {
+  "imageBatch": {
+    "batchInProgress": "A batch is already in progress",
+    "admissionUnavailable": "Could not confirm submission {{intentId}}",
+    "import": "Import batch",
+    "cancel": "Cancel batch",
+    "download": "Download results",
+    "archiveName": "results.zip",
+    "importing": "Importing ZIP…",
+    "cancelling": "Cancelling batch…",
+    "cancelled": "Batch cancelled",
+    "progress": "{{current}} / {{total}} · {{id}}",
+    "summary": "{{done}} / {{total}} generated · {{failed}} failed · {{cancelled}} cancelled · {{skipped}} skipped",
+    "error": "{{reason}}",
+    "invalidZip": "Could not read the ZIP file",
+    "missingFiles": "The ZIP must contain lote.json and prompts.csv",
+    "invalidConfig": "Invalid batch configuration",
+    "invalidCsv": "Invalid CSV",
+    "invalidHeader": "Invalid CSV header or empty batch",
+    "invalidRow": "Invalid CSV record {{row}}",
+    "missingReference": "Missing or empty file for {{reference}}",
+    "missingImage": "The job did not return an image",
+    "downloadFailed": "Image download failed (HTTP {{status}})",
+    "invalidImage": "Invalid image file",
+    "jobFailed": "The job did not complete",
+    "statusUnavailable": "Could not confirm the status of job {{jobId}}",
+    "cancelFailed": "Could not confirm cancellation of job {{jobId}}",
+    "cancelledRow": "Cancelled",
+    "skippedRow": "Skipped because the previous job status could not be confirmed",
+    "reportTitle": "Batch results",
+    "reportPrompt": "Prompt",
+    "reportReferences": "References",
+    "reportResult": "Result"
+  },
   "runs": {
     "intro": "Each row is an attempt to run a Production. The newest one opens automatically.",
     "reload": "Reload threads",
@@ -103,5 +136,20 @@
     "loadFailed": "Could not load Workspaces",
     "deleteConfirm": "Delete Workspace “{{name}}”? No project or asset will be deleted.",
     "emptyType": "There are no items of this type yet."
+  },
+  "actionErrors": {
+    "uploadsReadOnly": "Uploads is a read-only virtual view, not a workspace that can be selected for generation.",
+    "missing": "Workspace “{{name}}” does not exist. Available: {{available}}.",
+    "none": "none",
+    "switchUnconfirmed": "The backend did not confirm the switch to workspace “{{name}}”; I will not claim it completed.",
+    "invalidName": "That workspace name is not valid.",
+    "createUnconfirmed": "The backend did not confirm creating and selecting “{{name}}”."
+  },
+  "replies": {
+    "ready": "Workspace ready.",
+    "alreadyActive": "Workspace “{{name}}” was already active.",
+    "switched": "I switched to workspace “{{name}}”. Chat and the following actions continue in that context.",
+    "alreadyExisted": "Workspace “{{name}}” already existed. {{summary}}",
+    "created": "I created and selected workspace “{{name}}”. Chat continues here and new generations will be saved in it."
   }
 }

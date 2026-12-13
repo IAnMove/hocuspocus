@@ -1,5 +1,8 @@
 import * as api from '../../api/client'
-import { findResolutionSelection, getModelMode, invalidateModelOptionsLoad, type AppState } from '../../stores/useStore'
+import { getModelMode } from '../../stores/modelCatalog'
+import { findResolutionSelection } from '../../stores/resolution'
+import { invalidateModelOptionsLoad } from '../../stores/modelOptionsSlice'
+import type { AppState } from '../../stores/useStore'
 import type { GenerateParams, ModelOptions } from '../../types'
 import { restoreImageFile } from '../../lib/storedImageFiles'
 import { concreteImageResolution } from '../../lib/imageResolution'
@@ -13,7 +16,7 @@ type Set = (patch: Partial<AppState>) => void
 let revision = 0
 let pending: AbortController | undefined
 const FORM_FIELDS = ['params', 'generationMode', 'imageStudioIntent', 'activeWorkspace', 'browsingUploads',
-  'imageRefs', 'imageRefType', 'removeBackgroundRefs', 'loraWeights', 'outputCount', 'resolutionPreset', 'aspectRatio',
+  'startImage', 'endImage', 'imageRefs', 'imageRefType', 'removeBackgroundRefs', 'loraWeights', 'outputCount', 'resolutionPreset', 'aspectRatio',
   'spatialUpsampling', 'filmGrainIntensity', 'filmGrainSaturation'] as const
 
 export function imageSettingsMode(params: Record<string, unknown>, state: AppState): boolean {

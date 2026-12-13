@@ -21,7 +21,7 @@ PRESET_IDS = ("anime", "riso-zine", "omarchy-desktop", "neo-noir-realista", BACK
 PRESETS: dict[str, dict] = json.loads((Path(__file__).resolve().parents[1] / "shared" / "style_presets.json").read_text(encoding="utf-8"))["entries"]
 
 
-def expand_style_preset(spec: Any) -> Any:
+def expand_style_preset(spec: Any, *, preview: bool = False) -> Any:
     """Fill style from a preset. Keys set beside the preset replace those fields."""
     if not isinstance(spec, dict):
         return spec
@@ -30,14 +30,22 @@ def expand_style_preset(spec: Any) -> Any:
         return spec
     base = _preset_fields(style.get("preset")) if "preset" in style else {}
     overlay = {key: value for key, value in style.items() if key != "preset"}
-    expanded = {**spec, "style": image_style_defaults({**base, **overlay}, overlay)}
+    merged = {**base, **overlay}
+    if preview and "image_model" not in overlay:
+        # The actual default depends on capacity. A preview needs the look but never a hardware probe.
+        merged.pop("image_model", None)
+        if "image_steps" not in overlay:
+            merged.pop("image_steps", None)
+    else:
+        merged = image_style_defaults(merged, overlay)
+    expanded = {**spec, "style": merged}
     if style.get("preset") == BACKPLATE_PRESET:
         # Keep the id so saved/expanded specs are checked again on resume.
         expanded["style"]["preset"] = BACKPLATE_PRESET
         try:
             validate_backplate_shots(expanded)
         except ValueError as error:
-            from services.music_production import ProductionError
+            from services.production_spec import ProductionError
             raise ProductionError(BACKPLATE_ERROR, str(error)) from error
     return expanded
 
@@ -45,5 +53,5 @@ def expand_style_preset(spec: Any) -> Any:
 def _preset_fields(name: Any) -> dict:
     if isinstance(name, str) and name in PRESETS:
         return copy.deepcopy(PRESETS[name])
-    from services.music_production import ProductionError
+    from services.production_spec import ProductionError
     raise ProductionError(UNKNOWN_PRESET, f"unknown style preset {name}")

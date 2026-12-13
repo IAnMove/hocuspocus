@@ -144,9 +144,13 @@ Director auto-rejoins when ≥2 clips finish. Manual rejoin:
 
 | Method | Path | Body |
 |---|---|---|
-| `POST` | `/api/v1/outputs/rejoin` | `{ "group_id": "...", "audio_file"?: "..." }` → `{ filename, clip_count }` |
+| `POST` | `/api/v1/outputs/rejoin` | `{ "group_id": "...", "workspace"?: "...", "audio_file"?: "..." }` → `{ filename, clip_count }` |
 | `POST` | `/api/v1/director/pipelines/{pid}/rejoin` | — → `{ filename, assembly_time_sec, total_time_sec }` |
-| `GET` | `/api/v1/outputs/group/{group_id}` | clip list |
+| `GET` | `/api/v1/outputs/group/{group_id}` | clip list, optional `?workspace=film` |
+
+Pass the workspace displayed in the gallery when listing a group and rejoining it. The same query parameter selects favorites on `GET /api/v1/favorites` and `POST /api/v1/favorites/{name}`. Omitting the workspace uses the active folder.
+
+When a take is missing, the rejoin request returns HTTP 409 with `detail.code = "incomplete_clip_group"`, `total` and zero-based `missing_indices`. Show the user the missing shots numbered from one. Only if they agree, retry in the same workspace with the exact positions they approved. For example, when shot 2 of 3 is missing, add `"confirm_partial": {"total":3,"missing_indices":[1]}` to the request. At least two clips must remain. If the selection changes, inspect the group again. Each successful join produces a separate file.
 
 Soft join (`app/services/mix_concat.py`): last-frame hold **0.5 s** + crossfade **~0.4 s**, only when joining ≥2 clips **without** external `audio_path`. On FFmpeg failure the caller falls back to a hard concat.
 
@@ -178,7 +182,9 @@ Live Director tagging (`result_kind_for_pipeline`): `production_kind == "trailer
 | Capítulos | `result_kind=series_episode` | `series_episode` **or** `chapter` |
 | Multi-clip | `multiclip_only=true` | filename `multiclip` + sliding-window seed groups |
 
-When `result_kind`, `favorites_only`, or `multiclip_only` is set, the server returns **all** matches and **bypasses pagination**.
+Combine `search` with any of the tabs. For example, `GET /api/v1/outputs?workspace=film&favorites_only=true&search=guitarra` finds favorites with that word in the filename or metadata. Search includes song descriptions, lyrics and individual H3 window prompts. Metadata searches match word prefixes and ignore accents. In-place metadata edits can take up to five seconds to appear while a directory scan is cached.
+
+Search and the `result_kind`, `edits_only`, `favorites_only` and `multiclip_only` filters return all matches. In the Multi-clip tab, `sliding_window_final=true` marks a final selected from a group with ordinary seed filenames.
 
 `workspace=__uploads__` lists the uploads folder without changing the active workspace.
 
@@ -191,7 +197,7 @@ UI mapping: `ui/src/lib/galleryListQuery.ts`. Completing a clip shows a toast in
 - Probe/export with a gallery URL that still has `?workspace=` → `Video source could not be found`.
 - Expecting a Video Editor export under Videoclips/Tráilers/Capítulos → it will not appear; those tabs only list assembled mixes.
 - Rejoin with fewer than 2 clips → rejected.
-- Director rejoin while the pipeline is active → `409` `Pipeline is still active; try again shortly.`
+- Director rejoin while a job is still running → `409` `Pipeline is still active: job <id> is running (<stage>).` A finished run with no live job does not answer 409.
 - Soft join + driving soundtrack → hard concat; the freeze/crossfade path is skipped on purpose so lyrics stay locked to the song.
 - `result_kind` on `GET /api/v1/outputs` is **computed at list time**. Changing a sidecar without an assembled filename will not reclassify a component clip.
 

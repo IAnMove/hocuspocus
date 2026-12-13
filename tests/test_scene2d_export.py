@@ -398,9 +398,43 @@ def test_a_series_mix_dips_music_and_effects_under_speech(tmp_path):
     tracks = [{"id": "vo", "filename": "vo.wav", "name": "vo", "kind": "speech", "startTime": 1.0, "volume": 1},
               {"id": "bed", "filename": "bed.wav", "name": "bed", "kind": "music", "startTime": 0, "volume": 1}]
     during, before = music_during_and_before(_document(audioTracks=tracks))
-    assert during > 0.8 * before, "without audioMix nothing dips"
+    assert during > 0.8 * before, "music keeps its level by default"
     during, before = music_during_and_before(_document(audioTracks=tracks, audioMix={"duckDb": 10}))
     assert during < 0.15 * before, "10 dB is a tenth of the power"
+
+
+def test_default_mix_protects_speech_from_both_fx_sources_and_respects_opt_out(tmp_path):
+    service = _service(tmp_path)
+    root = Path(service.workspace_dir(WORKSPACE))
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    encoded = staging / "silent.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=64x36:d=2:r=24",
+                    "-pix_fmt", "yuv420p", str(encoded)], check=True)
+    _tone(root / "speech.wav", 330, duration=0.6)
+    _tone(root / "effect.wav", 550, duration=1.75)
+    _tone(staging / "fx.wav", 770, duration=2)
+
+    def levels(volume=1, **mix):
+        tracks = [{"filename": "speech.wav", "kind": "speech", "startTime": 0.8, "volume": volume},
+                  {"filename": "effect.wav", "kind": "sfx", "startTime": 0.25, "volume": 1}]
+        video = service.finish_media({"workspace": WORKSPACE, "document": _document(audioTracks=tracks, **mix),
+                                      "plan": {"duration": 2}}, staging, encoded)
+        section = staging / "speech-window.wav"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "0.82", "-t", "0.50", "-i", str(video), str(section)], check=True)
+        return [_tone_energy(section, hz) for hz in (330, 550, 770)]
+
+    mixed, plain, muted = levels(), levels(audioMix={"duckDb": 0}), levels(volume=0)
+    quiet = levels(volume=0.1)
+    series = levels(volume=0.1, audioMix={"duckDb": 10})
+    assert mixed[0] == pytest.approx(plain[0], rel=0.05)
+    assert quiet[0] == pytest.approx(plain[0] * 0.01, rel=0.07)
+    for channel in (1, 2):
+        assert 0 < mixed[channel] / plain[channel] < 0.07
+        assert muted[channel] == pytest.approx(plain[channel], rel=0.05)
+    for window in (mixed, quiet):
+        assert 0.05 < sum(window[1:]) / window[0] < 0.07, "combined effects should sit 12 dB below speech"
+    assert 0.08 < sum(series[1:]) / series[0] < 0.11, "a Series shot keeps its authored 10 dB target"
 
 
 def test_scene_documents_save_2d_and_3d_revisions(tmp_path):
@@ -435,3 +469,53 @@ def test_series_lab_media_in_a_workspace_subfolder_can_be_exported(tmp_path):
     with pytest.raises(Exception) as error:
         service.submit(_command("scene2d-escape", escaping))
     assert error.value.status_code == 422
+
+
+def _rgba_png(path, width, height, rgba):
+    from PIL import Image
+    Image.new("RGBA", (width, height), rgba).save(path)
+
+
+def test_blank_frame_guard_tells_a_lost_canvas_from_a_fade_to_black(tmp_path):
+    from PIL import Image
+    from services.scene2d_blank_frames import assert_no_blank_frames, is_blank_frame
+    lost, fade, backdrop, rgb, half = (tmp_path / f"{name}.png" for name in ("lost", "fade", "backdrop", "rgb", "half"))
+    _rgba_png(lost, 1920, 1080, (0, 0, 0, 0))
+    _rgba_png(fade, 1920, 1080, (0, 0, 0, 255))
+    _rgba_png(backdrop, 1920, 1080, (11, 16, 32, 255))
+    write_png(rgb, 64, 36, (0, 0, 0))
+    picture = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
+    picture.paste((200, 30, 30, 255), (0, 0, 960, 1080))
+    picture.save(half)
+    assert is_blank_frame(lost)
+    assert not any(is_blank_frame(path) for path in (fade, backdrop, rgb, half))
+    assert_no_blank_frames([fade, backdrop, rgb, half], 24)
+    with pytest.raises(RuntimeError, match=r"1 blank .* out of 3, the first at 0\.042 s \(frame 2\)"):
+        assert_no_blank_frames([fade, lost, backdrop], 24)
+
+
+def test_an_export_with_a_blank_frame_fails_instead_of_encoding_black(tmp_path):
+    def paint_with_a_lost_canvas(snapshot, staging, progress, cancelled):
+        plan = snapshot["plan"]
+        frames = []
+        for index in range(plan["count"]):
+            path = Path(staging) / "frames" / f"frame_{index + 1:06d}.png"
+            (_rgba_png(path, plan["width"], plan["height"], (0, 0, 0, 0)) if index == 2
+             else write_png(path, plan["width"], plan["height"], (20, 80, 140)))
+            frames.append(path)
+            progress(index + 1, plan["count"])
+        return frames
+
+    service = _service(tmp_path, renderer=paint_with_a_lost_canvas)
+    root = Path(service.workspace_dir(WORKSPACE))
+    write_png(root / "bg.png", 8, 8, (10, 20, 30))
+    task_id = service.submit(_command("scene2d-lost-canvas"))["receipt"]["taskIds"][0]
+    registry = service._registry(WORKSPACE)
+    deadline = time.time() + 20
+    while time.time() < deadline and (registry.get(task_id) or {}).get("status") not in {"completed", "failed"}:
+        time.sleep(0.05)
+    task = registry.get(task_id)
+    assert task["status"] == "failed", task
+    assert task["error"]["code"] == "export_failed"
+    assert "1 blank" in task["message"] and "0.083 s (frame 3)" in task["message"]
+    assert not list(root.glob("*.mp4"))

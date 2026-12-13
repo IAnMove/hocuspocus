@@ -9,9 +9,6 @@ module.exports = async (kernel) => {
   // wouldn't be visible if we made the decision here. See launch.py
   // bottom for the full priority chain.
   return {
-    requires: {
-      bundle: "ai",
-    },
     daemon: true,
     run: [
       // A ready backend is not proof of a usable React UI. Repair before loading AI.

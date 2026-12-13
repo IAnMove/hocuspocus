@@ -13,7 +13,7 @@ interface RestoreState {
   imageStudioIntent?: string
 }
 
-let restoreEpoch = 0
+let pending: AbortController | undefined
 const workspaceOf = (state: RestoreState) => state.browsingUploads ? '__uploads__' : state.activeWorkspace
 const selectedName = (state: RestoreState) => state.filteredOutputs()[state.selectedOutput]?.name
 const sameForm = (before: RestoreState, after: RestoreState) => before.params === after.params
@@ -22,21 +22,29 @@ const sameForm = (before: RestoreState, after: RestoreState) => before.params ==
 /** An explicit card action owns its source; scroll selection never redirects it. */
 export async function beginOutputSettingsRestore(
   get: () => RestoreState,
-  fetchMetadata: (name: string, workspace: string) => Promise<OutputMetadata>,
+  fetchMetadata: (name: string, workspace: string, signal?: AbortSignal) => Promise<OutputMetadata>,
   source?: OutputSettingsSource,
 ) {
   const initial = get(), workspace = workspaceOf(initial)
   if (source && source.workspace !== workspace) return null
-  const epoch = ++restoreEpoch, name = source?.name ?? selectedName(initial)
-  const isCurrent = () => epoch === restoreEpoch && workspaceOf(get()) === workspace
+  pending?.abort()
+  pending = new AbortController()
+  const { signal } = pending
+  const name = source?.name ?? selectedName(initial)
+  const isCurrent = () => !signal.aborted && workspaceOf(get()) === workspace
     && (source !== undefined || selectedName(get()) === name)
   let metadata = initial.selectedOutputMeta
   if (source) {
-    metadata = await fetchMetadata(source.name, source.workspace)
+    try {
+      metadata = await fetchMetadata(source.name, source.workspace, signal)
+    } catch (error) {
+      if (!isCurrent()) return null
+      throw error
+    }
   } else if (!metadata?.params && name) {
     await initial.loadOutputMetadata(name)
     metadata = get().selectedOutputMeta
   }
   if (!isCurrent() || !metadata?.params || !sameForm(initial, get())) return null
-  return { name: name ?? '', metadata: structuredClone(metadata), isCurrent }
+  return { name: name ?? '', metadata: structuredClone(metadata), isCurrent, workspace, signal }
 }

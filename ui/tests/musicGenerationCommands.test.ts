@@ -156,6 +156,7 @@ test('music builder preserves literal fields, collection provenance and detached
   assert.equal('provenance' in command.input.params, false)
   assert.ok(STUDIO_MUSIC_PARAM_KEYS.includes('lyrics_language'))
   assert.deepEqual(STUDIO_MUSIC_MODEL_TYPES, [
+    'ace_music_v1_flash',
     'ace_step_v1_5_xl_sft_lm_4b',
     'minimax_music3',
     'yue2',
@@ -430,5 +431,41 @@ test('uncorrelated 200 and invalid GET receipts remain recoverable, valid GET cl
 test('Music3 still rejects blank or omitted captions before submission', () => {
   for (const caption of ['', '  ', undefined]) {
     assert.throws(() => command('music3-caption', { model_type: 'minimax_music3', alt_prompt: caption }), /alt_prompt/)
+  }
+})
+
+test('Flash is added once in version 19 without re-enabling previously hidden models', async () => {
+  const { DEFAULTS_VERSION, DEFAULTS_ADDED_IN, DEFAULT_ENABLED_MODELS } = await import('../src/stores/modelVisibility.ts')
+  assert.ok(DEFAULTS_VERSION >= 19)
+  assert.ok(DEFAULT_ENABLED_MODELS.has('ace_music_v1_flash'))
+  assert.deepEqual(DEFAULTS_ADDED_IN[19], ['ace_music_v1_flash'])
+  assert.equal(Object.values(DEFAULTS_ADDED_IN).flat().filter(id => id === 'ace_music_v1_flash').length, 1)
+})
+
+test('Flash keeps Spanish lyrics verbatim and counts Unicode points across both fields', () => {
+  const song = { ...nativeParams(), model_type: 'ace_music_v1_flash', alt_prompt: 'Pop', prompt: '🎵'.repeat(4093) }
+  const command = createStudioMusicGenerationCommand(song, 'flash-boundary')
+  assert.equal(command.input.params.prompt, song.prompt)
+  assert.throws(() => createStudioMusicGenerationCommand({ ...song, prompt: song.prompt + 'á' }, 'too-long'), /4096/)
+  assert.throws(() => createStudioMusicGenerationCommand({ ...song, alt_prompt: '' }, 'no-caption'), /alt_prompt/)
+})
+
+test('an instrumental command sends [Instrumental] instead of leftover or empty lyrics', () => {
+  // Mirrors the server schema, so leftover lyrics never count toward the Flash limit.
+  const song = { ...nativeParams(), model_type: 'ace_music_v1_flash', alt_prompt: 'Bossa nova', prompt: 'la '.repeat(2000), _music_instrumental: true }
+  assert.equal(createStudioMusicGenerationCommand(song, 'flash-instrumental').input.params.prompt, '[Instrumental]')
+  assert.equal(createStudioMusicGenerationCommand({ ...song, prompt: '' }, 'flash-empty').input.params.prompt, '[Instrumental]')
+  assert.throws(() => createStudioMusicGenerationCommand({ ...song, _music_instrumental: false }, 'flash-vocals'), /4096/)
+})
+
+
+test('instrumental and vocal command alternatives both validate seed, nested music settings and native flags', () => {
+  for (const instrumental of [true, false]) {
+    const params = { ...nativeParams(), _music_instrumental: instrumental }
+    const valid = createStudioMusicGenerationCommand({ ...params, custom_settings: { bpm: 105 } }, 'tempo')
+    assert.deepEqual(valid.input.params.custom_settings, { bpm: 105 })
+    assert.throws(() => createStudioMusicGenerationCommand({ ...params, custom_settings: { bpm: 999 } }, 'bad-tempo'), /custom_settings/)
+    assert.throws(() => createStudioMusicGenerationCommand({ ...params, seed: 1.5 }, 'bad-seed'), /seed/)
+    assert.throws(() => createStudioMusicGenerationCommand({ ...params, _music_instrumental: 1 }, 'bad-flag'), /_music_instrumental/)
   }
 })

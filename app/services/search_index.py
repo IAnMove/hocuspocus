@@ -1,9 +1,8 @@
 """
 In-memory search index for the media gallery.
 
-Indexes prompt text, model type, generation mode, and filename from .meta.json
-sidecars. Built lazily on first search, then updated incrementally as new files
-appear. Typical build time: <1s for 5000 files.
+Indexes prompts, lyrics, style descriptions, model, mode and filename from .meta.json
+sidecars. Built on the first search and refreshed when the gallery scan changes.
 
 The index is a simple inverted token → set-of-filenames map. Searches split the
 query into tokens and intersect their result sets (AND logic). This gives instant
@@ -12,7 +11,6 @@ results for multi-word queries across thousands of files.
 
 import os
 import json
-import time
 import threading
 from typing import Optional
 
@@ -20,31 +18,30 @@ from typing import Optional
 class SearchIndex:
     def __init__(self):
         self._index: dict[str, set[str]] = {}
-        self._indexed_files: set[str] = set()
-        self._workspace: str = ""
+        self._documents: dict[str, set[str]] = {}
+        self._stamps: dict[str, tuple[int, ...]] = {}
+        self._workspace = ""
         self._lock = threading.Lock()
-        self._built = False
-        self._last_build_time: float = 0
+        self._snapshot: float | None = None
 
-    def search(self, query: str, workspace_dir: str) -> set[str]:
+    def search(self, query: str, workspace_dir: str, *, snapshot: float | None = None) -> set[str]:
         """Search for files matching ALL tokens in the query.
 
-        Returns a set of matching filenames (not full paths).
+        Returns sidecar stems. Reuse an unchanged gallery scan while typing.
         """
-        if not query.strip():
-            return set()
-
-        with self._lock:
-            if workspace_dir != self._workspace or not self._built:
-                self._full_rebuild(workspace_dir)
-            else:
-                self._incremental_update(workspace_dir)
-
         tokens = self._tokenize(query)
         if not tokens:
             return set()
 
         with self._lock:
+            if workspace_dir != self._workspace:
+                self._reset()
+                self._workspace = workspace_dir
+            if snapshot is None or snapshot != self._snapshot:
+                self._refresh(workspace_dir)
+                self._snapshot = snapshot
+
+            # Keep lookup under the same lock as the workspace switch.
             result: Optional[set[str]] = None
             for token in tokens:
                 matches = self._prefix_matches(token)
@@ -66,105 +63,84 @@ class SearchIndex:
                 matches |= names
         return matches
 
-    def invalidate(self):
-        """Force a full rebuild on next search."""
-        with self._lock:
-            self._built = False
-
-    def remove_file(self, filename: str):
-        """Remove a file from the index (e.g., after deletion)."""
-        with self._lock:
-            self._indexed_files.discard(filename)
-            for token_set in self._index.values():
-                token_set.discard(filename)
-
-    def _full_rebuild(self, workspace_dir: str):
-        """Build the entire index from scratch."""
-        t0 = time.time()
+    def _reset(self) -> None:
+        self._snapshot = None
+        self._documents.clear()
+        self._stamps.clear()
         self._index.clear()
-        self._indexed_files.clear()
-        self._workspace = workspace_dir
 
-        if not os.path.isdir(workspace_dir):
-            self._built = True
+    def invalidate(self) -> None:
+        with self._lock:
+            self._reset()
+
+    def _forget(self, stem: str) -> None:
+        for token in self._documents.pop(stem, ()):
+            names = self._index[token]
+            names.discard(stem)
+            if not names:
+                del self._index[token]
+        self._stamps.pop(stem, None)
+
+    def remove_file(self, filename: str, workspace_dir: str | None = None) -> None:
+        with self._lock:
+            if workspace_dir is None or workspace_dir == self._workspace:
+                self._forget(os.path.splitext(filename)[0])
+                self._snapshot = None
+
+    def _refresh(self, workspace_dir: str) -> None:
+        """Drop obsolete words on edit, rename or removal. Parse only changed sidecars."""
+        remaining = set(self._documents)
+        try:
+            with os.scandir(workspace_dir) as entries:
+                for entry in entries:
+                    if not entry.name.endswith(".meta.json"):
+                        continue
+                    stem = entry.name.removesuffix(".meta.json")
+                    remaining.discard(stem)
+                    self._refresh_file(entry, stem)
+        except OSError:
+            self._reset()
             return
+        for stem in remaining:
+            self._forget(stem)
 
-        count = 0
-        for name in os.listdir(workspace_dir):
-            if not name.endswith(".meta.json"):
-                continue
-            media_name = name[:-10]  # strip .meta.json
-            meta_path = os.path.join(workspace_dir, name)
-            try:
-                with open(meta_path, "r", encoding="utf-8") as f:
-                    meta = json.load(f)
-                self._index_file(media_name, meta)
-                count += 1
-            except Exception:
-                pass
-
-        self._built = True
-        self._last_build_time = time.time()
-        elapsed = time.time() - t0
-        print(f"[SearchIndex] Built index: {count} files in {elapsed:.2f}s, {len(self._index)} tokens")
-
-    def _incremental_update(self, workspace_dir: str):
-        """Index any new files that appeared since last build."""
-        if not os.path.isdir(workspace_dir):
+    def _refresh_file(self, entry: os.DirEntry, stem: str) -> None:
+        try:
+            info = entry.stat()
+            stamp = (info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+            if self._stamps.get(stem) == stamp:
+                return
+            self._forget(stem)
+            with open(entry.path, encoding="utf-8") as handle:
+                meta = json.load(handle)
+        except (OSError, ValueError, RecursionError):
+            self._forget(stem)
             return
+        if not isinstance(meta, dict):
+            return
+        tokens = self._searchable_tokens(stem, meta)
+        self._documents[stem] = tokens
+        self._stamps[stem] = stamp
+        for token in tokens:
+            self._index.setdefault(token, set()).add(stem)
 
-        new_count = 0
-        for name in os.listdir(workspace_dir):
-            if not name.endswith(".meta.json"):
-                continue
-            media_name = name[:-10]
-            if media_name in self._indexed_files:
-                continue
-            meta_path = os.path.join(workspace_dir, name)
-            try:
-                with open(meta_path, "r", encoding="utf-8") as f:
-                    meta = json.load(f)
-                self._index_file(media_name, meta)
-                new_count += 1
-            except Exception:
-                pass
-
-        if new_count > 0:
-            print(f"[SearchIndex] Incremental update: +{new_count} files")
-
-    def _index_file(self, media_name: str, meta: dict):
-        """Add a single file's searchable content to the index."""
-        self._indexed_files.add(media_name)
-
-        # Collect all searchable text
-        searchable_parts = [media_name]
-
-        params = meta.get("params", {})
+    def _searchable_tokens(self, stem: str, meta: dict) -> set[str]:
+        params = meta.get("params")
+        parts = [stem, meta.get("generation_mode")]
         if isinstance(params, dict):
-            prompt = params.get("prompt", "")
-            if prompt:
-                searchable_parts.append(str(prompt))
-            neg = params.get("negative_prompt", "")
-            if neg:
-                searchable_parts.append(str(neg))
-            model = params.get("model_type", "")
-            if model:
-                searchable_parts.append(str(model))
-            # Window prompts (multi-window scenes)
-            for wp in params.get("window_prompts", []) or []:
-                if wp:
-                    searchable_parts.append(str(wp))
-
-        mode = meta.get("generation_mode", "")
-        if mode:
-            searchable_parts.append(str(mode))
-
-        # Tokenize all parts and add to inverted index
-        full_text = " ".join(searchable_parts)
-        for token in self._tokenize(full_text):
-            if token not in self._index:
-                self._index[token] = set()
-            self._index[token].add(media_name)
+            parts.extend(params.get(key) for key in (
+                "prompt", "negative_prompt", "model_type", "lyrics", "caption",
+                "_music_description", "_tts_original_prompt",
+            ))
+            for key in ("window_prompts", "h3_window_prompts"):
+                windows = params.get(key)
+                if isinstance(windows, list):
+                    for window in windows:
+                        if isinstance(window, dict):
+                            parts.extend((window.get("title"), window.get("prompt")))
+                        else:
+                            parts.append(window)
+        return set(self._tokenize(" ".join(part for part in parts if isinstance(part, str))))
 
     @staticmethod
     def _tokenize(text: str) -> list[str]:

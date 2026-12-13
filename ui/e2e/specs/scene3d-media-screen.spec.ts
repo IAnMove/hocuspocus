@@ -18,7 +18,8 @@ test('a screen upload, dimensions and fit survive saving and reopening the shot'
   await page.getByRole('button', { name: 'Close Ask to the Wizard' }).click()
   await page.getByRole('button', { name: 'Expand editor', exact: true }).click()
   const workspace = page.getByTestId('scene3d-workspace')
-  await workspace.getByRole('button', { name: 'Add screen', exact: true }).click()
+  await workspace.getByTestId('scene3d-desk-add').click()
+  await workspace.getByRole('menuitem', { name: 'Add screen', exact: true }).click()
   const controls = workspace.getByTestId('scene3d-screen-controls').filter({ has: page.getByRole('button', { name: 'Remove screen', exact: true }) })
   await controls.getByTestId('asset-input-file').setInputFiles({ name: 'media-screen-test.png', mimeType: 'image/png', buffer: png })
   await expect(controls.getByText('media-screen-test.png', { exact: true })).toBeVisible()
@@ -37,13 +38,15 @@ test('a screen upload, dimensions and fit survive saving and reopening the shot'
   await controls.getByRole('button', { name: 'Remove screen', exact: true }).click()
   await expect(workspace.getByRole('button', { name: 'Remove screen', exact: true })).toHaveCount(0)
   await workspace.getByLabel('Open shot JSON').setInputFiles({ name: 'screen.world3d.json', mimeType: 'application/json', buffer: await readFile(path) })
+  // Reloading a shot selects its first object. The screen is appended, so open it before reading its controls.
+  await workspace.locator(`[data-slot-id="${slot.id}"]`).click()
   await expect(controls.getByLabel('Content fit', { exact: true })).toHaveValue('cover')
   await expect(controls.getByLabel('Screen style', { exact: true })).toHaveValue('billboard')
   await expect(controls.getByLabel('Width / aspect', { exact: true })).toHaveValue('8')
   await expect(controls.getByText('media-screen-test.png', { exact: true })).toBeVisible()
   await workspace.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(controls.getByLabel('Content fit', { exact: true })).toBeDisabled()
-  await expect(workspace.getByRole('button', { name: 'Add screen', exact: true })).toBeDisabled()
+  await expect(workspace.getByTestId('scene3d-desk-add')).toBeDisabled()
   await closeApp(page, session)
 })
 
@@ -110,13 +113,14 @@ test('a cutout background keeps its geometry and PSX look with seekable video th
         if (error) reject(error); else resolve()
       }
       const done = () => finish(), failed = () => finish(new Error('Background export cannot be decoded'))
-      const timer = setTimeout(() => event === 'seeked' ? finish() : finish(new Error('Background export did not load')), ms)
+      // Sampling the previous frame on timeout makes a moving export look frozen.
+      const timer = setTimeout(() => finish(new Error('Background export timed out waiting for ' + event)), ms)
       video.addEventListener(event, done, { once: true }); video.addEventListener('error', failed, { once: true })
     })
     try {
       const loaded = wait('loadeddata', 8_000); video.src = url; await loaded
       const sample = async (seconds: number) => {
-        const sought = wait('seeked', 500); video.currentTime = seconds; await sought
+        const sought = wait('seeked', 8_000); video.currentTime = seconds; await sought
         ctx.drawImage(video, 0, 0, 32, 32); return ctx.getImageData(0, 0, 32, 32).data
       }
       const first = await sample(.05), last = await sample(.8)

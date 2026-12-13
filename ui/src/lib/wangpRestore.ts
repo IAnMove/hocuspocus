@@ -20,12 +20,12 @@ export function legacyEditingPath(params: Record<string, unknown>, field: string
 }
 
 /** Media restoration owns a snapshot; missing files and late responses cannot reuse an older job's inputs. */
-export function beginWangpRestore(params: Record<string, unknown>, get: () => State, set: (state: Partial<State>) => void): () => Promise<boolean> {
+export function beginWangpRestore(params: Record<string, unknown>, get: () => State, set: (state: Partial<State>) => void, stillCurrent = () => true, signal?: AbortSignal): () => Promise<boolean> {
   let revision = ++restoreRevision
   const workspace = get().activeWorkspace
   const metadata = get().selectedOutputMeta
   let inputs = editingInputs(get())
-  const current = () => revision === restoreRevision && workspace === get().activeWorkspace
+  const current = () => stillCurrent() && revision === restoreRevision && workspace === get().activeWorkspace
     && metadata === get().selectedOutputMeta && get().params.model_type === 'viggle_animate'
     && editingInputs(get()).every((value, index) => value === inputs[index])
   return async () => {
@@ -40,7 +40,7 @@ export function beginWangpRestore(params: Record<string, unknown>, get: () => St
       const field = kind === 'video' ? 'edit_video_url' : 'edit_recast_ref_url'
       const path = String(params[field] || params[kind === 'video' ? 'edit_video_path' : 'edit_recast_ref_path'] || '')
       try {
-        const response = await fetchEditingRestoreAsset(params, field, path, fetch)
+        const response = await fetchEditingRestoreAsset(params, field, path, fetch, signal)
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         const blob = await response.blob()
         if (!current()) return

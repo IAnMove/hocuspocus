@@ -37,8 +37,8 @@ export async function planH3Windows(params: {
 export async function writeSong(params: {
   description: string
   instrumental?: boolean
-  target?: 'ace-step' | 'minimax' | 'minimax-music3'
-  model?: 'music-3.0' | 'music-2.6' | 'music-cover' | 'minimax_music3' | 'ace_step_v1_5_xl_sft_lm_4b'
+  target?: 'ace-step' | 'ace-music-flash' | 'minimax' | 'minimax-music3'
+  model?: 'music-3.0' | 'music-2.6' | 'music-cover' | 'ace_music_v1_flash' | 'minimax_music3' | 'ace_step_v1_5_xl_sft_lm_4b'
   reference_song?: string
   style_direction?: string
   lyrics_direction?: string
@@ -68,6 +68,7 @@ export async function writeSong(params: {
 // --- LLM Service ---
 
 export async function generateLlmText(params: {
+  signal?: AbortSignal
   writingProvider?: string
   writingModel?: string
   writingBaseUrl?: string
@@ -84,6 +85,7 @@ export async function generateLlmText(params: {
   json_schema?: Record<string, unknown>
 }): Promise<string> {
   const res = await fetch(`${BASE}/api/v1/llm/generate`, {
+    signal: params.signal,
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

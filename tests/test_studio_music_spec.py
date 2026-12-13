@@ -230,8 +230,17 @@ def test_schema_is_closed_and_exposes_only_local_models():
     params = schema["input"]["$defs"]["StudioMusicParams"]
     assert params["additionalProperties"] is False
     assert "_music_description" in params["properties"]
-    assert schema["music_model_types"] == ["ace_step_v1_5_xl_sft_lm_4b", "minimax_music3", "yue2"]
+    assert schema["music_model_types"] == ["ace_music_v1_flash", "ace_step_v1_5_xl_sft_lm_4b", "minimax_music3", "yue2"]
     assert "provenance" in schema["excluded"]
+
+
+def test_discovery_allows_missing_lyrics_only_for_explicit_instrumentals():
+    params = studio_music_schema()["input"]["$defs"]["StudioMusicParams"]
+    assert params["required"] == ["model_type"]
+    assert "minLength" not in params["properties"]["prompt"]
+    lyrics, instrumental = params["anyOf"]
+    assert lyrics == {"required": ["prompt"], "properties": {"prompt": {"pattern": r"\S"}}}
+    assert instrumental == {"required": ["_music_instrumental"], "properties": {"_music_instrumental": {"const": True}}}
 
 
 def test_supported_input_fields_identify_every_closed_native_property_once():

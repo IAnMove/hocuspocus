@@ -20,8 +20,7 @@ The versioned envelope is::
         }
     }
 
-Only the two local model IDs with a native music handler are registered in
-this first vertical.  Availability, model-specific defaults and resource
+Only explicitly registered local music models are accepted.  Availability, model-specific defaults and resource
 identity are checked by :mod:`studio_music_preparation`.
 """
 
@@ -47,7 +46,15 @@ from pydantic import (
 )
 
 from services.image_generation_spec import ImageGenerationSpecError
-from services.music_model_contract import ACE_DEFAULT, GUIDE_REVISION, MUSIC3_LOCAL, YUE2_LOCAL
+from services.music_model_contract import (
+    ACE_DEFAULT,
+    FLASH_LOCAL,
+    GUIDE_REVISION,
+    MUSIC3_LOCAL,
+    YUE2_LOCAL,
+    is_paid_music_model,
+    paid_music_disabled_message,
+)
 from services.studio_image_spec import _validate_reference
 
 
@@ -66,7 +73,7 @@ _MAX_LORA_COUNT = 64
 # This is deliberately an exact registration.  ``music_model_contract`` also
 # knows remote/community IDs and ACE aliases for Story compatibility; this
 # local command must never route one of those IDs to the generic music worker.
-STUDIO_MUSIC_MODEL_TYPES = frozenset({ACE_DEFAULT, MUSIC3_LOCAL, YUE2_LOCAL})
+STUDIO_MUSIC_MODEL_TYPES = frozenset({ACE_DEFAULT, FLASH_LOCAL, MUSIC3_LOCAL, YUE2_LOCAL})
 MUSIC_MODEL_TYPES = STUDIO_MUSIC_MODEL_TYPES
 
 # These defaults are adapter-owned and contain no model-derived values.  The
@@ -301,7 +308,8 @@ class StudioMusicParams(_ClosedModel):
     custom_settings: StudioMusicCustomSettings | None = None
 
     # Music UI metadata.  ``_music_description`` is not used as a fallback
-    # for the caption, and ``_music_instrumental`` never rewrites lyrics.
+    # for the caption.  ``_music_instrumental`` replaces any lyrics with
+    # [Instrumental] before validation (see ``_instrumental_lyrics``).
     music_description: _Text = Field("", alias="_music_description")
     music_instrumental: StrictBool = Field(False, alias="_music_instrumental")
 
@@ -340,14 +348,28 @@ class StudioMusicParams(_ClosedModel):
                 raise ValueError("activated_loras must contain exact catalog names")
         return values
 
+    @model_validator(mode="before")
+    @classmethod
+    def _instrumental_lyrics(cls, data):
+        # The flag wins over missing or leftover lyrics for Studio, MCP and the
+        # Wizard alike, as the remote route and compile_backend_request do. The
+        # receipt keeps the original command; the effective prompt is the tag.
+        if isinstance(data, dict) and data.get("_music_instrumental") is True:
+            prompt = data.get("prompt")
+            if not (isinstance(prompt, str) and prompt.strip().lower() == "[instrumental]"):
+                return {**data, "prompt": "[Instrumental]"}
+        return data
+
     @model_validator(mode="after")
     def _check_semantics(self):
         _non_blank(self.prompt, "input.params.prompt")
         # ACE-Step accepts lyrics without a style caption. MiniMax requires
         # one; reject that request here, before resources or task admission.
-        if self.model_type in (MUSIC3_LOCAL, YUE2_LOCAL):
+        if self.model_type in (FLASH_LOCAL, MUSIC3_LOCAL, YUE2_LOCAL):
             _non_blank(self.alt_prompt, "input.params.alt_prompt")
         _non_blank(self.model_type, "input.params.model_type")
+        if is_paid_music_model(self.model_type):
+            raise ValueError(paid_music_disabled_message(self.model_type))
         if self.model_type not in STUDIO_MUSIC_MODEL_TYPES:
             raise ValueError("input.params.model_type is not a registered local music model")
         _check_active_tts_metadata(self)
@@ -456,6 +478,14 @@ def freeze_studio_music_spec(command: Any) -> dict[str, Any]:
 def studio_music_schema() -> dict[str, Any]:
     """Return the discovery schema for the implemented local music boundary."""
     input_schema = StudioMusicInput.model_json_schema()
+    # Discovery runs before the Pydantic pre-validator can supply [Instrumental].
+    params = input_schema["$defs"]["StudioMusicParams"]
+    params["required"].remove("prompt")
+    params["properties"]["prompt"].pop("minLength")
+    params["anyOf"] = [
+        {"required": ["prompt"], "properties": {"prompt": {"pattern": r"\S"}}},
+        {"required": ["_music_instrumental"], "properties": {"_music_instrumental": {"const": True}}},
+    ]
     envelope_schema = _StudioMusicEnvelope.model_json_schema()
     return {
         "version": SCHEMA_VERSION,
