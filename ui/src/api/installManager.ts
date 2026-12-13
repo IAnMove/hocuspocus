@@ -37,7 +37,7 @@ export interface InstallComponent {
 export interface InstallStatus {
   launcher: { available: boolean; reason: 'not_in_pinokio' | 'no_pterm' | null }
   disk: { freeBytes: number; totalBytes: number }
-  base: { title: string; summary: string; estimatedBytes: number; engine: string; installed: boolean; state: InstallState; sizeBytes: number | null }
+  base: { title: string; summary: string; estimatedBytes: number; engine: string; modes?: ('image' | 'video' | 'audio')[]; installed: boolean; state: InstallState; sizeBytes: number | null }
   components: InstallComponent[]
   /** Id of the component being installed or removed; only one change runs at a time. */
   busy: string | null

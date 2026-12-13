@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import math
 
-import cv2
 import numpy as np
 
 # A head smaller than this (the larger of its jaw's width and its brows-to-chin height, in pose pixels) is small: the
@@ -85,7 +84,17 @@ def enlarge(pixels: np.ndarray, x0: int, y0: int, width: int, height: int, k: in
     rgba = values.shape[2] == 4
     if rgba:
         values[..., :3] *= values[..., 3:] / 255
-    big = np.clip(cv2.resize(values, None, fx=k, fy=k, interpolation=cv2.INTER_LANCZOS4), 0, 255)
+    try:
+        import cv2
+    except ImportError:
+        # Keep the optional pose tools importable on the Pillow-only studio.
+        from PIL import Image
+        size = (width * k, height * k)
+        resized = np.stack([np.asarray(Image.fromarray(channel).resize(size, Image.Resampling.LANCZOS))
+                            for channel in np.moveaxis(values, -1, 0)], axis=-1)
+    else:
+        resized = cv2.resize(values, None, fx=k, fy=k, interpolation=cv2.INTER_LANCZOS4)
+    big = np.clip(resized, 0, 255)
     if rgba:
         alpha = big[..., 3:]
         big[..., :3] = np.where(alpha > 0, big[..., :3] * 255 / np.maximum(alpha, 1e-3), 0)

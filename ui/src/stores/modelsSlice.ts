@@ -85,6 +85,23 @@ export type ModelsSlice = {
 /** loadModels passes get and set into _syncGlobalProductionVideoFormat, which is typed as AppState. */
 export type ModelsSliceHost = AppState
 
+function coreModelDefaults(models: ModelDef[]) {
+  return {
+    image: models.find(model => model.family === 'minimax')?.model_type ?? '',
+    model3d: models.find(model => model.family === 'hunyuan3d')?.model_type ?? '',
+  }
+}
+
+function availableMode(mode: GenerationMode, enabled?: string[]): GenerationMode {
+  const local = ['image', 'video', 'audio'] as const
+  if (!enabled || !local.some(value => value === mode) || enabled.includes(mode)) return mode
+  return local.find(value => enabled.includes(value)) ?? 'image'
+}
+
+function withSoundEffects(models: ModelDef[], enabled?: string[]) {
+  return enabled?.includes('audio') === false ? models : [...models, ...SFX_VIRTUAL_MODELS]
+}
+
 export const createModelsSlice: SliceCreator<ModelsSlice, ModelsSliceHost> = (set, get) => ({
   // Models & families
   families: [],
@@ -137,7 +154,7 @@ export const createModelsSlice: SliceCreator<ModelsSlice, ModelsSliceHost> = (se
       // live draft, selected model and options, even for a now-hidden model.
       if (get().modelsLoaded) {
         const catalog = await api.fetchModels()
-        set({ families: catalog.families, models: [...catalog.models, ...SFX_VIRTUAL_MODELS] })
+        set({ families: catalog.families, models: withSoundEffects(catalog.models, catalog.local_modes) })
         return
       }
       // The backend catalog is the single source for Hunyuan3D models too:
@@ -176,7 +193,22 @@ export const createModelsSlice: SliceCreator<ModelsSlice, ModelsSliceHost> = (se
         tool_only: m.tool_only ?? false,
       }))
       // Inject models maintained by Maestro services alongside backend models.
-      const models = [...backendModels, ...SFX_VIRTUAL_MODELS]
+      const models = withSoundEffects(backendModels, data.local_modes)
+
+      if (data.runtime === 'core') {
+        // This catalog is read-only. Boot directly into an available editor,
+        // without persisting placeholder WanGP choices or probing LoRAs.
+        const { image, model3d } = coreModelDefaults(backendModels)
+        set(s => ({
+          families, models, modelsLoaded: true, generationMode: 'image',
+          enabledModels: new Set(backendModels.map(m => m.model_type)),
+          selectedModelPerMode: { ...s.selectedModelPerMode, image, model3d, video: '', audio: '', avatar: '' },
+          params: { ...s.params, model_type: image, image_mode: 1 },
+          resolutionPreset: 'auto', aspectRatio: 'auto',
+        }))
+        if (image) get().loadModelOptions(image)
+        return
+      }
 
       // Pinokio can assign a different web-server port on every launch.
       // Browser localStorage is origin-bound, so hydrate durable visibility
@@ -286,12 +318,10 @@ export const createModelsSlice: SliceCreator<ModelsSlice, ModelsSliceHost> = (se
         saved.selectedModelPerMode = { ...saved.selectedModelPerMode, audio: NEW_MUSIC_DEFAULT }
         persistedSelections.audio = NEW_MUSIC_DEFAULT
       }
-      let mode = get().generationMode
+      const mode = availableMode(saved?.generationMode || get().generationMode, data.local_modes)
       let initialModelType: string
 
       if (saved) {
-        // Restore saved generation mode
-        mode = saved.generationMode || mode
         // Validate saved model for this mode still exists
         const savedModel = persistedSelections[mode]
         initialModelType = savedModel && models.some(m => m.model_type === savedModel)
@@ -335,6 +365,7 @@ export const createModelsSlice: SliceCreator<ModelsSlice, ModelsSliceHost> = (se
           families,
           models,
           modelsLoaded: true,
+          generationMode: mode,
           selectedModelPerMode: { ...persistedSelections, [mode]: initialModelType },
           ...(mode === 'image' ? { resolutionPreset: 'auto' as ResolutionPreset, aspectRatio: 'auto' as AspectRatio } : {}),
           params: {
@@ -350,7 +381,7 @@ export const createModelsSlice: SliceCreator<ModelsSlice, ModelsSliceHost> = (se
       // must run on every boot now that saved params don't rehydrate —
       // without it the sliders would show INITIAL_PARAMS' generic values
       // instead of the model's.
-      const mt = initialModelType || get().params.model_type
+      const mt = initialModelType
       _persistModelSelections(get().selectedModelPerMode)
       // Profile and model-selection hydration are intentionally parallel.
       // Whichever request settles second re-applies the inherited Story /

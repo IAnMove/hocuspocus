@@ -128,12 +128,15 @@ def _component_row(component: Component, engine: dict, root: Path, meter: SizeMe
 
 def _base_row(profiles: dict, root: Path, meter: SizeMeter) -> dict:
     engines = profiles["engines"]
-    engine = engines["wangp"] if engines["wangp"]["supported"] else engines["core"]
+    selection = profiles.get("selection", {})
+    name = selection.get("main", "wangp" if engines["wangp"]["supported"] else "core")
+    engine = engines[name]
     env_exists = (root / engine["env"]).exists()
     footprint = meter.get(root / engine["env"])
     return {
-        **install_catalog.base(),
-        "engine": "wangp" if engines["wangp"]["supported"] else "core",
+        **install_catalog.base(name),
+        "engine": name,
+        "modes": selection.get("modes", []),
         "installed": bool(engine["installed"]),
         # A running app whose receipt is stale needs Update in Pinokio; it is not "missing".
         "state": INSTALLED if engine["installed"] else NEEDS_UPDATE if env_exists else NOT_INSTALLED,

@@ -209,13 +209,28 @@ def platform_capabilities(**overrides: Any) -> dict[str, Any]:
     nvidia_local = overrides.get("nvidia_local")
     if nvidia_local is None and os.environ.get(CORE_RUNTIME_ENV) == "core":
         nvidia_local = False
-    return build_capabilities(
+    result = build_capabilities(
         system=overrides.get("system") or host_platform(),
         machine=overrides.get("machine") or host_machine(),
         nvidia_local=nvidia_local,
         ffmpeg_present=overrides.get("ffmpeg_present"),
         rhubarb_present=overrides.get("rhubarb_present"),
     )
+
+
+    entries = result["capabilities"]
+    if result["profile"] == PROFILE_CORE_REMOTE:
+        from services.engine.core_model3d import local_engines
+        if local_engines():
+            entries["hunyuan3d_local"] = _entry(AVAILABLE, "isolated_runtime", provider="local-nvidia")
+    elif result["accelerators"]["cuda"]:
+        from services.install_selection import enabled_modes
+        modes = enabled_modes()
+        for key, mode in (("local_audio_ai", "audio"), ("minimax_h3_local", "video"), ("sam_inpaint", "image")):
+            if mode not in modes:
+                entries[key] = _entry(DISABLED, "not_selected", alternative=NVIDIA_ALTERNATIVE[key])
+        result["localModes"] = sorted(modes)
+    return result
 
 
 def capability_state(capability: str, snapshot: Mapping[str, Any] | None = None) -> str:

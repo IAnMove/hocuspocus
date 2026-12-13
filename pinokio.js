@@ -4,7 +4,7 @@ const components = require('./install_components')
 module.exports = {
   version: "8.0",
   title: "HocusPocus · Creation Lab",
-  description: "A local creation studio, forked from Maestro, for directing persistent worlds across video, images, sound, comics and 3D. Includes recoverable Director pipelines and optimized MiniMax H3 generation. Local AI generation needs an NVIDIA GPU (6GB+ VRAM); other computers install the editing studio with remote providers.",
+  description: "A local creation studio, forked from Maestro, for directing persistent worlds across video, images, sound, comics and 3D. Includes recoverable Director pipelines and optimized MiniMax H3 generation. Start with the lightweight studio and remote providers. Add compatible local engines individually.",
   icon: "hocuspocus-icon.png",
   menu: async (kernel, info) => {
     const optionalAvailable = engine => {
@@ -91,6 +91,10 @@ module.exports = {
           text: "Update",
           href: "update.js",
         }, {
+          icon: "fa-solid fa-puzzle-piece",
+          text: "Add features",
+          href: "install.js",
+        }, {
           icon: "fa-solid fa-display",
           text: "Repair Web UI",
           href: "ui_build.js",
@@ -112,9 +116,9 @@ module.exports = {
         }]), {
           icon: "fa-solid fa-ellipsis",
           text: "Advanced",
-          menu: [...components.menuItems(info, 'always'), {
+          menu: [...(coreOnly ? [] : components.menuItems(info, 'always')), {
             icon: "fa-solid fa-comment-dots",
-            text: "Repair offline lip sync",
+            text: "Install or repair offline lip sync",
             href: "speech_install.js",
           }, ...(coreOnly ? [] : [{
             icon: "fa-solid fa-bolt",
@@ -127,11 +131,7 @@ module.exports = {
             icon: "fa-solid fa-key",
             text: "Log in to Hugging Face",
             href: "hf_login.js",
-          }]), ...(coreOnly || (kernel.platform || require("os").platform()) === "darwin" ? [] : components.menuItems(info, 'nvidia')), {
-            icon: "fa-solid fa-plug",
-            text: "Reinstall",
-            href: "install.js",
-          }]
+          }]), ...(coreOnly || (kernel.platform || require("os").platform()) === "darwin" ? [] : components.menuItems(info, 'nvidia'))]
         }, {
           icon: "fa-regular fa-circle-xmark",
           text: "<div><strong>Reset</strong><div>Revert to pre-install state</div></div>",

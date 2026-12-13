@@ -13,33 +13,24 @@ const components = data.components.map(component => ({
 // Choices travel between scripts as a comma-separated string, e.g. "sam,rigging".
 const wanted = id => `(',' + (args.extras || '') + ',').includes(',${id},')`
 
-const gib = value => `${value} GB`
-
-// Install asks once what to add. Checkboxes cannot start ticked in Pinokio, so
-// "unticked" means "not now", which is why the base install is never listed.
-// The list is computed when the dialog opens: only extras this computer can run and
-// that are not installed yet are offered, and with none left there is nothing to ask.
-const offered = engine => `local.runtime.engines[${engine}].supported && !local.runtime.engines[${engine}].installed`
-
+// The same probe that validates setup produces these fields from the catalog.
+// An empty selection never promotes a lightweight install, even on NVIDIA.
 function chooseSteps() {
-  const engines = JSON.stringify([...new Set(components.map(component => component.engine))])
-  const gate = {when: `{{local.runtime.engines.wangp.supported && ${engines}.some(engine => ${offered('engine')})}}`}
-  const fields = components.map(component => ({
-    type: 'checkbox', key: component.id, engine: component.engine,
-    title: `${component.title} (about ${gib(component.estimatedGiB)})`,
-    description: component.summary,
-  }))
+  const gate = {when: '{{local.runtime.choices.length > 0}}'}
   return [
     {...gate, method: 'input', params: {
       title: 'Choose what to install',
       confirm: 'Install',
-      description: `<b>The studio and local generation (${gib(data.base.estimatedGiB)}) are always installed.</b> ` +
-        'Tick the extras you want now. You can add or remove each one later in the app (Settings > Installation) or from the Advanced menu here. ' +
-        'Free disk space: {{local.runtime.diskFreeGiB}} GB. {{(local.runtime.unavailable || []).join(" ")}}',
-      form: `{{${JSON.stringify(fields)}.filter(field => ${offered('field.engine')})}}`,
+      description: '<b>Studio, comics, editors and external APIs are always installed.</b> ' +
+        'Leave everything unchecked to keep the lightest setup or retain your existing features. ' +
+        "{{local.runtime.engines.wangp.supported ? 'Local image, video and audio share WanGP (~11 GiB once, plus model weights). 3D runs independently. ' : ''}}" +
+        'Free space: {{local.runtime.diskFreeGiB}} GiB. RAM: {{Math.round(os.totalmem() / 1073741824)}} GiB. ' +
+        "VRAM: {{local.runtime.gpuMemoryMiB ? Math.round(local.runtime.gpuMemoryMiB / 1024) + ' GiB' : 'unverified'}}. " +
+        '{{local.runtime.engines.wangp.warning || ""}} {{(local.runtime.unavailable || []).join(" ")}}',
+      form: '{{local.runtime.choices}}',
     }},
     {...gate, method: 'local.set', params: {
-      extras: '{{Object.keys(input || {}).filter(key => input[key]).join(",")}}',
+      extras: '{{local.runtime.choices.filter(field => input && input[field.key] === true).map(field => field.key).join(",")}}',
     }},
   ]
 }
@@ -49,7 +40,9 @@ function chooseSteps() {
 function setupSteps() {
   return components.flatMap(component => runtime.call(component.script).map(step => ({
     ...step,
-    when: `{{local.runtime.engines.${component.engine}.supported && ((args.update && exists('${component.env}')) || ${wanted(component.id)})` +
+    when: `{{local.runtime.engines.${component.engine}.supported && ` +
+      (component.requiresWanGP ? "local.runtime.selection.main === 'wangp' && " : "") +
+      `((args.update && exists('${component.env}')) || ${wanted(component.id)})` +
       `${step.when ? ' && (' + step.when.slice(2, -2) + ')' : ''}}}`,
   })))
 }

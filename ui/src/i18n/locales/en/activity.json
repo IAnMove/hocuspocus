@@ -227,7 +227,7 @@
     "stepModel": "Pick a model in the sidebar (a good default is already selected).",
     "stepPrompt": "Type a prompt — e.g.",
     "stepGenerate": "Hit Generate.",
-    "headsUp": "Heads up: the first time you use a model, its weights download once (often tens of GB) before generation starts — later runs are fast. Progress shows at the bottom-right.",
+    "headsUp": "Local models may download several GB on first use. Remote providers may charge for generation. You can also open Studios and create a comic with your own images.",
     "nouns": {
       "images": "images",
       "audio": "audio",

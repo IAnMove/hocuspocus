@@ -50,6 +50,7 @@ from services import (
     upload_stream,
     upload_video_metadata,
 )
+from routers.core_models import router as core_models_router
 from services.mcp_access import McpAccess
 from services.agent_activity import ActorHeaderMiddleware, AgentActivity
 from services.production_media_commands import command_handlers as production_media_handlers
@@ -67,6 +68,7 @@ api.add_middleware(ActorHeaderMiddleware)
 from services.request_guards import install_local_browser_guards
 install_local_browser_guards(api)
 api.include_router(create_lan_auth_router())
+api.include_router(core_models_router)
 api.include_router(create_system_capabilities_router())
 api.include_router(create_user_diagnostics_router(
     load_receipt=lambda workspace, intent_id: core_generation_commands.service().receipt(workspace, intent_id),
@@ -207,29 +209,6 @@ def system_preflight():
         checks.append({"id": "ffmpeg", "level": "error",
                        "message": "ffmpeg was not found on PATH. Video and audio export will fail."})
     return {"ok": not any(item["level"] == "error" for item in checks), "checks": checks}
-
-
-@api.get("/api/v1/models")
-def list_models():
-    model = core_remote_image.catalog_entry()
-    return {
-        "families": [{"id": "minimax", "label": "MiniMax", "order": 10}],
-        "models": [model],
-    }
-
-
-@api.get("/api/v1/defaults/{model_type}")
-def get_defaults(model_type: str):
-    if str(model_type).startswith("minimax:"):
-        return core_remote_image.defaults()
-    raise HTTPException(status_code=404, detail=f"Unknown model: {model_type}")
-
-
-@api.get("/api/v1/model-options/{model_type}")
-def get_model_options(model_type: str):
-    if str(model_type).startswith("minimax:"):
-        return core_remote_image.model_options()
-    raise HTTPException(status_code=404, detail=f"Unknown model: {model_type}")
 
 
 @api.post("/api/v1/generate")
@@ -405,9 +384,10 @@ def presets():
 
 @api.get("/api/v1/model-visibility")
 def model_visibility():
+    from services.engine.core_model3d import enabled_models
     return {
         "configured": True,
-        "enabled_models": [core_remote_image.MODEL_ID],
+        "enabled_models": [core_remote_image.MODEL_ID, *(m["id"] for m in enabled_models())],
         "initialized_mature_models": [],
         "defaults_version": 1,
     }
@@ -549,7 +529,14 @@ api.include_router(create_asset_library_router())
 _ui_dist = os.path.normpath(os.path.join(_app_dir, "..", "ui", "dist"))
 _ui_ready = build_status()["ready"]
 if _ui_ready:
-    api.mount("/", StaticFiles(directory=_ui_dist, html=True))
+    class StudioFiles(StaticFiles):
+        async def get_response(self, path, scope):
+            # Keep unknown API requests out of the web bundle, including after a UI rebuild.
+            if scope.get("path", "").startswith("/api/"):
+                raise HTTPException(status_code=404, detail="Not Found")
+            return await super().get_response(path, scope)
+
+    api.mount("/", StudioFiles(directory=_ui_dist, html=True))
 else:
     @api.get("/")
     def index():

@@ -4342,7 +4342,11 @@ class TestMultiPersonRecast(unittest.TestCase):
         # the launch module with get_output_metadata.
         self.assertIn("resolved_seed = _extract_output_seed(fname)", launch)
         self.assertIn(
-            "resolved_seed = _extract_output_seed(name)",
+            "seed_from_name=_extract_output_seed",
+            _read(_OUTPUT_OPS_PATH),
+        )
+        self.assertIn(
+            "resolved_seed = seed_from_name(name)",
             _read(_OUTPUT_OPS_PATH),
         )
 

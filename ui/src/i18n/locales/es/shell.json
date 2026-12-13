@@ -35,7 +35,7 @@
   "capabilities": {
     "macosCoreRemote": "macOS · modo edición y proveedores remotos",
     "macosIntel": "Intel Mac no entra en el primer lanzamiento macOS. Usa Apple Silicon o un host NVIDIA remoto.",
-    "coreRemote": "Edición y proveedores remotos · los motores NVIDIA locales no están disponibles"
+    "coreRemote": "Estudio ligero · edición y proveedores externos"
   },
   "oom": {
     "title": "Sin VRAM",

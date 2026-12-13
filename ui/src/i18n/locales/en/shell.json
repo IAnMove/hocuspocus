@@ -35,7 +35,7 @@
   "capabilities": {
     "macosCoreRemote": "macOS · editing and remote providers",
     "macosIntel": "Intel Mac is not in the first macOS release. Use Apple Silicon or a remote NVIDIA host.",
-    "coreRemote": "Editing and remote providers · local NVIDIA engines are unavailable"
+    "coreRemote": "Lightweight studio · editing and remote providers"
   },
   "oom": {
     "title": "Out of VRAM",

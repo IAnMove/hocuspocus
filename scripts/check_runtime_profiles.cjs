@@ -99,12 +99,15 @@ for (const platform of ['linux', 'win32', 'darwin']) {
 }
 
 // Hub login keeps its code, link and outcome in the terminal, and core skips it.
-const login = require('../install').run.filter(step => JSON.stringify(step).includes('HuggingFace') || step.method === 'hf.login')
+assert.equal(require('../install').requires, undefined)
+assert.equal(require('../runtime_setup').requires, undefined)
+assert.equal(require('../wangp_install').requires.bundle, 'ai')
+const login = require('../wangp_install').run.filter(step => JSON.stringify(step).includes('HuggingFace') || step.method === 'hf.login')
 const hf = login.find(step => step.method === 'hf.login')
 assert.equal(hf.params.modal, false, 'A modal closes before the device code is entered')
 assert.notEqual(hf.params.wait, false, 'Install must report whether login finished')
 for (const step of login) {
-  assert.equal(render(step.when, {local: {runtime: {engines: {wangp: {supported: false}}}}}), 'false')
+  assert.equal(render(step.when, {args: {login: false}}), 'false')
 }
 assert.equal(require('../hf_login').run.at(-1).params.success, true)
 
@@ -115,7 +118,7 @@ for (const input of [undefined, null, {}, {success: false}]) {
   assert.equal(guard.next, null)
 }
 assert.equal(render(guard.when, {input: {success: true}}), 'false')
-for (const filename of ['torch', 'runtime_setup', 'hunyuan3d_install', 'sam_install', 'rigging_install', 'minimax_h3_install', 'anime_face_install', 'ui_build', 'hf_login']) {
+for (const filename of ['torch', 'runtime_setup', 'wangp_install', 'hunyuan3d_install', 'sam_install', 'rigging_install', 'minimax_h3_install', 'anime_face_install', 'ui_build', 'hf_login']) {
   const final = require(`../${filename}.js`).run.at(-1)
   assert.equal(final.method, 'script.return')
   assert.equal(final.params.success, true)
@@ -161,7 +164,7 @@ assert(!JSON.stringify(setupPlan).includes('engines.minimax_h3.installed'), 'H3 
 const optionalStep = id => components.setupSteps().find(step => step.params?.uri === `${id}_install.js`)
 const setupContext = (args, present = [], unsupported = []) => ({
   ...context('linux'), args, exists: name => present.includes(name),
-  local: {runtime: {engines: Object.fromEntries(Object.keys(runtime.catalog.engines).map(
+  local: {runtime: {selection: {main: 'wangp'}, engines: Object.fromEntries(Object.keys(runtime.catalog.engines).map(
     k => [k, {supported: !unsupported.includes(k), installed: false}]))}},
 })
 const runsSetup = (args, present, unsupported) => components.components
@@ -178,37 +181,39 @@ assert.equal(render(failure.when, {...setupContext({update: false, extras: 'sam'
   'A component that was not started cannot report a failed install')
 
 const dialog = components.chooseSteps()
-const allEngines = Object.fromEntries(Object.keys(runtime.catalog.engines).map(name => [name, {supported: true, installed: false}]))
-const machine = (patch = {}) => ({local: {runtime: {engines: Object.fromEntries(
-  Object.entries(allEngines).map(([name, state]) => [name, {...state, ...(patch[name] || {})}]))}}})
-const offeredKeys = patch => evaluate(dialog.find(step => step.method === 'input').params.form, machine(patch)).map(field => field.key)
-const form = evaluate(dialog.find(step => step.method === 'input').params.form, machine())
-assert.deepEqual(form.map(field => field.key), catalogIds)
-assert(form.every(field => field.type === 'checkbox' && field.title.includes('GB') && field.description))
-assert.deepEqual(offeredKeys({rigging: {supported: false}, trellis2: {supported: false}}),
-  catalogIds.filter(id => !['rigging', 'trellis2'].includes(id)), 'Extras this computer cannot run are not offered')
-assert.deepEqual(offeredKeys({sam: {installed: true}}), catalogIds.filter(id => id !== 'sam'), 'Installed extras are not offered again')
-assert(dialog[0].params.description.includes('always installed'))
-assert.equal(dialog[0].params.confirm, 'Install', 'The dialog has one button and it must say what it does')
-const choice = input => render(dialog[1].params.extras, {input})
-assert.equal(choice({sam: true, rigging: false, minimax_h3: true}), 'sam,minimax_h3')
+const choices = ['image', 'video', 'audio', 'speech', ...catalogIds].map(key => ({type: 'checkbox', key}))
+const machine = (available = choices) => ({
+  ...setupContext({}),
+  os: {totalmem: () => 16 * 1024 ** 3},
+  local: {runtime: {choices: available, engines: {wangp: {supported: true}}, gpuMemoryMiB: 8192, diskFreeGiB: 106, unavailable: ['Not available here: UniRig. Linux only.']}},
+})
+assert.deepEqual(evaluate(dialog[0].params.form, machine()), choices, 'The hardware probe owns the optional fields')
+assert.equal(dialog[0].params.confirm, 'Install')
+const choice = input => render(dialog[1].params.extras, {...machine(), input})
+assert.equal(choice({audio: true, sam: true, rigging: false, minimax_h3: true, forged: true}), 'audio,sam,minimax_h3')
 assert.equal(choice({}), '')
 assert.equal(choice(undefined), '')
 for (const step of dialog) {
-  assert.equal(render(step.when, machine({wangp: {supported: false}})), 'false', 'Core machines are not asked')
   assert.equal(render(step.when, machine()), 'true')
-  const everything = Object.fromEntries(catalogEngines.map(name => [name, {installed: true}]))
-  assert.equal(render(step.when, machine(everything)), 'false', 'With every extra installed there is nothing to ask')
-  const nothingRuns = Object.fromEntries(catalogEngines.map(name => [name, {supported: false}]))
-  assert.equal(render(step.when, machine(nothingRuns)), 'false', 'With no extra this computer can run there is nothing to ask')
+  assert.equal(render(step.when, machine([])), 'false')
 }
-const description = dialog[0].params.description
-assert(render(description, {local: {runtime: {diskFreeGiB: 106, unavailable: ['Not available here: UniRig. Linux only.']}}}).includes('Not available here: UniRig'))
-assert(!render(description, {local: {runtime: {diskFreeGiB: 106, unavailable: []}}}).includes('Optional, from the Advanced menu'),
-  'The dialog lists the extras itself; it must not repeat them')
+const description = render(dialog[0].params.description, machine())
+for (const message of ['Leave everything unchecked', 'share WanGP', '106 GiB', 'VRAM: 8 GiB', 'RAM: 16 GiB', 'Not available here: UniRig']) {
+  assert(description.includes(message), message)
+}
+const coreOnNvidia = setupContext({update: false, extras: ''})
+coreOnNvidia.local.runtime.selection = {main: 'core', modes: []}
+const active = plan => plan.filter(step => !step.when || evaluate(step.when, coreOnNvidia))
+const baseSteps = active(setupPlan)
+assert(!JSON.stringify(baseSteps).match(/wangp_install|speech_install|seedvc|hf.login|torch.js/))
+assert(JSON.stringify(baseSteps).includes('linux-core.txt'))
+coreOnNvidia.local.runtime.selection = {main: 'wangp', modes: ['video']}
+assert(active(setupPlan).some(step => step.params?.uri === 'wangp_install.js'))
+assert(!JSON.stringify(active(setupPlan)).includes('linux-core.txt'))
+const seed = require('../wangp_install').run.find(step => JSON.stringify(step).includes('maestro-seedvc'))
+for (const audio of [false, true]) assert.equal(evaluate(seed.when, {args: {audio}, exists: () => false}), audio)
 const finalDialog = require('../install').run.filter(step => step.method === 'input').pop().params.description
-assert(render(finalDialog, machine()).includes('Settings > Installation'), 'Computers with extras are told where to manage them')
-assert(!render(finalDialog, machine({wangp: {supported: false}})).includes('Settings > Installation'), 'Core-only computers have no extras to manage')
+assert(finalDialog.includes('Add features'))
 const handoff = require('../install').run.find(step => step.params?.uri === 'runtime_setup.js').params.params
 assert.equal(handoff.update, false)
 assert.equal(render(handoff.extras, {local: {extras: 'sam,rigging'}}), 'sam,rigging')
@@ -256,6 +261,7 @@ async function checkUiLaunchers() {
   const coreInfo = {...info, exists: name => name !== 'app/.runtime/wangp.managed' && name !== 'app/.install.incomplete'}
   const core = flatten(await menu({}, coreInfo))
   assert(core.some(item => item.href === 'start.js' && !item.params), 'Core must keep Start')
+  assert(core.some(item => item.href === 'install.js' && item.text === 'Add features'))
   assert(!core.some(item => item.text === 'LoRAs' || item.params?.compile), 'Core has no WanGP models')
   assert(!core.some(item => ['hunyuan3d_install.js', 'sam_install.js', 'rigging_install.js', 'minimax_h3_install.js', 'hf_login.js'].includes(item.href)))
   const nvidia = flatten(await menu({platform: 'win32', arch: 'x64', gpu: 'nvidia'}, info))

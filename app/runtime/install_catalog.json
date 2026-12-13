@@ -1,13 +1,19 @@
 {
   "version": 1,
   "base": {
+    "title": "Editing studio and remote providers",
+    "summary": "Projects, comics, editors, Wizard and external APIs. No local AI models.",
+    "estimatedGiB": 0.1
+  },
+  "wangp": {
     "title": "Studio and local generation",
-    "summary": "Projects, editors, Director, Wizard and local NVIDIA generation (WanGP, including native MiniMax H3). Always installed.",
+    "summary": "Projects, editors, Director, Wizard and local NVIDIA generation (WanGP).",
     "estimatedGiB": 11
   },
   "components": [
     {
       "id": "creation_models",
+      "requiresWanGP": ["image", "audio"],
       "engine": "creation_models",
       "script": "creation_models_install.js",
       "title": "FLUX 3 / Drama 3 Support",
@@ -54,6 +60,7 @@
     },
     {
       "id": "sam",
+      "requiresWanGP": ["image"],
       "engine": "sam",
       "script": "sam_install.js",
       "title": "Inpaint Support (SAM 3.1)",
@@ -68,6 +75,7 @@
     },
     {
       "id": "rigging",
+      "requiresWanGP": [],
       "engine": "rigging",
       "script": "rigging_install.js",
       "title": "AI Rigging (UniRig)",
@@ -82,6 +90,7 @@
     },
     {
       "id": "mia",
+      "requiresWanGP": [],
       "engine": "mia",
       "script": "mia_install.js",
       "title": "Make-It-Animatable",
@@ -96,11 +105,12 @@
     },
     {
       "id": "minimax_h3",
+      "requiresWanGP": ["video"],
       "engine": "minimax_h3",
       "script": "minimax_h3_install.js",
       "title": "MiniMax H3 Legacy (ComfyUI)",
       "licence": "minimax_h3",
-      "summary": "The original ComfyUI workflow for MiniMax H3. The native H3 in the base install covers normal use.",
+      "summary": "The original ComfyUI workflow for MiniMax H3. Native H3 is included with local video.",
       "estimatedGiB": 6.5,
       "restartRequired": false,
       "menu": {"icon": "fa-solid fa-film", "gate": "nvidia"},
@@ -111,6 +121,7 @@
     },
     {
       "id": "template_semantic",
+      "requiresWanGP": [],
       "engine": "template_semantic",
       "script": "template_semantic_install.js",
       "title": "Template semantic search",
@@ -127,6 +138,7 @@
 ,
     {
       "id": "anime_face",
+      "requiresWanGP": [],
       "engine": "anime_face",
       "script": "anime_face_install.js",
       "title": "Anime face landmarks",
@@ -149,6 +161,7 @@
     },
     {
       "id": "see_through",
+      "requiresWanGP": ["image"],
       "engine": "see_through",
       "script": "see_through_install.js",
       "title": "See-through",

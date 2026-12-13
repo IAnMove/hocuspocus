@@ -517,7 +517,7 @@
     "tokenUnavailable": "Perfil comprobado. No se verificaron la autenticación ni las herramientas porque esta sesión de Ajustes no dispone de un token activo."
   },
   "installation": {
-    "intro": "El estudio y la generación local se instalan siempre. Añade los extras que necesites y quita los que no. Los modelos descargados y los medios generados se gestionan en el Gestor de almacenamiento.",
+    "intro": "El estudio incluye los editores y las API externas. Para añadir generación local, detén el estudio y abre Add features en Pinokio. Aquí puedes gestionar los motores independientes.",
     "loading": "Comprobando qué está instalado…",
     "freeSpace": "{{free}} libres de {{total}} en este disco",
     "measuring": "midiendo…",
@@ -543,8 +543,13 @@
     "storageHint": "modelos, LoRAs, medios",
     "base": {
       "title": "Estudio y generación local",
-      "summary": "Proyectos, editores, Director, Wizard y generación local con WanGP, incluido el H3 de MiniMax nativo. Se instala siempre.",
-      "updateHint": "Usa Update en Pinokio para reparar o actualizar la instalación base."
+      "summary": "El entorno de WanGP se comparte entre las modalidades locales seleccionadas.",
+      "updateHint": "Usa Update en Pinokio para reparar o actualizar la instalación base.",
+      "coreTitle": "Estudio ligero",
+      "coreSummary": "Proyectos, cómics y edición multimedia. Configura tus proveedores en Servicios. Puedes usar archivos propios sin clave de API.",
+      "image": "Imagen",
+      "video": "Vídeo",
+      "audio": "Audio"
     },
     "state": {
       "installed": "Instalado",

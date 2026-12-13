@@ -1,9 +1,10 @@
 # HOWUSEIT — Settings > Installation
 
-Operator guide for **optional engines after the base install**. The studio,
-editors, Director, Wizard and local WanGP generation (including native MiniMax
-H3) are always installed. Everything else is a catalog component you add,
-update or remove from the running app.
+Install the lightweight studio on any supported machine by leaving all boxes
+empty. Stop Start and select **Add features** in Pinokio to enable local image,
+video or audio. These modes share WanGP. The in-app Installation tab shows
+the active modes and manages individual workers. Hunyuan3D and TRELLIS.2
+also work with the lightweight studio on supported machines.
 
 UI: **Settings → Installation** (`ui/src/components/Installation`). Server:
 `app/services/install_manager.py` behind `GET /api/v1/system/install`,
@@ -54,7 +55,7 @@ row shows the measured folder size instead.
 | `rigging` | AI rigging (UniRig) | 11 GB | Yes | `app/services/rigging/env` + vendor |
 | `minimax_h3` | MiniMax H3 Legacy (ComfyUI) | 6.5 GB | No | `app/services/minimax_h3/env` + vendor |
 
-Base (always installed): about **11 GB** in `app/env`. Native H3 lives there.
+The lightweight Python environment takes about **0.1 GiB** before UI dependencies and caches. WanGP takes about **11 GiB** before model weights. Native H3 is available with local video.
 H3 Legacy is optional and no longer part of a fresh Install.
 
 Hardware gates come from `runtime_profiles.detect_profiles`. An unsupported
@@ -116,10 +117,9 @@ offers no Install/Remove.
    the reclaimable size. Then use **Storage Manager** if you also want the
    weights gone.
 
-First Install in Pinokio: tick only the extras you want now. You can add the
-rest later from this tab. A computer that only gets the **core** runtime
-(no NVIDIA / pre-Turing / ARM / Apple Silicon) is not offered extras it
-cannot run.
+In Pinokio, select only what you want to add. The dialog omits incompatible
+engines. Use **Add features** for tools that require a different main runtime.
+The installation tab cannot change the running Python environment.
 
 ---
 

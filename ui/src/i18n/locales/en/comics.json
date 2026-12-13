@@ -58,7 +58,8 @@
     "minimax": "MiniMax",
     "promptPlaceholder": "Describe this panel image…",
     "generateInto": "Generate into selection",
-    "hint": "Select a panel first to fill it. Without a panel, the image is placed freely."
+    "hint": "Select a panel first to fill it. Without a panel, the image is placed freely.",
+    "chooseRemote": "Use your own images or select MiniMax to generate with your API key. Provider charges may apply."
   },
   "inspector": {
     "fourPanels": "4 panels",

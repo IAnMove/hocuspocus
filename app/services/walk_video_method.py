@@ -25,7 +25,6 @@ from services.character_kit_face_cleanup import resolve_character_kit_image
 from services.character_styles import screen_for, style_catalog
 from services.local_generation import file_url
 from services.walk_guide_video import CLIP_FRAMES, render_guide_video, sample_frames
-from shared.utils.files_locator import locate_file
 
 LTX_MODEL = "ltx2_22B_distilled"
 RESOLUTION = "832x1104"
@@ -59,6 +58,14 @@ def accept_walk_method(method: str | None, definition: dict[str, Any], pose: str
     if definition.get("custom") or definition.get("guide") != "walk":
         raise WalkVideoError("video_not_a_walk", "method video is only for a catalog walk; this animation is still made pose by pose")
     return "video"
+
+
+def locate_file(name: str, *, error_if_none: bool = False):
+    # shared.utils imports WanGP's Torch schedulers on package initialization.
+    if os.environ.get("HOCUS_RUNTIME") == "core":
+        return None
+    from shared.utils.files_locator import locate_file as locate
+    return locate(name, error_if_none=error_if_none)
 
 
 def _found(name: str) -> bool:

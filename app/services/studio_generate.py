@@ -88,6 +88,8 @@ async def generate(request: Request):
     except Exception:
         _base_model_type = body.get("model_type")
     _generation_model_def = wgp.get_model_def(body["model_type"]) or {}
+    from services.install_selection import modality, require_mode
+    require_mode("audio" if is_sfx else modality(_generation_model_def))
     from services.model_selectors import InvalidSelector, validate_submitted_selectors
     try:
         validate_submitted_selectors(body, _generation_model_def)

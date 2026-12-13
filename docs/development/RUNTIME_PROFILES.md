@@ -29,21 +29,26 @@ explicitly unverified.
 An unsupported optional engine is reported and skipped. This is installation
 compatibility, not a promise that every model fits in the available VRAM.
 
-Every machine installs exactly one main runtime in `app/env`. `core` declares
-`fallbackFor: "wangp"`: it is selected only where WanGP cannot run (AMD, Intel,
-CPU-only, unknown GPU, Linux ARM, Apple Silicon, a pre-Turing NVIDIA GPU or an
-NVIDIA driver below the CUDA minimum) and is marked `supersededBy: "wangp"` elsewhere. Selecting both
-would make each Update replace the other's receipt in the shared environment.
-Installation stops only when neither can run (Intel Mac, Windows ARM, other
-OSes). Core installs FastAPI, the UI and FFmpeg without Torch; `launch.py` boots
-`core_runtime` when `app/.runtime/core.managed` exists without `wangp.managed`
-and sets `HOCUS_RUNTIME=core`, so capabilities report `coreRemote` and local
-engines answer 409 `feature_unavailable`. A later Update on a machine that
-gains a supported NVIDIA setup installs WanGP into the same environment.
+Every machine installs one main runtime in `app/env`. The hardware probe
+uses `include_core=True` to inspect both main recipes, even on NVIDIA.
+`services/install_selection.py` combines hardware inventory, existing receipts
+and requested additions. `runtime_setup.js` runs only the selected recipe.
+It records the choice in `app/.runtime/selection.json` after verification.
+The file contains the schema version, main runtime and enabled media modes.
+Each independently removable worker has its own receipt. Update discovers
+installed workers by their environment paths so a removal stays effective.
+
+New installs default to core. Legacy full installs retain image, video and audio.
+An empty selection leaves the existing profile unchanged. Only an explicit
+request for a WanGP mode or a dependent tool promotes core. If existing WanGP
+hardware becomes incompatible, setup stops before changing the main environment.
+The application boots `core_runtime` when only the core marker is present.
+Hunyuan3D and TRELLIS.2 work as isolated workers after restart. Model downloads
+are separate from the shared environment.
 
 | Engine | Linux / Windows | Environment | Python / Torch / CUDA |
 |---|---|---|---|
-| Core/remote, fallback | Both, plus Apple Silicon; Linux ARM | `app/env` (venv) | 3.10 / none / none |
+| Core/remote, default | Both, plus Apple Silicon; Linux ARM | `app/env` (venv) | 3.10 / none / none |
 | HocusPocus / WanGP, including native H3 | Both | `app/env` (venv) | 3.10 / 2.7.0 Linux, 2.7.1 Windows / 12.8 |
 | Hunyuan3D, optional | Both | `app/services/hunyuan3d/env` (conda) | 3.10 / 2.7.0 / 12.8 |
 | H3 **Legacy**, ComfyUI, optional | Both | `app/services/minimax_h3/env` (conda) | 3.11 / 2.10.0 / 13.0 |
@@ -57,15 +62,14 @@ checks the Windows compiler.
 
 ## Optional components
 
-The base install is `core` or `wangp` (native H3 included). Everything else is a
-component listed once in [`install_catalog.json`](../../app/runtime/install_catalog.json):
-FLUX 3 / Drama 3, Hunyuan3D, TRELLIS.2, SAM, UniRig and H3 Legacy. Install asks which
-to add (a checkbox dialog showing each size and the free disk space; unticked means
-"not now"), the Advanced menu installs or updates each one later, and Update refreshes
-only the components whose environment exists. Nothing else enumerates them:
-`install_components.js` (Pinokio) and `services/install_catalog.py` (server) read the
-same file, so a new component is one catalog entry plus its `<id>_install.js`, which
-`scripts/check_runtime_profiles.cjs` and `tests/test_install_catalog.py` verify.
+The Pinokio selector and the in-app installer use
+[`install_catalog.json`](../../app/runtime/install_catalog.json). A component with
+`requiresWanGP` needs the full server and the listed modes. An empty array
+requires only the full server. Omit the field for independent workers with
+a core adapter. `scripts/runtime_probe.py --plan` rechecks additions and
+counts shared dependencies once. The UI displays only compatible choices.
+`scripts/check_runtime_profiles.cjs` and `tests/test_modular_install.py`
+exercise these paths without downloading models.
 
 ## Installation tab
 

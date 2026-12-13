@@ -32,7 +32,8 @@ class ManagerError(Exception):
 
 def _detect(inspect_engines: set[str] | None = None) -> dict:
     from services.runtime_profiles import detect_profiles
-    return detect_profiles(inspect_engines=inspect_engines)
+    from services.install_selection import apply_to_studio, current
+    return apply_to_studio(detect_profiles(inspect_engines=inspect_engines, include_core=True), current())
 
 
 def _engine_in_use(engine: str) -> bool:
