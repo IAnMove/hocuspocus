@@ -240,3 +240,29 @@ def test_both_runtimes_bind_the_workspace_list_so_the_route_is_mounted():
     root = Path(__file__).resolve().parents[1]
     assert "list_workspaces=_list_workspaces" in (root / "app" / "_launch_runtime.py").read_text(encoding="utf-8")
     assert "list_workspaces=core.list_workspaces" in (root / "app" / "routers" / "core_labs.py").read_text(encoding="utf-8")
+
+
+def test_picture_picker_filters_before_paginating_across_workspaces(tmp_path):
+    roots = []
+    for owner in ("old", "new", "later"):
+        folder = tmp_path / owner
+        folder.mkdir()
+        roots.append((owner, str(folder)))
+        from services.character_kit_library import write_character_kit_library
+        rows = [kit(f"a{i}", f"{owner} {i}", created="2025-01-01" if owner == "old" else "2026-01-01",
+                    base=picture("pic", "a.png")) for i in range(1 if owner == "old" else 100)]
+        write_character_kit_library(str(folder), {"version": 1, "revision": 0, "kits": {r["id"]: r for r in rows}},
+                                    base_revision=0)
+    save(tmp_path / "old", kit("voice", "Voice only"))
+    page = list_character_references(roots, pictures_only=True, offset=200)
+    assert page["total"] == 201 and len(page["characters"]) == 1
+    assert page["characters"] == list_character_references(roots, only="old", pictures_only=True)["characters"]
+    assert page["characters"][0]["name"] == "old 0"
+    assert list_character_references(roots, only="old")["total"] == 2
+
+
+def test_picture_uses_explicit_owner_on_a_bare_source():
+    asset = {**picture("face", "face.png"), "workspace": "original"}
+    assert character_pictures({"base": asset}, "here")[0]["url"] == "/api/v1/file/face.png?workspace=original"
+    asset["source"] = "/api/v1/file/face.png?workspace=latest"
+    assert character_pictures({"base": asset}, "here")[0]["url"].endswith("workspace=latest")

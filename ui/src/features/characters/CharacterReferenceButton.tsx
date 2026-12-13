@@ -27,7 +27,7 @@ export function CharacterReferenceButton({ label, workspaceId, disabled, title, 
       </button>
       {open && (
         <Suspense fallback={<div className="fixed inset-0 z-[135] bg-black/70" />}>
-          <CharacterReferenceDialog open title={label} workspace={workspaceId && !workspaceId.startsWith('__') ? workspaceId : active}
+          <CharacterReferenceDialog key={workspaceId || active} open title={label} workspace={workspaceId && !workspaceId.startsWith('__') ? workspaceId : active}
             scope={workspaceId} onClose={() => setOpen(false)} onChoose={item => { setOpen(false); onChoose(item) }} />
         </Suspense>
       )}

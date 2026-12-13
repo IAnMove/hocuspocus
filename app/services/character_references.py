@@ -134,7 +134,10 @@ def _local_file(url: str, workspace: str, workspace_dir: str) -> str:
 def _picture(role: str, asset: Any, workspace: str, label: str = "") -> dict[str, Any] | None:
     if not isinstance(asset, dict) or asset.get("kind") == "overlay":
         return None
-    url = canonical_source(asset.get("source"), workspace)
+    owner = asset.get("workspace") or workspace
+    if not isinstance(owner, str) or not _WORKSPACE.fullmatch(owner):
+        owner = workspace
+    url = canonical_source(asset.get("source"), owner)
     if not url:
         return None
     entry = {"role": role, "id": str(asset.get("id") or role), "label": label or str(asset.get("name") or role), "url": url}
@@ -267,7 +270,8 @@ def sort_character_references(entries: list[dict[str, Any]], sort: str = "create
 
 
 def list_character_references(workspaces: Iterable[tuple[str, str]], *, query: str = "", sort: str = "created",
-                              order: str = "desc", limit: int = 200, only: str = "") -> dict[str, Any]:
+                              order: str = "desc", limit: int = 200, only: str = "",
+                              offset: int = 0, pictures_only: bool = False) -> dict[str, Any]:
     """Characters of the given ``(name, directory)`` workspaces, filtered by name and sorted.
 
     ``only`` keeps one workspace's characters. ``workspaces`` in the reply still lists every workspace that
@@ -279,12 +283,15 @@ def list_character_references(workspaces: Iterable[tuple[str, str]], *, query: s
             found = _workspace_references(name, directory)
         except (OSError, ValueError):
             continue  # one unreadable library must not hide every other workspace's characters
+        if pictures_only:
+            found = [entry for entry in found if entry["pictures"]]
         if found:
             holders.append({"name": name, "characters": len(found)})
         if not only or name == only:
             entries.extend(entry for entry in found if _matches(entry, query))
     ranked = sort_character_references(entries, sort, order)
-    return {"characters": ranked[:max(1, min(int(limit), 500))], "total": len(ranked), "workspaces": holders,
+    start = max(0, offset)
+    return {"characters": ranked[start:start + max(1, min(int(limit), 500))], "total": len(ranked), "workspaces": holders,
             "sort": sort, "order": order}
 
 

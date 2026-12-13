@@ -41,7 +41,8 @@ def create_character_references_router(
     router = APIRouter(prefix="/api/v1/character-kits/references", tags=["Character kits"])
 
     @router.get("")
-    def get_character_references(workspace: str = "*", q: str = "", sort: str = "created", order: str = "desc", limit: int = 200):
+    def get_character_references(workspace: str = "*", q: str = "", sort: str = "created", order: str = "desc", limit: int = 200,
+                                 offset: int = 0, pictures_only: bool = False):
         """Characters to pick a reference picture (or voice) from, newest first by default."""
         names = _workspace_names(list_workspaces)
         if workspace != "*" and workspace not in names:
@@ -49,7 +50,8 @@ def create_character_references_router(
         try:
             return list_character_references(
                 [(name, workspace_dir(name)) for name in names],
-                query=q[:200], sort=sort, order=order, limit=limit, only="" if workspace == "*" else workspace,
+                query=q[:200], sort=sort, order=order, limit=limit, offset=offset, pictures_only=pictures_only,
+                only="" if workspace == "*" else workspace,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc

@@ -982,6 +982,8 @@
       "uses": "Más usados",
       "name": "Nombre"
     },
+    "previous": "Anterior",
+    "next": "Siguiente",
     "reverse": "Invertir el orden",
     "descending": "Descendente",
     "ascending": "Ascendente",

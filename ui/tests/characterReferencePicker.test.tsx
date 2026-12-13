@@ -111,7 +111,10 @@ test('choosing a picture returns it, counts the use and keeps the chosen order',
     fireEvent.click(screen.getByRole('button', { name: 'Reverse the order' }))
     await waitFor(() => assert.equal(requests.some(line => line.includes('sort=uses') && line.includes('order=asc')), true))
     assert.deepEqual(JSON.parse(localStorage.getItem('hocuspocus.characterReferences.order.v1') || '{}'), { sort: 'uses', order: 'asc' })
-    assert.equal(requests.every(line => line.startsWith('POST') || line.includes('workspace=*')), true)
+    const reads = requests.filter(line => line.startsWith('GET'))
+    assert.ok(reads[0].includes('workspace=here'))
+    assert.ok(reads.some(line => line.includes('workspace=*')))
+    assert.ok(reads.every(line => line.includes('pictures_only=true')))
   } finally {
     cleanup()
     globalThis.fetch = original
@@ -132,4 +135,45 @@ test('every image field offers «From character», an audio-only field does not'
   } finally {
     cleanup()
   }
+})
+
+test('the URL owner and nested path take precedence over the kit workspace', async () => {
+  const { chooseCharacterPicture } = await import('../src/api/characterReferences')
+  const original = globalThis.fetch
+  const requested: string[] = []
+  globalThis.fetch = async (_, init) => {
+    requested.push(JSON.parse(String(init?.body)).url)
+    return Response.json({ filename: 'copy.png', path: '/srv/uploads/copy.png', url: '/api/v1/uploads/copy.png' })
+  }
+  try {
+    const urls = ['/api/v1/file/face.png?workspace=original', '/api/v1/file/path%2Fface.png?workspace=here']
+    for (const url of urls) assert.equal((await chooseCharacterPicture(url, 'here', 'here')).name, 'copy.png')
+    assert.deepEqual(requested, urls)
+  } finally { globalThis.fetch = original }
+})
+
+test('closing a pending pick discards even a late successful response and its usage', async () => {
+  const { render, screen, fireEvent, cleanup, act } = await import('@testing-library/react')
+  const { CharacterReferenceDialog } = await import('../src/features/characters/CharacterReferenceDialog')
+  const original = globalThis.fetch
+  let staged = false
+  let finish!: (value: Response) => void
+  const pending = new Promise<Response>(resolve => { finish = resolve })
+  const writes: string[] = []
+  globalThis.fetch = async url => {
+    if (String(url).includes('/stage')) { staged = true; return pending }
+    if (String(url).includes('/used')) writes.push('count')
+    return Response.json(LIST)
+  }
+  try {
+    const view = render(<CharacterReferenceDialog open title="Reference" workspace="here"
+      onClose={() => {}} onChoose={() => writes.push('picked')} />)
+    await screen.findByTitle('Use Ana base')
+    fireEvent.change(screen.getByRole('combobox', { name: 'Workspace' }), { target: { value: '*' } })
+    fireEvent.click(await screen.findByTitle('Use Bo base'))
+    assert.ok(staged)
+    view.unmount()
+    await act(async () => finish(Response.json({ filename: 'copy.png', path: '/srv/uploads/copy.png', url: '/api/v1/uploads/copy.png' })))
+    assert.deepEqual(writes, [])
+  } finally { globalThis.fetch = original; cleanup() }
 })
