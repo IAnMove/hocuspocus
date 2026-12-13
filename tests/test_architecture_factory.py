@@ -7,6 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).parents[1]
@@ -68,6 +69,7 @@ def test_factory_preserves_legacy_api_surface_and_process_state(monkeypatch) -> 
     assert sys.path == before_path
 
 
+@patch.dict(os.environ)
 def test_run_server_executes_the_unchanged_runtime_entry_once(monkeypatch) -> None:
     import launch
     from services.platform_capabilities import CORE_RUNTIME_ENV
@@ -79,7 +81,8 @@ def test_run_server_executes_the_unchanged_runtime_entry_once(monkeypatch) -> No
         lambda name, *, run_name: calls.append((name, run_name)),
     )
     monkeypatch.setattr("services.platform_capabilities.host_platform", lambda: "linux")
-    monkeypatch.delenv(CORE_RUNTIME_ENV, raising=False)
+    # run_server writes this directly. Restore even an originally absent key after the test.
+    os.environ.pop(CORE_RUNTIME_ENV, None)
     before_path = sys.path[:]
 
     monkeypatch.setattr(launch, "_core_installed", lambda app_dir: False)
