@@ -129,3 +129,13 @@ test('aborting a pending status request immediately cancels the portrait mesh on
   assert.ok(!cancellation?.signal?.aborted)
   assert.deepEqual(calls, ['/api/v1/model3d/generate', '/api/v1/model3d/status/busy', '/api/v1/model3d/jobs/busy/cancel'])
 })
+
+test('photo labels follow their URL through reordering, deletion and clearing', () => {
+  const kit = createCharacterKit('Luma')
+  const saved = applyPortrait(kit, { description: '', photos: ['a', 'b'], tags: { a: { view: 'front' }, b: { style: '3d' } } })
+  const reordered = applyPortrait(saved, { ...portraitFrom(saved), photos: ['b', 'a'] })
+  assert.deepEqual(reordered.portraitTags, saved.portraitTags)
+  const removed = applyPortrait(reordered, { ...portraitFrom(reordered), photos: ['b'] })
+  assert.deepEqual(removed.portraitTags, { b: { style: '3d' } })
+  assert.deepEqual(applyPortrait(removed, { ...portraitFrom(removed), tags: {} }).portraitTags, {})
+})

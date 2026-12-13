@@ -13,7 +13,8 @@ export async function drawPortrait(value: PortraitDraft, style: '2d' | '3d', wor
     cleanModelDefaults: true, resolution: '1024x1024', aspectRatio: '1:1', signal,
   })
   return { id: image.id, source: image.source, name: image.name, kind: 'image', reviewState: 'pending',
-    alphaStatus: 'unknown', model, workspace, prompt }
+    alphaStatus: 'unknown', model, workspace, prompt,
+    referenceTags: { view: 'front', framing: 'full', style: style === '3d' ? '3d' : 'children-illustration' } }
 }
 
 /** Wait between polls; Cancel ends the wait at once. */

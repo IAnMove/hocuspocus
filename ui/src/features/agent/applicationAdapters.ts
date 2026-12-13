@@ -55,6 +55,8 @@ import { executeMakeCharacterAnimation, executeMakeCharacterAnimationSet, execut
 import { executeMakeCharacterFace } from './characterFaceCapabilities'
 import { executeSetVoiceBand } from './voiceBandCapabilities'
 import type { AgentSetVoiceBandAction } from './voiceBandCapabilities'
+import { executeCreateCharacter } from './characterCreateCapabilities'
+import type { AgentCreateCharacterAction } from './characterCreateCapabilities'
 import { executeMediaTool } from './mediaToolCapabilities'
 import { executeLipsyncRedo } from './lipsyncRedoCapabilities'
 import { executeVideo2DTemplates } from './video2dTemplateCapabilities'
@@ -165,6 +167,7 @@ export interface CharacterKitAdapter {
   applyPreset(action: AgentApplyCharacterKitPresetAction): Promise<AdapterOutcome>
   trackJob(action: AgentTrackCharacterKitJobAction): Promise<AdapterOutcome>
   setVoiceBand(action: AgentSetVoiceBandAction, workspace?: string): Promise<AdapterOutcome>
+  createCharacter(action: AgentCreateCharacterAction, workspace?: string): Promise<AdapterOutcome>
 }
 export interface QueueAdapter {
   openActivity(): Promise<AdapterOutcome>
@@ -927,6 +930,7 @@ export function createDefaultApplicationAdapters(): WizardApplicationAdapters {
       return kitOutcome(result, i18n.t('wizard:replies.appliedPresetToRig', { preset: action.presetId, name: kitNameFromResult(result) }))
     },
     async setVoiceBand(action, workspace) { return executeSetVoiceBand(action, workspace) },
+    async createCharacter(action, workspace) { return executeCreateCharacter(action, workspace) },
     async trackJob(action) {
       const { trackJob } = await import('../characters/adapters')
       const result = await trackJob({ kitName: action.kitName })

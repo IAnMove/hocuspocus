@@ -1407,6 +1407,13 @@ imply) and a `warning` outside 1 to 2.4 m, which the Wizard repeats. Coverage is
 registered by `registerVoiceBandCapabilities` in `ui/src/features/agent/voiceBandCapabilities.ts`. It posts to
 `POST /api/v1/character-kits/library/kits/{kit_id}/voice-band`, the route behind the MCP tool `characters.voice.band`
 (`app/services/voice_band.py`). A voice with no band is recorded as before.
+`characters.create` (`create_character`) makes one person or character in one go through `characterKit.createCharacter`,
+registered by `registerCharacterCreateCapabilities` in `ui/src/features/agent/characterCreateCapabilities.ts`. It posts to
+`POST /api/v1/character-kits/create`. The MCP tool `characters.create` and the Character Creator form
+(`CharacterPersonCreator`) use the same route (`app/services/character_create.py`). The Wizard passes photos and
+the recording as URLs (uploads or workspace files). A name that already exists returns that character. Without a
+transcript, Whisper writes one. Coverage is in `ui/tests/agentCapabilityPorts.test.mjs`, `ui/tests/characterPersonCreator.test.tsx`
+and `tests/test_character_create.py`.
 
 ## Media tools
 

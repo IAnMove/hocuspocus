@@ -16,6 +16,7 @@ from typing import Any
 
 from .character_animations import CharacterAnimationError, normalize_kit_animations
 from .character_face_patch import normalize_character_face_patch
+from .character_reference_tags import portrait_tags, reference_tags
 from .character_speech_definition import normalize_speech3d, normalize_character_voice, normalize_character_voices_by_language
 from .pose_facing import normalize_facing
 
@@ -32,6 +33,8 @@ _LOCK = threading.RLock()
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$")
 _STYLES = {"cutout", "children-illustration", "anime-2d"}
 _REVIEW_STATES = {"pending", "approved", "rejected"}
+# Who the character is: invented, a real person, or a character inspired by a real person.
+PERSON_KINDS = {"fictional", "real", "inspired"}
 _ALPHA_STATES = {"unknown", "transparent", "opaque"}
 _MOUTH_STATES = {"closed", "small", "wide", "round", "pressed", "medium", "pucker", "bite", "tongue"}
 _MOUTH_SOUNDS = {"rest", "M", "A", "E", "I", "O", "U", "F", "L"}
@@ -117,6 +120,8 @@ def _asset(value: Any, label: str) -> dict[str, Any]:
         "alphaStatus": alpha_status,
         "reviewState": review_state,
     }
+    if "referenceTags" in value:
+        result["referenceTags"] = reference_tags(value["referenceTags"])
     if face_patch is not None:
         result["facePatch"] = face_patch
     # Which way the figure looks (left, right or front): set by hand or by the flat rig, used for look room.
@@ -282,6 +287,28 @@ def _pose_anchors(anchors_raw: Any) -> dict[str, dict[str, Any]]:
     return anchors
 
 
+def _identity_fields(value: dict[str, Any]) -> dict[str, Any]:
+    result = {}
+    if "portraitPhotos" in value:
+        photos = _portrait_photos(value["portraitPhotos"])
+        if photos:
+            result["portraitPhotos"] = photos
+    if value.get("lookNotes"):
+        result["lookNotes"] = _text(value["lookNotes"], "Character look notes", 4000)
+    if "portraitTags" in value:
+        tags = portrait_tags(value["portraitTags"], result.get("portraitPhotos", []))
+        result["portraitTags"] = tags
+    if "identityId" in value:
+        if not isinstance(value["identityId"], str) or not re.fullmatch(r"[a-f0-9]{32}", value["identityId"]):
+            raise ValueError("Invalid character identity")
+        result["identityId"] = value["identityId"]
+    if value.get("personKind") is not None:
+        if not isinstance(value["personKind"], str) or value["personKind"] not in PERSON_KINDS:
+            raise ValueError("Character personKind must be fictional, real or inspired")
+        result["personKind"] = value["personKind"]
+    return result
+
+
 def normalize_character_kit(value: Any, fallback_id: str = "") -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ValueError("Character Kit must be a JSON object")
@@ -339,12 +366,7 @@ def normalize_character_kit(value: Any, fallback_id: str = "") -> dict[str, Any]
             result["animations"] = normalize_kit_animations(value["animations"])
         except CharacterAnimationError as exc:
             raise ValueError(str(exc)) from exc
-    if "portraitPhotos" in value:
-        photos = _portrait_photos(value["portraitPhotos"])
-        if photos:
-            result["portraitPhotos"] = photos
-    if value.get("lookNotes"):
-        result["lookNotes"] = _text(value["lookNotes"], "Character look notes", 4000)
+    result.update(_identity_fields(value))
     if value.get("asymmetric") is True:
         result["asymmetric"] = True  # a badge or a scar on one side: mirroring a sheet flips it (the engine warns ``mirror_flips_detail``)
     if value.get("restPose") is not None:
@@ -509,6 +531,15 @@ def write_character_kit_library(workspace_dir: str, value: Any, *, base_revision
         current = read_character_kit_library(workspace_dir, library_filename=library_filename)
         if expected != current["revision"]:
             raise CharacterKitRevisionConflict(expected, int(current["revision"]))
+        # A partial editor or a style change cannot replace the original identity.
+        for key, kit in library["kits"].items():
+            old = current["kits"].get(key, {})
+            if old.get("identityId"):
+                kit["identityId"] = old["identityId"]
+            if "portraitTags" not in value["kits"][key] and old.get("portraitTags"):
+                kept = portrait_tags(old["portraitTags"], kit.get("portraitPhotos", []))
+                if kept:
+                    kit["portraitTags"] = kept
         library["revision"] = int(current["revision"]) + 1
         encoded = json.dumps(library, ensure_ascii=False, separators=(",", ":"))
         if len(encoded.encode("utf-8")) > MAX_LIBRARY_BYTES:

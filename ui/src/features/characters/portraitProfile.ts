@@ -1,10 +1,11 @@
+import type { ReferenceTags } from '../../lib/characterReferenceTags'
 import type { CharacterKit, CharacterKitAsset } from '../../lib/characterKit'
 
 export const MAX_PHOTOS = 8
-export type PortraitDraft = { photos: string[]; description: string; drawing?: CharacterKitAsset }
+export type PortraitDraft = { photos: string[]; tags?: Record<string, ReferenceTags>; description: string; drawing?: CharacterKitAsset }
 
 export function portraitFrom(kit?: CharacterKit): PortraitDraft {
-  return { photos: kit?.portraitPhotos ?? [], description: kit?.lookNotes ?? '' }
+  return { photos: kit?.portraitPhotos ?? [], description: kit?.lookNotes ?? '', ...(kit?.portraitTags ? { tags: kit.portraitTags } : {}) }
 }
 
 export function changePortrait(value: PortraitDraft, changes: Partial<PortraitDraft>): PortraitDraft {
@@ -30,6 +31,10 @@ export function applyPortrait(kit: CharacterKit, value?: PortraitDraft): Charact
   else delete next.lookNotes
   if (value.photos.length) next.portraitPhotos = [...value.photos]
   else delete next.portraitPhotos
+  if (value.tags || kit.portraitTags) {
+    const tags = value.tags ?? kit.portraitTags ?? {}
+    next.portraitTags = Object.fromEntries(Object.entries(tags).filter(([url, label]) => value.photos.includes(url) && Object.keys(label).length))
+  }
   if (value.drawing) {
     const asset = { ...value.drawing, reviewState: 'pending' as const }
     if (kit.base) next.poses = { ...kit.poses, [portraitPoseId(kit.poses, asset.id)]: asset }

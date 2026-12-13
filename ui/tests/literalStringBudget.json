@@ -57,6 +57,7 @@
   "src/features/agent/blobBodyCapability.ts": 4,
   "src/features/agent/capabilityRegistry.ts": 122,
   "src/features/agent/characterAnimationCapabilities.ts": 9,
+  "src/features/agent/characterCreateCapabilities.ts": 3,
   "src/features/agent/characterFaceCapabilities.ts": 3,
   "src/features/agent/editorAuxCapabilities.ts": 27,
   "src/features/agent/lipsCreatorCapabilities.ts": 6,

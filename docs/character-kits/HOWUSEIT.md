@@ -82,6 +82,90 @@ Agents read the same list from `GET /api/v1/character-kits/references`
 generation doors (`generation.image`, `generation.video`) accept it as a
 reference.
 
+## Create a person or character from photos and voice
+
+Make someone once with a name, photos and a voice recording. Later, pick their
+photos with **From character**, or tell an agent to use them by name.
+
+1. In **Character Creator**, open **A person or character from photos and
+   voice**.
+2. Type the name. Under **Who is it**, select **A real person**, **Inspired by a
+   real person** or **Fictional**.
+3. Add up to 8 photos (PNG, JPEG or WebP).
+4. Optional: import a recording of their voice (WAV, MP3, M4A, FLAC, OGG or
+   WebM). It must have 3 to 30 seconds of clear speech. Leave **What the
+   recording says** empty and Whisper writes it on the CPU. The result shows
+   the text, so you can correct it in the voice section. A longer recording
+   without a transcript keeps its first 30 seconds.
+5. Select **Create**.
+
+The server turns the recording into a mono 24 kHz WAV reference that the
+VoxCPM2 voice clones. The new character has photos and a voice but no drawings
+yet. Draw its sheet in Character Creator in the style you want. If the name
+already exists in the workspace, nothing changes and you get that character.
+If no transcript can be made, the character is created without the voice and a
+warning says so.
+
+The same operation has three doors. All of them post the same body to
+`POST /api/v1/character-kits/create`:
+
+- the Character Creator form;
+- the MCP tool `characters.create` (`workspace`, `name`, `personKind`,
+  `photos`, `voice {audio, transcript?, language?}`, `lookNotes`). An agent
+  on the command line uploads the files first with `assets.upload` or
+  `POST /api/v1/upload`, then passes their URLs;
+- the Wizard action `create_character`, which takes photo and recording URLs.
+  An image attached as visual evidence (one per message, with a
+  vision-capable model) is passed by its URL. To use files from your computer,
+  and for the voice, use the form.
+
+The MCP tool `characters.find` searches saved characters by name in one
+workspace or in all of them. It returns their pictures as reference URLs and
+their voices.
+
+### Choose a reference for a shot
+
+New characters have a stable `identityId` across renames and edits. Older kits
+use the workspace and kit ID. Keep original photos and approved drawings in
+the same kit. To label a photo, expand its controls in Character Creator.
+The labels follow the saved photo when it moves. Deleting a photo removes
+its labels. A new recording clears the previous transcript and language.
+If transcription fails, the result reports `transcribed: false` and
+`transcript_needed`. Add the recording with its transcript in the editor.
+
+Pass one optional `photoTags` entry per photo to `characters.create` or the
+HTTP create route. Use `{}` for an unclassified picture. The Wizard uses
+`photo_tags` and refuses invalid references before saving.
+
+```json
+{
+  "workspace": "serie", "name": "Luna", "personKind": "fictional",
+  "photos": ["/api/v1/uploads/front.png", "/api/v1/uploads/profile.png"],
+  "photoTags": [{"view": "front", "style": "photo"},
+                {"view": "left", "framing": "close", "expression": "happy", "style": "anime-2d"}]
+}
+```
+
+Use the kit ID from `characters.find` in `series.shot.direct`. Supply
+`kitRevision` on an actor to use a saved revision.
+
+```json
+{
+  "workspace": "serie", "duration": 3, "mood": "joy",
+  "cast": [{"id": "lead", "kitId": "luna", "height": 120, "facing": "left",
+            "reference": {"style": "anime-2d"}}]
+}
+```
+
+Read `references.lead.selected.url` and use it in the generation request.
+Explicit labels override the view from facing, framing from height and
+expression from mood. Matching style adds 6 points, view 5, framing 4
+and expression 3. Mismatches subtract the same amount. Unknown labels
+contribute zero. Inspect `matched`, `mismatched` and up to three alternatives.
+The Director skips pending and rejected drawings and reports unavailable
+files. With no usable picture, `selected` is null. Selection reads existing
+files only and does not start generation.
+
 ## 1. What this system is
 
 | Tool | Tab | Job |

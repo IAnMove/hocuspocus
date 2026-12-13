@@ -26,7 +26,7 @@ SERIES_TOOLS = frozenset({
     "series.episode.kits.pin", "series.episode.kits.update",
     # Characters: one-click kits and voices.
     "characters.list", "characters.get", "characters.save", "characters.styles", "characters.animations", "characters.animation.make", "characters.animation.make_set", "characters.animation.review", "characters.animation.status",
-    "characters.animation.cancel", "characters.animation.sheet", "characters.voice.band",
+    "characters.animation.cancel", "characters.animation.sheet", "characters.voice.band", "characters.create", "characters.find",
     "characters.rig.flat", "characters.rig.flat.preview", "characters.rig.check", "characters.face.make",
     "model3d.blob.make", "model3d.anime.make", "model3d.blob.presets",
     "model3d.real.make", "model3d.real.status", "model3d.real.cancel", "model3d.real.get", "model3d.real.list", "model3d.real.presets",

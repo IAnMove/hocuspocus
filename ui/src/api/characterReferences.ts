@@ -1,3 +1,4 @@
+import type { ReferenceTags } from '../lib/characterReferenceTags'
 import type { ApiOutput } from './outputs'
 import { BASE } from './http'
 
@@ -7,6 +8,7 @@ export interface CharacterReferencePicture {
   id: string
   label: string
   url: string
+  tags?: ReferenceTags
   reviewState?: 'pending' | 'approved' | 'rejected'
   width?: number
   height?: number
@@ -24,6 +26,7 @@ export interface CharacterReferenceVoice {
 
 export interface CharacterReference {
   workspace: string
+  identityId?: string
   id: string
   name: string
   style: string
@@ -35,6 +38,7 @@ export interface CharacterReference {
   pictures: CharacterReferencePicture[]
   voices: CharacterReferenceVoice[]
   lookNotes?: string
+  personKind?: 'fictional' | 'real' | 'inspired'
 }
 
 export type CharacterReferenceSort = 'created' | 'used' | 'uses' | 'name'
@@ -108,4 +112,41 @@ export async function chooseCharacterPicture(url: string, sourceWorkspace: strin
   }
   const staged = await response.json() as { filename: string; path: string; url: string }
   return { ...base, name: staged.filename, url: staged.url, thumbnail_url: staged.url, workspace_id: scope ?? fieldWorkspace, path: staged.path }
+}
+
+export interface CreateCharacterRequest {
+  workspace: string
+  name: string
+  personKind?: 'fictional' | 'real' | 'inspired'
+  style?: 'cutout' | 'children-illustration' | 'anime-2d'
+  lookNotes?: string
+  /** Picture URLs: uploads or `/api/v1/file/...?workspace=W`. */
+  photos?: string[]
+  photoTags?: ReferenceTags[]
+  voice?: { audio: string; transcript?: string; language?: string }
+  makeActive?: boolean
+}
+
+export interface CreateCharacterResult {
+  created: boolean
+  workspace: string
+  revision: number
+  character: { id: string; name: string } & Record<string, unknown>
+  voice?: { audio: string; seconds: number; transcribed: boolean; transcript: string; language?: string } | null
+  warnings: { code: string; message: string }[]
+}
+
+/** One person in one go: the same route the MCP tool `characters.create` and the Wizard use. */
+export async function createCharacter(body: CreateCharacterRequest, signal?: AbortSignal): Promise<CreateCharacterResult> {
+  const response = await fetch(`${BASE}/api/v1/character-kits/create`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  })
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}))
+    throw new Error(typeof error.detail === 'string' ? error.detail : `Could not create the character (${response.status})`)
+  }
+  return response.json() as Promise<CreateCharacterResult>
 }

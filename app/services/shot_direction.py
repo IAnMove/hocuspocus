@@ -10,6 +10,8 @@ from typing import Any
 
 from PIL import Image, ImageChops, ImageDraw
 
+from services.character_reference_tags import TAG_SCHEMA
+
 # Preferred move, change in framing, timing of the answer.
 MOODS = {
     "calm": ("drift", 1.055, 0.38),
@@ -33,6 +35,9 @@ CAST = {
         "height": NUM,
         "aspect": NUM,
         "face": {"type": "array", "minItems": 4, "maxItems": 4, "items": NUM},
+        "kitId": ID,
+        "kitRevision": {"type": "integer", "minimum": 1},
+        "reference": TAG_SCHEMA,
         "facing": {"enum": ["left", "right", "front"]},
         "gait": {"enum": ["still", "walk", "glide"]},
         "contacts": {
@@ -70,6 +75,8 @@ DESCRIPTION = (
     "(fallback silhouette without file). Cast back to front. x, to, feet and height are frame percentages. "
     "face is [left,top,right,bottom] in percent of the picture. Optional contacts are planted foot samples "
     "in frame percentages before the camera. Lines use seconds. Camera keys and gestures are suggestions. "
+    "For generation references supply cast[].kitId, optional kitRevision and reference "
+    "{view, framing, expression, style}. Read references by actor id for the selected URL and alternatives. "
     "Built-in renderers do not apply them automatically. Recheck visibility after changing poses."
 )
 

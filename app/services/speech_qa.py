@@ -96,6 +96,16 @@ def _transcribe(audio: np.ndarray, language: str) -> str:
     return " ".join(segment.text.strip() for segment in segments).strip()
 
 
+def transcribe_file(path: str, language: str | None = None) -> tuple[str, str]:
+    """Whisper small on the CPU over one audio file. Returns (text, ISO 639-1 language it heard).
+
+    ``language`` (ISO 639-1) skips detection. Character creation uses it to write a voice reference transcript."""
+    audio, _rate = _load(path)
+    code = language if re.fullmatch(r"[a-z]{2}", language or "") else None
+    segments, info = _whisper().transcribe(audio, language=code, beam_size=1)
+    return " ".join(segment.text.strip() for segment in segments).strip(), str(getattr(info, "language", "") or "")
+
+
 def _median_pitch(audio: np.ndarray, rate: int) -> float | None:
     import librosa
     f0, voiced, _ = librosa.pyin(audio, fmin=60, fmax=400, sr=rate, frame_length=1024)

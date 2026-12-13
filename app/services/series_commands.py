@@ -1052,6 +1052,10 @@ _RUNNERS.update(_VOICE_BAND_RUNNERS)
 from services.blob_face_commands import OPERATIONS as _FACE_OPERATIONS, RUNNERS as _FACE_RUNNERS  # noqa: E402
 OPERATIONS.update(_FACE_OPERATIONS)
 _RUNNERS.update(_FACE_RUNNERS)
+# So are making a person in one go and finding a character by name (services/character_create_commands.py).
+from services.character_create_commands import OPERATIONS as _CREATE_OPERATIONS, RUNNERS as _CREATE_RUNNERS  # noqa: E402
+OPERATIONS.update(_CREATE_OPERATIONS)
+_RUNNERS.update(_CREATE_RUNNERS)
 
 
 def _run_operation(name: str, data: dict[str, Any], request: Callable[..., Any], workspace_file: Callable[[str, str], Path], uploads_dir: Callable[[], str], workspace_dir: Callable[[str], str] | None = None) -> Any:
@@ -1060,7 +1064,12 @@ def _run_operation(name: str, data: dict[str, Any], request: Callable[..., Any],
         if not workspace_dir:
             raise SeriesCommandError("The workspace is not ready", status=503)
         try:
-            return direct(data, workspace_dir(data["workspace"]))
+            root = workspace_dir(data["workspace"])
+            result = direct(data, root)
+            if any({"kitId", "kitRevision", "reference"} & actor.keys() for actor in data["cast"]):
+                from services.character_shot_references import for_cast
+                result["references"] = for_cast(data, root, uploads_dir())
+            return result
         except ValueError as error:
             raise SeriesCommandError(str(error)) from error
     if name == "series.asset.import":

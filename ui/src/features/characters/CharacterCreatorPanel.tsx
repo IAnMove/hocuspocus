@@ -21,6 +21,7 @@ import {
 } from './characterCreatorHistory'
 import { useUiTranslation } from '../../i18n'
 import { CharacterSpeechWorkshopEntry } from './CharacterSpeechWorkshopEntry'
+import { CharacterPersonEntry } from './CharacterPersonEntry'
 import { CharacterAnimationsEntry } from './CharacterAnimationsEntry'
 import { CharacterFacePackMaker } from './CharacterFacePackMaker'
 import { CharacterImageCreator } from './CharacterImageCreator'
@@ -605,6 +606,7 @@ function CharacterCreatorWorkshop() {
           setKind('character'); setAPrompt(description); setShowAPrompt(true)
           setRefs(current => [{ id: newId(), role: 'subject', preview: asset.source, path: uploaded.path, filename: uploaded.filename, url: uploaded.url }, ...current.filter(ref => ref.role !== 'subject').slice(0, MAX_REFS - 1)])
         }} />
+        <CharacterPersonEntry key={`person-${activeWorkspace}`} workspace={activeWorkspace} />
         <CharacterAnimationsEntry workspace={activeWorkspace} />
         <CharacterFacePackMaker />
         <CharacterSpeechWorkshopEntry workspace={activeWorkspace} />
