@@ -82,6 +82,45 @@ Agents read the same list from `GET /api/v1/character-kits/references`
 generation doors (`generation.image`, `generation.video`) accept it as a
 reference.
 
+## Create a person or character from photos and voice
+
+Make someone once with a name, photos and a voice recording. Later, pick their
+photos with **From character**, or tell an agent to use them by name.
+
+1. In **Character Creator**, open **A person or character from photos and
+   voice**.
+2. Type the name. Under **Who is it**, select **A real person**, **Inspired by a
+   real person** or **Fictional**.
+3. Add up to 8 photos (PNG, JPEG or WebP).
+4. Optional: import a recording of their voice (WAV, MP3, M4A, FLAC, OGG or
+   WebM). It must have 3 to 30 seconds of clear speech. Leave **What the
+   recording says** empty and Whisper writes it on the CPU. The result shows
+   the text, so you can correct it in the voice section. A longer recording
+   without a transcript keeps its first 30 seconds.
+5. Select **Create**.
+
+The server turns the recording into a mono 24 kHz WAV reference that the
+VoxCPM2 voice clones. The new character has photos and a voice but no drawings
+yet. Draw its sheet in Character Creator in the style you want. If the name
+already exists in the workspace, nothing changes and you get that character.
+If no transcript can be made, the character is created without the voice and a
+warning says so.
+
+The same operation has three doors. All of them post the same body to
+`POST /api/v1/character-kits/create`:
+
+- the Character Creator form;
+- the MCP tool `characters.create` (`workspace`, `name`, `personKind`,
+  `photos`, `voice {audio, transcript?, language?}`, `lookNotes`). An agent
+  on the command line uploads the files first with `assets.upload` or
+  `POST /api/v1/upload`, then passes their URLs;
+- the Wizard action `create_character`, which takes photo and recording URLs.
+  To use files from your computer, use the form.
+
+The MCP tool `characters.find` searches saved characters by name in one
+workspace or in all of them. It returns their pictures as reference URLs and
+their voices.
+
 ## 1. What this system is
 
 | Tool | Tab | Job |
