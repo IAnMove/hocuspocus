@@ -237,6 +237,8 @@
     "tooMany": "Este campo no admite otro recurso.",
     "fromDevice": "Desde mi equipo",
     "fromLibrary": "Desde HocusPocus",
+    "fromCharacter": "Desde personaje",
+    "fromCharacterHint": "Usa una imagen de un personaje creado en Character Creator, de cualquier espacio de trabajo",
     "remove": "Quitar",
     "uploading": "Añadiendo…",
     "uploadFailed": "No se pudo subir el archivo."

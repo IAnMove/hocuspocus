@@ -100,6 +100,7 @@ def create_core_labs_router() -> APIRouter:
     _bind_character_kit_library_runtime(
         workspace_dir=_dir,
         conflict=lambda exc: _conflict("character_kit_revision_conflict", exc),
+        list_workspaces=core.list_workspaces,
     )
     router.include_router(create_character_kit_library_router())
 

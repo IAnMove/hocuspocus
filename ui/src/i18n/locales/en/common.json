@@ -237,6 +237,8 @@
     "tooMany": "This field cannot accept another asset.",
     "fromDevice": "From my computer",
     "fromLibrary": "From HocusPocus",
+    "fromCharacter": "From character",
+    "fromCharacterHint": "Use a picture of a character made in Character Creator, from any workspace",
     "remove": "Remove",
     "uploading": "Adding…",
     "uploadFailed": "The file could not be uploaded."

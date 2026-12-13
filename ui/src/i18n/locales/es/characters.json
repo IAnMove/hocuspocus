@@ -970,5 +970,44 @@
       "back": "espaldas"
     },
     "contract": "Para decorados 3D: {{motion}} · {{dir}} (la versión que mira a la izquierda es esta hoja espejada)"
+  },
+  "referencePicker": {
+    "workspace": "Espacio de trabajo",
+    "allWorkspaces": "Todos los espacios",
+    "search": "Buscar por nombre o descripción",
+    "sortBy": "Ordenar por",
+    "sort": {
+      "created": "Fecha de creación",
+      "used": "Último uso",
+      "uses": "Más usados",
+      "name": "Nombre"
+    },
+    "firstPage": "Estás en la primera página",
+    "lastPage": "Estás en la última página",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "reverse": "Invertir el orden",
+    "descending": "Descendente",
+    "ascending": "Ascendente",
+    "characters": "Personajes",
+    "uses_one": "Usado una vez",
+    "uses_other": "Usado {{count}} veces",
+    "neverUsed": "Sin usar",
+    "useThis": "Usar {{name}}",
+    "role": {
+      "base": "Base",
+      "identity": "Identidad",
+      "pose": "Pose",
+      "photo": "Foto"
+    },
+    "chooseCharacter": "Elige un personaje.",
+    "loading": "Cargando personajes…",
+    "failed": "No se pudieron cargar los personajes: {{error}}",
+    "noMatch": "Ningún personaje coincide con la búsqueda.",
+    "none": "Aún no hay personajes. Créalos una vez en Character Creator y elígelos aquí desde cualquier campo.",
+    "close": "Cerrar",
+    "hint": "Una imagen de este espacio de trabajo, o una foto de origen, se lee donde está. Una de otro espacio se añade una sola vez a la carpeta de subidas, como un archivo de tu ordenador, y se reutiliza después.",
+    "preparing": "Preparando la imagen…",
+    "pickFailed": "No se pudo usar esta imagen: {{error}}"
   }
 }

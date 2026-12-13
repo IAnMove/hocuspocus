@@ -394,6 +394,7 @@
         "tests/test_character_kit_library.py",
         "tests/test_character_kit_library_router.py",
         "tests/test_character_language_voices.py",
+        "tests/test_character_references.py",
         "tests/test_character_sheet.py",
         "tests/test_character_speech_definition.py",
         "tests/test_ci_shards.py",
@@ -845,8 +846,21 @@
       ]
     },
     {
+      "prefix": "app/services/character_references.py",
+      "paths": [
+        "tests/test_character_references.py"
+      ]
+    },
+    {
+      "prefix": "app/routers/character_references.py",
+      "paths": [
+        "tests/test_character_references.py"
+      ]
+    },
+    {
       "prefix": "app/routers/character_kit_library.py",
       "paths": [
+        "tests/test_character_references.py",
         "tests/test_flat_rig.py",
         "tests/test_character_kit_library_router.py",
         "tests/test_blob_face_scene.py"

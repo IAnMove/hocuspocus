@@ -52,6 +52,36 @@ and the description in `lookNotes`. Removing a reference unlinks it from the
 current definition. Uploaded media, older revisions and outputs can still exist.
 Keep private assets, kit JSON and workspace backups out of public repositories.
 
+## Use a character as a reference anywhere
+
+Make a character once, then reuse its pictures. Every field that takes a
+reference image has **From character** next to **From my computer** and
+**From HocusPocus**.
+
+1. Select **From character**. The dialog opens on the field's workspace. If
+   that workspace has no characters, it shows all workspaces.
+2. Use the workspace menu to show another workspace. Search by name or by the
+   description in `lookNotes`.
+3. Order the list by **Creation date**, **Last used**, **Most used** or
+   **Name**. Select **Descending**/**Ascending** to reverse the order. The
+   dialog keeps your choice for the next picker.
+4. Select a character, then select one of its pictures: the base, the identity
+   reference, a pose or a source photo.
+
+A picture of the field's workspace, or a source photo, is read where it
+lives. Most Studio fields read files of the active workspace only, so a picture
+of another workspace is added to the uploads folder, like a file from your
+computer. Its name comes from its content (`POST
+/api/v1/character-kits/references/stage`), so choosing the same picture again
+reuses that file. Each pick counts one use, stored in `.character-kit-usage-v1.json` next to the
+library. The count never changes the kit or its revision.
+
+Agents read the same list from `GET /api/v1/character-kits/references`
+(`workspace=*` or a workspace name, `q`, `sort=created|used|uses|name`,
+`order=desc|asc`). Each picture URL names its source workspace. The typed
+generation doors (`generation.image`, `generation.video`) accept it as a
+reference.
+
 ## 1. What this system is
 
 | Tool | Tab | Job |
@@ -873,3 +903,7 @@ assetId, approved, reused, superseded}, approvalNote?, exportIntent?}`. `shot` i
 | `ui/public/character-kit-presets/mouths/manifest.json` | Pack IDs and files |
 | `tests/test_character_kit_library.py` | Server contract |
 | `ui/tests/characterKitFaceRig.test.mjs` | Client Face Rig contract |
+
+### Browsing larger libraries
+
+The picture picker sends `pictures_only=true` to `GET /api/v1/character-kits/references`. Choose a workspace to filter before paging. The list uses `offset` and `limit` (200 by default). Voice-only kits remain searchable via the unfiltered API. Closing the dialog cancels a pending selection. Nested files and pictures whose URL belongs to another workspace are staged as uploads so the generator receives the correct file.

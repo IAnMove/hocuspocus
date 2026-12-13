@@ -1,0 +1,111 @@
+import type { ApiOutput } from './outputs'
+import { BASE } from './http'
+
+/** One picture of a character, as a canonical URL that names its source workspace. */
+export interface CharacterReferencePicture {
+  role: 'base' | 'identity' | 'pose' | 'photo'
+  id: string
+  label: string
+  url: string
+  reviewState?: 'pending' | 'approved' | 'rejected'
+  width?: number
+  height?: number
+}
+
+export interface CharacterReferenceVoice {
+  /** `default` or a dub language (english, spanish...). */
+  language: string
+  model: string
+  name: string
+  speaks?: string
+  audioUrl?: string
+  transcript?: string
+}
+
+export interface CharacterReference {
+  workspace: string
+  id: string
+  name: string
+  style: string
+  createdAt: string
+  createdAtExact: boolean
+  useCount: number
+  lastUsedAt: string
+  cover: string
+  pictures: CharacterReferencePicture[]
+  voices: CharacterReferenceVoice[]
+  lookNotes?: string
+}
+
+export type CharacterReferenceSort = 'created' | 'used' | 'uses' | 'name'
+export type CharacterReferenceOrder = 'desc' | 'asc'
+
+export interface CharacterReferenceList {
+  characters: CharacterReference[]
+  total: number
+  workspaces: { name: string; characters: number }[]
+}
+
+/** `workspace` is a workspace name, or `*` for every workspace. */
+export async function fetchCharacterReferences(
+  query: { workspace: string; q?: string; offset?: number; picturesOnly?: boolean; sort?: CharacterReferenceSort; order?: CharacterReferenceOrder },
+  signal?: AbortSignal,
+): Promise<CharacterReferenceList> {
+  const params = new URLSearchParams({ workspace: query.workspace, sort: query.sort ?? 'created', order: query.order ?? 'desc' })
+  if (query.offset) params.set('offset', String(query.offset))
+  if (query.picturesOnly) params.set('pictures_only', 'true')
+  if (query.q?.trim()) params.set('q', query.q.trim())
+  const response = await fetch(`${BASE}/api/v1/character-kits/references?${params}`, { signal })
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}))
+    throw new Error(typeof error.detail === 'string' ? error.detail : 'Could not load characters')
+  }
+  return response.json()
+}
+
+/** Count one use for the "last used" and "most used" orders. Losing it never blocks the pick. */
+export function markCharacterUsed(workspace: string, kitId: string): Promise<void> {
+  return fetch(`${BASE}/api/v1/character-kits/references/used`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ workspace, kitId }),
+  }).then(() => undefined, () => undefined)
+}
+
+function fileName(url: string): string {
+  const path = url.split('?')[0]
+  return decodeURIComponent(path.slice(path.lastIndexOf('/') + 1))
+}
+
+/**
+ * The picked picture, shaped exactly like the field's own picks.
+ * A picture of the field's workspace is a library pick («From HocusPocus»): it is read where it lives.
+ * Any other picture (another workspace, or a source photo in the uploads folder) becomes what «From my
+ * computer» hands the field: `{name: filename, url, path}` of an upload. The server copies a picture of
+ * another workspace once, under a name taken from its content, and returns a source photo where it is.
+ * `scope` is the field's own `workspaceId`, kept as `workspace_id` like AssetInput does for an upload.
+ */
+export async function chooseCharacterPicture(url: string, sourceWorkspace: string, fieldWorkspace: string, scope?: string, signal?: AbortSignal): Promise<ApiOutput> {
+  const base = { type: 'image' as const, mode: null, size: 0, created_at: Date.now() / 1000 }
+  // A kit can point at a different workspace. Both Studio consumers reduce a
+  // library pick to a basename, so stage nested paths even in this workspace.
+  const parsed = new URL(url, 'http://localhost')
+  const owner = parsed.searchParams.get('workspace') || sourceWorkspace
+  const relative = decodeURIComponent(parsed.pathname.slice('/api/v1/file/'.length))
+  if (url.startsWith('/api/v1/file/') && owner === fieldWorkspace && !/[\\/]/.test(relative)) {
+    const name = fileName(url)
+    return { ...base, name, url, thumbnail_url: url, workspace_id: owner, path: name }
+  }
+  const response = await fetch(`${BASE}/api/v1/character-kits/references/stage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }),
+    signal,
+  })
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}))
+    throw new Error(typeof error.detail === 'string' ? error.detail : 'Could not use this picture')
+  }
+  const staged = await response.json() as { filename: string; path: string; url: string }
+  return { ...base, name: staged.filename, url: staged.url, thumbnail_url: staged.url, workspace_id: scope ?? fieldWorkspace, path: staged.path }
+}
