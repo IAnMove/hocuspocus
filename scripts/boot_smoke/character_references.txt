@@ -1,0 +1,6 @@
+# Characters as references (routers/character_references.py), mounted by the Character Kit library router.
+GET /api/v1/character-kits/references
+GET /api/v1/character-kits/references?workspace=default&sort=uses&order=asc
+GET /api/v1/character-kits/references?workspace=no-such-workspace 404
+GET /api/v1/character-kits/references?sort=random 400
+POST /api/v1/character-kits/references/used 404 {"workspace": "default", "kitId": "nobody"}
