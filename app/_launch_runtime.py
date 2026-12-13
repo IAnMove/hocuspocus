@@ -1601,7 +1601,7 @@ from routers.character_kit_library import (
 
 _bind_character_kit_library_runtime(
     workspace_dir=lambda workspace: _workspace_dir(_character_kit_workspace(workspace)),
-    conflict=_character_kit_conflict,
+    conflict=_character_kit_conflict, list_workspaces=_list_workspaces,
 )
 api.include_router(create_character_kit_library_router())
 

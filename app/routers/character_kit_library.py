@@ -17,20 +17,26 @@ from services.character_kit_library import (
 
 _workspace_dir: Callable[[str | None], str]
 _conflict: Callable[[Any], HTTPException]
+_list_workspaces: Callable[[], list[dict[str, Any]]] | None = None
 
 
 def _bind_character_kit_library_runtime(
     *,
     workspace_dir: Callable[[str | None], str],
     conflict: Callable[[Any], HTTPException],
+    list_workspaces: Callable[[], list[dict[str, Any]]] | None = None,
 ) -> None:
-    global _workspace_dir, _conflict
+    global _workspace_dir, _conflict, _list_workspaces
     _workspace_dir = workspace_dir
     _conflict = conflict
+    _list_workspaces = list_workspaces
 
 
 def create_character_kit_library_router() -> APIRouter:
     router = APIRouter()
+    if _list_workspaces is not None:  # characters as references for every picker (routers/character_references.py)
+        from routers.character_references import create_character_references_router
+        router.include_router(create_character_references_router(workspace_dir=_workspace_dir, list_workspaces=_list_workspaces))
 
     @router.get("/api/v1/character-kits/library")
     def get_character_kit_library(workspace: str | None = None):

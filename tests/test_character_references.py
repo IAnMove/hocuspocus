@@ -1,0 +1,180 @@
+"""Characters as references: the index every picker, MCP tool and Wizard action reads."""
+from __future__ import annotations
+
+import json
+import os
+
+import pytest
+
+from services.character_kit_library import patch_character_kit, read_character_kit_library
+from services.character_references import (
+    USAGE_FILENAME,
+    canonical_source,
+    character_pictures,
+    list_character_references,
+    read_character_usage,
+    record_character_use,
+    sort_character_references,
+)
+
+
+def picture(asset_id, source, kind="image"):
+    return {"id": asset_id, "name": asset_id, "source": source, "kind": kind, "alphaStatus": "transparent", "reviewState": "approved"}
+
+
+def kit(kit_id, name, *, created="", base=None, poses=None, photos=None, voice=None, notes=""):
+    value = {"version": 1, "id": kit_id, "name": name, "style": "cutout", "poses": poses or {}, "mouth": {}, "eyes": {},
+             "anchors": {}, "provenance": []}
+    if created:
+        value["createdAt"] = created
+    if base:
+        value["base"] = base
+    if photos:
+        value["portraitPhotos"] = photos
+    if voice:
+        value["voice"] = voice
+    if notes:
+        value["lookNotes"] = notes
+    return value
+
+
+def save(directory, value):
+    revision = read_character_kit_library(str(directory))["revision"]
+    patch_character_kit(str(directory), value["id"], value, base_revision=revision)
+
+
+def test_canonical_sources_name_their_workspace():
+    assert canonical_source("pose.png", "w1") == "/api/v1/file/pose.png?workspace=w1"
+    assert canonical_source("/api/v1/file/pose.png", "w1") == "/api/v1/file/pose.png?workspace=w1"
+    assert canonical_source("/api/v1/file/pose.png?workspace=other", "w1") == "/api/v1/file/pose.png?workspace=other"
+    assert canonical_source("/api/v1/uploads/" + "a" * 32 + ".png", "w1") == "/api/v1/uploads/" + "a" * 32 + ".png"
+    for refused in ("https://example.com/x.png", "blob:abc", "/api/v1/file/../x.png?workspace=w1", "/etc/passwd", "", None,
+                    "/api/v1/file/x.png?workspace=../w"):
+        assert canonical_source(refused, "w1") == ""
+
+
+def test_pictures_come_base_first_then_poses_then_photos_without_overlays_or_duplicates():
+    upload = "/api/v1/uploads/" + "b" * 32 + ".jpg"
+    value = kit("ana", "Ana", base=picture("ana-base", "ana-base.png"), photos=[upload], poses={
+        "wave": picture("ana-wave", "ana-wave.png"),
+        "again": picture("ana-base-copy", "ana-base.png"),
+        "mouth": picture("ana-overlay", "ana-mouth.png", kind="overlay"),
+    })
+    pictures = character_pictures(value, "w1")
+    assert [(item["role"], item["url"]) for item in pictures] == [
+        ("base", "/api/v1/file/ana-base.png?workspace=w1"),
+        ("pose", "/api/v1/file/ana-wave.png?workspace=w1"),
+        ("photo", upload),
+    ]
+
+
+def test_the_index_spans_workspaces_filters_and_lists_the_holders(tmp_path):
+    first, second, empty = tmp_path / "first", tmp_path / "second", tmp_path / "empty"
+    for folder in (first, second, empty):
+        folder.mkdir()
+    save(first, kit("ana", "Ana", created="2026-01-01T00:00:00Z", base=picture("a", "a.png"), notes="red scarf"))
+    save(second, kit("bo", "Bo", created="2026-03-01T00:00:00Z", base=picture("b", "b.png"),
+                     voice={"provider": "local", "model": "voxcpm2_base", "voiceId": "reference", "name": "Bo",
+                            "referenceAudio": "/api/v1/file/bo.wav?workspace=second", "transcript": "Hola.", "language": "spanish"}))
+    roots = [("first", str(first)), ("second", str(second)), ("empty", str(empty))]
+
+    every = list_character_references(roots)
+    assert [entry["name"] for entry in every["characters"]] == ["Bo", "Ana"]
+    assert every["workspaces"] == [{"name": "first", "characters": 1}, {"name": "second", "characters": 1}]
+    bo = every["characters"][0]
+    assert bo["cover"] == "/api/v1/file/b.png?workspace=second"
+    assert bo["voices"] == [{"language": "default", "model": "voxcpm2_base", "name": "Bo", "speaks": "spanish",
+                             "audioUrl": "/api/v1/file/bo.wav?workspace=second", "transcript": "Hola."}]
+
+    only = list_character_references(roots, only="first")
+    assert [entry["id"] for entry in only["characters"]] == ["ana"]
+    assert len(only["workspaces"]) == 2
+    assert [entry["id"] for entry in list_character_references(roots, query="SCARF")["characters"]] == ["ana"]
+    assert list_character_references(roots, sort="created", order="asc")["characters"][0]["id"] == "ana"
+
+
+def test_an_old_kit_without_created_at_takes_its_picture_file_time(tmp_path):
+    (tmp_path / "old.png").write_bytes(b"png")
+    os.utime(tmp_path / "old.png", (1_700_000_000, 1_700_000_000))
+    save(tmp_path, kit("old", "Old", base=picture("old", "old.png")))
+    entry = list_character_references([("w", str(tmp_path))])["characters"][0]
+    assert entry["createdAt"] == "2023-11-14T22:13:20Z"
+    assert entry["createdAtExact"] is False
+
+
+def test_usage_is_counted_in_a_sidecar_and_never_bumps_the_library(tmp_path):
+    save(tmp_path, kit("ana", "Ana", created="2026-01-01T00:00:00Z"))
+    save(tmp_path, kit("bo", "Bo", created="2026-02-01T00:00:00Z"))
+    save(tmp_path, kit("cy", "Cy", created="2026-03-01T00:00:00Z"))
+    revision = read_character_kit_library(str(tmp_path))["revision"]
+    record_character_use(str(tmp_path), "ana")
+    record_character_use(str(tmp_path), "ana")
+    record_character_use(str(tmp_path), "bo")
+    assert read_character_kit_library(str(tmp_path))["revision"] == revision
+    assert read_character_usage(str(tmp_path))["ana"]["count"] == 2
+    with pytest.raises(KeyError):
+        record_character_use(str(tmp_path), "nobody")
+
+    roots = [("w", str(tmp_path))]
+    assert [e["id"] for e in list_character_references(roots, sort="uses")["characters"]] == ["ana", "bo", "cy"]
+    # Least used first still keeps the never-used kit last.
+    assert [e["id"] for e in list_character_references(roots, sort="uses", order="asc")["characters"]] == ["bo", "ana", "cy"]
+    recent = list_character_references(roots, sort="used")["characters"]
+    assert recent[-1]["id"] == "cy" and recent[0]["useCount"] >= 1
+
+
+def test_a_broken_sidecar_or_library_hides_nothing_else(tmp_path):
+    good, bad = tmp_path / "good", tmp_path / "bad"
+    good.mkdir()
+    bad.mkdir()
+    save(good, kit("ana", "Ana"))
+    (good / USAGE_FILENAME).write_text("{not json", encoding="utf-8")
+    (bad / ".character-kit-library-v1.json").write_text("{not json", encoding="utf-8")
+    result = list_character_references([("bad", str(bad)), ("good", str(good))])
+    assert [entry["id"] for entry in result["characters"]] == ["ana"]
+    assert result["characters"][0]["useCount"] == 0
+
+
+def test_sort_and_order_are_validated():
+    with pytest.raises(ValueError):
+        sort_character_references([], "random")
+    with pytest.raises(ValueError):
+        sort_character_references([], "created", "sideways")
+
+
+def test_the_route_lists_one_or_every_workspace_and_counts_a_use(tmp_path):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from routers.character_references import create_character_references_router
+
+    (tmp_path / "w1").mkdir()
+    (tmp_path / "w2").mkdir()
+    save(tmp_path / "w1", kit("ana", "Ana", created="2026-01-01T00:00:00Z", base=picture("a", "a.png")))
+    save(tmp_path / "w2", kit("bo", "Bo", created="2026-02-01T00:00:00Z", base=picture("b", "b.png")))
+    app = FastAPI()
+    app.include_router(create_character_references_router(
+        workspace_dir=lambda name: str(tmp_path / str(name)),
+        list_workspaces=lambda: [{"name": "w1"}, {"name": "w2"}, {"name": "../escape"}],
+    ))
+    client = TestClient(app)
+
+    every = client.get("/api/v1/character-kits/references").json()
+    assert [entry["id"] for entry in every["characters"]] == ["bo", "ana"]
+    assert client.get("/api/v1/character-kits/references", params={"workspace": "w1"}).json()["characters"][0]["id"] == "ana"
+    assert client.get("/api/v1/character-kits/references", params={"workspace": "../escape"}).status_code == 404
+    assert client.get("/api/v1/character-kits/references", params={"sort": "random"}).status_code == 400
+
+    used = client.post("/api/v1/character-kits/references/used", json={"workspace": "w1", "kitId": "ana"})
+    assert used.status_code == 200 and used.json()["count"] == 1
+    assert client.post("/api/v1/character-kits/references/used", json={"workspace": "w1", "kitId": "bo"}).status_code == 404
+    assert client.post("/api/v1/character-kits/references/used", json={"workspace": "nope", "kitId": "ana"}).status_code == 404
+    assert json.loads((tmp_path / "w1" / USAGE_FILENAME).read_text(encoding="utf-8"))["kits"]["ana"]["count"] == 1
+
+
+def test_both_runtimes_bind_the_workspace_list_so_the_route_is_mounted():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    assert "list_workspaces=_list_workspaces" in (root / "app" / "_launch_runtime.py").read_text(encoding="utf-8")
+    assert "list_workspaces=core.list_workspaces" in (root / "app" / "routers" / "core_labs.py").read_text(encoding="utf-8")
