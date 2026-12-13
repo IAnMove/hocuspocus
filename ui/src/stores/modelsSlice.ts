@@ -85,6 +85,16 @@ export type ModelsSlice = {
 /** loadModels passes get and set into _syncGlobalProductionVideoFormat, which is typed as AppState. */
 export type ModelsSliceHost = AppState
 
+function availableMode(mode: GenerationMode, enabled?: string[]): GenerationMode {
+  const local = ['image', 'video', 'audio'] as const
+  if (!enabled || !local.some(value => value === mode) || enabled.includes(mode)) return mode
+  return local.find(value => enabled.includes(value)) ?? 'image'
+}
+
+function withSoundEffects(models: ModelDef[], enabled?: string[]) {
+  return enabled?.includes('audio') === false ? models : [...models, ...SFX_VIRTUAL_MODELS]
+}
+
 export const createModelsSlice: SliceCreator<ModelsSlice, ModelsSliceHost> = (set, get) => ({
   // Models & families
   families: [],
@@ -137,7 +147,7 @@ export const createModelsSlice: SliceCreator<ModelsSlice, ModelsSliceHost> = (se
       // live draft, selected model and options, even for a now-hidden model.
       if (get().modelsLoaded) {
         const catalog = await api.fetchModels()
-        set({ families: catalog.families, models: catalog.local_modes?.includes('audio') === false ? catalog.models : [...catalog.models, ...SFX_VIRTUAL_MODELS] })
+        set({ families: catalog.families, models: withSoundEffects(catalog.models, catalog.local_modes) })
         return
       }
       // The backend catalog is the single source for Hunyuan3D models too:
@@ -176,7 +186,7 @@ export const createModelsSlice: SliceCreator<ModelsSlice, ModelsSliceHost> = (se
         tool_only: m.tool_only ?? false,
       }))
       // Inject models maintained by Maestro services alongside backend models.
-      const models = data.local_modes?.includes('audio') === false ? backendModels : [...backendModels, ...SFX_VIRTUAL_MODELS]
+      const models = withSoundEffects(backendModels, data.local_modes)
 
       if (data.runtime === 'core') {
         // This catalog is read-only. Boot directly into an available editor,
@@ -302,11 +312,7 @@ export const createModelsSlice: SliceCreator<ModelsSlice, ModelsSliceHost> = (se
         saved.selectedModelPerMode = { ...saved.selectedModelPerMode, audio: NEW_MUSIC_DEFAULT }
         persistedSelections.audio = NEW_MUSIC_DEFAULT
       }
-      let mode = saved?.generationMode || get().generationMode
-      if (data.local_modes && ['image', 'video', 'audio'].includes(mode) && !data.local_modes.includes(mode)) {
-        mode = data.local_modes.includes('image') ? 'image' : data.local_modes.includes('video') ? 'video'
-          : data.local_modes.includes('audio') ? 'audio' : 'image'
-      }
+      const mode = availableMode(saved?.generationMode || get().generationMode, data.local_modes)
       let initialModelType: string
 
       if (saved) {

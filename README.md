@@ -428,6 +428,26 @@ HocusPocus is not a single Python script with a web wrapper. It is a small studi
 6. **Style sheet** stores ostris’s H3 captions with source attribution. **Wizard** and **MCP** call the same backend tools the buttons use, so an agent cannot do a secret second pipeline.
 7. **Auto-tune** profiles VRAM on first launch. Jobs report through the footer. Nothing important is only in a chat bubble.
 
+Set `HOCUS_BASE_URL` to the URL displayed by Pinokio. Check the installed runtime before choosing a generation mode.
+
+```sh
+curl -X GET "$HOCUS_BASE_URL/api/v1/runtime-capabilities"
+```
+
+```javascript
+const response = await fetch(process.env.HOCUS_BASE_URL + '/api/v1/runtime-capabilities')
+console.log(await response.json())
+```
+
+```python
+import os
+import requests
+
+response = requests.get(os.environ["HOCUS_BASE_URL"] + "/api/v1/runtime-capabilities", timeout=10)
+response.raise_for_status()
+print(response.json())
+```
+
 If you are automating: `POST /api/v1/generate` and `POST /api/v1/model3d/generate` are the same contracts the UI uses. MCP tools are listed by the running server (`tools/list`). Do not scrape internal Python.
 
 Lineage in one line: **Wan2GP → Maestro → HocusPocus**, plus Hunyuan3D, MiniMax H3, ostris’s H3 style corpus, Pinokio, and the models credited below.

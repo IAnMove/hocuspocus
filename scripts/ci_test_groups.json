@@ -125,6 +125,7 @@
         "tests/test_independent_model_downloads.py",
         "tests/test_inpaint_preparation.py",
         "tests/test_install_catalog.py",
+        "tests/test_modular_install.py",
         "tests/test_integration_audit_regressions.py",
         "tests/test_job_leftovers.py",
         "tests/test_job_lifecycle.py",

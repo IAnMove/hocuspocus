@@ -3626,6 +3626,11 @@
           "order": 1170
         }
       ],
+      "local_modes": [
+        "audio",
+        "image",
+        "video"
+      ],
       "models": [
         {
           "architecture": "fake_t2v",
@@ -4055,7 +4060,8 @@
           "supports_ref_images": false,
           "tool_only": true
         }
-      ]
+      ],
+      "runtime": "wangp"
     },
     "status": 200
   },

@@ -3,7 +3,7 @@ const runtimeCatalog = require('./app/runtime/profiles.json')
 const components = require('./install_components')
 module.exports = {
   version: "8.0",
-  title: "HocusPocus · Modular",
+  title: "HocusPocus · Creation Lab",
   description: "A local creation studio, forked from Maestro, for directing persistent worlds across video, images, sound, comics and 3D. Includes recoverable Director pipelines and optimized MiniMax H3 generation. Start with the lightweight studio and remote providers. Add compatible local engines individually.",
   icon: "hocuspocus-icon.png",
   menu: async (kernel, info) => {
