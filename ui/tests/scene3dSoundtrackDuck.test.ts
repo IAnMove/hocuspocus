@@ -10,6 +10,7 @@ import {
   SOUNDTRACK_DUCK_DB,
 } from '../src/features/scene3d/speech/audio'
 import type { Scene3DDocument } from '../src/features/scene3d/types'
+import { EFFECT_GAIN, EffectMix, previewEffectGain } from '../src/features/scene3d/speech/effectMix'
 
 const originalFetch = globalThis.fetch
 const originalContext = Object.getOwnPropertyDescriptor(globalThis, 'OfflineAudioContext')
@@ -178,4 +179,36 @@ test('lines added by world3d.scene.talk are dialogue, other soundtrack clips are
   assert.equal(isMusicTrack({ key: 'soundtrack/space' }), true)
   assert.equal(isMusicTrack({ key: 'soundtrack/talk-elon-0' }), false)
   assert.equal(isMusicTrack({ key: 'elon/clip-1' }), false)
+})
+
+test('preview covers the first syllable, respects speed and volume, and leaves muted lines alone', () => {
+  const at = (seconds: number) => previewEffectGain(seconds, 1, 2, 2, .5)
+  assert.equal(at(0), 1)
+  assert.equal(at(.5), EFFECT_GAIN * .5)
+  assert.equal(at(1), EFFECT_GAIN * .5)
+  assert.equal(at(2), EFFECT_GAIN * .5)
+  assert.ok(at(3) > at(2) && at(3) < 1)
+  assert.equal(at(4), 1)
+  assert.equal(previewEffectGain(1, .5, 2, 1, 0), 1)
+  assert.equal(previewEffectGain(1, .5, .5, 1, 1), 1)
+})
+
+test('a short hit on one stereo channel dips only around the audible part of a trimmed recording', () => {
+  let curve: Float32Array = new Float32Array()
+  const context = {
+    createGain: () => ({ connect() {}, gain: { setValueCurveAtTime: (values: Float32Array) => { curve = values } } }),
+  } as unknown as OfflineAudioContext
+  const buffer = (data: Float32Array) => ({ numberOfChannels: 2, sampleRate: 1000, length: data.length,
+    getChannelData: (i: number) => i === 1 ? data : new Float32Array(data.length) }) as AudioBuffer
+  const dialogue = new Float32Array(4000).fill(.05, 2000, 2400)
+  const hit = new Float32Array(4000)
+  hit[900] = 1
+  const mix = new EffectMix(context, 4)
+  mix.measure(buffer(dialogue), { when: 0, offset: 1, duration: 3, rate: 1 }, 1, 'voice')
+  mix.measure(buffer(hit), { when: 0, offset: 0, duration: 4, rate: 1 }, 1, 'fx')
+  mix.apply()
+  assert.equal(curve[0], 1)
+  assert.ok(curve[45] > 0 && curve[45] < .02)
+  assert.ok(curve[50] <= EFFECT_GAIN + 1e-6)
+  assert.equal(curve[150], 1)
 })

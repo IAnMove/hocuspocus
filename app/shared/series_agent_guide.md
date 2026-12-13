@@ -244,15 +244,14 @@ What `from_script` writes on each shot, and what `series.episode.update` takes (
   many shots: `"loop": "pingpong"`, `"speed": 0.5` and a different `start` in each shot (its own `layers`), so it never visibly restarts. A shot's `layers` replace its location's (in a script, `"layers"` and
   `"castDepth"` on the shot) and `[]` turns them off. A bad layer is refused. Changing a location's layers renders again only its 2D shots that draw them.
 - **music:** one music track per shot (a bumper at the start of a scene, a theme); a language can have its own file.
-- **sfx:** sound effects at a line's `start`/`end` (`line`, `anchor`, `offset` s) or at a second (`at`), `volume`
-  0–1. Files from the bible only. `{"anchor": "enter", "cast": 1}` plays it when that cast member's entrance starts
-  (`cast`: an index into the shot's `cast` or a character id; plus `offset`), so footsteps or a door start with the
-  walk; for one who does not enter, at the start of the shot. A cue plays its whole file unless it has `in` (the
-  file second it starts at) and/or `length` (seconds): `{"file":
+- **sfx:** use bible files at a second (`at`) or a line's `start`/`end` (`line`, `anchor`, `offset` in seconds).
+  Keep dialogue separate so native 2D/3D exports can lower effects around speech. Start at `volume` 0.2
+  under narration (range 0–1). Put loud hits in pauses and check the first word.
+  `{"anchor": "enter", "cast": 1}` plays at entrance or shot start, plus `offset`. Use a cast index or character id.
+  Play the full file or set `in` and/or `length` in seconds. For example, `{"file":
   "sfx-steps.wav", "in": 2.4, "length": 0.35, "anchor": "enter", "cast": 1, "repeat": "steps"}` plays one footstep
-  of an 8 s walk on every footfall. The part is saved once as `<file>-cut-<hash>.wav`, the
-  file the take's scene names. Footsteps lasting exactly the entrance: one footstep and `"repeat": "steps"`, or a
-  loop cut to `enterDuration`. `fx` take the same `anchor`/`cast`.
+  from an 8 s walk on every footfall. The scene uses the saved `<file>-cut-<hash>.wav`. To cover the entrance,
+  repeat a step or cut a loop to `enterDuration`. `fx` take the same `anchor`/`cast`.
 - **video takes (`kind: "video"` in the script = `imported_video`, `"generated"` = a MiniMax H3 `generated_video`
   shot):** import the clip with `series.asset.import` (`as_take: true`). Its shot's `sfx` (at `at` + `offset` s: no
   lines to anchor on), `music` and `foley` go on the take at `series.assembly.start`, over the clip's own sound

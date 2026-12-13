@@ -10,6 +10,8 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 **Create a person or character from photos and voice, in one go.** Character Creator has a new section, **A person or character from photos and voice**. It takes a name, whether it is a real person, inspired by one or fictional, up to 8 photos and an optional voice recording. The server stores the recording as a 3–30 s mono WAV reference for VoxCPM2. Without a transcript, Whisper writes one on the CPU, and the result shows it for correction. The MCP tool `characters.create`, the Wizard action `create_character` and the form all call `POST /api/v1/character-kits/create`. A name that already exists returns that character and changes nothing. `characters.find` lets an agent find a saved character by name and get its reference pictures. Character Kits keep the new `personKind` field (`fictional`, `real`, `inspired`).
 
+**Dialogue and sound effects.** Video 2D and 3D exports lower effects around speech, with extra reduction for loud hits over quiet voices. Video 3D preview keeps a single effects player running across playback ticks. [Mix settings](docs/series-lab/IMPLEMENTATION.md#dialogue-and-effects-in-a-rendered-scene).
+
 **Video 3D test reliability.** The dialogue preview test records actual playback and the peak number of simultaneous audio players in the browser. Slow trace collection on Windows can no longer consume the media check’s timeout.
 
 **Series Lab episode videos.** Review can play and download previous exports and imported masters, including subtitled versions and short edits. Agents can label each finished video with `reference_role: "episode-master"` on `series.asset.import`. Failed copies and library saves clean up new media from Series and Story imports.

@@ -711,7 +711,7 @@ export interface Scene {
     prompt?: string
     model?: string
   }>
-  /** Export mix: music, effects and ambience dip by `duckDb` while a speech track plays. */
+  /** Effects dip 12 dB during speech by default. Set duckDb for all background tracks, or 0 to disable. */
   audioMix?: { duckDb?: number }
   /** Authored limited-animation dialogue. Mouth layers remain ordinary layers
    * whose opacity keyframes are generated from these editable beat records. */
