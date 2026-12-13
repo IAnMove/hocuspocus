@@ -1052,6 +1052,10 @@ _RUNNERS.update(_VOICE_BAND_RUNNERS)
 from services.blob_face_commands import OPERATIONS as _FACE_OPERATIONS, RUNNERS as _FACE_RUNNERS  # noqa: E402
 OPERATIONS.update(_FACE_OPERATIONS)
 _RUNNERS.update(_FACE_RUNNERS)
+# So are making a person in one go and finding a character by name (services/character_create_commands.py).
+from services.character_create_commands import OPERATIONS as _CREATE_OPERATIONS, RUNNERS as _CREATE_RUNNERS  # noqa: E402
+OPERATIONS.update(_CREATE_OPERATIONS)
+_RUNNERS.update(_CREATE_RUNNERS)
 
 
 def _run_operation(name: str, data: dict[str, Any], request: Callable[..., Any], workspace_file: Callable[[str, str], Path], uploads_dir: Callable[[], str], workspace_dir: Callable[[str], str] | None = None) -> Any:

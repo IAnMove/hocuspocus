@@ -32,6 +32,8 @@ _LOCK = threading.RLock()
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$")
 _STYLES = {"cutout", "children-illustration", "anime-2d"}
 _REVIEW_STATES = {"pending", "approved", "rejected"}
+# Who the character is: invented, a real person, or a character inspired by a real person.
+PERSON_KINDS = {"fictional", "real", "inspired"}
 _ALPHA_STATES = {"unknown", "transparent", "opaque"}
 _MOUTH_STATES = {"closed", "small", "wide", "round", "pressed", "medium", "pucker", "bite", "tongue"}
 _MOUTH_SOUNDS = {"rest", "M", "A", "E", "I", "O", "U", "F", "L"}
@@ -345,6 +347,10 @@ def normalize_character_kit(value: Any, fallback_id: str = "") -> dict[str, Any]
             result["portraitPhotos"] = photos
     if value.get("lookNotes"):
         result["lookNotes"] = _text(value["lookNotes"], "Character look notes", 4000)
+    if value.get("personKind") is not None:
+        if value["personKind"] not in PERSON_KINDS:
+            raise ValueError("Character personKind must be fictional, real or inspired")
+        result["personKind"] = value["personKind"]
     if value.get("asymmetric") is True:
         result["asymmetric"] = True  # a badge or a scar on one side: mirroring a sheet flips it (the engine warns ``mirror_flips_detail``)
     if value.get("restPose") is not None:

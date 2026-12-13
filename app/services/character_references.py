@@ -220,6 +220,8 @@ def character_reference(kit: dict[str, Any], workspace: str, workspace_dir: str,
     }
     if kit.get("lookNotes"):
         entry["lookNotes"] = kit["lookNotes"]
+    if kit.get("personKind"):
+        entry["personKind"] = kit["personKind"]
     return entry
 
 

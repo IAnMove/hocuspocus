@@ -37,6 +37,8 @@ def create_character_kit_library_router() -> APIRouter:
     if _list_workspaces is not None:  # characters as references for every picker (routers/character_references.py)
         from routers.character_references import create_character_references_router
         router.include_router(create_character_references_router(workspace_dir=_workspace_dir, list_workspaces=_list_workspaces))
+        from routers.character_create import create_character_create_router  # one person in one go (routers/character_create.py)
+        router.include_router(create_character_create_router(workspace_dir=_workspace_dir, list_workspaces=_list_workspaces))
 
     @router.get("/api/v1/character-kits/library")
     def get_character_kit_library(workspace: str | None = None):
