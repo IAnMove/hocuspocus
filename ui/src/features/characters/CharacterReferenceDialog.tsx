@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, UserRound, X } from 'lucide-react'
 import { ModalShell } from '../../components/common/ModalShell'
+import { tagFields } from '../../lib/characterReferenceTags'
 import { useUiTranslation } from '../../i18n'
 import type { ApiOutput } from '../../api/outputs'
 import {
@@ -107,6 +108,10 @@ function Pictures({ t, item, busy, onPick }: { t: Translate; item: CharacterRefe
           </span>
           <span className="block truncate px-1 py-0.5 text-[9px] text-text-secondary">
             {t(`referencePicker.role.${picture.role}`)} · {picture.label}
+            {picture.tags && <span className="block whitespace-normal">{tagFields.flatMap(field => {
+              const option = picture.tags?.[field]
+              return option ? [t(`referenceTags.${option}`)] : []
+            }).join(' · ')}</span>}
           </span>
         </button>
       ))}

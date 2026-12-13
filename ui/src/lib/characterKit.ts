@@ -1,3 +1,4 @@
+import type { ReferenceTags } from './characterReferenceTags'
 import type { SceneFaceBindingState, SceneLayer } from '../types'
 import type { SceneRecipeInventoryItem } from './sceneRecipe'
 import { usableCharacterAsset, type CharacterKitReviewPolicy } from './characterKitReview'
@@ -24,6 +25,7 @@ export interface CharacterKitAsset {
   /** Intrinsic raster dimensions, resolved when mounting the pose. */
   width?: number
   height?: number
+  referenceTags?: ReferenceTags
   facePatch?: FacePatchMetadata
 }
 
@@ -89,6 +91,8 @@ export interface CharacterKit {
   lookNotes?: string
   /** Local uploads, primary first. Never rendered as poses. */
   portraitPhotos?: string[]
+  identityId?: string
+  portraitTags?: Record<string, ReferenceTags>
   /** Who the character is: invented, a real person, or inspired by a real person. */
   personKind?: 'fictional' | 'real' | 'inspired'
   createdAt?: string

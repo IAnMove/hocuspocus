@@ -1064,7 +1064,12 @@ def _run_operation(name: str, data: dict[str, Any], request: Callable[..., Any],
         if not workspace_dir:
             raise SeriesCommandError("The workspace is not ready", status=503)
         try:
-            return direct(data, workspace_dir(data["workspace"]))
+            root = workspace_dir(data["workspace"])
+            result = direct(data, root)
+            if any({"kitId", "kitRevision", "reference"} & actor.keys() for actor in data["cast"]):
+                from services.character_shot_references import for_cast
+                result["references"] = for_cast(data, root, uploads_dir())
+            return result
         except ValueError as error:
             raise SeriesCommandError(str(error)) from error
     if name == "series.asset.import":

@@ -112,6 +112,7 @@ def test_no_transcript_keeps_the_character_without_a_voice(space):
     ctx = CreateContext(ctx.workspace_dir, ctx.workspace_names, ctx.uploads_dir, transcribe=broken)
     made = create_character({"workspace": "default", "name": "Gato", "voice": {"audio": "/api/v1/uploads/voz.wav"}}, ctx)
     assert made["created"] is True and "voice" not in made["character"]
+    assert made["voice"]["transcribed"] is False
     assert [warning["code"] for warning in made["warnings"]] == ["transcript_needed"]
 
 
@@ -164,6 +165,12 @@ def test_the_route_and_the_mcp_tools(space):
     app.include_router(create_character_references_router(workspace_dir=folders, list_workspaces=workspaces,
                                                           uploads_dir=lambda: str(root / "uploads")))
     client = TestClient(app)
+    for malformed in ({"personKind": []}, {"name": ["wrong"]}, {"makeActive": "false"},
+                      {"voice": {"audio": "/api/v1/uploads/v.wav", "language": {}}},
+                      {"photos": ["a"], "photoTags": [{"framing": "huge"}]}, {"photoTags": [{}]}):
+        response = client.post("/api/v1/character-kits/create", json={"workspace": "serie", "name": "A", **malformed})
+        assert response.status_code == 400, response.text
+    assert not read_character_kit_library(str(root / "serie"))["kits"]
     _photo(root / "uploads" / f"{'b' * 32}.png")
 
     def request(method, path, body=None, query=None):
@@ -173,10 +180,12 @@ def test_the_route_and_the_mcp_tools(space):
 
     assert {"characters.create", "characters.find"} <= set(OPERATIONS)
     made = _RUNNERS["characters.create"]({"workspace": "serie", "name": "Juanito", "personKind": "real",
-                                          "photos": [f"/api/v1/uploads/{'b' * 32}.png"]}, request)
+                                          "photos": [f"/api/v1/uploads/{'b' * 32}.png"], "photoTags": [{"view": "right"}]}, request)
     assert made["created"] is True
     found = _RUNNERS["characters.find"]({"query": "juan"}, request)
     assert [(entry["workspace"], entry["name"], entry["personKind"]) for entry in found["characters"]] == [("serie", "Juanito", "real")]
+    assert found["characters"][0]["pictures"][0]["tags"] == {"view": "right"}
+    assert found["characters"][0]["identityId"] == made["character"]["identityId"]
     assert found["characters"][0]["cover"] == f"/api/v1/uploads/{'b' * 32}.png"
     assert client.post("/api/v1/character-kits/create", json={"workspace": "serie", "name": "B", "style": "3d"}).status_code == 400
     assert client.post("/api/v1/character-kits/create", json={"workspace": "nope", "name": "B"}).status_code == 404
@@ -247,3 +256,44 @@ def test_the_mcp_tools_run_through_the_real_dispatcher(tmp_path):
     tools = {tool["name"]: tool for tool in tool_definitions({"characters.create", "characters.find"}, command_catalog())}
     assert tools["characters.create"]["annotations"]["readOnlyHint"] is False
     assert tools["characters.find"]["annotations"]["readOnlyHint"] is True
+
+
+def test_identity_and_shot_choices_survive_renaming_and_photo_edits(space):
+    from services.character_kit_library import patch_character_kit
+    from services.series_commands import SeriesCommandError, _run_operation
+
+    root, ctx, _ = space
+    filenames = [letter * 32 + ".png" for letter in "abc"]
+    for index, filename in enumerate(filenames):
+        _photo(root / "uploads" / filename, (index, 40, 120))
+    photos = [f"/api/v1/uploads/{name}" for name in filenames]
+    labels = [{"view": "front", "style": "photo"}, {"view": "left", "style": "anime-2d", "framing": "close",
+              "expression": "happy"}, {"view": "left", "style": "3d", "framing": "full"}]
+    made = create_character({"workspace": "serie", "name": "Ines", "photos": photos, "photoTags": labels}, ctx)
+    kit = made["character"]
+
+    def choose(**options):
+        actor = {"id": "actor", "kitId": kit["id"], "facing": "left", "height": 120,
+                 "reference": {"style": "anime-2d", "expression": "happy"}, **options}
+        data = {"workspace": "serie", "cast": [actor], "duration": 2}
+        return _run_operation("series.shot.direct", data, None, None, lambda: ctx.uploads_dir,
+                              ctx.workspace_dir)["references"]["actor"]
+
+    chosen = choose()
+    assert chosen["selected"]["url"] == photos[1]
+    assert set(chosen["selected"]["matched"]) == {"view", "style", "expression", "framing"}
+    assert choose(reference={"style": "3d", "framing": "full"})["selected"]["url"] == photos[2]
+    edited = {**kit, "name": "Luna", "portraitPhotos": [photos[2], photos[0]]}
+    del edited["identityId"], edited["portraitTags"]
+    saved = patch_character_kit(str(root / "serie"), kit["id"], edited, base_revision=made["revision"])
+    current = saved["kits"][kit["id"]]
+    assert current["identityId"] == chosen["identityId"] == kit["identityId"]
+    assert current["portraitTags"] == {photos[2]: labels[2], photos[0]: labels[0]}
+    assert choose()["selected"]["url"] != photos[1]
+    assert choose(kitRevision=kit["revision"])["selected"]["url"] == photos[1]
+    (root / "uploads" / filenames[1]).unlink()
+    pinned = choose(kitRevision=kit["revision"])
+    assert pinned["unavailable"] and pinned["selected"]["url"] != photos[1]
+    for invalid in [{"kitId": "missing"}, {"kitRevision": 999}, {"kitRevision": True}, {"reference": {"view": "invalid"}}]:
+        with pytest.raises(SeriesCommandError):
+            choose(**invalid)

@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
+from services.character_reference_tags import TAG_SCHEMA
+
 _WORKSPACE = {"type": "string", "minLength": 1, "maxLength": 120}
 _URL = {"type": "string", "minLength": 1, "maxLength": 1200}
 _LANGUAGES = ["auto", "spanish", "english", "french", "german", "italian", "portuguese", "russian", "japanese", "korean", "chinese"]
@@ -18,6 +20,8 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
          "personKind": {"enum": ["fictional", "real", "inspired"]},
          "style": {"enum": ["cutout", "children-illustration", "anime-2d"]},
          "lookNotes": {"type": "string", "maxLength": 4000},
+         "photoTags": {"type": "array", "maxItems": 8, "items": TAG_SCHEMA,
+                       "description": "One entry per photo, in the same order. Use {} when unknown."},
          "photos": {"type": "array", "maxItems": 8, "items": _URL},
          "voice": {"type": "object", "additionalProperties": False, "required": ["audio"],
                    "properties": {"audio": _URL, "transcript": {"type": "string", "maxLength": 4000},
@@ -40,13 +44,13 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
         [], False,
         "Find saved characters by name or look notes in one workspace, or in all of them when workspace is omitted. "
         "Each result gives its workspace and id, personKind when known, its pictures as reference URLs (base, identity, "
-        "poses, source photos), its voices and how often it was used. Use a picture URL as an image or video reference.",
+        "poses, source photos), its voices and how often it was used. For a shot, pass the kit id and desired reference tags to series.shot.direct in its workspace.",
     ),
 }
 
 
 def _create(data: dict[str, Any], request: Callable[..., Any], **_extra: Any) -> dict[str, Any]:
-    keys = ("workspace", "name", "personKind", "style", "lookNotes", "photos", "voice", "makeActive")
+    keys = ("workspace", "name", "personKind", "style", "lookNotes", "photos", "photoTags", "voice", "makeActive")
     return request("POST", "/api/v1/character-kits/create", body={key: data[key] for key in keys if key in data})
 
 

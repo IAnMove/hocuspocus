@@ -141,6 +141,11 @@ def _picture(role: str, asset: Any, workspace: str, label: str = "") -> dict[str
     if not url:
         return None
     entry = {"role": role, "id": str(asset.get("id") or role), "label": label or str(asset.get("name") or role), "url": url}
+    tags = dict(asset.get("referenceTags") or {})
+    if asset.get("facing") in ("left", "right", "front"):
+        tags.setdefault("view", asset["facing"])
+    if tags:
+        entry["tags"] = tags
     if asset.get("reviewState"):
         entry["reviewState"] = asset["reviewState"]
     for key in ("width", "height"):
@@ -158,7 +163,9 @@ def character_pictures(kit: dict[str, Any], workspace: str) -> list[dict[str, An
     poses = kit.get("poses") if isinstance(kit.get("poses"), dict) else {}
     found.extend(_picture("pose", asset, workspace, str(pose_id)) for pose_id, asset in poses.items())
     for index, photo in enumerate(kit.get("portraitPhotos") or []):
-        found.append(_picture("photo", {"id": f"photo-{index + 1}", "name": f"photo {index + 1}", "source": photo}, workspace))
+        tags = (kit.get("portraitTags") or {}).get(photo, {})
+        found.append(_picture("photo", {"id": f"photo-{index + 1}", "name": f"photo {index + 1}",
+                                        "source": photo, "referenceTags": tags}, workspace))
     pictures: list[dict[str, Any]] = []
     seen: set[str] = set()
     for picture in found:
@@ -211,6 +218,7 @@ def character_reference(kit: dict[str, Any], workspace: str, workspace_dir: str,
     entry: dict[str, Any] = {
         "workspace": workspace,
         "id": kit["id"],
+        "identityId": kit.get("identityId") or f"{workspace}:{kit['id']}",
         "name": kit.get("name") or kit["id"],
         "style": kit.get("style") or "",
         "createdAt": created,

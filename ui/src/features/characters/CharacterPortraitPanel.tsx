@@ -6,6 +6,7 @@ import { characterImageModels, preferredCharacterImageModel } from '../../lib/ch
 import { uploadLocalAsset } from '../asset-picker/upload'
 import type { ApiOutput } from '../../api/client'
 import { changePortrait, MAX_PHOTOS, type PortraitDraft } from './portraitProfile'
+import { ReferenceTagFields } from './ReferenceTagFields'
 import { drawPortrait, meshPortrait } from './portraitGeneration'
 
 type Props = {
@@ -84,6 +85,8 @@ export function CharacterPortraitPanel({ workspace, value, disabled, title, onCh
       </label>
       <div className="flex flex-wrap gap-3">{photos.map((source, i) => <div key={source} className="w-32 space-y-1">
         <img src={source} alt={t('portrait.photo', { index: i + 1 })} className="aspect-square w-full rounded-lg object-cover" />
+        <ReferenceTagFields index={i + 1} tags={value.tags?.[source]}
+          onChange={tags => edit({ tags: { ...value.tags, [source]: tags } })} />
         {i === 0 ? <p className="py-2 text-center text-cyan-200">{t('portrait.primary')}</p> :
           <button type="button" className={button} onClick={() => edit({ photos: [source, ...photos.filter(url => url !== source)] })}>{t('portrait.choose')}</button>}
         <button type="button" className={button} onClick={() => edit({ photos: photos.filter(url => url !== source) })}>{t('portrait.remove')}</button>

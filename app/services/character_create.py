@@ -36,6 +36,7 @@ from services.character_kit_library import (
     patch_character_kit,
     read_character_kit_library,
 )
+from services.character_reference_tags import reference_tags
 from services.character_references import stage_character_picture
 from services.character_speech_definition import CHARACTER_VOICE_LANGUAGES
 
@@ -71,14 +72,18 @@ class CreateContext:
 # ---------------------------------------------------------------- request fields
 
 def _workspace(request: dict[str, Any], ctx: CreateContext) -> str:
-    name = str(request.get("workspace") or "")
+    name = request.get("workspace")
+    if not isinstance(name, str):
+        raise CharacterCreateError("workspace must be a string")
     if not (name == "default" or _WORKSPACE.fullmatch(name)) or name not in set(ctx.workspace_names):
         raise CharacterCreateError("Unknown workspace", 404)
     return name
 
 
 def _name(request: dict[str, Any]) -> str:
-    name = " ".join(str(request.get("name") or "").split())
+    if not isinstance(request.get("name"), str):
+        raise CharacterCreateError("Give the character a name")
+    name = " ".join(request["name"].split())
     if not name or len(name) > 240:
         raise CharacterCreateError("Give the character a name (at most 240 characters)")
     return name
@@ -88,32 +93,41 @@ def _person_kind(request: dict[str, Any]) -> str | None:
     kind = request.get("personKind")
     if kind in (None, ""):
         return None
-    if kind not in PERSON_KINDS:
+    if not isinstance(kind, str) or kind not in PERSON_KINDS:
         raise CharacterCreateError("personKind must be fictional, real or inspired")
     return str(kind)
 
 
 def _style(request: dict[str, Any]) -> str:
-    style = str(request.get("style") or "cutout")
+    style = request.get("style", "cutout")
     if style not in STYLES:
         raise CharacterCreateError(f"style must be one of {', '.join(STYLES)}")
     return style
 
 
 def _look_notes(request: dict[str, Any]) -> str:
-    notes = str(request.get("lookNotes") or "").strip()
+    if not isinstance(request.get("lookNotes", ""), str):
+        raise CharacterCreateError("lookNotes must be text")
+    notes = request.get("lookNotes", "").strip()
     if len(notes) > 4000:
         raise CharacterCreateError("lookNotes has at most 4000 characters")
     return notes
 
 
-def _photos(value: Any, ctx: CreateContext) -> list[str]:
-    if value in (None, ""):
-        return []
+def _photos(value: Any, tags: Any, ctx: CreateContext) -> tuple[list[str], dict]:
     if not isinstance(value, list) or len(value) > MAX_PHOTOS:
         raise CharacterCreateError(f"photos is a list of at most {MAX_PHOTOS} picture URLs")
     photos: list[str] = []
-    for url in value:
+    if not isinstance(tags, list) or (tags and len(tags) != len(value)):
+        raise CharacterCreateError("Provide one photoTags entry per photo")
+    try:
+        labels = [reference_tags(item) for item in tags] if tags else [{} for _ in value]
+    except ValueError as exc:
+        raise CharacterCreateError(str(exc)) from exc
+    keyed = {}
+    for url, label in zip(value, labels):
+        if not isinstance(url, str):
+            raise CharacterCreateError("Photo URLs must be strings")
         try:
             staged = stage_character_picture(str(url or ""), ctx.workspace_dir, ctx.workspace_names, ctx.uploads_dir)
         except FileNotFoundError as exc:
@@ -122,7 +136,11 @@ def _photos(value: Any, ctx: CreateContext) -> list[str]:
             raise CharacterCreateError(f"Photo {url}: {exc}") from exc
         if staged["url"] not in photos:
             photos.append(staged["url"])
-    return photos
+        if label:
+            if staged["url"] in keyed and keyed[staged["url"]] != label:
+                raise CharacterCreateError("Duplicate photo has conflicting tags")
+            keyed[staged["url"]] = label
+    return photos, keyed
 
 
 def same_name(name: str) -> str:
@@ -152,7 +170,10 @@ def _ascii(text: str) -> str:
 # ---------------------------------------------------------------- the voice recording
 
 def _audio_source(url: str, ctx: CreateContext) -> str:
-    parsed = urlparse(url)
+    try:
+        parsed = urlparse(url)
+    except ValueError as exc:
+        raise CharacterCreateError("Invalid voice URL") from exc
     if parsed.scheme or parsed.netloc:
         raise CharacterCreateError("The voice must be an audio file of the uploads folder or of a workspace")
     if parsed.path.startswith("/api/v1/uploads/"):
@@ -164,7 +185,7 @@ def _audio_source(url: str, ctx: CreateContext) -> str:
         root, name = ctx.workspace_dir(owner), unquote(parsed.path[len("/api/v1/file/"):])
     else:
         raise CharacterCreateError("The voice must be an audio file of the uploads folder or of a workspace")
-    if not name or name.startswith("/") or ".." in name.replace("\\", "/").split("/"):
+    if not name or "\x00" in name or name.startswith("/") or ".." in name.replace("\\", "/").split("/"):
         raise CharacterCreateError("Invalid voice file name")
     if os.path.splitext(name)[1].lower() not in _AUDIO_EXTENSIONS:
         raise CharacterCreateError("The voice must be WAV, MP3, M4A, AAC, FLAC, OGG, Opus or WebM audio")
@@ -178,7 +199,8 @@ def _audio_source(url: str, ctx: CreateContext) -> str:
 def _decode(source: str, destination: str) -> None:
     """Any audio (or the sound of a video) to mono 24 kHz 16-bit WAV."""
     try:
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", source, "-vn", "-ac", "1", "-ar", str(VOICE_RATE),
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", source, "-t", str(MAX_VOICE_SECONDS + 0.1),
+                        "-vn", "-ac", "1", "-ar", str(VOICE_RATE),
                         "-c:a", "pcm_s16le", destination], check=True, capture_output=True)
     except (OSError, subprocess.CalledProcessError) as exc:
         detail = getattr(exc, "stderr", b"") or b""
@@ -238,7 +260,7 @@ def _language_name(code: str) -> str | None:
 def _voice_language(value: Any) -> str | None:
     if value in (None, "", "auto"):
         return None
-    if value not in CHARACTER_VOICE_LANGUAGES:
+    if not isinstance(value, str) or value not in CHARACTER_VOICE_LANGUAGES:
         raise CharacterCreateError(f"voice.language must be one of {', '.join(sorted(LANGUAGE_CODES))}")
     return str(value)
 
@@ -259,12 +281,14 @@ def _voice(value: Any, name: str, ctx: CreateContext) -> tuple[dict[str, Any] | 
         return None, None, []
     if not isinstance(value, dict) or not isinstance(value.get("audio"), str):
         raise CharacterCreateError("voice is {audio: URL, transcript?, language?}")
-    transcript = " ".join(str(value.get("transcript") or "").split())
+    if not isinstance(value.get("transcript", ""), str):
+        raise CharacterCreateError("voice.transcript must be text")
+    transcript = " ".join(value.get("transcript", "").split())
     if len(transcript) > 4000:
         raise CharacterCreateError("voice.transcript has at most 4000 characters")
     language = _voice_language(value.get("language"))
     url, path, seconds = prepare_voice_recording(_audio_source(value["audio"], ctx), ctx.uploads_dir, may_cut=not transcript)
-    report = {"audio": url, "seconds": seconds, "transcribed": not transcript}
+    report = {"audio": url, "seconds": seconds, "transcribed": False}
     if not transcript:
         transcript, language = _transcript(path, language, ctx)
         if not transcript:
@@ -272,6 +296,7 @@ def _voice(value: Any, name: str, ctx: CreateContext) -> tuple[dict[str, Any] | 
                        "message": "No transcript could be made for the voice recording, so the character has no voice yet. "
                                   "Add it in Character Creator with the words it says."}
             return None, {**report, "transcript": ""}, [warning]
+        report["transcribed"] = True
     voice = {"provider": "local", "model": VOICE_MODEL, "voiceId": "reference", "name": name[:120],
              "referenceAudio": url, "transcript": transcript, "language": language or "auto"}
     return voice, {**report, "transcript": transcript, "language": voice["language"]}, []
@@ -316,7 +341,10 @@ def create_character(request: dict[str, Any], ctx: CreateContext) -> dict[str, A
     _person_kind(request)
     _style(request)
     _look_notes(request)
-    photos = _photos(request.get("photos"), ctx)
+    if not isinstance(request.get("makeActive", True), bool):
+        raise CharacterCreateError("makeActive must be boolean")
+    photos, tags = _photos(request.get("photos", []), request.get("photoTags", []), ctx)
+    identity = uuid.uuid4().hex
     voice, voice_report, warnings = _voice(request.get("voice"), name, ctx)
     for _attempt in range(3):
         library = read_character_kit_library(folder)
@@ -324,6 +352,9 @@ def create_character(request: dict[str, Any], ctx: CreateContext) -> dict[str, A
         if found:
             return _existing_answer(workspace, library, found)
         kit = _kit(new_character_id(name, library["kits"]), name, request, photos, voice)
+        kit["identityId"] = identity
+        if tags:
+            kit["portraitTags"] = tags
         try:
             saved = patch_character_kit(folder, kit["id"], kit, base_revision=library["revision"],
                                         make_active=bool(request.get("makeActive", True)))

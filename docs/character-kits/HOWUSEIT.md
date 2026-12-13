@@ -123,6 +123,49 @@ The MCP tool `characters.find` searches saved characters by name in one
 workspace or in all of them. It returns their pictures as reference URLs and
 their voices.
 
+### Choose a reference for a shot
+
+New characters have a stable `identityId` across renames and edits. Older kits
+use the workspace and kit ID. Keep original photos and approved drawings in
+the same kit. To label a photo, expand its controls in Character Creator.
+The labels follow the saved photo when it moves. Deleting a photo removes
+its labels. A new recording clears the previous transcript and language.
+If transcription fails, the result reports `transcribed: false` and
+`transcript_needed`. Add the recording with its transcript in the editor.
+
+Pass one optional `photoTags` entry per photo to `characters.create` or the
+HTTP create route. Use `{}` for an unclassified picture. The Wizard uses
+`photo_tags` and refuses invalid references before saving.
+
+```json
+{
+  "workspace": "serie", "name": "Luna", "personKind": "fictional",
+  "photos": ["/api/v1/uploads/front.png", "/api/v1/uploads/profile.png"],
+  "photoTags": [{"view": "front", "style": "photo"},
+                {"view": "left", "framing": "close", "expression": "happy", "style": "anime-2d"}]
+}
+```
+
+Use the kit ID from `characters.find` in `series.shot.direct`. Supply
+`kitRevision` on an actor to use a saved revision.
+
+```json
+{
+  "workspace": "serie", "duration": 3, "mood": "joy",
+  "cast": [{"id": "lead", "kitId": "luna", "height": 120, "facing": "left",
+            "reference": {"style": "anime-2d"}}]
+}
+```
+
+Read `references.lead.selected.url` and use it in the generation request.
+Explicit labels override the view from facing, framing from height and
+expression from mood. Matching style adds 6 points, view 5, framing 4
+and expression 3. Mismatches subtract the same amount. Unknown labels
+contribute zero. Inspect `matched`, `mismatched` and up to three alternatives.
+The Director skips pending and rejected drawings and reports unavailable
+files. With no usable picture, `selected` is null. Selection reads existing
+files only and does not start generation.
+
 ## 1. What this system is
 
 | Tool | Tab | Job |

@@ -1,3 +1,4 @@
+import type { ReferenceTags } from '../lib/characterReferenceTags'
 import type { ApiOutput } from './outputs'
 import { BASE } from './http'
 
@@ -7,6 +8,7 @@ export interface CharacterReferencePicture {
   id: string
   label: string
   url: string
+  tags?: ReferenceTags
   reviewState?: 'pending' | 'approved' | 'rejected'
   width?: number
   height?: number
@@ -24,6 +26,7 @@ export interface CharacterReferenceVoice {
 
 export interface CharacterReference {
   workspace: string
+  identityId?: string
   id: string
   name: string
   style: string
@@ -119,6 +122,7 @@ export interface CreateCharacterRequest {
   lookNotes?: string
   /** Picture URLs: uploads or `/api/v1/file/...?workspace=W`. */
   photos?: string[]
+  photoTags?: ReferenceTags[]
   voice?: { audio: string; transcript?: string; language?: string }
   makeActive?: boolean
 }

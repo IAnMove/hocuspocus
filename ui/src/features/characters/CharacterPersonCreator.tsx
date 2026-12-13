@@ -1,3 +1,5 @@
+import type { ReferenceTags } from '../../lib/characterReferenceTags'
+import { ReferenceTagFields } from './ReferenceTagFields'
 import { useRef, useState } from 'react'
 import { Loader2, Trash2, UserPlus } from 'lucide-react'
 import { createCharacter, type CreateCharacterRequest, type CreateCharacterResult } from '../../api/characterReferences'
@@ -12,7 +14,7 @@ const input = 'w-full rounded border border-border bg-bg-primary px-2 py-1 text-
 const button = 'inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-text-secondary disabled:opacity-40'
 
 type Kind = typeof KINDS[number]
-type Upload = { url: string; name: string }
+type Upload = { url: string; name: string; tags?: ReferenceTags }
 
 function Result({ result }: { result: CreateCharacterResult }) {
   const { t } = useUiTranslation('characters')
@@ -65,21 +67,27 @@ export function CharacterPersonCreator({ workspace }: { workspace: string }) {
     if (files.length) void upload(files, done => setPhotos(current => [...current, ...done].slice(0, MAX_PHOTOS)))
     if (photoInput.current) photoInput.current.value = ''
   }
+  const replaceVoice = (recording: Upload | null) => {
+    setVoice(recording)
+    setTranscript('')
+    setLanguage('auto')
+  }
   const chooseVoice = (list: FileList | null) => {
     const file = list?.[0]
-    if (file) void upload([file], done => setVoice(done[0] ?? null))
+    if (file) void upload([file], done => replaceVoice(done[0] ?? null))
     if (voiceInput.current) voiceInput.current.value = ''
   }
   const create = async () => {
     setBusy('create'); setError(''); setResult(null)
     const body: CreateCharacterRequest = { workspace, name: name.trim(), personKind: kind, photos: photos.map(photo => photo.url) }
+    if (photos.some(photo => photo.tags && Object.keys(photo.tags).length)) body.photoTags = photos.map(photo => photo.tags ?? {})
     if (notes.trim()) body.lookNotes = notes.trim()
     if (voice) body.voice = { audio: voice.url, ...(transcript.trim() ? { transcript: transcript.trim() } : {}), ...(language !== 'auto' ? { language } : {}) }
     try {
       const made = await createCharacter(body)
       setResult(made)
       if (made.created) notifyCharacterKitsChanged(workspace)
-      if (made.created) { setName(''); setNotes(''); setPhotos([]); setVoice(null); setTranscript('') }
+      if (made.created) { setName(''); setNotes(''); setPhotos([]); replaceVoice(null) }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught))
     } finally { setBusy('') }
@@ -87,7 +95,7 @@ export function CharacterPersonCreator({ workspace }: { workspace: string }) {
   const blocked = busy ? t('personCreator.busy') : !name.trim() ? t('personCreator.needName') : ''
 
   return (
-    <div className="space-y-3">
+    <fieldset disabled={Boolean(busy)} className="min-w-0 space-y-3">
       <p className="text-[11px] text-text-muted">{t('personCreator.hint')}</p>
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
         <label className="space-y-1 text-[11px] text-text-secondary">
@@ -105,12 +113,14 @@ export function CharacterPersonCreator({ workspace }: { workspace: string }) {
       <fieldset className="space-y-1">
         <legend className="text-[11px] text-text-secondary">{t('personCreator.photos', { count: photos.length, max: MAX_PHOTOS })}</legend>
         <div className="flex flex-wrap gap-2">
-          {photos.map(photo => (
-            <div key={photo.url} className="relative">
+          {photos.map((photo, index) => (
+            <div key={photo.url} className="relative w-32">
               <img src={photo.url} alt={photo.name} className="h-16 w-16 rounded object-cover" />
               <button type="button" title={t('personCreator.removePhoto')} aria-label={t('personCreator.removePhoto')}
                 onClick={() => setPhotos(current => current.filter(item => item.url !== photo.url))}
                 className="absolute right-0 top-0 rounded bg-black/60 p-0.5 text-white"><Trash2 size={10} /></button>
+              <ReferenceTagFields index={index + 1} tags={photo.tags}
+                onChange={tags => setPhotos(current => current.map(item => item.url === photo.url ? { ...item, tags } : item))} />
             </div>
           ))}
           <button type="button" disabled={Boolean(busy) || photos.length >= MAX_PHOTOS} className={button}
@@ -130,7 +140,7 @@ export function CharacterPersonCreator({ workspace }: { workspace: string }) {
             aria-label={t('personCreator.chooseVoice')} onChange={event => chooseVoice(event.target.files)} />
           {voice && <>
             <audio controls src={voice.url} className="h-7" />
-            <button type="button" className={button} title={t('personCreator.removeVoice')} aria-label={t('personCreator.removeVoice')} onClick={() => setVoice(null)}><Trash2 size={11} /></button>
+            <button type="button" className={button} title={t('personCreator.removeVoice')} aria-label={t('personCreator.removeVoice')} onClick={() => replaceVoice(null)}><Trash2 size={11} /></button>
           </>}
         </div>
         {voice && <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
@@ -155,6 +165,6 @@ export function CharacterPersonCreator({ workspace }: { workspace: string }) {
       </button>
       {error && <p role="alert" className="text-[11px] text-red-300">{error}</p>}
       {result && <Result result={result} />}
-    </div>
+    </fieldset>
   )
 }

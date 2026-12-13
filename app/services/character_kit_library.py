@@ -16,6 +16,7 @@ from typing import Any
 
 from .character_animations import CharacterAnimationError, normalize_kit_animations
 from .character_face_patch import normalize_character_face_patch
+from .character_reference_tags import portrait_tags, reference_tags
 from .character_speech_definition import normalize_speech3d, normalize_character_voice, normalize_character_voices_by_language
 from .pose_facing import normalize_facing
 
@@ -119,6 +120,8 @@ def _asset(value: Any, label: str) -> dict[str, Any]:
         "alphaStatus": alpha_status,
         "reviewState": review_state,
     }
+    if "referenceTags" in value:
+        result["referenceTags"] = reference_tags(value["referenceTags"])
     if face_patch is not None:
         result["facePatch"] = face_patch
     # Which way the figure looks (left, right or front): set by hand or by the flat rig, used for look room.
@@ -347,8 +350,15 @@ def normalize_character_kit(value: Any, fallback_id: str = "") -> dict[str, Any]
             result["portraitPhotos"] = photos
     if value.get("lookNotes"):
         result["lookNotes"] = _text(value["lookNotes"], "Character look notes", 4000)
+    if "portraitTags" in value:
+        tags = portrait_tags(value["portraitTags"], result.get("portraitPhotos", []))
+        result["portraitTags"] = tags
+    if "identityId" in value:
+        if not isinstance(value["identityId"], str) or not re.fullmatch(r"[a-f0-9]{32}", value["identityId"]):
+            raise ValueError("Invalid character identity")
+        result["identityId"] = value["identityId"]
     if value.get("personKind") is not None:
-        if value["personKind"] not in PERSON_KINDS:
+        if not isinstance(value["personKind"], str) or value["personKind"] not in PERSON_KINDS:
             raise ValueError("Character personKind must be fictional, real or inspired")
         result["personKind"] = value["personKind"]
     if value.get("asymmetric") is True:
@@ -515,6 +525,15 @@ def write_character_kit_library(workspace_dir: str, value: Any, *, base_revision
         current = read_character_kit_library(workspace_dir, library_filename=library_filename)
         if expected != current["revision"]:
             raise CharacterKitRevisionConflict(expected, int(current["revision"]))
+        # A partial editor or a style change cannot replace the original identity.
+        for key, kit in library["kits"].items():
+            old = current["kits"].get(key, {})
+            if old.get("identityId"):
+                kit["identityId"] = old["identityId"]
+            if "portraitTags" not in value["kits"][key] and old.get("portraitTags"):
+                kept = portrait_tags(old["portraitTags"], kit.get("portraitPhotos", []))
+                if kept:
+                    kit["portraitTags"] = kept
         library["revision"] = int(current["revision"]) + 1
         encoded = json.dumps(library, ensure_ascii=False, separators=(",", ":"))
         if len(encoded.encode("utf-8")) > MAX_LIBRARY_BYTES:
