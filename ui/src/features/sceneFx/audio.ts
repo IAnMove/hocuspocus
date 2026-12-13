@@ -98,7 +98,8 @@ export function fxSamples(cue: SceneFx, sampleRate: number, offset = 0, duration
 }
 
 /** Mix into ONE timeline buffer, avoiding 64 retained full-length audio buffers. */
-export function scheduleFx(context: BaseAudioContext, cues: readonly SceneFx[], duration: number, speed = 1, offset = 0) {
+export function scheduleFx(context: BaseAudioContext, cues: readonly SceneFx[], duration: number, speed = 1, offset = 0,
+  destination: AudioNode = context.destination) {
   const audible = cues.filter(cue => cue.sound && cue.volume && Math.min(duration, cue.end) > Math.max(offset, cue.start))
   if (!audible.length) return []
   if (!Number.isFinite(duration) || duration <= 0 || duration > 600 || !Number.isFinite(offset) || offset < 0 || offset >= duration) throw new Error('Invalid SFX timeline.')
@@ -116,6 +117,6 @@ export function scheduleFx(context: BaseAudioContext, cues: readonly SceneFx[], 
   }
   for (let i = 0; i < mixed.length; i++) mixed[i] = Math.max(-1, Math.min(1, mixed[i]))
   const source = context.createBufferSource(); source.buffer = buffer; source.playbackRate.value = speed
-  source.connect(context.destination); source.start(context.currentTime)
+  source.connect(destination); source.start(context.currentTime)
   return [source]
 }

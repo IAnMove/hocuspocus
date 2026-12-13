@@ -8,6 +8,8 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 **Pick a reference picture from a character.** Every field that takes a reference image (Studio image and edit references, video start and end frames, Omni, Labs, Series, Comics...) has a **From character** button next to **From HocusPocus**. Its dialog lists the characters made in Character Creator, starting on the field's workspace, with a workspace menu, a search and an order by creation date, last use, number of uses or name, ascending or descending. A picture of the field's workspace, or a source photo, is read where it lives. A picture of another workspace is added once to the uploads folder under a name taken from its content, like a file from your computer, so every field can use it; choosing it again reuses that file. `GET /api/v1/character-kits/references` serves the same list to the app and to agents.
 
+**Dialogue and sound effects.** Video 2D and 3D exports lower effects around speech, with extra reduction for loud hits over quiet voices. Video 3D preview keeps a single effects player running across playback ticks. [Mix settings](docs/series-lab/IMPLEMENTATION.md#dialogue-and-effects-in-a-rendered-scene).
+
 **Video 3D test reliability.** The dialogue preview test records actual playback and the peak number of simultaneous audio players in the browser. Slow trace collection on Windows can no longer consume the media check’s timeout.
 
 **Series Lab episode videos.** Review can play and download previous exports and imported masters, including subtitled versions and short edits. Agents can label each finished video with `reference_role: "episode-master"` on `series.asset.import`. Failed copies and library saves clean up new media from Series and Story imports.
