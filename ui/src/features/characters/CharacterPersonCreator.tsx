@@ -3,6 +3,7 @@ import { Loader2, Trash2, UserPlus } from 'lucide-react'
 import { createCharacter, type CreateCharacterRequest, type CreateCharacterResult } from '../../api/characterReferences'
 import { useUiTranslation } from '../../i18n'
 import { uploadImage } from '../../api/generation'
+import { notifyCharacterKitsChanged } from './characterKitEvents'
 
 const MAX_PHOTOS = 8
 const KINDS = ['real', 'inspired', 'fictional'] as const
@@ -77,6 +78,7 @@ export function CharacterPersonCreator({ workspace }: { workspace: string }) {
     try {
       const made = await createCharacter(body)
       setResult(made)
+      if (made.created) notifyCharacterKitsChanged(workspace)
       if (made.created) { setName(''); setNotes(''); setPhotos([]); setVoice(null); setTranscript('') }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught))

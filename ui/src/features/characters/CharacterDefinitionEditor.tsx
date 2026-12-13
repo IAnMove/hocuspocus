@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { SaveSpeechWorkshop } from './useCharacterSpeechLibrary'
 import { fetchCharacterKitLibrary } from '../../api/characters'
+import { onCharacterKitsChanged } from './characterKitEvents'
 import { saveCharacterDefinition } from './saveCharacterDefinition'
 import { fetchOutputs, type ApiOutput } from '../../api/client'
 import { createCharacterKit, type CharacterKit, type CharacterKitLibrary } from '../../lib/characterKit'
@@ -135,6 +136,10 @@ function ScopedDefinition({ workspace, slot, disabled, initialKit, initialPoseId
     }).catch(error => { if (alive.current) setNotice(error.message) })
     return () => { alive.current = false }
   }, [workspace, hasSlot])
+  // A character made elsewhere (Character Creator's person form) shows up here without «Reload library».
+  useEffect(() => onCharacterKitsChanged(workspace, () => {
+    if (!saving.current) void fetchCharacterKitLibrary(workspace).then(result => { if (alive.current && !saving.current) setLibrary(result) }).catch(() => undefined)
+  }), [workspace])
   const run = (task: () => Promise<void>) => {
     setBusy(true); setNotice('')
     void task().catch(error => { if (alive.current) setNotice(error.message) }).finally(() => { if (alive.current) setBusy(false) })

@@ -1050,7 +1050,7 @@
     "needName": "Give it a name first",
     "created": "{{name}} is ready.",
     "exists": "{{name}} already exists in this workspace; nothing was changed.",
-    "transcribed": "Transcript written by Whisper: «{{text}}». Correct it in the voice section if needed.",
+    "transcribed": "Transcript written by Whisper: «{{text}}». Correct it in «Reusable character · voice and lip sync» if needed.",
     "next": "Next: draw their sheet in the style you want, or pick their photos with «From character»."
   }
 }

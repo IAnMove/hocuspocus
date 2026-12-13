@@ -1050,7 +1050,7 @@
     "needName": "Ponle un nombre primero",
     "created": "{{name}} está listo.",
     "exists": "{{name}} ya existe en este espacio de trabajo; no se ha cambiado nada.",
-    "transcribed": "Transcripción escrita por Whisper: «{{text}}». Corrígela en la sección de voz si hace falta.",
+    "transcribed": "Transcripción escrita por Whisper: «{{text}}». Corrígela en «Personaje reutilizable · voz y lipsync» si hace falta.",
     "next": "Siguiente: dibuja su ficha en el estilo que quieras, o elige sus fotos con «Desde personaje»."
   }
 }
