@@ -70,6 +70,7 @@ def _layer(key, name, plan, duration, cuts):
     animation = {"start": start, "end": end, "curve": "ease", "duration": duration}
     if insert:
         animation["keyframes"] = _insert_keys(cuts, duration)
+        start.update({key: animation["keyframes"][0][key] for key in ("scale", "opacity")})
     elif plan["set"] == "carriage":
         start.update(x=59, scale=1.27)
         end.update(x=41, scale=1.27)
@@ -121,7 +122,8 @@ def _distance_keys(layer, cuts):
         keys.append({**(_distant(pose) if distant else pose), "time": start})
     anim["keyframes"] = [{**key, "id": f'{layer["id"]}-distance-{i}', "curve": "hold"}
                          for i, key in enumerate(keys)]
-    anim["end"].update({field: keys[-1][field] for field in ("x", "y", "scale", "opacity")})
+    for target, key in ((anim["start"], keys[0]), (layer["transform"], keys[0]), (anim["end"], keys[-1])):
+        target.update({field: key[field] for field in ("x", "y", "scale", "opacity")})
 
 
 def sky_view(scene, cuts):

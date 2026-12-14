@@ -187,6 +187,45 @@ Pide `scenes.catalog` con `kind:"cels"` e `id:"anime-sky"` o `"anime-august"`. E
 6. La respuesta breve indica la duración y cuántos medios se proponen. Con `full:true`, revisa `result.document`, `timeline`, `cuts`, `warnings` y `media`. Ensayar no guarda, exporta ni ejecuta modelos. Para generar medios cuando el usuario lo pida usa las órdenes de `media[].command` con el identificador de intención que recibiste. Consulta los trabajos y recibos del servidor. Conserva los archivos del mismo espacio de trabajo.
 7. Llama de nuevo con `assets` dentro de `input`. Pasa nombres reales en `background` y `detail`. Para lugares posteriores usa `background2`, `detail2` y así hasta el cuarto. Los nombres de las grabaciones van en `takes`, uno por frase en orden. Los tiempos se miden sobre esas pistas. La sincronización usa el analizador instalado. Si no está disponible, se estima la apertura por energía y se emite un aviso. Sigue la [guía de montaje y entrega por MCP](../../agents/VIDEO2D_MCP_GUIDE.md).
 
+### Dos ballenas en el mismo plano
+
+Añade dos efectos `whale` a una historia con un plano `sky`. Cambia `line` para situar cada entrada y `scale` para que la segunda sea más pequeña. El periodo se mide en segundos y la posición en porcentajes. El cuerpo y la estela pueden cruzar el borde de la capa. Si eliges una máscara elíptica o redondeada en el editor, la máscara conserva su recorte.
+
+```json
+{
+  "effects": [
+    {"kind":"whale","line":2,"scale":0.87,"period":22,"duration":22,"y":44},
+    {"kind":"whale","line":4,"scale":0.45,"period":15,"duration":15,"y":63,"color":"#8e83d0"}
+  ]
+}
+```
+
+### Retomar un movimiento en el siguiente capítulo
+
+Si el montaje sigue en el mismo sitio, usa `"opening":"continue"` dentro de `story`. La primera toma ocupa la pantalla desde el fotograma cero. Con `"opening":"auto"` se conserva la presentación habitual. Si hay una entrada a pie o corriendo, se respeta el plano general para que se vea llegar al personaje. Cada lugar de `story.changes` acepta su propio `opening`.
+
+Este ejemplo para la terminal o para el `input` de `scenes.anime.direct` empieza a mitad del vuelo.
+
+```json
+{
+  "set":"roof",
+  "story":{
+    "title":"Buen viaje",
+    "opening":"continue",
+    "lines":[
+      {"who":"A","text":"Buen viaje, chicas.","shot":"sky","look":"sky","gesture":"wave"},
+      {"who":"B","text":"¡Hasta pronto, pequeña!","shot":"sky","look":"sky"}
+    ],
+    "effects":[
+      {"kind":"whale","line":1,"when":"scene","period":48,"elapsed":31.708333,"scale":0.87,"y":44},
+      {"kind":"whale","line":1,"when":"scene","period":33,"elapsed":17.291667,"scale":0.45,"x":49,"y":51,"color":"#8e83d0"}
+    ]
+  }
+}
+```
+
+`line` identifica el lugar del guion. `when` ancla el efecto al inicio del lugar (`scene`), al inicio de la frase (`start`) o a su final (`end`). `elapsed` indica cuántos segundos lleva animado el efecto al aparecer. Se ajusta al fotograma más cercano a 24 fps. Si una ballena entra en el fotograma 191 y el siguiente capítulo empieza en el 952, lleva volando 761 fotogramas, unos 31,71 segundos. Para empalmar sin saltos, conserva su periodo, escala, sentido y posición final. Si vuelves a grabar una frase del capítulo anterior, comprueba los tiempos del montaje nuevo.
+
 ## Archivos que merece la pena guardar
 
 - `story.json` contiene el guion editable. `media.commands.json` recoge las solicitudes propuestas. `writer.json` aparece cuando se invoca al escritor y conserva los contadores de uso que entregue el servidor.

@@ -138,6 +138,9 @@ def test_one_pickup_keeps_the_other_voice_and_image_receipts():
 
 
 @pytest.mark.parametrize("extra", [
+    {"opening": "skip"},
+    {"effects": [{"kind": "whale", "line": 1, "elapsed": -.01}]},
+    {"effects": [{"kind": "echo", "line": 1, "elapsed": 601}]},
     {"effects": [{"kind": "signal", "line": 6}]},
     {"effects": [{"kind": "signal", "line": 1, "stroke": [{"x": 0, "y": 0}] * 2}]},
     {"effects": [{"kind": "brush", "line": 1, "stroke": [{"x": 5, "y": 0}] * 2}]},
@@ -233,6 +236,76 @@ def test_sky_view_keeps_the_floor_and_the_first_reveal_then_restores_the_origina
         assert distant["time"] == sky["start"] and distant["scale"] < normal["scale"]
         assert restored["scale"] == normal["scale"]
         assert distant["y"] + 47*distant["scale"] == pytest.approx(normal["y"] + 47*normal["scale"])
+
+
+@requires_node
+def test_continue_opens_in_the_air_and_carries_phase_from_the_first_frame(tmp_path):
+    from PIL import Image
+    from services.scene2d_export import validated_document
+
+    Image.new("RGB", (192, 108), "orange").save(tmp_path / "roof.png")
+    request = command(assets={"background": "roof.png"}, set="roof")
+    story = request["input"]["story"]
+    story.update(opening="continue", effects=[
+        {"kind": "whale", "line": 2, "when": "scene", "period": 16, "elapsed": 8},
+        {"kind": "echo", "line": 2, "when": "start", "elapsed": .75},
+    ])
+    story["lines"][0]["shot"] = "sky"
+    output = execute(request, workspace_dir=lambda _: str(tmp_path))["result"]
+    layers = {l["id"]: l for l in validated_document(output["document"])["layers"]}
+    first = output["cuts"][0]
+    assert first["start"] == 0 and first["sky"] and first["view"] == "back"
+    for who in ("A", "B"):
+        actor = layers[who]
+        keys = actor["animation"]["keyframes"]
+        assert keys[0]["opacity"] == 1 and keys[0]["scale"] < keys[1]["scale"]
+        assert actor["cel"]["beats"][0]["view"] == "back"
+        assert actor["animation"]["start"]["scale"] == actor["transform"]["scale"] == keys[0]["scale"]
+    assert layers["anime-effect-0"]["cel"]["shift"] == 8
+    second = output["timeline"][1]["start"]
+    assert layers["anime-effect-1"]["cel"]["shift"] + second == pytest.approx(.75)
+
+
+@requires_node
+def test_continue_can_open_directly_on_the_prop():
+    from services.scene2d_export import validated_document
+
+    request = command()
+    story = request["input"]["story"]
+    story.update(opening="continue", prop="radio")
+    story["lines"][0]["shot"] = "detail"
+    output = execute(request)["result"]
+    layers = validated_document(output["document"])["layers"]
+    detail = next(layer for layer in layers if layer["id"] == "art-detail")
+    first = detail["animation"]["keyframes"][0]
+    assert first["time"] == 0 and first["opacity"] == 1
+    assert detail["transform"] == detail["animation"]["start"]
+    assert all(detail["transform"][key] == first[key] for key in ("scale", "opacity"))
+
+
+def test_opening_is_local_to_each_set_and_keeps_an_entrance_in_frame():
+    from services.anime_acting import cameras, timeline
+    from services.anime_locations import locations
+    from services.anime_script import plan
+
+    change = {"line": 3, "set": "roof", "place": "The roof at dawn"}
+    story = deepcopy(STORY)
+    story["changes"] = [change]
+    for line in story["lines"]:
+        line["shot"] = "close"
+    media = plan({"story": story})["media"]
+    story["opening"] = "continue"
+    spec = plan({"story": story})
+    assert media == spec["media"]
+
+    def opening_moves():
+        return [cameras(part, *timeline(part, []))[0]["move"] for _, _, part in locations(plan({"story": story}))]
+
+    assert opening_moves() == ["close", "wide"]
+    change["opening"] = "continue"
+    assert opening_moves() == ["close", "close"]
+    story["entrance"] = {"B": "run"}
+    assert opening_moves() == ["wide", "close"]
 
 
 @requires_node

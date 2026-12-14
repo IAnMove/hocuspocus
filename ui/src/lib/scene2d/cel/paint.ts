@@ -5,7 +5,7 @@ import { paintActor } from './figure'
 import { lightActor } from './lighting'
 import { paintPlate } from './plates'
 import type { Ctx } from './ink'
-import { hasCanvasFilterEffects } from '../layerStyle'
+import { clipsToLayer, hasCanvasFilterEffects } from '../layerStyle'
 import type { LayerEffects } from '../types'
 
 // A canvas filter acts on each individual path. Composite the whole cel once for non-default
@@ -49,9 +49,11 @@ export function paintCel(c: Ctx, scene: Scene, layer: SceneLayer, seconds: numbe
   c.lineCap = 'round'
   c.lineJoin = 'round'
   const span = 1000 * width / height
-  c.beginPath()
-  c.rect(-span / 2, 0, span, 1000)
-  c.clip()
+  if (clipsToLayer(layer, 'none')) {
+    c.beginPath()
+    c.rect(-span / 2, 0, span, 1000)
+    c.clip()
+  }
   if (cel.kind === 'actor') {
     c.save()
     paintActor(c, cel, actorFrame(cel, layer, seconds, scene.fps ?? 30, scene.audioTracks))

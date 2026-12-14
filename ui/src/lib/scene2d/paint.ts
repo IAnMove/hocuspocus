@@ -9,7 +9,7 @@ import { drawCelLayer } from './cel/paint'
 import { beatEnvelope, sheetCrop } from './motion'
 import { paintSeamOccluder } from '../seamOccluder'
 import type { SceneEvaluator } from './evaluate'
-import { applyLayerMask, drawAtmosphere, effectFilter, isVisualLayer, normalizedAtmosphere, normalizedEffects, normalizedStrip } from './layerStyle'
+import { applyLayerMask, clipsToLayer, drawAtmosphere, effectFilter, isVisualLayer, normalizedAtmosphere, normalizedEffects, normalizedStrip } from './layerStyle'
 import type { AnimatorScene, LayerState, VisualAnimatorLayer } from './types'
 
 export type SceneMedia = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement | ImageBitmap
@@ -136,7 +136,7 @@ export function paintSceneFrame(canvas: HTMLCanvasElement, current: AnimatorScen
     const height = canvas.height * (layer.type === 'model3d' ? .75 : 1) * draw.scale
     context.translate(canvas.width * draw.x / 100, canvas.height * draw.y / 100); context.rotate(draw.rotation * Math.PI / 180)
     applyStripFlip(context, draw)
-    applyLayerMask(context, effects, width, height)
+    if (clipsToLayer(layer, effects.mask)) applyLayerMask(context, effects, width, height)
     if (layer.type === 'cel') {
       drawCelLayer(context, current, layer, sceneSeconds, width, height, effects)
     } else if (layer.type === 'effect') {

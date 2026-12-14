@@ -28,6 +28,7 @@ DESCRIPTION = (
     '{"who":"B","text":"Yes."}]}}. No timings. Optional place (empty set) and detail (a story object) '
     'guide Qwen Image. Optional story.moment={"kind":"aurora","line":2} stages the reveal and directs both '
     "actors. Use aurora, comet, whale, fireflies, signal or radio. Line numbers start at 1. "
+    'To continue a scene, set story.opening="continue" and use when="scene" plus elapsed seconds on an effect. '
     "Full returns result.document, timeline and proposed generation.image / generation.speech "
     "commands. Run them only when requested. Call again with the same workspace and assets containing the returned "
     "background and detail filenames and ordered takes, one per line. The final edit follows actual recordings. "
@@ -58,7 +59,8 @@ _MARK = {"type": "number", "minimum": 0, "maximum": 100}
 _EFFECT = _object({
     "kind": {"enum": ["fireflies", "brush", "comet", "whale", "aurora", "shadow", "echo", "signal", "rays", "speed"]},
     "line": {"type": "integer", "minimum": 1, "maximum": 20},
-    "when": {"enum": ["start", "end"]},
+    "when": {"enum": ["start", "end", "scene"]},
+    "elapsed": {"type": "number", "minimum": 0, "maximum": 600},
     "offset": {"type": "number", "minimum": -3, "maximum": 3},
     "duration": {"type": "number", "minimum": .25, "maximum": 600},
     "x": _MARK, "y": _MARK,
@@ -70,6 +72,7 @@ _EFFECT = _object({
 _EFFECT["dependentSchemas"] = CEL_SCHEMA["oneOf"][1]["dependentSchemas"]
 _SET = {"enum": ["platform", "roof", "coast", "carriage"]}
 _STAGE = {
+    "opening": {"enum": ["auto", "continue"]},
     "place": _words(480), "detail": _words(360),
     "prop": {"enum": ["radio"]},
     "entrance": _object({who: {"enum": ["walk", "run"]} for who in ("A", "B")}),

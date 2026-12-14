@@ -7,12 +7,16 @@ from services.anime_acting import FPS
 def layers(plan, rows, duration):
     for i, effect in enumerate(plan["story"].get("effects", [])):
         row = rows[int(effect["line"]) - 1]
-        point = row[effect.get("when", "start")] + effect.get("offset", 0)
-        start = max(0, round(point * FPS) / FPS)
+        when = effect.get("when", "start")
+        point = 0 if when == "scene" else row[when]
+        start = max(0, round((point + effect.get("offset", 0)) * FPS) / FPS)
         if start >= duration:
             raise ValueError(f"Effect {i + 1} starts after the scene")
         end = min(duration, start + effect.get("duration", duration))
         options = {k: effect[k] for k in ("color", "intensity", "period", "wind", "stroke") if k in effect}
+        if "elapsed" in effect:
+            # The cel clock is local to the scene. The requested age is relative to first visibility.
+            options["shift"] = round(effect["elapsed"] * FPS) / FPS - start
         yield {"id": f"anime-effect-{i}", "preset": "cel-" + effect["kind"],
                "showFrom": start, "hideAt": end, "parallax": 0,
                "x": effect.get("x", 50), "y": effect.get("y", 50), "scale": effect.get("scale", 1),

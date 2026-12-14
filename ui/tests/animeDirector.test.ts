@@ -5,7 +5,7 @@ import { canPaintShot, celStarter } from '../src/lib/scene2d/cel/studio'
 import { flight } from '../src/lib/scene2d/cel/fireflies'
 import { brushTrail } from '../src/lib/scene2d/cel/brush'
 import { parseCel } from '../src/lib/scene2d/cel/contract'
-import { backbone, orbit } from '../src/lib/scene2d/cel/whale'
+import { backbone, orbit, whaleWindow } from '../src/lib/scene2d/cel/whale'
 import { actorOffset } from '../src/lib/scene2d/cel/stride'
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' })
@@ -42,6 +42,28 @@ test('a whale crosses the frame in either direction and its joints are seekable'
   assert.notEqual(backbone(7).tip, backbone(7.5).tip)
   assert.deepEqual(backbone(9), backbone(9))
 })
+
+test('the preview follows the whole whale and its wake at both edges without resizing the surface', () => {
+  for (const aspect of [9 / 16, 1, 16 / 9]) {
+    for (const wind of [-1, 1]) {
+      const plate = { kind: 'whale' as const, wind, period: 16, shift: -2 }
+      const start = whaleWindow(plate, 2, aspect)
+      for (const t of [.5, 3, 7, 9.5, 15]) {
+        const box = whaleWindow(plate, 2 + t, aspect)
+        const pose = orbit(t, 16, aspect * 1000, wind)
+        assert.equal(box.width, start.width)
+        assert.equal(box.height, start.height)
+        for (const x of [-520, 610, 1325]) {
+          const pixel = (pose.x + x * pose.size * wind) / (aspect * 1000)
+          assert.ok(Math.abs(pixel - box.x) < box.width / 2)
+        }
+      }
+      const still = { ...plate, reducedMotion: true }
+      assert.deepEqual(whaleWindow(still, 2, aspect), whaleWindow(plate, 10, aspect))
+    }
+  }
+})
+
 const image = {
   key: 'background', command: { version: 2, operation: 'generation.image', intent_id: 'anime-' + 'a'.repeat(32),
     input: { workspace: 'moon', params: { model_type: 'qwen_image_21_turbo', prompt: 'The sea', seed: 33,

@@ -84,7 +84,7 @@ import { createSceneEvaluator, type SceneEvaluator } from '../../lib/scene2d/eva
 import { layerPicturePoint, paintScene2D } from '../../lib/scene2d/paint'
 import { videosSettled } from '../../lib/scene2d/videoSettle'
 import { assignZ, breakDependencyCycles, dependencyWouldCycleIn, layerMediaMissing, normalizeScene2DLayers, normalizeZ } from '../../lib/scene2d/normalize'
-import { ATMOSPHERE_KINDS, ATMOSPHERE_OPACITY, ATMOSPHERE_PRESETS, DEFAULT_EFFECTS, drawAtmosphere, effectFilter, finiteNumber, hasCanvasFilterEffects, isVisualLayer, normalizedAtmosphere, normalizedEffects, normalizedStrip, stripFlipCss } from '../../lib/scene2d/layerStyle'
+import { ATMOSPHERE_KINDS, ATMOSPHERE_OPACITY, ATMOSPHERE_PRESETS, DEFAULT_EFFECTS, clipsToLayer, drawAtmosphere, effectFilter, finiteNumber, hasCanvasFilterEffects, isVisualLayer, normalizedAtmosphere, normalizedEffects, normalizedStrip, stripFlipCss } from '../../lib/scene2d/layerStyle'
 import type { AnimatorLayer, AnimatorLayerType, AnimatorScene, Atmosphere, LayerEffects, LayerStrip, Point, VisualAnimatorLayer, VisualLayerType } from '../../lib/scene2d/types'
 import { SceneTimeline } from './SceneTimeline'
 import { CylinderPanoramaComparison } from './CylinderPanoramaComparison'
@@ -2632,7 +2632,7 @@ export function SceneAnimatorPanel() {
     return states.map((state, index) => {
       const common: CSSProperties = { pointerEvents: layer.type === 'cel' ? 'none' : undefined, left: `${state.x}%`, top: `${state.y}%`, width: `${(layer.type === 'model3d' ? 52 : 100) * state.scale}%`, height: `${(layer.type === 'model3d' ? 75 : 100) * state.scale}%`, opacity: state.opacity, zIndex: state.z, transform: `translate(-50%, -50%) rotate(${state.rotation}deg)${stripFlipCss(state)}`, mixBlendMode: effects.blendMode }
       const layerShortSide = Math.min(previewWidth * (layer.type === 'model3d' ? .52 : 1) * state.scale, previewHeight * (layer.type === 'model3d' ? .75 : 1) * state.scale)
-      const maskStyle: CSSProperties = { overflow: 'hidden', borderRadius: effects.mask === 'ellipse' ? '50%' : effects.mask === 'rounded' ? `${layerShortSide * effects.maskRadius / 100}px` : undefined }
+      const maskStyle: CSSProperties = { overflow: clipsToLayer(layer, effects.mask) ? 'hidden' : 'visible', borderRadius: effects.mask === 'ellipse' ? '50%' : effects.mask === 'rounded' ? `${layerShortSide * effects.maskRadius / 100}px` : undefined }
       const isPrimary = index === 0
       if (layer.missingAsset) return isPrimary ? <button key={`${layer.id}-missing`} onClick={() => setSelectedId(layer.id)} className={`absolute flex items-center justify-center border border-dashed border-red-400/70 bg-red-500/10 text-[10px] text-red-300 ${selection ? 'ring-2 ring-accent-blue ring-inset' : ''}`} style={common}>{t('animator.missingAsset')}</button> : null
       const atmosphere = layer.type === 'effect' ? normalizedAtmosphere(layer.atmosphere) : null

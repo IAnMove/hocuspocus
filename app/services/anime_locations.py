@@ -30,7 +30,7 @@ def _slots(source, suffix):
 def _part(story, cue, start, stop):
     # No stale paintings, insert, or weather effects carried across a change of place.
     base = {key: story[key] for key in ("title", "light", "weather")}
-    base.update({k: cue[k] for k in ("place", "detail", "prop", "light", "weather", "entrance") if k in cue})
+    base.update({k: cue[k] for k in ("place", "detail", "prop", "light", "weather", "entrance", "opening") if k in cue})
     base["lines"] = story["lines"][start:stop]
     base["effects"] = [{**effect, "line": int(effect["line"]) - start}
                        for effect in story.get("effects", []) if start < effect["line"] <= stop]

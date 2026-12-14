@@ -473,6 +473,37 @@ test('migrates legacy decisions without overwriting them or approving the new mu
   }
 })
 
+test('a small whale can swim past the edge of its layer in the editor', async ({ page }) => {
+  const session = await prepareReviewPage(page)
+  const state = reviewRouteState()
+  await installReviewRoutes(page, state)
+  const scene = celStarter(1280, 720)
+  const calf = structuredClone(cels.find(layer => layer.cel?.kind === 'whale')!)
+  for (const pose of [calf.transform, calf.animation.start, calf.animation.end]) pose.scale = .45
+  calf.cel = { kind: 'whale', shift: 4, period: 16 }
+  scene.layers = [calf]
+  await page.addInitScript(({ key, doc }) => sessionStorage.setItem(key, doc),
+    { key: PENDING_SCENE_KEY, doc: JSON.stringify(scene) })
+  try {
+    await page.goto('/scene-template-review?editor=1')
+    const canvas = page.locator('canvas[data-layer-id="cel-whale"]').first()
+    await expect(canvas).toBeVisible()
+    const result = await canvas.evaluate(element => {
+      const el = element as HTMLCanvasElement
+      const box = el.getBoundingClientRect()
+      const mask = el.parentElement!.parentElement!
+      const edge = mask.getBoundingClientRect().right
+      const x = Math.ceil((edge - box.left) / box.width * el.width) + 1
+      const pixels = el.getContext('2d')!.getImageData(x, 0, Math.max(1, el.width - x), el.height).data
+      return { overflow: getComputedStyle(mask).overflow, paint: pixels.filter((v, i) => i % 4 === 3 && v > 150).length }
+    })
+    expect(result.overflow).toBe('visible')
+    expect(result.paint).toBeGreaterThan(50)
+  } finally {
+    await closeApp(page, session)
+  }
+})
+
 test('directs a cel, binds local voice, saves editable camera cuts and reopens without image assets', async ({ page }) => {
   const session = await prepareReviewPage(page)
   const state = reviewRouteState()
@@ -582,7 +613,11 @@ test('portable cel player draws the native frame offline and can remove and rest
   const shell = await readFile('scripts/celPlayer.html', 'utf8')
   const digest = createHash('sha256').update(script).digest('base64')
   const aurora = { ...scene, layers: cels.filter(layer => ['sky', 'aurora'].includes(layer.cel?.kind ?? '')) }
-  const clips = [{ scene, audio: '' }, { scene: celStarter(420, 700), audio: '' }, { scene: aurora, audio: '' }]
+  const calf = structuredClone(cels.find(layer => layer.cel?.kind === 'whale')!)
+  for (const pose of [calf.transform, calf.animation.start, calf.animation.end]) pose.scale = .45
+  const masked = { ...calf, effects: { mask: 'ellipse' as const } }
+  const clips = [scene, celStarter(420, 700), aurora, { ...scene, layers: [calf] }, { ...scene, layers: [masked] }]
+    .map(scene => ({ scene, audio: '' }))
   const player = shell.replace('##HASH##', digest).replace('##CLIPS##', () => JSON.stringify(clips)).replace('##PLAYER##', () => script)
   const file = info.outputPath('player.html')
   await writeFile(file, player)
@@ -622,6 +657,19 @@ test('portable cel player draws the native frame offline and can remove and rest
   await page.getByLabel('Set', { exact: true }).check()
   await page.getByLabel('Effects', { exact: true }).check()
   expect(await snapshot() === night).toBe(true)
+  // At t = 4 the calf straddles the right edge of its own 45% box (x = 371).
+  // Only an explicit mask should cut the tail off in the middle of the sky.
+  const tailPixels = async (option: string) => {
+    await page.locator('#pick').selectOption(option)
+    await page.locator('#seek').fill(String(scene.fps! * 4))
+    return canvas.evaluate(el => {
+      const c = (el as HTMLCanvasElement).getContext('2d')!
+      const pixels = c.getImageData(377, 79, 58, 68).data
+      return pixels.filter((v, i) => i % 4 === 2 && v > 100).length
+    })
+  }
+  expect(await tailPixels('3')).toBeGreaterThan(100)
+  expect(await tailPixels('4')).toBe(0)
   await expect(page.locator('video, img')).toHaveCount(0)
   expect(requests).toEqual([])
 })

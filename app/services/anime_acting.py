@@ -81,9 +81,14 @@ def _row(line, i, start, length, insert, count):
     return dict(who=line["who"], beat=beat, shot=shot, text=line["text"], start=start, end=start + length, **acting)
 
 
+def _continue_shot(plan):
+    # A walk or run still needs the wide shot before the actor reaches their mark.
+    return plan["story"].get("opening") == "continue" and not plan["story"].get("entrance")
+
+
 def establishing(plan):
     """Keep the opening shot and all dialogue on the same frames when a painting arrives."""
-    return bool(plan["story"].get("place") or plan["assets"].get("background"))
+    return not _continue_shot(plan) and bool(plan["story"].get("place") or plan["assets"].get("background"))
 
 
 def timeline(plan, measured):
@@ -224,13 +229,15 @@ def _outro(plan, rows, cuts, duration, single):
 
 def cameras(plan, rows, duration):
     single = len({line["who"] for line in rows}) == 1
-    cuts = [dict(start=0, move="wide", view="front")]
+    cuts = [] if _continue_shot(plan) else [dict(start=0, move="wide", view="front")]
     for i, row in enumerate(rows):
         shot = _camera(row, i, single, _has_insert(plan))
         # Cut on anticipation or stay with the listener for an extra beat.
         offset = .13 if i and i % 3 == 2 and not shot.get("insert") else -.21
         at = _snap(row["start"] + offset)
-        if at - cuts[-1]["start"] < .52:
+        if not cuts:
+            at = 0
+        elif at - cuts[-1]["start"] < .52:
             at = cuts[-1]["start"] + _snap(.52)
         if at >= duration - .8:
             continue

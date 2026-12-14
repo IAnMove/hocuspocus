@@ -125,10 +125,26 @@ function wake(c: Ctx, m: Motion, t: number, seed: number, amount: number) {
   }
 }
 
-export function whale(c: Ctx, p: Plate, t: number, width: number) {
-  const period = p.period ?? 16, seed = p.seed ?? 41
+function sample(p: Plate, t: number, width: number) {
+  const period = p.period ?? 16
   const age = p.reducedMotion ? period * .5 : t
-  const pose = orbit(age, period, width, p.wind ?? 1)
+  return { age, pose: orbit(age, period, width, p.wind ?? 1) }
+}
+
+/** Follow the swimmer with a fixed-size preview surface instead of allocating the entire
+ * swim path. Include the nose at -520, the wake out to +1325 and room for banking. */
+export function whaleWindow(p: Plate, localTime: number, aspect: number) {
+  const { pose } = sample(p, localTime + (p.shift ?? 0), 1000 * aspect)
+  const unit = Math.min(1, aspect / .99)
+  return {
+    x: (pose.x / 1000 + .4 * unit * pose.direction) / aspect, y: pose.y / 1000 - .5,
+    width: 2.25 * unit / aspect, height: 1.35 * unit,
+  }
+}
+
+export function whale(c: Ctx, p: Plate, t: number, width: number) {
+  const seed = p.seed ?? 41
+  const { pose, age } = sample(p, t, width)
   const m = backbone(age)
   const color = p.color ?? '#409bbb'
   c.save()
