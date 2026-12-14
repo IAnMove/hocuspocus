@@ -246,6 +246,22 @@ Este ejemplo para la terminal o para el `input` de `scenes.anime.direct` empieza
 
 `line` identifica el lugar del guion. `when` ancla el efecto al inicio del lugar (`scene`), al inicio de la frase (`start`) o a su final (`end`). `elapsed` indica cuántos segundos lleva animado el efecto al aparecer. Se ajusta al fotograma más cercano a 24 fps. Si una ballena entra en el fotograma 191 y el siguiente capítulo empieza en el 952, lleva volando 761 fotogramas, unos 31,71 segundos. Para empalmar sin saltos, conserva su periodo, escala, sentido y posición final. Si vuelves a grabar una frase del capítulo anterior, comprueba los tiempos del montaje nuevo.
 
+## Unir capítulos y ajustar la música
+
+Conserva las carpetas de producción de `scripts/direct_anime.py`. Cada una debe incluir `production.json`, `render/movie.mp4`, `render/clip.maestro-scene.json` y los medios que usa la escena. Elige el mismo formato y resolución para todos los capítulos y expórtalos con `--mp4`. Una vez aprobados, puedes reunirlos en el orden que prefieras sin volver a generar tomas ni a dibujar los fotogramas.
+
+```sh
+app/env/bin/python scripts/assemble_anime.py capitulo-01 capitulo-02 epilogo \
+  --title "El mar de arriba" --language spa --music-db -6 --html --out temporada-01
+```
+
+Sustituye los nombres por las rutas a tus proyectos y elige una carpeta de salida nueva. Puedes indicar un solo capítulo para hacer otra mezcla. La herramienta comprueba la huella de la escena, el tamaño, los fotogramas y los tiempos. Conserva juntos los archivos de cada exportación. La huella comprueba el documento, no el contenido del MP4 ni el de las pistas de audio.
+
+- `movie.mp4` conserva la imagen H.264 a 24 fps. Incluye capítulos y subtítulos activables. El audio parte de las pistas locales y se codifica una vez para toda la película. Los ensayos mudos conservan su duración. Usa `--language spa` para marcar audio y subtítulos en español. Si omites la opción, el idioma queda sin especificar.
+- `--music-db -6` baja 6 dB las pistas de tipo `music`, además de la atenuación durante el diálogo. Se conservan el volumen de la voz, los efectos y las carpetas originales. El ajuste admite entre −36 y 0 dB. Por defecto es 0. Si solo tienes un MP4 sin las voces y música separadas, esta orden no puede remezclarlo.
+- `dialogue.vtt` contiene los subtítulos con los tiempos de toda la película. `chapters.json` indica el primer fotograma y la duración de cada capítulo en fotogramas.
+- `--html` incluye también `player.html` con los mismos capítulos y ajustes de mezcla. Requiere las dependencias de interfaz. El visor dibuja cada capa al reproducirla y se puede guardar sin conexión.
+
 ## Archivos que merece la pena guardar
 
 - `story.json` contiene el guion editable. `media.commands.json` recoge las solicitudes propuestas. `writer.json` aparece cuando se invoca al escritor y conserva los contadores de uso que entregue el servidor.

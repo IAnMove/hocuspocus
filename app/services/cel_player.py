@@ -69,7 +69,8 @@ def _build(*args: Path | str, payload: dict | None = None) -> str:
     return process.stdout
 
 
-def _soundtrack(scene: dict, folder: Path) -> str:
+def mix_soundtrack(scene: dict, folder: Path, destination: Path) -> Path | None:
+    """Render the portable player's complete mix, including optional screen effects."""
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
         effects = []
@@ -77,8 +78,13 @@ def _soundtrack(scene: dict, folder: Path) -> str:
             effects.append(root / "fx.wav")
             _build("--synthesize", effects[0], payload=_pick(scene, ("duration", "sfx")))
         duck = duck_db(scene) if "duckDb" in (scene.get("audioMix") or {}) else None
-        mixed = mix_audio_only(root / "track.m4a", scene.get("audioTracks", []), folder, scene["duration"],
-                               extras=effects, duck=duck)
+        return mix_audio_only(destination, scene.get("audioTracks", []), folder, scene["duration"],
+                              extras=effects, duck=duck)
+
+
+def _soundtrack(scene: dict, folder: Path) -> str:
+    with tempfile.TemporaryDirectory() as work:
+        mixed = mix_soundtrack(scene, folder, Path(work) / "track.m4a")
         return base64.b64encode(mixed.read_bytes()).decode("ascii") if mixed else ""
 
 

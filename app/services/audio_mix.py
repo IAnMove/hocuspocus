@@ -97,7 +97,7 @@ def mix_audio_tracks(video: Path, tracks: list[dict], workspace_root: Path, dura
 
 def mix_audio_only(target: Path, tracks: list[dict], workspace_root: Path, duration: float,
                    extras: list[Path] | None = None, duck: float | None = None) -> Path | None:
-    """Make the same AAC soundtrack for a scene drawn live, without decoding or encoding any video."""
+    """Make a scene soundtrack. Choose .wav for lossless intercuts, or .m4a for the live player."""
     return _mix(target, tracks, workspace_root, duration, extras, duck)
 
 
@@ -136,7 +136,10 @@ def _mix(mixed: Path, tracks: list[dict], workspace_root: Path, duration: float,
     parts.append(f"{''.join(labels)}amix=inputs={len(labels)}:normalize=0,{AUDIO_FILTER_TAIL},apad,atrim=0:{duration:.4f}[mix]")
     command += ["-filter_complex", ";".join(parts)]
     command += ["-map", "0:v:0", "-map", "[mix]", "-c:v", "copy"] if video is not None else ["-map", "[mix]", "-vn"]
-    command += ["-c:a", "aac", "-b:a", "192k", "-t", f"{duration:.4f}", "-movflags", "+faststart", str(mixed)]
+    if video is None and mixed.suffix == ".wav":
+        command += ["-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", str(mixed)]
+    else:
+        command += ["-c:a", "aac", "-b:a", "192k", "-t", f"{duration:.4f}", "-movflags", "+faststart", str(mixed)]
     result = subprocess.run(command, input=control, capture_output=True, timeout=1800, check=False)
     if result.returncode != 0 or not mixed.is_file():
         raise RuntimeError("Audio track mix failed: " + result.stderr.decode(errors="replace").strip()[-800:])
