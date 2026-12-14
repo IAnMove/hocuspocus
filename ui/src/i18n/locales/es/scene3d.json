@@ -795,7 +795,19 @@
     "alreadyLast": "Esta es la última frase.",
     "wizardHow": "En Video 2D, abre Anime dibujado y después Montar un diálogo. Puedes pedirme «Prepara un anime dibujado en el vagón con las voces pregunta.wav y respuesta.wav». Usa los nombres reales de las grabaciones de tu espacio de trabajo.",
     "wizardOpening": "Voy a preparar la escena en Video 2D con dibujos y movimientos editables. Podrás revisar los planos antes de guardar o exportar.",
-    "followVoice": "Seguir la voz en el cursor"
+    "followVoice": "Seguir la voz en el cursor",
+    "sheetTitle": "Reutilizar el movimiento",
+    "sampleEvery": "Fotogramas entre dibujos",
+    "sampleAuto": "Auto · Cada fotograma si hay voz",
+    "sampleCount": "Dibujos desde el cursor",
+    "posePng": "Guardar pose PNG",
+    "sheetZip": "Secuencia para Video 2D · ZIP",
+    "sheetHint": "Hasta 24 dibujos transparentes. Se conservan el salto y la boca. La cámara, el avance horizontal y el audio se quedan en la escena original.",
+    "sheetReadme": "Copia los dos PNG en la carpeta del espacio de trabajo indicado arriba sin cambiar sus nombres. En ese espacio, abre Video 2D e importa el archivo .maestro-scene.json. Mueve la capa del personaje para añadir un desplazamiento. Los editores antiguos pueden mostrar una pose fija en el lienzo hasta que exportes el vídeo. El archivo .cel.json guarda el diseño para Anime dibujado. atlas.json indica cómo cortar cada dibujo y qué boca se ve. El ZIP no incluye la voz.",
+    "sheetSaved": "Descomprime el ZIP, copia los dos PNG al espacio actual e importa la escena .maestro-scene.json. El archivo README.txt explica cada paso.",
+    "packing": "Dibujando…",
+    "sheetFailed": "No se pudo guardar. Prueba con menos dibujos.",
+    "sheetRate": "{{fps}} fps · {{seconds}} s"
   },
   "layerTypes": {
     "cel": "dibujo",

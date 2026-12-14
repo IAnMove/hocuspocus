@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
+import JSZip from 'jszip'
 import { speechTestWav } from '../helpers/speechAssets'
 import { celStarter } from '../../src/lib/scene2d/cel/studio'
 import type { Scene } from '../../src/types'
@@ -706,6 +707,105 @@ test('voice inspector follows only the selected actor and can pin a take while s
     await panel.getByRole('button', { name: 'Follow voice at playhead' }).click()
     await expect(voice).toHaveValue('last')
     await expect(mouth).toHaveValue('O')
+    expect(state.recordingRequests).toEqual([])
+  } finally { await closeApp(page, session) }
+})
+
+test('scrubs sprite sheets and frame lists without losing the sheet on blur or reopen', async ({ page }) => {
+  const session = await prepareReviewPage(page)
+  const state = reviewRouteState()
+  await installReviewRoutes(page, state)
+  const position = { x: 50, y: 50, scale: 1 }
+  const image = { ...position, opacity: 1 }
+  const still = { type: 'image' as const, visible: true, source: '', transform: image,
+    animation: { start: position, end: position, duration: 2, curve: 'linear' as const } }
+  const sheet = { kind: 'sheet', columns: 2, rows: 1, count: 2, fps: 2, loop: 'once', mirror: true,
+    source: '/api/v1/file/poses.svg?workspace=demo', start: .25 } as const
+  const sources = ['blue', 'green'].map(name => '/api/v1/file/' + name + '.svg?workspace=demo')
+  const scene = { version: 1, width: 640, height: 360, fps: 24, duration: 2, name: 'Poses', layers: [
+    { ...still, id: 'hero', name: 'Sheet', z: 0, sequence: sheet },
+    { ...still, id: 'waves', name: 'Frames', z: 10, sequence: { kind: 'frames', sources, fps: 2, loop: 'pingpong' } },
+  ] }
+  await page.addInitScript(({ key, doc }) => sessionStorage.setItem(key, doc),
+    { key: PENDING_SCENE_KEY, doc: JSON.stringify(scene) })
+  await page.route('**/api/v1/file/*.svg*', route => route.fulfill({ contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32"><path fill="red" d="M0 0h16v32H0Z"/><path fill="blue" d="M32 0h32v32H32Z"/></svg>' }))
+  try {
+    await page.goto('/scene-template-review?editor=1')
+    const tile = page.locator('canvas[data-sheet-id="hero"]').first()
+    await expect(tile).toBeVisible()
+    const sample = () => tile.evaluate(node => {
+      const canvas = node as HTMLCanvasElement
+      const ctx = canvas.getContext('2d')!
+      return [4, 28].map(x => Array.from(ctx.getImageData(x, 12, 1, 1).data))
+    })
+    const start = [[0, 0, 0, 0], [255, 0, 0, 255]]
+    const blue = [0, 0, 255, 255]
+    await expect.poll(sample).toEqual(start)
+    const field = page.getByLabel('Frame sources, one URL per line')
+    await field.focus()
+    await field.blur()
+    const playhead = page.getByRole('slider', { name: 'Scene playhead' })
+    const frame = page.locator('img[data-layer-id="waves"]').first()
+    await playhead.fill('0.625')
+    await expect(frame).toHaveAttribute('src', sources[1])
+    await expect.poll(sample).toEqual(start)
+    await playhead.fill('1.125')
+    await expect(frame).toHaveAttribute('src', sources[0])
+    await expect.poll(sample).toEqual([blue, blue])
+    await playhead.press('Home')
+    await expect.poll(sample).toEqual(start)
+    await page.getByRole('button', { name: 'Save scene', exact: true }).first().click()
+    await expect.poll(() => state.postedPayloads.length).toBe(1)
+    const saved = state.postedPayloads[0].scene as Scene
+    expect(saved.layers.map(l => l.sequence)).toEqual(scene.layers.map(l => l.sequence))
+    await page.getByRole('button', { name: 'Open scene', exact: true }).first().click()
+    await confirmLibraryScene(page.getByRole('dialog', { name: 'Open 3D Video scene' }), 'review')
+    await expect.poll(sample).toEqual(start)
+    await expect.poll(async () => (await readAutosave(page))?.layers).toEqual(saved.layers)
+  } finally { await closeApp(page, session) }
+})
+
+test('saves an acting sheet and a transparent pose without packaging the attached speech', async ({ page }) => {
+  const session = await prepareReviewPage(page)
+  const state = reviewRouteState()
+  await installReviewRoutes(page, state)
+  const scene = celStarter(1280, 720)
+  const lead = scene.layers.find(layer => layer.id === 'cel-pilot')!
+  if (lead.cel?.kind !== 'actor') throw Error('Missing actor')
+  scene.audioTracks = [{ id: 'line', name: 'Private dialogue', kind: 'speech', filename: 'private.wav', startTime: .5, volume: 1 }]
+  lead.cel.speech = [{ trackId: 'line', filename: 'private.wav', driver: 'manual', cues: [
+    { start: 0, end: .1, viseme: 'O' }, { start: .1, end: .3, viseme: 'M' },
+  ] }]
+  await page.addInitScript(({ key, doc }) => sessionStorage.setItem(key, doc),
+    { key: PENDING_SCENE_KEY, doc: JSON.stringify(scene) })
+  try {
+    await page.goto('/scene-template-review?editor=1')
+    const panel = page.getByTestId('cel-studio')
+    await panel.getByRole('button', { name: /Drawn anime/ }).click()
+    await panel.getByRole('button', { name: lead.name, exact: true }).click()
+    await panel.getByRole('slider', { name: 'Frame', exact: true }).fill('12')
+    await panel.getByText('Reuse this movement', { exact: true }).click()
+    await panel.getByRole('slider', { name: 'Drawings from playhead' }).fill('8')
+    const [download] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: 'Save pose PNG' }).click()])
+    const still = await readFile(await download.path())
+    expect([still.readUInt32BE(16), still.readUInt32BE(20), still[25]]).toEqual([1344, 1920, 6])
+    const [pack] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: /Video 2D sequence/ }).click()])
+    const zip = await JSZip.loadAsync(await readFile(await pack.path()))
+    expect(Object.keys(zip.files)).toHaveLength(6)
+    const sheet = await zip.file(/-sheet\.png$/)[0].async('nodebuffer')
+    expect([sheet.readUInt32BE(16), sheet.readUInt32BE(20), sheet[25]]).toEqual([4032, 1920, 6])
+    const index = JSON.parse(await zip.file('atlas.json')!.async('string'))
+    expect(index.frames.map((f: { mouth: string }) => f.mouth)).toEqual(['O', 'O', 'O', 'M', 'M', 'M', 'M', 'M'])
+    expect(index.frames[6]).toMatchObject({ x: 0, y: 960 })
+    const doc = JSON.parse(await zip.file(/\.maestro-scene\.json$/)[0].async('string'))
+    expect(doc.layers[0].sequence).toMatchObject({ kind: 'sheet', count: 8, columns: 6, rows: 2, fps: 24 })
+    for (const url of [doc.layers[0].sequence.source, doc.layers[0].source]) {
+      expect(zip.file(new URL(url, page.url()).pathname.split('/').pop()!)).toBeTruthy()
+    }
+    const metadata = await Promise.all(zip.file(/\.(json|txt)$/).map(entry => entry.async('string')))
+    expect(metadata.join('\n')).not.toMatch(/private\.wav|Private dialogue|audioTracks|speech/)
+    expect(state.postedPayloads).toEqual([])
     expect(state.recordingRequests).toEqual([])
   } finally { await closeApp(page, session) }
 })

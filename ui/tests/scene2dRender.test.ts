@@ -109,3 +109,19 @@ test('procedural cels use normal camera coordinates and survive a round trip wit
   assert.deepEqual(restored.layers[0].cel, cel)
   assert.equal(createSceneEvaluator(restored).renderedLayerStates(restored.layers[0], 0)[0].x, 50)
 })
+
+test('a sheet or frame list supplies the picture even in scenes saved without a poster', () => {
+  const sheet = { kind: 'sheet', source: '/api/v1/file/poses.png', columns: 3, rows: 2, count: 6, loop: 'once', fps: 12 } as const
+  const frames = { kind: 'frames', sources: ['/examples/a.png', '/examples/b.png'], fps: 4, loop: 'pingpong' } as const
+  const raw = scene([
+    layer('actor', { sequence: sheet, source: '', missingAsset: true }),
+    layer('water', { sequence: frames, type: 'overlay', source: '' }),
+    layer('empty', { sequence: { ...frames, sources: [] }, source: '' }),
+    layer('lost', { sequence: { ...frames, sources: ['/examples/a.png', 'blob:lost'] }, source: '' }),
+  ])
+  const { layers } = normalizeScene2D(raw)
+  assert.deepEqual(layers.map(l => l.missingAsset), [false, false, true, true])
+  assert.equal(layers[2].sequence, undefined)
+  assert.deepEqual(layers[0].sequence, sheet)
+  assert.deepEqual(layers[1].sequence, frames)
+})

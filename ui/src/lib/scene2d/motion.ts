@@ -40,7 +40,9 @@ export function parseSequence(raw: unknown): FrameSequence | undefined {
 
 export function sequenceFrame(sequence: FrameSequence, seconds: number) {
   const count = sequence.kind === 'frames' ? sequence.sources.length : sequence.count
-  const raw = Math.floor(Math.max(0, seconds - (sequence.kind === 'sheet' ? sequence.start ?? 0 : 0)) * sequence.fps)
+  // A trip through normalized progress can move a cell boundary a few ulps
+  // earlier (e.g. frame 22 in a three second shot on twos).
+  const raw = Math.floor(Math.max(0, seconds - (sequence.kind === 'sheet' ? sequence.start ?? 0 : 0)) * sequence.fps + 1e-9)
   if (sequence.loop === 'once') return Math.min(count - 1, raw)
   if (sequence.loop === 'pingpong') {
     const cycle = Math.max(1, count * 2 - 2)
@@ -53,6 +55,18 @@ export function sequenceFrame(sequence: FrameSequence, seconds: number) {
 export function sequenceSource(sequence: FrameSequence, seconds: number) {
   if (sequence.kind === 'sheet') return sequence.source
   return sequence.sources[sequenceFrame(sequence, seconds)] ?? sequence.sources[0]
+}
+
+export function sequenceSources(sequence: FrameSequence) {
+  return sequence.kind === 'sheet' ? [sequence.source] : sequence.sources
+}
+
+/** Replacing a sheet image keeps its grid, timing and direction. */
+export function editSequenceSources(sequence: FrameSequence | undefined, text: string) {
+  const sources = text.split(/\n+/).map(item => item.trim()).filter(Boolean)
+  if (!sources.length) return undefined
+  if (sequence?.kind === 'sheet' && sources.length === 1) return { ...sequence, source: sources[0] }
+  return parseSequence({ kind: 'frames', sources, fps: sequence?.fps, loop: sequence?.loop })
 }
 
 function catmull(p0: number, p1: number, p2: number, p3: number, t: number) {

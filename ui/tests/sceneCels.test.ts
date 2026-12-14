@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { actorFrame, actingAt, jump } from '../src/lib/scene2d/cel/acting.ts'
+import { sheetIndex, sheetPlan, sheetScene } from '../src/lib/scene2d/cel/actingSheet.ts'
 import { designFile, readDesign } from '../src/lib/scene2d/cel/design.ts'
 import { assembleDialogue, rehearsalCast, rehearsalTakes, type Reading, type Stage } from '../src/lib/scene2d/cel/rehearsal.ts'
 import { composeCels } from '../src/lib/scene2d/cel/compose.ts'
@@ -463,4 +464,41 @@ test('camera cuts require two actual output frames and visibility before the end
   assert.throws(() => composeCels({ duration: 2, fps: 24,
     layers: [{ preset: 'cel-pilot', showFrom: 1.99 }],
     shots: [{ move: 'close', target: 'cel-pilot', start: 0 }] }), /visible/)
+})
+
+test('acting sheets follow the edited voice at picture rate and leave private takes behind', () => {
+  const { scene, layer, actor, track } = voiced()
+  const take = { scene, layer, actor, seconds: 1 }
+  const plan = sheetPlan(take, 6)
+  assert.equal(plan.fps, scene.fps)
+  assert.equal(plan.first, scene.fps)
+  const data = sheetIndex(take, plan, 'wave.png')
+  assert.deepEqual(data.frames.map(frame => frame.mouth), ['M', 'M', 'A', 'A', 'A', 'rest'])
+  track.startTime = 3
+  assert.ok(sheetIndex(take, plan, 'wave.png').frames.every(frame => frame.mouth === 'rest'))
+  const doc = sheetScene(take, plan, 'work 1', 'pilot')
+  const text = serializeSceneFile(doc)
+  assert.doesNotMatch(text + JSON.stringify(data), /hola\.wav|Hola|audioTracks|mouthCues|speech|cel-pilot|cel-scholar/)
+  const ready = parseSceneFile(text)
+  assert.equal(ready.generationPolicy, 'provided_only')
+  assert.equal(ready.layers[0].source, '/api/v1/file/pilot-pose.png?workspace=work%201')
+  assert.deepEqual(ready.layers[0].sequence, { kind: 'sheet', columns: 6, rows: 1, count: 6, fps: 24,
+    source: '/api/v1/file/pilot-sheet.png?workspace=work%201', loop: 'once' })
+})
+
+test('acting sheets respect holds and stop on the last rendered frame', () => {
+  const { scene, layer, actor } = voiced()
+  delete actor.speech
+  const take = { scene, layer, actor, seconds: 0 }
+  const auto = sheetPlan(take)
+  assert.deepEqual([auto.columns, auto.rows, auto.count, auto.fps, auto.duration], [6, 4, 24, 8, 3])
+  assert.deepEqual(auto.samples.slice(0, 3), [0, .125, .25])
+  const partial = sheetPlan({ ...take, seconds: 5.125 }, 999, 2)
+  assert.deepEqual([partial.count, partial.columns, partial.rows, partial.duration], [11, 6, 2, .875])
+  assert.equal(partial.samples.at(-1), 143 / 24)
+  const single = sheetPlan({ ...take, seconds: 6 })
+  assert.deepEqual(single.samples, [143 / 24])
+  assert.ok(single.duration >= .1)
+  assert.equal(sheetPlan({ ...take, seconds: -1 }, 0).count, 1)
+  assert.equal(sheetPlan({ ...take, scene: { ...scene, duration: 24.5 / 24 }, seconds: 90 }).first, 23)
 })

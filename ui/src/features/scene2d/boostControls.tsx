@@ -3,7 +3,8 @@ import type { ParseKeys } from 'i18next'
 import { useUiTranslation } from '../../i18n'
 import { createSceneEvaluator } from '../../lib/scene2d/evaluate'
 import { FINISH_PRESETS, type SceneFinish } from '../../lib/scene2d/finish'
-import { parseSequence, rhythmFromAnalysis, type FrameSequence, type ScenePath } from '../../lib/scene2d/motion'
+import { editSequenceSources, rhythmFromAnalysis, sequenceSource, sequenceSources, type FrameSequence, type ScenePath } from '../../lib/scene2d/motion'
+import { localSequenceSource } from './sequenceMedia'
 import { normalizeScene2D } from '../../lib/scene2d/normalize'
 import { paintScene2D } from '../../lib/scene2d/paint'
 import { sceneProgressFromSeconds } from '../../lib/sceneTimeline'
@@ -51,7 +52,7 @@ export function SceneFinalPreview({ scene, seconds }: { scene: Scene; seconds: n
       const normalized = normalizeScene2D(scene)
       const media = new Map<string, HTMLImageElement>()
       await Promise.all(normalized.layers.map(async layer => {
-        const source = layer.sequence?.kind === 'sheet' ? layer.sequence.source : layer.sequence?.kind === 'frames' ? layer.sequence.sources[0] : layer.source
+        const source = layer.sequence ? localSequenceSource(sequenceSource(layer.sequence, seconds)) : layer.source
         if (!source || layer.type === 'effect' || layer.type === 'camera') return
         const image = await loadStill(source)
         if (image) media.set(layer.id, image)
@@ -88,14 +89,9 @@ function PathPad({ points, orient, onPath }: { points: Array<{ x: number; y: num
   </div>
 }
 
-function sequenceText(layer: SceneLayer) {
-  if (layer.sequence?.kind === 'frames') return layer.sequence.sources.join('\n')
-  if (layer.sequence?.kind === 'sheet') return layer.sequence.source
-  return ''
-}
-
 function MotionFields({ layer, disabled, onPath, onSequence }: { layer: SceneLayer; disabled: boolean; onPath: (path: ScenePath | undefined) => void; onSequence: (sequence: FrameSequence | undefined) => void }) {
   const { t } = useUiTranslation('kineticText')
+  const sources = layer.sequence ? sequenceSources(layer.sequence).join('\n') : ''
   const points = layer.animation.path?.points ?? []
   const orient = layer.animation.path?.orient === true
   return <fieldset disabled={disabled} className="mt-3 space-y-2 rounded-lg border border-border p-2">
@@ -103,7 +99,9 @@ function MotionFields({ layer, disabled, onPath, onSequence }: { layer: SceneLay
     {points.length < 2 ? <button type="button" className={button} onClick={() => onPath({ points: [{ x: 20, y: 70 }, { x: 50, y: 40 }, { x: 80, y: 65 }], orient: true })}>{t('pathAdd')}</button> : <PathPad points={points} orient={orient} onPath={onPath} />}
     {points.length >= 2 ? <label className="flex items-center gap-2 text-[9px] text-text-muted"><input aria-label={t('pathOrient')} type="checkbox" checked={orient} onChange={event => onPath({ points, orient: event.target.checked })} />{t('pathOrient')}</label> : null}
     {layer.type !== 'cel' && <label className="block text-[9px] text-text-muted">{t('sequenceSources')}
-      <textarea aria-label={t('sequenceSources')} rows={3} defaultValue={sequenceText(layer)} onBlur={event => onSequence(parseSequence({ kind: 'frames', sources: event.target.value.split(/\n+/), fps: 12, loop: 'loop' }))} className="mt-1 w-full rounded border border-border bg-bg-primary p-1 text-[9px]" />
+      <textarea key={layer.id + ':' + sources} aria-label={t('sequenceSources')} rows={3} defaultValue={sources}
+        onBlur={event => { if (event.target.value !== sources) onSequence(editSequenceSources(layer.sequence, event.target.value)) }}
+        className="mt-1 w-full rounded border border-border bg-bg-primary p-1 text-[9px]" />
     </label>}
   </fieldset>
 }

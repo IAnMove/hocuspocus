@@ -7,6 +7,7 @@ import { localFrame, writeBeat } from '../../../lib/scene2d/cel/studio'
 import { EXPRESSIONS } from '../../scene3d/speech/types'
 import { CelVoice } from './CelVoice'
 import { CelDesign } from './CelDesign'
+import { CelSheet } from './CelSheet'
 import type { Design } from '../../../lib/scene2d/cel/design'
 import { button, field, highlight, useCelLabel } from './labels'
 
@@ -122,6 +123,7 @@ export function CelInspector(props: Inspector) {
     {cel.kind === 'actor' ? <>
       <Direction actor={cel} layer={layer} time={time} onChange={onChange} onSeek={onSeek} />
       <Look actor={cel} change={onChange} name={layer.name} onDesign={props.onDesign} />
+      <CelSheet workspace={workspace} actor={cel} layer={layer} scene={scene} seconds={seconds} />
       <CelVoice workspace={workspace} actor={cel} scene={scene} seconds={seconds} onVoice={onVoice} onSeek={onSeek} />
     </> : <Surface plate={cel} change={onChange} />}
     {direction && <button className={button} type="button" onClick={() => onChange({ ...cel, wind: (cel.wind ?? 1) < 0 ? 1 : -1 })}>{t('reverse')}</button>}

@@ -125,6 +125,18 @@ El Wizard usa `prepare_programmatic_video` con `scene_command` y la operación `
 - Revisa primero una hoja de planos. Comprueba en el monitor el contacto de los pies, el instante de los cortes y las sílabas largas. Reserva el MP4 para el montaje que elijas. Entrega juntos el JSON, los audios y sus nombres originales.
 - Una grabación corregida necesita marcas nuevas. Para congelar una interpretación guarda la escena completa, que incluye los intervalos de boca. Una orden de dirección sin `cues` vuelve a analizar las voces y puede variar si cambias de reconocedor.
 
+### Guardar un gesto como recurso transparente
+
+Selecciona el actor, coloca el cursor donde empieza el gesto y abre **Reutilizar el movimiento**. La tira enseña hasta cuatro momentos de la selección. **Guardar pose PNG** descarga un dibujo de 1344 × 1920 con fondo transparente.
+
+Para llevar el movimiento a otra escena, elige entre 1 y 24 dibujos y pulsa **Secuencia para Video 2D · ZIP**. En automático se toma un dibujo por fotograma cuando hay marcas de boca. En los demás casos se respeta la exposición del actor. A 24 fps, 24 dibujos cada dos fotogramas cubren dos segundos. Si se alcanza el final del plano, la tira termina en el último fotograma exportable.
+
+1. Descomprime el ZIP y copia los dos PNG al espacio de trabajo que figura en `README.txt`. Si cambias de espacio, actualiza el parámetro `workspace` en las dos referencias de la escena.
+2. Abre el archivo `.maestro-scene.json` en Video 2D. La capa contiene una lámina transparente con celdas de 672 × 960 y una pose de referencia para editores antiguos. Recorre la línea de tiempo para comprobar las poses. Puedes mover la capa o cambiar la imagen de la lámina conservando la cuadrícula, la orientación y el ritmo.
+3. Usa `.cel.json` para recuperar el diseño. Para otros motores, `atlas.json` indica la celda, el instante, la boca y la expresión de cada dibujo.
+
+La tira aísla al personaje. Conserva la altura del salto y las formas de la boca. El desplazamiento horizontal, la cámara, la grabación, las otras capas y los textos permanecen en la escena original. Para cambiar el diálogo y volver a sincronizarlo, conserva también el proyecto editable.
+
 ## Qué se ha tomado de las referencias
 
 | Referencia | Decisión en HocusPocus |

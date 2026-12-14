@@ -7,7 +7,7 @@ import { normalizeFaceBinding } from '../cutoutDialogue'
 import { parseFinish } from './finish'
 import { parseSceneFx } from '../../features/sceneFx/types'
 import { lyricFields, parseKineticTexts } from '../kineticText'
-import { parsePath, parseRhythm, parseSequence } from './motion'
+import { parsePath, parseRhythm, parseSequence, sequenceSources } from './motion'
 import { getSceneLayerTiming, normalizeSceneEvents, normalizeSceneKeyframes, withNormalizedSceneTiming, withSceneKeyframes } from '../sceneTimeline'
 import type { SceneCurve } from '../../types'
 import { boundedNumber, finiteNumber, normalizedAtmosphere, normalizedEffects, normalizedStrip } from './layerStyle'
@@ -185,20 +185,30 @@ function layerPath(rawLayer: RawLayer) {
   return path ? { path } : {}
 }
 
-function layerExtras(rawLayer: RawLayer) {
-  const sequence = parseSequence(rawLayer.sequence)
+function beatField(rawLayer: RawLayer) {
   const pulse = rawLayer.beatPulse
   const beatPulse = pulse && Number.isFinite(pulse.amount)
     ? { amount: Math.max(0, Math.min(1, pulse.amount)), on: pulse.on === 'downbeats' ? 'downbeats' as const : 'beats' as const }
     : undefined
-  return { ...(sequence ? { sequence } : {}), ...(beatPulse ? { beatPulse } : {}) }
+  return beatPulse ? { beatPulse } : {}
 }
 
-function layerWithoutFocus(raw: RawLayer): Omit<RawLayer, 'focus' | 'parallaxZoom' | 'playback'> {
+/** Older editors marked a layer missing when the optional still was absent. Its
+ * real pictures live in the sequence. A revoked object URL still needs repair. */
+export function layerMediaMissing(layer: Pick<AnimatorLayer, 'type' | 'source' | 'missingAsset'>,
+  sequence: AnimatorLayer['sequence'], isMissing = isMissingSource) {
+  if (layer.type === 'camera' || layer.type === 'effect' || layer.type === 'cel') return false
+  if (sequence && (layer.type === 'image' || layer.type === 'overlay')) return sequenceSources(sequence).some(isMissing)
+  const source = String(layer.source ?? '')
+  return Boolean(layer.missingAsset || !source.trim() || isMissing(source))
+}
+
+function layerWithoutFocus(raw: RawLayer): Omit<RawLayer, 'focus' | 'parallaxZoom' | 'playback' | 'sequence'> {
   const rest = { ...raw }
   delete rest.focus
   delete rest.parallaxZoom
   delete rest.playback
+  delete rest.sequence
   return rest
 }
 
@@ -215,6 +225,7 @@ function normalizeLayer(rawLayer: RawLayer, context: LayerContext): AnimatorLaye
   const isEffect = rawLayer.type === 'effect'
   const transform = normalizeTransform(rawLayer.transform)
   const source = String(rawLayer.source ?? '')
+  const sequence = parseSequence(rawLayer.sequence)
   const layer = {
     ...layerWithoutFocus(rawLayer),
     name: typeof rawLayer.name === 'string' && rawLayer.name.trim() ? rawLayer.name : `Layer ${rawLayer.id}`,
@@ -237,9 +248,10 @@ function normalizeLayer(rawLayer: RawLayer, context: LayerContext): AnimatorLaye
       orbit: normalizeOrbit(rawLayer, isCamera, context.visualIds),
       ...layerPath(rawLayer),
     },
-    missingAsset: isCamera || isEffect || rawLayer.type === 'cel' ? false : Boolean(rawLayer.missingAsset || !source.trim() || context.isMissing(source)),
+    missingAsset: layerMediaMissing(rawLayer, sequence, context.isMissing),
     ...celFields(rawLayer),
-    ...layerExtras(rawLayer),
+    ...(sequence ? { sequence } : {}),
+    ...beatField(rawLayer),
     ...focusFields(rawLayer),
     ...playbackField(rawLayer),
   } as AnimatorLayer

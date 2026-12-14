@@ -795,7 +795,19 @@
     "alreadyLast": "This is already the last line.",
     "wizardHow": "In Video 2D, open Drawn anime and then Stage a dialogue. Try “Prepare a drawn anime on the train with question.wav and answer.wav”. Use actual recording names from your workspace.",
     "wizardOpening": "I’ll prepare the scene in Video 2D with editable drawings and motion. You can review each shot before saving or exporting.",
-    "followVoice": "Follow voice at playhead"
+    "followVoice": "Follow voice at playhead",
+    "sheetTitle": "Reuse this movement",
+    "sampleEvery": "Frames between drawings",
+    "sampleAuto": "Auto · Every frame for speech",
+    "sampleCount": "Drawings from playhead",
+    "posePng": "Save pose PNG",
+    "sheetZip": "Video 2D sequence · ZIP",
+    "sheetHint": "Up to 24 transparent drawings. Includes the jump and mouth shapes. Camera, horizontal travel and sound stay in the original scene.",
+    "sheetReadme": "Copy both PNG files into the workspace named above without renaming them. Open Video 2D in that workspace and import the .maestro-scene.json file. Animate the layer position to move the actor around the stage. Older editors may show a still pose until you export. The .cel.json file stores the design for Drawn anime. atlas.json gives the bounds and mouth shape of each drawing. The archive excludes the recording.",
+    "sheetSaved": "Extract the ZIP, copy both PNGs to this workspace and import the .maestro-scene.json file. See README.txt for details.",
+    "packing": "Drawing…",
+    "sheetFailed": "Could not save. Try fewer drawings.",
+    "sheetRate": "{{fps}} fps · {{seconds}} s"
   },
   "layerTypes": {
     "cel": "cel",

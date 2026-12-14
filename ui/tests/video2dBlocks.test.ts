@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { FINISH_PRESETS, gradeFilter, grainSeed, parseFinish } from '../src/lib/scene2d/finish.ts'
-import { beatEnvelope, parseSequence, pathPoint, sequenceFrame } from '../src/lib/scene2d/motion.ts'
+import { beatEnvelope, editSequenceSources, parseSequence, pathPoint, sequenceFrame } from '../src/lib/scene2d/motion.ts'
+import { exportedPicture, loadSequenceImages, localSequenceSource } from '../src/features/scene2d/sequenceMedia.ts'
 import { normalizeScene2D } from '../src/lib/scene2d/normalize.ts'
 
 test('finish presets stay inside the grade limits and grain follows the frame', () => {
@@ -51,4 +52,48 @@ test('anchored emitters break cycles instead of following each other', () => {
     })),
   })
   assert.ok(cycled.layers.every(layer => layer.atmosphere?.emitter?.mode === 'frame'))
+})
+
+test('sequence edits keep timing, grid and facing while replacing an asset', () => {
+  const sheet = { kind: 'sheet', columns: 6, rows: 4, count: 24, start: 5, mirror: true, fps: 12, loop: 'once', source: '/examples/a.png' } as const
+  assert.deepEqual(editSequenceSources(sheet, '  /examples/b.png\n'), { ...sheet, source: '/examples/b.png' })
+  assert.equal(editSequenceSources(sheet, ' \n'), undefined)
+  const list = editSequenceSources(sheet, ' /examples/a.png \n /examples/b.png ')
+  assert.deepEqual(list, { kind: 'frames', sources: ['/examples/a.png', '/examples/b.png'], fps: 12, loop: 'once' })
+  assert.deepEqual(editSequenceSources(list, ' /examples/c.png '), { kind: 'frames', sources: ['/examples/c.png'], fps: 12, loop: 'once' })
+  assert.deepEqual(editSequenceSources(undefined, ' /examples/c.png '), { kind: 'frames', sources: ['/examples/c.png'], fps: 12, loop: 'loop' })
+})
+
+test('sheet and frame clocks survive conversion to progress, still switching at the boundary', () => {
+  const a = '/examples/a.png', b = '/examples/b.png'
+  const list = { kind: 'frames' as const, sources: [a, b], fps: 12, loop: 'loop' as const }
+  const sheet = { kind: 'sheet' as const, columns: 6, rows: 4, count: 24, fps: 12, loop: 'loop' as const, source: a }
+  const first = {} as HTMLImageElement, second = {} as HTMLImageElement
+  const images = new Map([[a, first], [b, second]])
+  for (const duration of [2, 3, 10]) {
+    for (const fps of [24, 30, 60]) {
+      for (let frame = 0; frame < duration * fps; frame++) {
+        const time = (frame / fps / duration) * duration
+        const cell = Math.floor(frame * 12 / fps)
+        assert.equal(sequenceFrame(sheet, time), cell % 24)
+        assert.equal(exportedPicture(images, list, time), cell % 2 ? second : first)
+      }
+    }
+  }
+  assert.equal(sequenceFrame(sheet, 11 / 12 - .000001), 10)
+  assert.equal(exportedPicture(images, sheet, 4), first)
+  assert.equal(exportedPicture(images, undefined, 0), undefined)
+})
+
+test('frame sources in imported scenes stay local', async () => {
+  for (const url of ['/api/v1/file/poses.png?workspace=series', '/api/v1/uploads/a.webp', '/examples/a.png', 'data:image/png;base64,eg==']) {
+    assert.equal(localSequenceSource(url), url)
+  }
+  for (const url of ['//example.org/file', 'https://example.org/a.png', 'data:text/html,test', 'file:///image.png']) {
+    assert.equal(localSequenceSource(url), undefined)
+  }
+  const [untrusted] = normalizeScene2D({ version: 1, duration: 1, layers: [{ id: 'frames', type: 'image', source: '',
+    sequence: { kind: 'frames', sources: ['https://example.org/1.png'] } }] }).layers
+  await assert.rejects(loadSequenceImages([untrusted]), /workspace images/)
+  assert.equal((await loadSequenceImages([{ ...untrusted, visible: false }])).size, 0)
 })
