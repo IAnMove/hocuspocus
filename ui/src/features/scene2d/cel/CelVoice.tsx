@@ -1,22 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { getPlayableFileUrl } from '../../../api/client'
-import { analyzeSceneSpeechDetailed } from '../../../api/scene3dSpeech'
-import { decodeVoice, voiceWav } from '../../scene3d/speech/audio'
-import { amplitudeCues, parseMouthCues } from '../../scene3d/speech/track'
+import { readTake } from './readVoice'
 import { VISEMES, type Viseme } from '../../scene3d/speech/types'
 import type { Scene } from '../../../types'
 import type { Actor, Voice } from '../../../lib/scene2d/cel/contract'
 import { field, button, highlight, useCelLabel } from './labels'
 
-type Track = NonNullable<Scene['audioTracks']>[number]
-async function analyze(track: Track, workspace: string, energy: boolean, signal: AbortSignal): Promise<Voice> {
-  const buffer = await decodeVoice(getPlayableFileUrl('', track.filename, workspace), signal)
-  const source = { trackId: track.id, filename: track.filename }
-  if (energy) return { ...source, driver: 'energy', cues: amplitudeCues(buffer) }
-  const wav = await voiceWav(buffer)
-  const result = await analyzeSceneSpeechDetailed(wav, { signal, dialogue: track.prompt, engine: 'auto' })
-  return { ...source, driver: result.recognizer, cues: parseMouthCues(result) }
-}
 function CueInspector({ line, seconds, onEdit }: { line: Voice; seconds: number; onEdit: (voice: Voice) => void }) {
   const t = useCelLabel()
   const at = line.cues.findIndex(cue => seconds >= cue.start && seconds < cue.end)
@@ -55,8 +43,8 @@ export function CelVoice({ actor, scene, seconds, workspace, onVoice, onSeek }: 
     pending.current = job
     setBusy(true); setError('')
     try {
-      const result = await analyze(track, workspace, energy, job.signal)
-      if (!job.signal.aborted) onVoice(track.id, result)
+      const { voice } = await readTake({ track, role: 'a' }, workspace, energy, job.signal)
+      if (!job.signal.aborted) onVoice(track.id, voice)
     } catch (reason) {
       if (!job.signal.aborted) setError(reason instanceof Error ? reason.message : t('failure'))
     } finally {

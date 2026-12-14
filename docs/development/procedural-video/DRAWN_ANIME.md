@@ -11,6 +11,12 @@ Un proyecto puede contener solo instrucciones de dibujo, actuación y cámara. E
 5. En **Planificar cámara y cortes** elige el encuadre, el sujeto y **Fijar plano**. Repite en los puntos de corte. El plano de dos pide un segundo sujeto. Las miniaturas de escenas dibujadas permiten comprobar la composición. Pulsa **Crear cámara editable** antes de cerrar el panel. La toma anterior queda oculta. Al mover al actor después del cálculo, vuelve a crear la cámara para actualizar el seguimiento.
 6. Guarda la escena. Para conservar el dibujo a doses, exporta a 24 fps con obturador a 0°. Los efectos de sonido bajan por defecto durante la voz. `audioMix.duckDb` en el documento permite elegir la reducción de los fondos entre 0 y 30 dB. Cero la desactiva.
 
+### Montar un diálogo con pistas existentes
+
+En **Audio** adjunta una grabación por frase. En **Anime dibujado → Montar un diálogo**, escoge dos diseños de la escena o el catálogo. Las flechas deciden el orden de las frases. Asigna un intérprete A o B a cada una. **En su sitio** mantiene el tiempo y tipo de una pista que no pertenece a la conversación. La música y los efectos mantienen sus tiempos y niveles.
+
+**Ensayar con fonemas** mide los archivos y analiza las voces que aún no tienen marcas. **Ensayar por volumen** usa la apertura por energía para esas mismas voces. Ambos conservan las sílabas ya corregidas. Revisa las miniaturas y la duración antes de pulsar **Aplicar montaje a la escena**. Ese paso vuelve a dibujar el escenario, los dos personajes, sus gestos y la cámara. Cambia los tiempos de las voces elegidas. Puedes deshacerlo. Para conservar una puesta en escena que ya has dirigido, utiliza **Proponer cortes desde el diálogo** en el planificador de cámara.
+
 ## Desde terminal
 
 Usa el entorno Python de HocusPocus con las dependencias de desarrollo y Node. El compilador usa `tsx` de `ui/node_modules`. Para las previsualizaciones y el MP4 necesitas la interfaz compilada, Chromium de Playwright y FFmpeg con ffprobe. El motor de dibujo funciona en CPU. Si la interfaz aún no está compilada, ejecuta `npm ci` y `npm run build` dentro de `ui`. Si falta Chromium, ejecuta `npx playwright install chromium` allí. En Windows usa `app\env\Scripts\python.exe` como intérprete.

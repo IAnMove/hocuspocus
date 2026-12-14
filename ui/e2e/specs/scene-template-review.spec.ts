@@ -561,3 +561,57 @@ test('owned renderer seeks to the same cel frame out of order without requesting
   expect(result.length).toBeGreaterThan(10000)
   expect(requests).toEqual([])
 })
+
+test('stages attached voice takes in the chosen order only after reviewing the cuts', async ({ page }) => {
+  const session = await prepareReviewPage(page)
+  const state = reviewRouteState()
+  await installReviewRoutes(page, state)
+  const scene = celStarter(1280, 720)
+  scene.audioTracks = [
+    { id: 'one', name: 'Wait', kind: 'speech', filename: 'one.wav', startTime: 0, volume: .7 },
+    { id: 'two', name: 'Look', kind: 'speech', filename: 'two.wav', startTime: 0, volume: 1 },
+  ]
+  const actor = scene.layers.find(layer => layer.id === 'cel-pilot')!.cel
+  if (actor?.kind !== 'actor') throw new Error('Missing lead.')
+  actor.hair = 'pony'
+  actor.speech = [{ trackId: 'one', filename: 'one.wav', driver: 'manual', cues: [{ start: .1, end: .2, viseme: 'F', manual: true }] }]
+  await page.addInitScript(({ key, doc }) => sessionStorage.setItem(key, doc),
+    { key: PENDING_SCENE_KEY, doc: JSON.stringify(scene) })
+  let analyses = 0
+  await page.route(/\/api\/v1\/file\/(one|two)\.wav/, route => route.fulfill({ contentType: 'audio/wav', body: speechTestWav(2) }))
+  await page.route('**/api/v1/character-kits/speech/analyze*', route => {
+    analyses++
+    return route.fulfill({ json: { recognizer: 'phonetic', duration: 2, mouthCues: [{ start: 0, end: 1.7, value: 'D' }] } })
+  })
+  try {
+    await page.goto('/scene-template-review?editor=1')
+    const panel = page.getByTestId('cel-studio')
+    await panel.getByRole('button', { name: /Drawn anime/ }).click()
+    await panel.getByText('Stage a dialogue', { exact: true }).click()
+    await expect(panel.getByLabel('Speaker for line 1')).toHaveValue('a')
+    await panel.getByRole('button', { name: 'Move line down 1' }).click()
+    await expect(panel.getByLabel('Speaker for line 1')).toHaveValue('b')
+    await panel.getByRole('button', { name: 'Rehearse with phonemes' }).click()
+    const preview = panel.getByRole('group', { name: 'Dialogue preview' })
+    await expect(preview).toBeVisible()
+    expect(analyses).toBe(1)
+    await expect(page.locator('canvas[data-layer-id="cast-a"]')).toHaveCount(0)
+    await panel.getByLabel('Speaker for line 1').selectOption('keep')
+    await expect(preview).toBeHidden()
+    await panel.getByLabel('Speaker for line 1').selectOption('b')
+    await panel.getByRole('button', { name: 'Rehearse by loudness' }).click()
+    await preview.getByRole('button', { name: 'Apply dialogue to scene' }).click()
+    await expect(page.locator('canvas[data-layer-id="cast-a"]').first()).toBeVisible()
+    await page.getByRole('button', { name: 'Save scene', exact: true }).first().click()
+    await expect.poll(() => state.postedPayloads.length).toBe(1)
+    const saved = state.postedPayloads[0].scene as Scene
+    expect(saved.audioTracks![0].startTime).toBeGreaterThan(saved.audioTracks![1].startTime + 2)
+    expect(saved.layers.find(l => l.id === 'cast-a')?.cel).toMatchObject({
+      hair: 'pony', speech: [{ trackId: 'one', cues: [{ viseme: 'F', manual: true }] }],
+    })
+    expect(saved.layers.find(l => l.id === 'cast-b')?.cel).toMatchObject({ speech: [{ trackId: 'two', driver: 'energy' }] })
+    expect(saved.layers.some(l => l.id.startsWith('cel-shoulder'))).toBe(true)
+    expect(analyses).toBe(1)
+    expect(state.recordingRequests).toEqual([])
+  } finally { await closeApp(page, session) }
+})

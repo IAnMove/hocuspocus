@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { actorFrame, actingAt, jump } from '../src/lib/scene2d/cel/acting.ts'
 import { designFile, readDesign } from '../src/lib/scene2d/cel/design.ts'
+import { assembleDialogue, rehearsalCast, rehearsalTakes, type Reading, type Stage } from '../src/lib/scene2d/cel/rehearsal.ts'
 import { composeCels } from '../src/lib/scene2d/cel/compose.ts'
 import { ACTIONS, COSTUMES, DRIVERS, HAIR, PALETTES, PLATES, parseCel, type Actor } from '../src/lib/scene2d/cel/contract.ts'
 import { MOVES, addCamera, planCamera, shotFrames } from '../src/lib/scene2d/cel/shots.ts'
@@ -349,4 +350,46 @@ test('dialogue direction turns voice takes alone into staggered acting and an ed
   assert.throws(() => composeCels({ ...input, duration: 3 }), /duration/i)
   assert.throws(() => composeCels({ ...input, lines: [] }), /line/i)
   assert.throws(() => composeCels({ ...input, direction: undefined }), /startTime/)
+})
+
+test('rehearsal keeps unassigned audio, mixing, designs and hand corrections without mutating the old scene', () => {
+  const { scene, actor, track } = voiced()
+  actor.hair = 'tousled'
+  actor.speech![0].cues[0].manual = true
+  scene.audioMix = { duckDb: 17 }
+  scene.duration = 12
+  const reply = { ...track, id: 'later', filename: 'adios.wav', prompt: '¿Adiós?', startTime: 2, volume: .62, model: 'recording' }
+  const background = [
+    { ...track, id: 'space', kind: 'audio' as const, filename: 'waves.wav', startTime: 3.2 },
+    { ...track, id: 'score', kind: 'music' as const, filename: 'quiet.wav', volume: .13 },
+    { ...track, id: 'muted', filename: 'unused.wav', volume: 0 },
+  ]
+  scene.audioTracks = [track, reply, ...background]
+  const before = structuredClone(scene)
+  const [a, b] = rehearsalCast(scene)
+  const options: Stage = { a, b, palette: 'dawn', set: 'roof', reverse: true }
+  const [first, second, other] = rehearsalTakes(scene)
+  assert.deepEqual([first.role, second.role, other.role], ['a', 'b', 'keep'])
+  assert.deepEqual(first.voice, actor.speech![0])
+  const inputs: Reading[] = [
+    { ...second, duration: 2.85, voice: { ...first.voice!, trackId: reply.id, filename: reply.filename } },
+    { ...first, voice: first.voice!, duration: 1.52 },
+  ]
+  const draft = assembleDialogue(scene, inputs, options)
+  assert.deepEqual(scene, before)
+  assert.equal(draft.duration, scene.duration)
+  assert.deepEqual(draft.audioTracks!.slice(2), background)
+  assert.ok(draft.audioTracks![0].startTime > draft.audioTracks![1].startTime + 2.85)
+  assert.deepEqual(draft.audioTracks![1], { ...reply, startTime: draft.audioTracks![1].startTime })
+  assert.equal(draft.audioMix?.duckDb, 17)
+  const lead = draft.layers.find(l => l.id === 'cast-a')!.cel as Actor
+  assert.deepEqual(lead.speech, actor.speech)
+  assert.equal(lead.hair, 'tousled')
+  assert.notDeepEqual(lead.beats, actor.beats)
+  assert.equal(draft.generationPolicy, 'provided_only')
+  assert.ok(draft.layers.some(l => l.cel?.kind === 'roof'))
+  assert.doesNotThrow(() => parseSceneFile(serializeSceneFile(draft)))
+  assert.throws(() => assembleDialogue(scene, [{ ...inputs[1], voice: inputs[0].voice }], options), /Stale/)
+  scene.layers[0].locked = true
+  assert.throws(() => assembleDialogue(scene, inputs, options), /Cannot replace/)
 })

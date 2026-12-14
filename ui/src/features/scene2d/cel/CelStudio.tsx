@@ -3,6 +3,7 @@ import type { AnimatorLayer, AnimatorScene } from '../../../lib/scene2d/types'
 import { bindVoice, cels, celStarter, insertCel, setCel } from '../../../lib/scene2d/cel/studio'
 import { carrySceneSidecars } from '../../../lib/sceneNarrative'
 import { CelInspector } from './CelInspector'
+import { CelDialogue } from './CelDialogue'
 import { CelMonitor } from './CelMonitor'
 import { CelPreview } from './CelPreview'
 import { ShotPlanner } from './ShotPlanner'
@@ -23,7 +24,7 @@ function Starter({ scene, onUpdate, onSelect, onSeek }: Props) {
       setConfirm(true)
       return
     }
-    const next = celStarter(scene.width, scene.height)
+    const next = { ...celStarter(scene.width, scene.height), audioMix: scene.audioMix }
     onUpdate(current => carrySceneSidecars(current, next))
     onSelect('cel-pilot'); onSeek(0); setConfirm(false)
   }
@@ -82,6 +83,7 @@ function Controls(props: Props & { layers: AnimatorLayer[] }) {
   const label = (l: AnimatorLayer) => cels.some(p => p.id === l.id && p.name === l.name) ? t('catalog.' + l.id.slice(4)) : l.name
   return <fieldset className="min-w-0 space-y-2" disabled={busy} title={busy ? t('busy') : t('studio')}>
       <Starter {...props} />
+      <CelDialogue {...props} />
       <Shelf {...props} />
       {layers.length > 0 && <div className="flex flex-wrap gap-1 border-t border-border pt-2">
         {layers.map(layer => <button key={layer.id} className={(layer.id === selected?.id ? highlight : button) + ' max-w-full truncate'}
