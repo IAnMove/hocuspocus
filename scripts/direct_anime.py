@@ -11,7 +11,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "app")]
 
-from scripts.anime import dubbing, media, outline, pickup, score, storyboard, writer  # noqa: E402
+from scripts.anime import dubbing, media, outline, phrases, pickup, score, storyboard, writer  # noqa: E402
 from scripts.anime.transport import LocalAPI  # noqa: E402
 from scripts.compose_cels import QUALITIES, produce  # noqa: E402
 from services import anime_script, cel_composition, video2d_compile  # noqa: E402
@@ -30,6 +30,8 @@ def parser():
     local.add_argument("--llm", help="OpenAI-compatible loopback base URL, e.g. http://127.0.0.1:8080/v1")
     local.add_argument("--model", help="Name loaded by your local inference server")
     local.add_argument("--storyboard", action="store_true", help="Stage a two-actor idea with one visual reveal")
+    local.add_argument("--must-say", nargs=2, action="append", metavar=("LINE", "WORDS"),
+                     help="Keep a short phrase in this line of a storyboard or voice revision. Repeat for other lines.")
     local.add_argument("--polish", action="store_true", help="Give each line with an include phrase its own acting pass")
     local.add_argument("--revise", metavar="KEY", help="Ask for just one pickup: background, detail or voice-02")
     local.add_argument("--note", help="One short editorial instruction for --revise")
@@ -78,6 +80,7 @@ def _input(path):
 
 
 def _script(args):
+    required = phrases.requested(args.must_say, storyboard=args.storyboard, revise=args.revise)
     if args.example:
         spec = anime_script.expand({"story": args.example})
     else:
@@ -89,7 +92,7 @@ def _script(args):
             raise ValueError("Use --storyboard with an idea, --llm and --model")
         idea = spec.pop("idea")
         return storyboard.write(idea, spec, LocalAPI(args.llm), args.model, args.out,
-                                thinking=args.thinking, mode=args.response)
+                                thinking=args.thinking, mode=args.response, required=required)
     if "outline" in spec:
         if not args.llm or args.revise or args.note or "story" in spec or "idea" in spec:
             raise ValueError("Use an outline alone with --llm and --model")
@@ -101,7 +104,7 @@ def _script(args):
         if not (args.revise and args.note and args.llm) or "idea" in spec:
             raise ValueError("Use --revise with an existing script, --note, --llm and --model")
         return pickup.revise(spec, args.revise, args.note, LocalAPI(args.llm), args.model, args.out,
-                             thinking=args.thinking, mode=args.response)
+                             thinking=args.thinking, mode=args.response, required=required)
     if "idea" in spec:
         if "story" in spec or not args.llm or not args.model:
             raise ValueError("Use --llm and --model for an idea, or supply a finished story")

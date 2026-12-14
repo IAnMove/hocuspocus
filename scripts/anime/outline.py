@@ -5,6 +5,7 @@ from copy import deepcopy
 import json
 import re
 
+from scripts.anime.phrases import contains
 from scripts.anime.writer import _Client, dialogue
 from services.anime_locations import locations
 from services.anime_script import plan
@@ -63,7 +64,7 @@ def _checked(obj, rows):
 
 def _problem(text, note, phrase, name, previous):
     words = text.casefold()
-    if phrase and not re.search(r"(?<!\w)" + re.escape(phrase.casefold()) + r"(?!\w)", words):
+    if phrase and not contains(text, phrase):
         return f'Include the exact words "{phrase}".'
     if words.strip("¿?¡!.,… ") == phrase.casefold():
         return "Write a full spoken sentence with punctuation."

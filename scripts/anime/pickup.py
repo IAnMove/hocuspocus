@@ -5,6 +5,7 @@ from copy import deepcopy
 import json
 import re
 
+from scripts.anime.phrases import contains
 from scripts.anime.writer import _Client
 from services.anime_locations import IMAGE_KEYS
 from services.anime_script import plan
@@ -25,9 +26,11 @@ def _target(spec, name):
     return "takes", "text", i
 
 
-def _replace(source, key, index, reply):
+def _replace(source, key, index, reply, phrase):
     if set(reply) != {key} or not isinstance(reply[key], str):
         raise ValueError(f"Return just one JSON string field named {key}")
+    if phrase and not contains(reply[key], phrase):
+        raise ValueError(f'The actor must say the exact words "{phrase}".')
     spec = deepcopy(source)
     collection = "lines" if key == "text" else "changes"
     entry = spec["story"] if index is None else spec["story"][collection][index]
@@ -38,14 +41,19 @@ def _replace(source, key, index, reply):
     return spec
 
 
-def revise(spec, name, note, api, model, folder, *, thinking="auto", mode="json"):
+def revise(spec, name, note, api, model, folder, *, thinking="auto", mode="json", required=None):
+    if not model or not note or not 1 <= len(note.strip()) <= 1200:
+        raise ValueError("Use --model and a short --note for this pickup")
+    client = _Client(api, model, folder, plan(spec)["seed"], thinking, mode)
+    return edit(client, spec, name, note, required)
+
+
+def edit(client, spec, name, note, required):
     prepared = plan(spec)
     asset, key, index = _target(spec, name)
     if prepared["assets"].get(asset):
         raise ValueError("This asset is already assigned. Revise the original story.json before attaching files.")
-    if not model or not note or not 1 <= len(note.strip()) <= 1200:
-        raise ValueError("Use --model and a short --note for this pickup")
-    client = _Client(api, model, folder, prepared["seed"], thinking, mode)
+    phrase = (required or {}).get(index + 1) if key == "text" else None
     if key != "text":
         role = ("You are the art director of a hand-painted anime. Revise just one English painting description. "
                 "Describe precisely what IS visible, composition, materials and light. No explanations. Under 36 words.")
@@ -53,6 +61,8 @@ def revise(spec, name, note, api, model, folder, *, thinking="auto", mode="json"
         language = "Spanish from Spain" if prepared["language"] == "es" else "English"
         role = (f"Rewrite only line {index + 1} of the script, spoken in conversational {language}. "
                 "Keep continuity. No narration or character names as labels. At most 16 words.")
+    if phrase:
+        role += f' The spoken line must contain the exact words {json.dumps(phrase, ensure_ascii=False)}.'
     prompt = role + ' Return only a JSON object with one field: {"' + key + '":"..."}'
     if key == "text":
         rows = spec["story"]["lines"]
@@ -61,4 +71,4 @@ def revise(spec, name, note, api, model, folder, *, thinking="auto", mode="json"
     else:
         details = {"story": spec["story"]}
     request = json.dumps({**details, "revise": name, "note": note}, ensure_ascii=False)
-    return client.complete(name, prompt, request, lambda obj: _replace(spec, key, index, obj))
+    return client.complete(name, prompt, request, lambda obj: _replace(spec, key, index, obj, phrase))

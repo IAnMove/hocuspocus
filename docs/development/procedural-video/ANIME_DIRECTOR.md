@@ -80,6 +80,28 @@ Para producir el corto de una vez con las voces locales, añade a esa misma orde
 
 En Video 2D también puedes pegar las frases, elegir **Sorpresa visual** y señalar en qué frase se descubre. En el Wizard o por MCP añade `"moment":{"kind":"aurora","line":5}` dentro de `story`. Sirven también `comet`, `whale`, `signal`, `radio` y `fireflies`. El motor reserva uno de los ocho efectos, prepara la mirada y la pausa, muestra el suceso y vuelve a la reacción. Respeta las indicaciones explícitas y los límites entre lugares. Para la aurora elige `coast` y `light:"night"` para ver el reflejo en el mar.
 
+### Conservar una pista o un remate
+
+Si una palabra es importante para entender lo que ocurre, indica en qué frase debe oírse. La numeración empieza en 1. Para que las posiciones sean estables, enumera los turnos con `A:` y `B:` en el encargo.
+
+```sh
+app/env/bin/python scripts/direct_anime.py docs/development/procedural-video/aurora.idea.json \
+  --storyboard --llm "$BASE" --model "$MODELO" --out aurora-02 \
+  --must-say 4 'mira al cielo' --must-say 8 'la caja' --html
+```
+
+El escritor recibe las palabras junto con la idea. Si faltan en una réplica, se pide una corrección de esa línea antes de dirigir la escena. El control admite una expresión por frase, de hasta 56 caracteres. Compara palabras completas y conserva las tildes. Ignora mayúsculas y diferencias de espaciado. Si la corrección falla dos veces, el proceso termina antes de generar voces o pinturas. En una escaleta usa `include` en la intervención correspondiente.
+
+También puedes usar otro modelo para pulir un guion existente. Por ejemplo, después de dirigirlo con DeepSeek, apunta `BASE` y `MODELO` al 4B local y pídele que cambie solo la frase 8. Para una revisión de voz, el número de `--must-say` tiene que corresponder a la frase de `--revise`.
+
+```sh
+app/env/bin/python scripts/direct_anime.py aurora-02/story.json --out aurora-03 \
+  --llm "$BASE" --model "$MODELO" --revise voice-08 --must-say 8 'tiré la caja' \
+  --note 'Contesta que no. Es una broma muy corta, termina con las palabras obligatorias. Una sola frase.' --html
+```
+
+Comprueba que el resultado sigue teniendo sentido. Una frase puede contener las palabras exactas y aun así revelar demasiado pronto la sorpresa. Al pedir una revisión se exige una toma distinta. Si ya tienes la que quieres, utiliza el archivo guardado.
+
 ### Mantener la historia y encargar las réplicas
 
 Una [idea de seis turnos](billete.idea.json) deja al escritor bastante libertad. La [escaleta del viaje de agosto](agosto.outline.json) y la [escaleta de la ballena](cielo.outline.json) fijan las intervenciones y las decisiones de cámara. En `outline.lines[].text` escribe **la intención**. En `story.lines[].text` escribe **lo que se oye**. Cada turno de la escaleta puede llevar una frase obligatoria `include` de hasta 56 caracteres. Con `--polish` esos turnos se escriben individualmente con contexto. Consume más llamadas.

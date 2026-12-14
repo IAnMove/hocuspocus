@@ -4,7 +4,8 @@ from __future__ import annotations
 import json
 import re
 
-from scripts.anime import writer
+from scripts.anime import pickup, writer
+from scripts.anime.phrases import contains
 from services.anime_moment import KINDS
 from services.anime_script import BEATS, plan
 
@@ -116,12 +117,43 @@ def _direct(obj, setting, rows):
     return story
 
 
-def write(idea, config, api, model, folder, *, thinking="auto", mode="json"):
+def _spoken(client, base, context, setting, turns, names, required):
+    language = base["language"]
+    prompt = SPANISH if language == "es" else ENGLISH
+    minimum = max(required, default=0)
+    if required:
+        if language == "es":
+            prompt += "\nLas frases numeradas desde 1 deben incluir literalmente las palabras de mustSay."
+        else:
+            prompt += "\nThe lines numbered from 1 must contain the exact phrases given in mustSay."
+        context = {**context, "mustSay": required}
+
+    def check(obj):
+        rows = _dialogue(obj, setting, turns, names)
+        if len(rows) < minimum:
+            raise ValueError(f"Write at least {minimum} lines to include the required words")
+        return rows
+
+    rows = client.complete("dialogue", prompt, json.dumps(context, ensure_ascii=False), check, temperature=.5)
+    for n, phrase in sorted(required.items()):
+        if contains(rows[n - 1]["text"], phrase):
+            continue
+        spec = {"language": language, "cast": base["cast"], "story": {"title": setting["title"], "lines": rows}}
+        note = ("Reformula la frase para incluir las palabras obligatorias. Sé breve." if language == "es"
+                else "Keep it short and include the required words.")
+        edited = pickup.edit(client, spec, f"voice-{n:02}", note, required)
+        rows = edited["story"]["lines"]
+    return rows
+
+
+def write(idea, config, api, model, folder, *, thinking="auto", mode="json", required=None):
     if not isinstance(idea, str) or not 1 <= len(idea.strip()) <= 4000 or not model or config.get("assets"):
         raise ValueError("A storyboard needs --model, an idea of 1–4000 characters and no attached files")
     turns = re.findall(r"^\s*([AB])[:.]\s+", idea, flags=re.MULTILINE)
     if turns and (len(turns) > 20 or set(turns) != {"A", "B"}):
         raise ValueError("Use both speakers in at most 20 turns")
+    if turns and max(required or {}, default=0) > len(turns):
+        raise ValueError("--must-say refers to a line outside the supplied turns")
     base = plan({**config, "story": {"title": "Cast", "lines": [{"who": "A", "text": "OK"}]}})
     names = {k: role["name"] for k, role in base["cast"].items()}
     note = {"cast": names, "language": base["language"], "brief": idea}
@@ -132,12 +164,10 @@ def write(idea, config, api, model, folder, *, thinking="auto", mode="json"):
     setting = client.complete("setting", setup, json.dumps(note, ensure_ascii=False),
                               lambda obj: _setting(obj, config.get("set"), names), temperature=.32)
     writer._save(folder / "setting.json", setting)
-    prompt = SPANISH if base["language"] == "es" else ENGLISH
     context = {"A": names["A"], "B": names["B"], "brief": idea}
     if turns:
         context["turns"] = turns
-    rows = client.complete("dialogue", prompt, json.dumps(context, ensure_ascii=False),
-                           lambda obj: _dialogue(obj, setting, turns, names), temperature=.5)
+    rows = _spoken(client, base, context, setting, turns, names, required or {})
     writer._save(folder / "dialogue.json", {"title": setting["title"], "lines": rows})
     shot = {"setting": setting, "lineCount": len(rows),
             "lines": [f"{i}. {r['who']}: {r['text']}" for i, r in enumerate(rows, 1)]}
