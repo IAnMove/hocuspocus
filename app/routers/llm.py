@@ -409,10 +409,13 @@ def create_llm_router(
                 raise HTTPException(status_code=400, detail="json_schema is too large")
 
         llm_override = comic_writing_llm(body) if body.get("writingProvider") else None
-        if not llm_override:
+        vision_url = os.getenv("HOCUS_CHARACTER_VISION_URL") if body.get("purpose") == "character-appearance" else None
+        if not llm_override and not vision_url:
             ensure_llm_loaded()
         try:
-            from services.wangp_analysis import generate_with_media
+            from services.wangp_analysis import character_vision, generate_with_media
+            if vision_url:
+                return await asyncio.to_thread(character_vision, llm_service, body, resolve_visual_media, vision_url)
             arguments = dict(
                 prompt=prompt,
                 system_prompt=body.get("system_prompt", ""),

@@ -4,12 +4,13 @@ import { ModalShell } from './ModalShell'
 import ImageTransformBar, { type TransformedView } from './ImageTransformBar'
 import { useUiTranslation } from '../../i18n'
 import { loadFitImage } from '../../lib/imageFit'
-import { clampCrop, cropFromPoints, cropImageFile, type CropRect } from '../../lib/imageCrop'
+import { clampCrop, cropSize, cropFromPoints, cropImageFile, type CropRect } from '../../lib/imageCrop'
 
-export default function ImageCropDialog({ source, name, onSave, onClose }: {
-  source: string; name: string; onSave: (file: File) => Promise<void>; onClose: () => void
+export default function ImageCropDialog({ source, name, onSave, onClose, resize }: {
+  resize?: boolean; source: string; name: string; onSave: (file: File) => Promise<void>; onClose: () => void
 }) {
   const { t } = useUiTranslation('common')
+  const [scale, setScale] = useState(100)
   const [image, setImage] = useState<HTMLImageElement | null>(null)
   const [rect, setRect] = useState<CropRect>({ x: 0, y: 0, width: 1, height: 1 })
   const [error, setError] = useState('')
@@ -55,11 +56,12 @@ export default function ImageCropDialog({ source, name, onSave, onClose }: {
   const move = (event: PointerEvent<HTMLDivElement>) => {
     if (drag.current && image) setRect(cropFromPoints(drag.current, point(event), image.naturalWidth, image.naturalHeight))
   }
+  const size = cropSize(rect, scale)
   const save = async () => {
     if (!image || saving.current) return
     saving.current = true; setBusy(true); setError('')
     try {
-      const file = await cropImageFile(image, rect, name)
+      const file = await cropImageFile(image, rect, name, scale)
       if (!active.current) return
       await onSave(file)
       if (active.current) onClose()
@@ -94,7 +96,14 @@ export default function ImageCropDialog({ source, name, onSave, onClose }: {
               className="block w-full rounded border border-border bg-bg-tertiary p-2" />
           </label>)}
         </div>
-        <button type="button" disabled={busy} title={controlReason(busy, 'disabled.actionInProgress')} className="text-xs underline" onClick={() => setRect({ x: 0, y: 0, width: image.naturalWidth, height: image.naturalHeight })}>{t('crop.reset')}</button>
+        {resize && <label className="flex flex-wrap items-center gap-3 text-xs">
+          {t('crop.scale')}
+          <input type="range" min={10} max={Math.max(100, Math.min(200, Math.floor(409600 / Math.max(rect.width, rect.height))))}
+            value={Math.round(100 * size.width / rect.width)} disabled={busy} title={controlReason(busy, 'disabled.actionInProgress')}
+            onChange={event => setScale(Number(event.target.value))} />
+          <output>{t('crop.dimensions', size)}</output>
+        </label>}
+        <button type="button" disabled={busy} title={controlReason(busy, 'disabled.actionInProgress')} className="text-xs underline" onClick={() => { setScale(100); setRect({ x: 0, y: 0, width: image.naturalWidth, height: image.naturalHeight }) }}>{t('crop.reset')}</button>
       </> : <p role="status">{error || t('status.loading')}</p>}
       {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
       <div className="flex justify-end gap-2">

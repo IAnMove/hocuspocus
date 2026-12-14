@@ -21,6 +21,7 @@ export interface AgentCreateCharacterAction {
   transcript?: string
   language?: string
   lookNotes?: string
+  personality?: string
 }
 
 const KINDS = ['fictional', 'real', 'inspired'] as const
@@ -45,6 +46,7 @@ export async function executeCreateCharacter(action: AgentCreateCharacterAction,
   const body: CreateCharacterRequest = { workspace: workspace || 'default', name: action.name, photos: action.photos }
   if (action.photoTags) body.photoTags = action.photoTags
   if (action.personKind) body.personKind = action.personKind
+  if (action.personality) body.personality = action.personality
   if (action.lookNotes) body.lookNotes = action.lookNotes
   if (action.voiceAudio) body.voice = { audio: action.voiceAudio, ...(action.transcript ? { transcript: action.transcript } : {}), ...(action.language ? { language: action.language } : {}) }
   const made = await createCharacter(body)
@@ -78,6 +80,7 @@ export function registerCharacterCreateCapabilities(register: typeof defineCapab
         voice_audio: { type: 'string', maxLength: 1200 },
         transcript: { type: 'string', maxLength: 4000 },
         language: { type: 'string', maxLength: 40 },
+        personality: { type: 'string', maxLength: 4000 },
         look_notes: { type: 'string', maxLength: 4000 },
       },
       required: ['type', 'name'],
@@ -102,6 +105,7 @@ export function registerCharacterCreateCapabilities(register: typeof defineCapab
         ...(invalid ? { invalidReferences: true } : {}), ...(photoTags ? { photoTags } : {}),
         ...(KINDS.includes(kind as typeof KINDS[number]) ? { personKind: kind as AgentCreateCharacterAction['personKind'] } : {}),
         ...(voiceAudio ? { voiceAudio } : {}), ...(transcript ? { transcript } : {}), ...(language ? { language } : {}),
+        ...(text(raw.personality, 4000) ? { personality: text(raw.personality, 4000) } : {}),
         ...(lookNotes ? { lookNotes } : {}),
       }
     },

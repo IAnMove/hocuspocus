@@ -72,6 +72,7 @@ export async function generateLlmText(params: {
   writingProvider?: string
   writingModel?: string
   writingBaseUrl?: string
+  purpose?: 'character-appearance'
   onMediaEvidence?: (evidence: VisualEvidence[]) => void
   media?: { source: string; kind: 'image' | 'video' }[]
   workspace?: string
@@ -97,6 +98,7 @@ export async function generateLlmText(params: {
       frequency_penalty: params.frequency_penalty ?? 0,
       presence_penalty: params.presence_penalty ?? 0,
       json_schema: params.json_schema,
+      purpose: params.purpose,
       media: params.media,
       workspace: params.workspace,
       writingProvider: params.writingProvider,

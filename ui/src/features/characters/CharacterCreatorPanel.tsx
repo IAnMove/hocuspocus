@@ -595,6 +595,7 @@ function CharacterCreatorWorkshop() {
         )}
       </header>
       <div className="flex-1 overflow-y-auto p-3 md:p-4">
+        <CharacterPersonEntry key={`person-${activeWorkspace}`} workspace={activeWorkspace} />
         <CharacterImageCreator key={activeWorkspace} workspace={activeWorkspace} disabled={busy} title={controlReason(busy, 'disabled.actionInProgress')} onUseReference={async (asset, description, signal) => {
           const workspace = activeWorkspace
           const response = await fetch(asset.source, { signal })
@@ -606,7 +607,6 @@ function CharacterCreatorWorkshop() {
           setKind('character'); setAPrompt(description); setShowAPrompt(true)
           setRefs(current => [{ id: newId(), role: 'subject', preview: asset.source, path: uploaded.path, filename: uploaded.filename, url: uploaded.url }, ...current.filter(ref => ref.role !== 'subject').slice(0, MAX_REFS - 1)])
         }} />
-        <CharacterPersonEntry key={`person-${activeWorkspace}`} workspace={activeWorkspace} />
         <CharacterAnimationsEntry workspace={activeWorkspace} />
         <CharacterFacePackMaker />
         <CharacterSpeechWorkshopEntry workspace={activeWorkspace} />

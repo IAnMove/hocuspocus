@@ -1,5 +1,9 @@
 {
   "crop": {
+    "dimensions": "{{width}} × {{height}} px",
+    "resize": "Recortar y ajustar",
+    "resizeName": "Recortar y ajustar {{name}}",
+    "scale": "Tamaño de salida",
     "title": "Recortar imagen",
     "editName": "Editar {{name}}",
     "hint": "Arrastra para seleccionar un área o indica las coordenadas en píxeles originales. Al guardar se crea una copia PNG y se usa como entrada; el original no cambia.",

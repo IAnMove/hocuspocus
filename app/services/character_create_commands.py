@@ -19,6 +19,7 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
         {"workspace": _WORKSPACE, "name": {"type": "string", "minLength": 1, "maxLength": 240},
          "personKind": {"enum": ["fictional", "real", "inspired"]},
          "style": {"enum": ["cutout", "children-illustration", "anime-2d"]},
+         "personality": {"type": "string", "maxLength": 4000, "description": "User-provided personality and mannerisms"},
          "lookNotes": {"type": "string", "maxLength": 4000},
          "photoTags": {"type": "array", "maxItems": 8, "items": TAG_SCHEMA,
                        "description": "One entry per photo, in the same order. Use {} when unknown."},
@@ -50,7 +51,7 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
 
 
 def _create(data: dict[str, Any], request: Callable[..., Any], **_extra: Any) -> dict[str, Any]:
-    keys = ("workspace", "name", "personKind", "style", "lookNotes", "photos", "photoTags", "voice", "makeActive")
+    keys = ("workspace", "name", "personKind", "style", "lookNotes", "personality", "photos", "photoTags", "voice", "makeActive")
     return request("POST", "/api/v1/character-kits/create", body={key: data[key] for key in keys if key in data})
 
 
