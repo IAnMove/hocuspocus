@@ -118,6 +118,7 @@ function layerDetails(layer: SceneRecipeLayer, index: number, depths: Map<string
     locked: layer.locked,
     fill: layer.fill === true || layer.type === 'effect',
     ...(layer.type === 'cel' ? { cel: structuredClone(layer.cel) } : {}),
+    ...(layer.focus ? { focus: { ...layer.focus } } : {}),
     ...(layer.parallaxZoom ? { parallaxZoom: true } : {}),
     seamlessHorizontal: layer.seamlessHorizontal,
     faceBinding: layer.faceBinding ? { ...layer.faceBinding } : undefined,

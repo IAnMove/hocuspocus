@@ -42,6 +42,7 @@ const cloneLayer = (layer: SceneLayer, asset?: string): SerializedSceneRecipeLay
   name: layer.name || undefined,
   type: layer.type,
   ...(layer.type === 'cel' && layer.cel ? { cel: structuredClone(layer.cel) } : {}),
+  ...(layer.focus ? { focus: { ...layer.focus } } : {}),
   ...(layer.parallaxZoom ? { parallaxZoom: true } : {}),
   asset,
   source: layer.source || undefined,

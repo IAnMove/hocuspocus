@@ -35,7 +35,8 @@ function reverseDrawing(actor: Actor, left: boolean): Actor {
 function foreground(scene: AnimatorScene, reverse: Reverse, id: string, label: string): AnimatorLayer {
   const { actor, left, intervals } = reverse
   const scale = Math.min(4.7, 2.67 * scene.width / scene.height)
-  const pose = { x: left ? 5 : 95, y: 33 + 31.8 * scale, scale, rotation: 0 }
+  // Anchor the listener at eye height. The layer centre is below the picture in this close-up.
+  const pose = { x: left ? 5 : 95, y: 33, scale, rotation: 0 }
   const times = [0, ...intervals.flatMap(s => [s.start, s.end]), scene.duration]
   const keyframes = [...new Set(times)].sort((a, b) => a - b).map((time, index) => ({
     ...pose, time, id: id + '-' + index, curve: 'hold' as const,
@@ -44,7 +45,7 @@ function foreground(scene: AnimatorScene, reverse: Reverse, id: string, label: s
   const start = { ...pose, opacity: keyframes[0].opacity }, end = { ...pose, opacity: 0 }
   return {
     type: 'cel', id, name: label + ' · ' + actor.name, z: scene.layers.length * 10, visible: true, source: '',
-    parallax: 0, parallaxZoom: true, cel: reverseDrawing(actor.cel as Actor, left), transform: start,
+    parallax: 0, parallaxZoom: true, focus: { x: 50, y: 18.2 }, cel: reverseDrawing(actor.cel as Actor, left), transform: start,
     animation: { start, end, duration: scene.duration, keyframes, curve: 'hold' },
   }
 }

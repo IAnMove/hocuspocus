@@ -13,6 +13,7 @@ export interface SceneRecipeLayer {
   name?: string
   type: SceneLayerType
   cel?: SceneLayer['cel']
+  focus?: SceneLayer['focus']
   parallaxZoom?: boolean
   asset?: string
   source?: string
@@ -42,6 +43,13 @@ function optionalNumber(value: unknown, minimum: number, maximum: number): numbe
   return typeof value === 'number' && Number.isFinite(value)
     ? Math.max(minimum, Math.min(maximum, value))
     : undefined
+}
+
+function recipeFocus(value: unknown) {
+  if (!value || typeof value !== 'object') return {}
+  const raw = value as Record<string, unknown>
+  const x = optionalNumber(raw.x, 0, 100), y = optionalNumber(raw.y, 0, 100)
+  return x === undefined || y === undefined ? {} : { focus: { x, y } }
 }
 
 function parsePoint(value: unknown): NonNullable<SceneLayer['animation']>['start'] | undefined {
@@ -211,6 +219,7 @@ function parseLayer(item: unknown, index: number, label: string): SceneRecipeLay
   return {
     id,
     ...recipeArtwork(type, layer),
+    ...recipeFocus(layer.focus),
     ...(layer.parallaxZoom === true ? { parallaxZoom: true } : {}),
     name: optionalText(layer.name),
     type,

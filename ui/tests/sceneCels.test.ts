@@ -332,6 +332,15 @@ test('dialogue direction turns voice takes alone into staggered acting and an ed
   }
   const loaded = parseSceneFile(serializeSceneFile(reverse))
   assert.equal(loaded.layers.filter(l => l.id.startsWith('cel-shoulder-')).length, shoulders.length)
+  const recipe = parseSceneRecipe(JSON.parse(JSON.stringify(sceneToRecipe(loaded))))
+  const restored = compileSceneRecipe(recipe, {}, () => { throw Error('A shoulder is a drawing.') })
+  for (const layer of shoulders) {
+    assert.ok(layer.transform.y >= 0 && layer.transform.y <= 100, 'the foreground subject is anchored in frame')
+    const copy = restored.layers.find(l => l.id === layer.id)!
+    assert.deepEqual(copy.focus, { x: 50, y: 18.2 })
+    const box = e.renderedLayerStates(layer, 2 / reverse.duration)[0]
+    assert.ok(Math.abs(box.y - box.scale * 31.8 - 33) < 1e-6, 'the eye line stays at the upper third')
+  }
   const beats = [{ time: 0, action: 'heart' as const }]
   const manual = composeCels({ ...input, shots: [{ start: 0, move: 'wide' }],
     layers: [{ preset: 'cel-pilot', cel: { beats } }, { preset: 'cel-courier' }] })

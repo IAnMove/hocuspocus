@@ -60,6 +60,10 @@ const recipeLayerSchema = {
     name: { type: 'string', maxLength: 120 },
     type: { enum: ['camera', 'image', 'video', 'model3d', 'overlay', 'effect', 'cel'] },
     cel: celSchema,
+    focus: {
+      type: 'object', additionalProperties: false, required: ['x', 'y'],
+      properties: { x: { type: 'number', minimum: 0, maximum: 100 }, y: { type: 'number', minimum: 0, maximum: 100 } },
+    },
     parallaxZoom: { type: 'boolean' },
     asset: { type: 'string', maxLength: 120 },
     source: { type: 'string', maxLength: 1000 },
