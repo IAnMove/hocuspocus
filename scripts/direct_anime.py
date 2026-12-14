@@ -175,6 +175,10 @@ def main():
     try:
         log = direct(args)
     except Exception as error:
+        draft = args.out / "draft.json"
+        if (args.storyboard and not isinstance(error, FileExistsError)
+                and draft.is_file() and not (args.out / "story.json").exists()):
+            print(f"Rehearse the validated dialogue without a writer using {draft} as the input file.", file=sys.stderr)
         cli.exit(1, f"direct_anime: {getattr(error, 'detail', error)}\n")
     for code in sorted({item["code"] for item in log["warnings"] if "code" in item}):
         print(f"Video 2D · {code}", file=sys.stderr)

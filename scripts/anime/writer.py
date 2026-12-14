@@ -52,7 +52,7 @@ def turn_order(idea):
     labels = re.findall(r"^\s*([AB])[:.]\s+", idea, flags=re.MULTILINE)
     orders = re.findall(
         r"\b(?i:en orden|orden de turnos|in order|turn order)\b[ \t:]*"
-        r"([AB](?:[ \t,]+[AB])+)[ \t]*(?=[.!?;]|\r?$)", idea, flags=re.MULTILINE,
+        r"([AB](?:[ \t,]+[AB])+)[ \t]*(?=[.!?;:]|\r?$|,(?![ \t,]*[A-Z]\b))", idea, flags=re.MULTILINE,
     )
     for order in orders:
         requested = re.findall("[AB]", order)

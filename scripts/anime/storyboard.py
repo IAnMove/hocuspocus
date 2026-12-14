@@ -108,13 +108,25 @@ def _perform(story, rows, marks, cue, event):
         story["lines"][cue - 1]["shot"] = "reaction"
 
 
+def _initial(setting):
+    story = {key: setting[key] for key in ("title", "light", "weather")}
+    if setting["arrival"] != "none":
+        story["entrance"] = {setting["arrival"]: "run"}
+    return story
+
+
+def _draft(folder, config, stage, rows):
+    """Leave a playable version if the writer cannot finish the acting pass."""
+    spec = {**config, "story": {**stage, "lines": rows}}
+    plan(spec)
+    writer._save(folder / "draft.json", spec)
+
+
 def _direct(obj, setting, rows):
     if set(obj) != {"place", "reveal", "beats"}:
         raise ValueError("Only place, reveal and beats")
-    story = {key: setting[key] for key in ("title", "light", "weather")}
+    story = _initial(setting)
     story["place"] = obj["place"]
-    if setting["arrival"] != "none":
-        story["entrance"] = {setting["arrival"]: "run"}
     _perform(story, rows, obj["beats"], obj["reveal"], setting["event"])
     plan({"story": story, "set": setting["set"]})
     return story
@@ -167,6 +179,7 @@ def _continue(client, previous, context, turns, names, required, folder):
     config = previous.config
     context = {**context, "previous": previous.recent, "location": config["set"]}
     rows = _spoken(client, config, context, {"title": previous.title}, turns, names, required)
+    _draft(folder, config, previous.initial(previous.title), rows)
     shot = {"location": config["set"], "lineCount": len(rows),
             "lines": [f"{i}. {r['who']}: {r['text']}" for i, r in enumerate(rows, 1)]}
     prompt = continuity.DIRECT_ES if config["language"] == "es" else continuity.DIRECT
@@ -211,6 +224,7 @@ def write(idea, config, api, model, folder, *, thinking="auto", mode="json", req
                               lambda obj: _setting(obj, config.get("set"), names), temperature=.32)
     writer._save(folder / "setting.json", setting)
     rows = _spoken(client, base, context, setting, turns, names, required or {})
+    _draft(folder, {**config, "set": setting["set"]}, _initial(setting), rows)
     writer._save(folder / "dialogue.json", {"title": setting["title"], "lines": rows})
     shot = {"setting": setting, "lineCount": len(rows),
             "lines": [f"{i}. {r['who']}: {r['text']}" for i, r in enumerate(rows, 1)]}

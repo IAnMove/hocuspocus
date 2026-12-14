@@ -38,11 +38,14 @@ class Continuation:
         self.title = episode["story"]["title"]
         self.recent = [f"{r['who']}: {r['text']}" for r in episode["story"]["lines"][-3:]]
 
+    def initial(self, title):
+        stage = {k: v for k, v in self.stage.items() if k != "detail"}
+        return {"title": title, "opening": "continue", **stage}
+
     def new_story(self, obj):
         if set(obj) != {"title", "event", "beats", "reveal"} or obj["event"] not in [*KINDS, "none"]:
             raise ValueError("Return only title, event, beats and reveal. Use a known event or none.")
-        story = {"title": obj["title"], "opening": "continue"}
-        story.update({k: v for k, v in self.stage.items() if k != "detail"})
+        story = self.initial(obj["title"])
         # The previous insert can be unrelated to this scene. Reuse an illustrated radio
         # only for a radio cue. A new radio always has a procedural fallback.
         detail = self.stage.get("detail", "")

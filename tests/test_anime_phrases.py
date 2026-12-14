@@ -102,6 +102,11 @@ def test_missed_anchor_never_records_a_bad_take(monkeypatch, tmp_path):
     ("Seis turnos en orden A B A B B A. Ella saluda.", "ABABBA"),
     ("Orden de turnos: B, A, B, A", "BABA"),
     ("They speak in order B A A B!", "BAAB"),
+    ("Seis turnos en orden A B A B A B, con humor y cariño.", "ABABAB"),
+    ("Turn order: B, A, B, A, then cut.", "BABA"),
+    ("En orden B A: una pregunta y una respuesta.", "BA"),
+    ("En orden A, B, C.", ""),
+    ("Turn order: B, A, B, C, then cut.", ""),
     ("Turn order: A, B, B, A\r\nMorning.", "ABBA"),
     ("Un andén.\nB: Señala el cartel\nA. Le hace gracia", "BA"),
     ("En orden alfabético van Ana y Bea. Luego A y B salen.", ""),
@@ -167,6 +172,44 @@ def _prior(tmp_path):
     src = tmp_path / "previous.json"
     src.write_text(json.dumps(old))
     return src, old
+
+
+@pytest.mark.parametrize("resume", [False, True])
+def test_an_acting_failure_leaves_a_playable_draft_with_the_validated_dialogue(monkeypatch, tmp_path, resume):
+    from services.anime_script import plan
+
+    source, old = _prior(tmp_path)
+    setup = {"title": "Velas", "set": "coast", "arrival": "B", "light": "night", "weather": "still", "event": "none"}
+    invalid = {"title": "Otro", "reveal": 1, "event": "none", "beats": ["quiet"]}
+    history = _mock(monkeypatch, [*([] if resume else [setup]), {"lines": ["A: ¿Dónde?", "B: ¡Allí!"]},
+                                 invalid, invalid])
+    options = ["--idea", "En orden A B, con humor.", "--storyboard", "--must-say", "2", "allí"]
+    if resume:
+        options += ["--continue-from", str(source)]
+    with pytest.raises(ValueError, match="Invalid acting"):
+        _script(_args(tmp_path, options))
+    assert json.loads(history[0 if resume else 1][-1]["content"])["turns"] == ["A", "B"]
+    assert not (tmp_path / "story.json").exists() and not (tmp_path / "media").exists()
+    draft = json.loads((tmp_path / "draft.json").read_bytes())
+    assert "assets" not in draft
+    shot = plan(draft)
+    assert [r["text"] for r in shot["story"]["lines"]] == ["¿Dónde?", "¡Allí!"]
+    assert "detail" not in draft["story"] and "moment" not in draft["story"]
+    if resume:
+        assert shot["set"] == "roof" and shot["cast"] == plan(old)["cast"]
+        assert draft["story"]["place"] == "Old bricks" and draft["story"]["opening"] == "continue"
+        assert draft["artTakes"]["background"] == 3 and draft["story"]["light"] == "dawn"
+    else:
+        assert shot["set"] == "coast" and draft["story"]["entrance"] == {"B": "run"}
+
+
+def test_a_failed_storyboard_requirement_does_not_publish_a_draft(monkeypatch, tmp_path):
+    source, _ = _prior(tmp_path)
+    _mock(monkeypatch, [{"lines": ["A: ¿Ahora?", "B: No."]}, {"text": "No."}, {"text": "Mañana."}])
+    with pytest.raises(ValueError, match="velas"):
+        _script(_args(tmp_path, ["--idea", "En orden A B.", "--continue-from", str(source),
+                                 "--storyboard", "--must-say", "2", "velas"]))
+    assert not (tmp_path / "draft.json").exists()
 
 
 def test_continue_from_keeps_the_final_set_and_exact_painting_requests(monkeypatch, tmp_path):
