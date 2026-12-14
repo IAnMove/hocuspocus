@@ -932,18 +932,18 @@ export function SceneAnimatorPanel() {
     return { ...current, layers: assignZ([layer, ...layers.filter(item => item.id !== id)]) }
   })
   const resetSceneMedia = () => syncSceneMedia(0)
-  const animate = (done?: () => void) => {
-    const started = performance.now()
-    resetSceneMedia(); setPlaying(true)
+  const animate = (from = 0) => {
+    const started = performance.now() - from * 1000
+    syncSceneMedia(from); setPlaying(true)
     const frame = (now: number) => {
-      const elapsed = Math.min(scene.duration, (now - started) / 1000)
+      const elapsed = Math.max(from, Math.min(scene.duration, (now - started) / 1000))
       const finished = elapsed >= scene.duration
       // Preview follows the display refresh rate. The selected 30/60 FPS is an
       // export cadence, not a reason to quantize interactive playback.
       const next = finished ? 1 : elapsed / scene.duration
       syncSceneMedia(next * scene.duration); setProgress(next)
       if (!finished) animationRef.current = requestAnimationFrame(frame)
-      else { setPlaying(false); Object.values(videoRefs.current).forEach(video => video?.pause()); done?.() }
+      else { setPlaying(false); Object.values(videoRefs.current).forEach(video => video?.pause()) }
     }
     animationRef.current = requestAnimationFrame(frame)
   }
@@ -964,12 +964,13 @@ export function SceneAnimatorPanel() {
     sceneRef.current = next
     setScene(next)
   }
-  const play = () => {
+  const playFrom = (from: number) => {
     prepareFacePlayback()
     if (animationRef.current) cancelAnimationFrame(animationRef.current)
-    setProgress(0)
-    animate()
+    setProgress(from / scene.duration)
+    animate(from)
   }
+  const play = () => playFrom(0)
   const appendPresetAtPlayhead = (layer: AnimatorLayer, preset: Pick<Preset, 'start' | 'end' | 'duration' | 'curve'> | CameraPreset) => {
     const sceneTime = Math.round(progress * scene.duration * fps) / fps
     const timing = getSceneLayerTiming(layer)
@@ -2661,7 +2662,7 @@ export function SceneAnimatorPanel() {
   // Playback, recording or publishing: controls that change the scene wait.
   const busy = playing || recording || publishing
   const celAudio = audioPreview(scene, progress * scene.duration, playing)
-  return <div className="flex min-h-[620px] flex-col overflow-hidden rounded-xl border border-border bg-bg-tertiary xl:flex-row">
+  return <div className="flex min-h-[620px] flex-col overflow-clip rounded-xl border border-border bg-bg-tertiary xl:flex-row">
     <section className="flex min-w-0 flex-1 flex-col p-3 md:p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-1.5 text-xs font-medium"><Film size={15} className="text-accent-blue" /><input value={scene.name} onChange={event => updateScene(current => ({ ...current, name: event.target.value }))} aria-label={t('animator.sceneNameAria')} className="w-44 rounded border border-transparent bg-transparent px-1 py-0.5 text-xs font-medium hover:border-border focus:border-accent-blue focus:outline-none" /><span className="text-[10px] font-normal text-text-muted">{scene.width}×{scene.height}</span></div><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setLibraryOpen(true)} disabled={busy} title={controlReason(busy, 'disabled.actionInProgress')} className="rounded border border-border bg-bg-primary px-2.5 py-1.5 text-[10px] flex items-center gap-1 disabled:opacity-50"><FolderOpen size={12} /> {t('animator.openScene')}</button><button type="button" onClick={() => void persistScene()} disabled={saving || emptyScene || busy} title={firstControlReason([[saving, 'disabled.waitForSave'], [emptyScene, 'disabled.emptyScene'], [busy, 'disabled.actionInProgress']])} className="rounded border border-accent-blue/40 bg-accent-blue/10 px-2.5 py-1.5 text-[10px] text-accent-blue flex items-center gap-1 disabled:opacity-50">{saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}{saving ? t('animator.saving') : t('animator.saveScene')}</button><button onClick={play} disabled={emptyScene || busy} title={firstControlReason([[emptyScene, 'disabled.emptyScene'], [busy, 'disabled.actionInProgress']])} className="min-h-12 min-w-36 rounded-lg bg-cyan-300 px-5 py-3 text-sm font-bold text-slate-950 shadow-lg flex items-center justify-center gap-2 hover:bg-cyan-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-200 disabled:opacity-50"><Play size={22} fill="currentColor" /> {t('animator.preview')}</button><button onClick={record} disabled={recording || playing || publishing} title={firstControlReason([[recording, 'disabled.stopRecording'], [playing, 'disabled.stopPlayback'], [publishing, 'disabled.publishing']])} className="rounded bg-cta px-2.5 py-1.5 text-[10px] text-white flex items-center gap-1 disabled:opacity-50">{recording || publishing ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}{recording ? t('animator.recording') : publishing ? t('animator.savingMp4') : t('animator.exportMp4')}</button></div></div>
       <RenderQualityPicker width={scene.width} height={scene.height} fps={scene.fps || 30} duration={scene.duration} disabled={busy} title={controlReason(busy, 'disabled.actionInProgress')} capabilitiesUrl="/api/v1/scenes/video2d/export/capabilities" onChange={choice => { renderChoiceRef.current = choice }} />
@@ -2696,6 +2697,7 @@ export function SceneAnimatorPanel() {
       <p className="mt-2 text-[9px] text-text-muted">{t('animator.canvasHelp')}</p>
       <CelAudio {...celAudio} scene={scene} seconds={progress * scene.duration} workspace={workspace || 'default'} />
       <CelStudio scene={scene} selected={selected} seconds={progress * scene.duration} busy={busy} makeId={uid} workspace={workspace || 'default'}
+        playing={playing} onPlay={playFrom}
         onUpdate={updateScene} onSelect={id => { setSelectedId(id); setSelectedKeyframeId(null); setSelectedEventId(null) }}
         onSeek={time => seekAnimatorReview(time, scene.duration, recording, animationRef.current, setPlaying, syncSceneMedia, setProgress)} />
       <SceneFxControls cues={scene.sfx} duration={scene.duration} disabled={busy} title={controlReason(busy, 'disabled.actionInProgress')} onChange={sfx => updateScene(current => ({ ...current, sfx }))} onShowcase={collection => updateScene(current => withFxShowcase(current, collection))} />

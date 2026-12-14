@@ -2,7 +2,7 @@ import type { Acting } from './acting'
 import type { Fabric } from './face'
 import { type Ctx, ink, line, path, ramp } from './ink'
 
-function pony(c: Ctx, f: Acting, a: Fabric) {
+export function pony(c: Ctx, f: Acting, a: Fabric) {
   c.save()
   c.translate(-58, -101); c.rotate(.28 + f.wind * .29 + Math.sin(f.t * 3.8) * .05)
   path(c, 'M2 -5 C-55 -30 -73 15 -65 76 C-60 133 -78 148 -90 156 Q-68 155 -55 126 Q-42 155 -66 182 Q-16 165 -32 63 Q-36 29 4 14Z', a.hair, ink)

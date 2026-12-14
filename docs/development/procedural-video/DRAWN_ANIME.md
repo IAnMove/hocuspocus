@@ -5,7 +5,7 @@ Un proyecto puede contener solo instrucciones de dibujo, actuación y cámara. E
 ## Probarlo en el editor
 
 1. Abre Video 2D y despliega **Anime dibujado** bajo el escenario. **Ensayar «Andén cero» · 8 s** abre una escena muda con dos personajes. Si ya hay contenido, el editor pide confirmar el reemplazo. Para conservar la escena usa **Añadir personaje, fondo o efecto**.
-2. Elige un personaje. Mueve el cursor, escoge un gesto, una expresión y el punto al que mira. Prueba a mirar hacia un lado antes de levantar el brazo. Cada botón de tiempo vuelve a un gesto para corregirlo o borrarlo. Con 24 fps y **Fotogramas por pose** en 2 hay doce dibujos corporales por segundo. La boca y la cámara siguen los 24 fotogramas.
+2. Elige un personaje. En el monitor, alterna **Ver plano** y **Detalle de cara** para ajustar una mirada o una sílaba sin cambiar la cámara del plano. Puedes avanzar de fotograma en fotograma o reproducir desde el cursor. En escenas con imágenes o vídeo usa el escenario principal para el plano completo. Mueve el cursor, escoge un gesto, una expresión y el punto al que mira. Prueba a mirar hacia un lado antes de levantar el brazo. Cada botón de tiempo vuelve a un gesto para corregirlo o borrarlo. Con 24 fps y **Fotogramas por pose** en 2 hay doce dibujos corporales por segundo. La boca y la cámara siguen los 24 fotogramas.
 3. En **Pelo, vestuario y colores** guarda un diseño `.cel.json`. Selecciona otro actor y pulsa **Aplicar diseño**. Se conservan posición, orientación, ritmo, gestos y pistas. El archivo lleva los cinco colores, peinado, vestuario y gafas. Puedes copiar su objeto `cel` en la orden de composición.
 4. Adjunta una toma de voz. En **Sincronización labial** selecciona la pista y pulsa **Analizar fonemas** o **Usar volumen**. La segunda opción estima la apertura por energía. Para corregir una sílaba, busca su intervalo y cambia la boca en el cursor. Una pista genérica vinculada como diálogo pasa a ser voz en la mezcla.
 5. En **Planificar cámara y cortes** elige el encuadre, el sujeto y **Fijar plano**. Repite en los puntos de corte. El plano de dos pide un segundo sujeto. Las miniaturas de escenas dibujadas permiten comprobar la composición. Pulsa **Crear cámara editable** antes de cerrar el panel. La toma anterior queda oculta. Al mover al actor después del cálculo, vuelve a crear la cámara para actualizar el seguimiento.
@@ -44,6 +44,36 @@ Para probar una frase propia, guarda el siguiente objeto como `dialogo.json`, ju
 }
 ```
 
+## Con las voces basta para un primer montaje
+
+En `direction:"dialogue"`, pon las grabaciones en el orden de la conversación. Puedes omitir tiempos, gestos y planos. Por ejemplo, guarda esto como `lectura.json` junto a los dos WAV y ejecuta `app/env/bin/python scripts/compose_cels.py lectura.json --out lectura --sheet --mp4`.
+
+```json
+{
+  "direction": "dialogue",
+  "overShoulder": true,
+  "layers": [
+    {"preset":"cel-sky","cel":{"palette":"night"}},
+    {"preset":"cel-harbor","cel":{"palette":"night"}},
+    {"preset":"cel-station","cel":{"palette":"night"}},
+    {"preset":"cel-pilot","id":"lia"},
+    {"preset":"cel-courier","id":"nico"}
+  ],
+  "lines": [
+    {"actor":"nico","filename":"pregunta.wav","text":"¿Has visto la luz?","language":"es"},
+    {"actor":"lia","filename":"respuesta.wav","text":"¡Es la señal de casa!","language":"es"}
+  ]
+}
+```
+
+El motor mide el audio, deja una pausa entre intervenciones y ajusta la duración a la última voz. Calcula la dirección de la mirada según la posición de cada actor. Usa la puntuación y la posición de las vocales para proponer gestos, reacciones y cortes. Son reglas de puesta en escena, sin análisis del significado dramático. Revisa el resultado, sobre todo cuando dos voces se pisan o una habla fuera de campo.
+
+- Un `startTime` explícito fija la entrada de esa frase. Con `cues` precalculados, el final de la última marca determina la duración si no añades `duration` a la línea. Incluye la pausa final si el audio es más largo. La duración total, si la indicas, debe cubrir todas las tomas.
+- Especifica `cel.beats` en un personaje para conservar tu propia actuación, incluso una lista vacía. Una lista `shots` explícita sustituye el montaje automático.
+- `overShoulder:true` añade el hombro de quien escucha en algunos contraplanos. En planos escritos a mano, indica `target` y `partner` en un `medium`, `close`, `push` o `pull`. El motor evita dibujar dos veces a un personaje que siga en cuadro. El hombro queda como dibujo independiente, sin voz, con visibilidad por fotogramas clave. Si cambias el diseño, la cámara o los tiempos, vuelve a compilar o corrige esa copia.
+- En el editor, **Proponer cortes desde el diálogo** calcula un borrador de cámara a partir de las voces enlazadas. Las actuaciones ya editadas se conservan. **Crear cámara editable** aplica los cortes.
+- Cada gesto admite `view:"front"` (tres cuartos) o `view:"back"` (espaldas). La vista cambia en el instante marcado, incluso si la pose se sostiene varios fotogramas. La voz continúa. Puedes hacer que un personaje mire el mar de espaldas y cortar a su cara cuando responde.
+
 ## Ask the Wizard y MCP
 
 Un encargo para el Wizard podría ser «Prepara un anime procedural de seis segundos en Video 2D, sin generar imágenes ni vídeo. Cielo al amanecer, azotea, Noa corre y se detiene a los dos segundos. Abre con cámara de seguimiento. Corta a primer plano cuando sonríe y pon pétalos delante. Déjalo abierto para editar». Si hay voz, añade el nombre exacto de la pista del workspace, texto, personaje y segundo de entrada.
@@ -68,4 +98,4 @@ El Wizard usa `prepare_programmatic_video` con `scene_command` y la operación `
 | [GLSL Studies](https://github.com/gokayfem/glsl-studies) | Usar reloj absoluto, semilla y ciclos de luz, viento y partículas. El mismo cálculo sirve para reproducir, saltar a un fotograma y exportar en CPU. |
 | [Control de cámara de Sirio Berati](https://github.com/sirioberati/ai-filmmaking-camera-control-seedance-2-5) | Ensayar el encuadre y los cortes sobre los actores antes de exportar. Los fotogramas clave de Video 2D guardan el resultado. |
 
-Los dibujos son originales de Canvas 2D. No se cargan pesos de Qwen, shaders de terceros, SVG ejecutable ni servicios Seedance. El personaje está articulado en una vista estilizada de tres cuartos. Se puede invertir el lado, pero una vista de espalda, una órbita real alrededor del cuerpo o una identidad a partir de una foto requieren más arte o un modelo 3D. Una cámara que sigue a un personaje más allá del fondo puede descubrir el borde. Planifica fondos que cubran el recorrido o usa `inPlace` y un decorado móvil. El ejemplo de las azoteas deja a propósito sus dos centros fuera del cuadro para abrir el hueco del salto.
+Los dibujos son originales de Canvas 2D. No se cargan pesos de Qwen, shaders de terceros, SVG ejecutable ni servicios Seedance. Hay dos vistas articuladas que se pueden invertir. Una órbita continua alrededor del cuerpo o una identidad a partir de una foto requieren más arte o un modelo 3D. Una cámara que sigue a un personaje más allá del fondo puede descubrir el borde. Planifica fondos que cubran el recorrido o usa `inPlace` y un decorado móvil. El ejemplo de las azoteas deja a propósito sus dos centros fuera del cuadro para abrir el hueco del salto.

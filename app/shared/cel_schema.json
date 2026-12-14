@@ -41,6 +41,7 @@
               "time": {"type": "number", "minimum": 0, "maximum": 3600},
               "transition": {"type": "number", "minimum": 0, "maximum": 3},
               "action": {"enum": ["rest", "nod", "listen", "heart", "point", "reach", "wave", "brace", "walk", "run", "jump"]},
+              "view": {"enum": ["front", "back"]},
               "expression": {"enum": ["neutral", "happy", "angry", "worried", "surprised", "sleepy"]},
               "lookX": {"type": "number", "minimum": -1, "maximum": 1},
               "lookY": {"type": "number", "minimum": -1, "maximum": 1}

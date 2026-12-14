@@ -41,17 +41,18 @@ _LAYER = _row({
 _SHOT = _row({"move": {"enum": list(MOVES)}, "start": _TIME, "target": _ID, "partner": _ID}, "move", "start")
 _SOUND = _row({"start": _TIME, "end": _TIME, "value": {"enum": list("XABCDEFGH")}}, "start", "end", "value")
 _LINE = _row({
-    "actor": _ID, "id": _ID, "startTime": _TIME,
+    "actor": _ID, "id": _ID, "startTime": _TIME, "duration": _TIME,
     "filename": {"type": "string", "minLength": 1, "maxLength": 300, "pattern": r"^[^/\\:\x00-\x1f]+\.[a-zA-Z0-9]+$"},
     "text": {"type": "string", "maxLength": 4000}, "volume": {"type": "number", "minimum": 0, "maximum": 2},
     "driver": _ACTOR["speech"]["items"]["properties"]["driver"],
     "cues": _items({"oneOf": [_SOUND, _ACTOR["cues"]["items"]]}, 10000, 1),
     "language": {"type": "string", "maxLength": 16}, "engine": {"enum": ["auto", "rhubarb", "phoneme"]},
-}, "actor", "filename", "startTime")
+}, "actor", "filename")
 PROPERTIES = {
     "workspace": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,120}$"},
     "name": _ID, "width": _SIZE, "height": _SIZE, "duration": {"type": "number", "minimum": .5, "maximum": 600},
-    "fps": {"type": "integer", "enum": [24, 30, 60]},
+    "fps": {"type": "integer", "enum": [24, 30, 60]}, "direction": {"const": "dialogue", "type": "string"},
+    "overShoulder": {"type": "boolean"},
     "layers": _items(_LAYER, 64, 1), "shots": _items(_SHOT, 64, 1), "lines": _items(_LINE, 64),
 }
 _VALIDATE = Draft202012Validator(_row(PROPERTIES, "layers"))
@@ -59,6 +60,9 @@ DESCRIPTION = (
     "Compose an editable anime scene from scenes.catalog kind cels, with zero images or video. "
     "Order layers back to front. Give repeated presets unique ids. Override artwork in cel, including actor beats. "
     "shots start at zero and use a visible target layer id except for wide. Use partner with two. "
+    "Set direction:'dialogue' with ordered voice lines for automatic timing, reactions, gaze and camera cuts. "
+    "In that mode omit startTime and scene duration to fit recordings, or supply explicit beats, shots and times. "
+    "Set overShoulder true for editable reverse angles with the listener in the foreground. "
     "For dialogue set workspace and lines[{actor,filename,startTime,text,language}] for automatic local lip-sync "
     "of existing voice files up to 90 s. Supply cues (audio.mouth_cues result.mouthCues, or visemes) to skip analysis. "
     "Default returns a summary. Set full true for result.document to preview, edit or export. Read-only CPU operation."
@@ -99,22 +103,41 @@ def _spoken(line, workspace, workspace_dir):
         raise ValueError(f"Voice analysis failed: {error}") from error
     if not analysis.get("mouthCues"):
         raise ValueError("No mouth cues found for this voice")
-    return {**line, "driver": analysis["recognizer"], "cues": analysis["mouthCues"]}, analysis.get("fallbackReason")
+    return analysis["recognizer"], analysis["mouthCues"], analysis.get("duration"), analysis.get("fallbackReason")
+
+
+def _check_lines(data: dict) -> None:
+    actors = {l.get("id", l["preset"]) for l in data["layers"] if PRESETS[l["preset"]]["kind"] == "actor"}
+    dialogue = data.get("direction") == "dialogue"
+    if dialogue and not data.get("lines"):
+        raise ValueError("Dialogue direction needs at least one line")
+    limit = data.get("duration", 600 if dialogue else 8)
+    for i, line in enumerate(data.get("lines", [])):
+        if not dialogue and "startTime" not in line:
+            raise ValueError(f"lines[{i}]: specify startTime or use dialogue direction")
+        if line["actor"] not in actors or line.get("startTime", 0) >= limit:
+            raise ValueError(f"lines[{i}]: check the actor id and start time")
 
 
 def prepare(data: dict, workspace_dir) -> tuple[dict, list[dict]]:
     """Precomputed cues keep manual edits and never trigger a file lookup."""
     valid = validated_input(data)
-    actors = {l.get("id", l["preset"]) for l in valid["layers"] if PRESETS[l["preset"]]["kind"] == "actor"}
-    lines, warnings = [], []
+    _check_lines(valid)
+    lines, warnings, measured = [], [], {}
     for i, line in enumerate(valid.get("lines", [])):
-        if line["actor"] not in actors or line["startTime"] >= data.get("duration", 8):
-            raise ValueError(f"lines[{i}]: check the actor id and start time")
         if "cues" not in line:
-            line, reason = _spoken(line, valid.get("workspace"), workspace_dir)
+            key = tuple(line.get(k) for k in ("filename", "text", "language", "engine"))
+            if key not in measured:
+                measured[key] = _spoken(line, valid.get("workspace"), workspace_dir)
+            driver, cues, duration, reason = measured[key]
+            line = {**line, "driver": driver, "cues": cues}
+            if duration:
+                line["duration"] = duration
             if reason:
                 warnings.append({"code": reason, "line": i, "recognizer": line["driver"]})
         lines.append(line)
+    if not measured:
+        return valid, warnings
     return validated_input({**valid, "lines": lines}), warnings
 
 

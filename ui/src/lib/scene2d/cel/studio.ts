@@ -11,6 +11,9 @@ const templates = catalog.entries as unknown as Entry[]
 export const cels = templates.flatMap(entry => entry.layer ? [entry.layer] : [])
 const sample = templates.find(entry => entry.id === 'cel-platform')!.document!
 
+export function canPaintShot(scene: AnimatorScene) {
+  return scene.layers.every(l => !l.visible || ['cel', 'effect', 'camera'].includes(l.type))
+}
 function fixedLayer(layer: AnimatorLayer, x: number, y: number, scale: number) {
   const pos = { x, y, scale }
   return { ...layer, transform: { ...layer.transform, ...pos }, animation: { ...layer.animation, start: pos, end: pos } }
@@ -62,6 +65,9 @@ export function insertCel(scene: AnimatorScene, preset: AnimatorLayer, id: strin
 }
 export function localFrame(layer: AnimatorLayer, seconds: number, fps: number) {
   const t = sceneTimeToLayerTime(layer, seconds)
+  // Marker buttons seek to exact source times, including beats between export frames.
+  const marker = layer.cel?.kind === 'actor' && layer.cel.beats?.find(b => Math.abs(b.time - t) < 1e-6)
+  if (marker) return marker.time
   return Math.min(layer.animation.duration, Math.round(t * fps) / fps)
 }
 export function writeBeat(actor: Actor, time: number, update: Partial<Beat>): Actor {

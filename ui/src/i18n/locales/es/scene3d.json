@@ -711,7 +711,9 @@
       "pan": "Barrido",
       "hoodie": "Sudadera",
       "jump": "Saltar",
-      "two": "Plano de dos"
+      "two": "Plano de dos",
+      "front": "Tres cuartos",
+      "back": "De espaldas"
     },
     "mouths": {
       "rest": "Reposo",
@@ -751,7 +753,19 @@
     "invalidDesign": "Elige un diseño .cel.json válido de hasta 4 KB.",
     "asSpeech": "Al vincularla, esta pista se marcará como voz para que los efectos bajen mientras habla.",
     "prepared": "He abierto la escena dibujada en Video 2D. Puedes modificarla, guardarla o exportarla desde el editor. Aún no se ha exportado ningún vídeo.",
-    "fallback": "He usado Rhubarb para la boca porque el alineador de fonemas opcional no está instalado."
+    "fallback": "He usado Rhubarb para la boca porque el alineador de fonemas opcional no está instalado.",
+    "shotView": "Ver plano",
+    "faceView": "Detalle de cara",
+    "frame": "Fotograma",
+    "prev": "Fotograma anterior",
+    "next": "Fotograma siguiente",
+    "play": "Reproducir desde aquí",
+    "pause": "Pausar aquí",
+    "fromVoice": "Proponer cortes desde el diálogo",
+    "fromVoiceHint": "Sustituye el borrador con planos según las voces enlazadas. La cámara no cambia hasta que lo apliques.",
+    "view": "Vista",
+    "viewHint": "Cambia de vista al llegar al gesto. De espaldas se mantiene la voz.",
+    "shoulder": "Hombro"
   },
   "layerTypes": {
     "cel": "dibujo",

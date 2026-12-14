@@ -4,6 +4,7 @@ import { type Ctx, ink, line, oval, path, ramp, rect, tint } from './ink'
 import { costume, paintFace, type Fabric } from './face'
 import { backHair, frontHair } from './hair'
 import { leg, stride } from './stride'
+import { rearCoat, rearHead } from './reverse'
 
 function hand(c: Ctx, f: Acting, a: Fabric, near: boolean) {
   const action = near ? f.beat.action : 'rest'
@@ -78,12 +79,13 @@ function hood(c: Ctx, a: Fabric) {
   line(c, 'M-18 375 V364 M39 360 V349 M-60 401 H65', a.accent, 4)
   path(c, 'M-2 355 L17 339 L16 353 H27 L8 376 L11 356Z', a.accent)
 }
-function coat(c: Ctx, a: Fabric) {
+function coat(c: Ctx, a: Fabric, back: boolean) {
   const { jacket, fold, deep, accent, pilot } = a
   path(c, 'M-79 440 H69 L81 524 L13 548 L-77 529Z', '#26243c', ink, 2.6)
   path(c, 'M-51 272 Q-29 259 -24 228 L18 220 L34 266 L52 288 L32 330 L-55 311Z', a.shade, ink, 2.1)
   path(c, 'M-79 280 L-43 265 L8 284 L43 265 L76 278 L88 358 L74 410 L89 478 L76 497 L-71 497 L-91 477 L-70 407 L-88 355Z', ramp(c, 265, 488, jacket, jacket, tint(jacket, deep, .16)), ink, 3)
   path(c, 'M-85 295 L-49 364 L-59 407 L-21 427 L-66 425 L-29 467 L-83 473 L-68 405Z M81 344 L69 417 L81 456 L46 435 L64 430 L28 419 L67 403Z', fold)
+  if (back) return rearCoat(c, a)
   if (a.hoodie) return hood(c, a)
   path(c, 'M-50 267 L-22 250 Q2 273 35 255 L55 277 L23 357Z', '#202039', ink)
   line(c, 'M21 347 L18 482 M29 347 L27 480 M-52 425 L-35 456 M65 421 L51 451', deep, 2)
@@ -115,15 +117,21 @@ export function paintActor(c: Ctx, actor: Actor, f: Acting) {
   c.translate(0, body.hip)
   c.rotate(f.pose[0] * DEG)
   c.translate(0, -506)
-  ribbon(c, f, a)
+  const back = f.beat.view === 'back'
+  if (!back) ribbon(c, f, a)
   arm(c, f, a, false)
-  coat(c, a)
+  if (back) arm(c, f, a, true)
+  coat(c, a, back)
+  if (back && !a.hoodie) ribbon(c, f, a)
   c.save()
   c.translate(5 + f.yaw * 3, 245 + f.breath)
   c.rotate(f.pose[1] * DEG)
-  backHair(c, f, a)
-  paintFace(c, f, a)
-  frontHair(c, f, a)
+  if (back) rearHead(c, f, a)
+  else {
+    backHair(c, f, a)
+    paintFace(c, f, a)
+    frontHair(c, f, a)
+  }
   c.restore()
-  arm(c, f, a, true)
+  if (!back) arm(c, f, a, true)
 }

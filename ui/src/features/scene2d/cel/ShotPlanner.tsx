@@ -1,7 +1,8 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { addCamera, MOVES, planCamera, type Move, type Shot } from '../../../lib/scene2d/cel/shots'
-import { createSceneEvaluator } from '../../../lib/scene2d/evaluate'
-import { paintScene2D } from '../../../lib/scene2d/paint'
+import { canPaintShot } from '../../../lib/scene2d/cel/studio'
+import { dialogueShots } from '../../../lib/scene2d/cel/dialogue'
+import { Framing } from './CelMonitor'
 import type { AnimatorScene } from '../../../lib/scene2d/types'
 import { button, field, highlight, useCelLabel } from './labels'
 
@@ -11,15 +12,6 @@ type Props = {
   onUpdate: (change: (scene: AnimatorScene) => AnimatorScene) => void
 }
 
-function Framing({ scene, seconds }: { scene: AnimatorScene; seconds: number }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  const aspect = scene.width / scene.height
-  useLayoutEffect(() => {
-    if (ref.current) paintScene2D(ref.current, scene, seconds / scene.duration, createSceneEvaluator(scene), () => null)
-  }, [scene, seconds])
-  return <canvas aria-hidden="true" ref={ref} className="mx-auto mb-1 max-h-20 max-w-full rounded"
-    width={Math.min(224, Math.round(160 * aspect))} height={Math.min(160, Math.round(224 / aspect))} />
-}
 function staging(scene: AnimatorScene, shots: Shot[]) {
   try {
     const camera = planCamera(scene, shots, 'preview', '')
@@ -54,7 +46,8 @@ export function ShotPlanner({ scene, seconds, makeId, selectedId, onSelect, onUp
   const start = Math.round(seconds * fps) / fps
   const { actors, id, others, second } = shotSubjects(scene, target ?? selectedId, partner)
   const sample = useMemo(() => staging(scene, shots), [scene, shots])
-  const mixed = scene.layers.some(l => l.visible && !['cel', 'effect', 'camera'].includes(l.type))
+  const dialogue = useMemo(() => dialogueShots(scene), [scene])
+  const preview = canPaintShot(scene)
   const apply = () => {
     const id = makeId()
     const camera = planCamera(scene, shots, id, t('camera'))
@@ -67,6 +60,7 @@ export function ShotPlanner({ scene, seconds, makeId, selectedId, onSelect, onUp
   const reason = cameraWarning(scene, sample)
   return <div className="space-y-2 text-[11px] text-text-muted">
     <p>{t('shotHint')}</p>
+    {dialogue.length > 0 && <button type="button" className={button} onClick={() => setShots(dialogue)} title={t('fromVoiceHint')}>{t('fromVoice')} · {dialogue.length}</button>}
     <div className="grid grid-cols-2 gap-1">
       <select aria-label={t('move')} className={field} value={move} onChange={event => setMove(event.target.value as Move)}>
         {MOVES.map(m => <option key={m} value={m}>{t('option.' + m)}</option>)}
@@ -86,7 +80,7 @@ export function ShotPlanner({ scene, seconds, makeId, selectedId, onSelect, onUp
         <button type="button" className={(shot.start === start ? highlight : button) + ' w-full truncate'} onClick={() => {
           onSeek(shot.start); setMove(shot.move); setTarget(shot.target); setPartner(shot.partner)
         }}>
-          {sample && !mixed && <Framing scene={sample} seconds={(shot.start + (shots[i + 1]?.start ?? scene.duration)) / 2} />}
+          {sample && preview && <Framing scene={sample} small seconds={(shot.start + (shots[i + 1]?.start ?? scene.duration)) / 2} />}
           {shot.start.toFixed(2)} · {t('option.' + shot.move)}
         </button>
         {i !== 0 && <button className="mt-1 underline" type="button" onClick={() => setShots(shots.filter(s => s !== shot))}>{t('delete')}</button>}

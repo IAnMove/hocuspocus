@@ -1,7 +1,7 @@
 import type { AnimatorLayer, AnimatorScene } from '../../../lib/scene2d/types'
 import { layerTimeToSceneTime } from '../../../lib/sceneTimeline'
 import { actingAt } from '../../../lib/scene2d/cel/acting'
-import { ACTIONS, COSTUMES, HAIR, PALETTES, SWATCHES, type Actor, type Beat, type Cel, type Plate, type Voice } from '../../../lib/scene2d/cel/contract'
+import { ACTIONS, COSTUMES, HAIR, PALETTES, SWATCHES, VIEWS, type Actor, type Beat, type Cel, type Plate, type Voice } from '../../../lib/scene2d/cel/contract'
 import { costume } from '../../../lib/scene2d/cel/face'
 import { localFrame, writeBeat } from '../../../lib/scene2d/cel/studio'
 import { EXPRESSIONS } from '../../scene3d/speech/types'
@@ -67,6 +67,8 @@ function Direction({ actor, time, layer, onChange, onSeek }: Pick<Inspector, 'la
     <fieldset className="grid grid-cols-2 gap-x-3 gap-y-2" disabled={full} title={full ? t('full') : t('beatHint')}>
       <Choice name="action" value={beat.action} values={ACTIONS} change={action => edit({ action })} />
       <Choice name="expression" value={beat.expression} values={EXPRESSIONS} change={expression => edit({ expression })} />
+      <Choice name="view" value={beat.view} values={VIEWS} change={view => edit({ view })} />
+      <span className="self-end pb-1">{t('viewHint')}</span>
       <Slider name="lookX" value={beat.lookX} change={lookX => edit({ lookX })} />
       <Slider name="lookY" value={beat.lookY} change={lookY => edit({ lookY })} />
       <Slider name="ease" min={0} max={3} value={at ? beat.transition : .32} change={transition => edit({ transition })} />

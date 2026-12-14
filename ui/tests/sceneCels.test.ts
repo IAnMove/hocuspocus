@@ -157,6 +157,20 @@ test('a gesture inserted between two beats inherits the pose and keeps later bea
   assert.equal(actingAt(next, 1).next.lookX, -.75)
   assert.equal(actingAt(next, 1.5).next.action, 'nod')
   assert.equal(actingAt(next, 2).next.expression, 'happy')
+  const starter = celStarter(1280, 720)
+  const layer = starter.layers.find(l => l.id === 'cel-pilot')!
+  const exact = localFrame(layer, 1.55, 24)
+  assert.equal(exact, 1.55, 'choosing an off-grid preset beat edits it in place')
+  const before = layer.cel as Actor
+  assert.equal(writeBeat(before, exact, { expression: 'angry' }).beats?.length, before.beats?.length)
+  const cut = parseCel({ kind: 'actor', exposure: 3, beats: [{ time: .51, view: 'back' }, { time: 1.2, view: 'front' }],
+    cues: [{ start: 0, end: 2, viseme: 'F' }] }) as Actor
+  const sample = (t: number) => actorFrame(cut, layer, t, 24)
+  assert.equal(sample(.51).beat.view, 'back')
+  assert.equal(sample(.51).mouth, 'rest')
+  assert.equal(sample(.5).beat.view, 'front')
+  assert.equal(sample(1.2).mouth, 'F')
+  assert.throws(() => parseCel({ ...cut, beats: [{ time: 0, view: 'unknown' }] }))
 })
 
 test('catalog, shared command contract and browser accept the same artwork', () => {
@@ -244,4 +258,86 @@ test('a follow move travels with the runner, while a held cut and scene-layer cu
   }
   assert.deepEqual([.49, .5, 1.49, 1.5].map(t => e.layerState(lines, t / 3).opacity), [0, 1, 1, 0])
   assert.equal(lines.cel?.kind === 'speed' && lines.cel.shift, -.5)
+})
+
+test('camera anticipates short leaps even in long takes and refuses an invisible or missing partner', () => {
+  for (const move of ['medium', 'close', 'push', 'follow'] as const) {
+    for (const preset of ['cel-runner', 'cel-pilot']) {
+      const scene = composeCels({ duration: 8, fps: 24,
+        layers: [{ preset, x: 35, cel: { exposure: 2, beats: [{ time: 1.5, action: 'jump' }] } }],
+        shots: [{ move, target: preset, start: 0 }] })
+      const e = createSceneEvaluator(scene)
+      for (let frame = 0; frame <= 72; frame++) {
+        const b = e.renderedLayerStates(scene.layers[0], frame / 192)[0]
+        const eye = b.y - 31.8 * b.scale
+        assert.ok(eye > 5 && eye < 85 && b.x > 8 && b.x < 92, [move, preset, frame, b.x, eye].join(' '))
+      }
+      const keys = scene.layers.at(-1)!.animation.keyframes!
+      assert.equal(keys.length, new Set(keys.map(k => k.time)).size)
+      assert.ok(keys.length < 60)
+    }
+  }
+  const layers = [{ preset: 'cel-runner', showFrom: 3 }, { preset: 'cel-scholar' }]
+  assert.throws(() => composeCels({ layers, shots: [
+    { start: 0, move: 'close', target: 'cel-runner' }, { start: 3, move: 'wide' },
+  ] }), /visible/)
+  assert.throws(() => composeCels({ layers, shots: [
+    { start: 0, move: 'two', target: 'cel-scholar', partner: 'cel-runner' }, { start: 3, move: 'wide' },
+  ] }), /visible/)
+  assert.doesNotThrow(() => composeCels({ layers, shots: [
+    { start: 0, move: 'wide' }, { start: 3, move: 'two', target: 'cel-scholar', partner: 'cel-runner' },
+  ] }))
+})
+
+test('dialogue direction turns voice takes alone into staggered acting and an editable cut', () => {
+  const cues = [{ start: 0, end: 1.9, value: 'C' }, { start: 1.9, end: 2, value: 'X' }]
+  const input = {
+    direction: 'dialogue' as const, layers: [{ preset: 'cel-pilot' }, { preset: 'cel-courier' }],
+    lines: [
+      { actor: 'cel-courier', filename: 'first.wav', duration: 2.4, text: '¿Eres tú?', cues },
+      { actor: 'cel-pilot', filename: 'second.wav', text: '¡Sí!', cues },
+      { actor: 'cel-courier', filename: 'last.wav', text: 'Qué bien…', cues },
+    ],
+  }
+  const doc = composeCels(input)
+  const [pilot, courier, camera] = doc.layers
+  const tracks = doc.audioTracks!
+  assert.ok(tracks[0].startTime > 0 && tracks[1].startTime >= tracks[0].startTime + 2.4)
+  assert.ok(tracks[2].startTime >= tracks[1].startTime + 2)
+  assert.ok(doc.duration >= tracks[2].startTime + 2.5)
+  assert.ok(camera.animation.keyframes!.filter(k => k.curve === 'hold').length >= 3)
+  const a = parseCel(pilot.cel) as Actor, b = parseCel(courier.cel) as Actor
+  assert.ok(a.beats!.some(beat => beat.action === 'listen' && beat.time < tracks[1].startTime))
+  assert.ok(b.beats!.some(beat => beat.action === 'nod'))
+  assert.ok(actingAt(a, .01).next.lookX > 0 && actingAt(b, .01).next.lookX < 0)
+  assert.equal(actorFrame(a, pilot, tracks[1].startTime + .3, 24, tracks).mouth, 'E')
+  assert.equal(actorFrame(b, courier, tracks[1].startTime + .3, 24, tracks).mouth, 'rest')
+  assert.deepEqual(doc, composeCels(input))
+  const reverse = composeCels({ ...input, overShoulder: true })
+  const shoulders = reverse.layers.filter(l => l.id.startsWith('cel-shoulder-'))
+  assert.equal(shoulders.length, 2)
+  assert.deepEqual(reverse.audioTracks, doc.audioTracks)
+  const e = createSceneEvaluator(reverse)
+  const seen = (time: number) => shoulders.filter(l => e.renderedLayerStates(l, time / reverse.duration)[0].opacity > 0)
+  assert.equal(seen(0).length, 0)
+  assert.equal(seen(2).length, 1)
+  assert.equal(seen(4).length, 1)
+  assert.notEqual(seen(2)[0].id, seen(4)[0].id)
+  for (const layer of shoulders) {
+    const body = parseCel(layer.cel) as Actor
+    assert.equal(body.beats![0].view, 'back')
+    assert.equal(body.speech, undefined)
+    assert.equal(layer.parallax, 0)
+    assert.equal(layer.parallaxZoom, true)
+  }
+  const loaded = parseSceneFile(serializeSceneFile(reverse))
+  assert.equal(loaded.layers.filter(l => l.id.startsWith('cel-shoulder-')).length, shoulders.length)
+  const beats = [{ time: 0, action: 'heart' as const }]
+  const manual = composeCels({ ...input, shots: [{ start: 0, move: 'wide' }],
+    layers: [{ preset: 'cel-pilot', cel: { beats } }, { preset: 'cel-courier' }] })
+  assert.deepEqual((manual.layers[0].cel as Actor).beats, beats)
+  assert.equal(manual.layers[2].animation.keyframes!.length, 2)
+  assert.throws(() => composeCels({ ...input, duration: 3 }), /duration/i)
+  assert.throws(() => composeCels({ ...input, lines: [] }), /line/i)
+  assert.throws(() => composeCels({ ...input, direction: undefined }), /startTime/)
 })

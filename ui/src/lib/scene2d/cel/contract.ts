@@ -4,12 +4,13 @@ import { EXPRESSIONS, VISEMES, type Expression, type MouthCue } from '../../../f
 export const ACTIONS = ['rest', 'nod', 'listen', 'heart', 'point', 'reach', 'wave', 'brace', 'walk', 'run', 'jump'] as const
 export const PLATES = ['sky', 'harbor', 'platform', 'train', 'comet', 'petals', 'rain', 'speed', 'rays', 'signal', 'light', 'roof'] as const
 export const HAIR = ['bob', 'crop', 'pony', 'tousled'] as const
+export const VIEWS = ['front', 'back'] as const
 export const COSTUMES = ['pilot', 'courier', 'hoodie'] as const
 export const PALETTES = ['dawn', 'dusk', 'night'] as const
 export const SWATCHES = ['skin', 'hairColor', 'eyes', 'jacket', 'accent'] as const
 export const DRIVERS = ['phonetic', 'pocketSphinx', 'wav2vec2-phoneme', 'energy', 'manual'] as const
 export type Action = typeof ACTIONS[number]
-export type Beat = { time: number; action?: Action; expression?: Expression; lookX?: number; lookY?: number; transition?: number }
+export type Beat = { time: number; action?: Action; view?: typeof VIEWS[number]; expression?: Expression; lookX?: number; lookY?: number; transition?: number }
 export type Voice = { trackId: string; filename: string; driver: typeof DRIVERS[number]; cues: MouthCue[] }
 type Common = { seed?: number; wind?: number; reducedMotion?: boolean }
 export type Actor = Common & Partial<Record<typeof SWATCHES[number], string>> & {
@@ -44,11 +45,12 @@ function items(value: unknown, max: number): unknown[] {
 function checkBeats(value: unknown) {
   let prev = -1
   for (const beat of items(value, 512)) {
-    record(beat, ['time', 'action', 'expression', 'lookX', 'lookY', 'transition'])
+    record(beat, ['time', 'action', 'view', 'expression', 'lookX', 'lookY', 'transition'])
     number(beat.time, 0, 3600)
     if (typeof beat.time !== 'number' || beat.time <= prev) throw new Error('Cel beats must be in chronological order.')
     prev = beat.time
     choose(beat.action, ACTIONS)
+    choose(beat.view, VIEWS)
     choose(beat.expression, EXPRESSIONS)
     number(beat.transition, 0, 3)
     number(beat.lookX, -1, 1)

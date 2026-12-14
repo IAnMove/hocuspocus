@@ -711,7 +711,9 @@
       "pan": "Pan",
       "hoodie": "Hoodie",
       "jump": "Jump",
-      "two": "Two-shot"
+      "two": "Two-shot",
+      "front": "Three-quarter",
+      "back": "From behind"
     },
     "mouths": {
       "rest": "Rest",
@@ -751,7 +753,19 @@
     "invalidDesign": "Choose a valid .cel.json design up to 4 KB.",
     "asSpeech": "Linking marks this track as speech so effects dip during dialogue.",
     "prepared": "The drawing is open in Video 2D. You can edit, save or export the scene there. No video has been exported yet.",
-    "fallback": "Lip-sync used Rhubarb because the optional phoneme aligner is missing."
+    "fallback": "Lip-sync used Rhubarb because the optional phoneme aligner is missing.",
+    "shotView": "Show shot",
+    "faceView": "Face detail",
+    "frame": "Frame",
+    "prev": "Previous frame",
+    "next": "Next frame",
+    "play": "Play from here",
+    "pause": "Pause here",
+    "fromVoice": "Suggest cuts from dialogue",
+    "fromVoiceHint": "Replace the draft based on linked voice tracks. The current camera stays until you apply the plan.",
+    "view": "View",
+    "viewHint": "The view switches at the beat. Speech continues from behind.",
+    "shoulder": "Shoulder"
   },
   "layerTypes": {
     "cel": "cel",

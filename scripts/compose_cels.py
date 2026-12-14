@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "app"))
 
 from services import video2d_compile, video2d_preview  # noqa: E402
 from services.scene2d_export import (  # noqa: E402
-    QUALITIES, Scene2DExportService, media_refs, validated_document,
+    AUDIO_EXTENSIONS, QUALITIES, Scene2DExportService, validated_document,
 )
 from services.task_manager import TaskRegistry  # noqa: E402
 
@@ -48,10 +48,11 @@ def compose(request: dict, audio_dir: Path | None = None) -> dict:
 
 def audio_files(document: dict, directory: Path) -> dict[str, Path]:
     files = {}
-    for ref in media_refs(document, WORKSPACE):
-        name = ref["filename"]
+    for track in document.get("audioTracks", []):
+        name = track["filename"]
         path = directory / name
-        if Path(name).name != name or "\\" in name or ":" in name or path.is_symlink() or not path.is_file():
+        if (path.name != name or "\\" in name or ":" in name or path.suffix.lower() not in AUDIO_EXTENSIONS
+                or path.is_symlink() or not path.is_file()):
             raise ValueError(f"Expected a local audio file in {directory}: {name}")
         files[name] = path
     return files
@@ -59,7 +60,7 @@ def audio_files(document: dict, directory: Path) -> dict[str, Path]:
 
 def preview_times(request: dict, duration: float) -> list[float]:
     """One representative time per shot, or eight evenly spaced samples for longer cuts and saved scenes."""
-    shots = request.get("input", request).get("shots") if "layers" not in request or "version" not in request else None
+    shots = request.get("input", request).get("shots")
     limit = video2d_preview.MAX_TIMES
     if not shots or len(shots) > limit:
         return [duration * (i + .5) / limit for i in range(limit)]
@@ -103,6 +104,8 @@ def export_movie(document: dict, folder: Path, files: dict[str, Path], quality: 
 
 
 def produce(source: Path, folder: Path, *, sheet=False, mp4=False, quality="draft", audio_dir=None) -> None:
+    if folder.exists():
+        raise FileExistsError(folder)
     request = json.loads(source.read_text(encoding="utf-8-sig"))
     document = compose(request, audio_dir or source.parent)
     files = audio_files(document, audio_dir or source.parent)

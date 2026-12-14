@@ -4,6 +4,8 @@ import i18n from '../../../i18n'
 import { parseCel, type Cel, type Voice } from './contract'
 import { cels, composeFor } from './studio'
 import { planCamera, type Shot } from './shots'
+import { directDialogue, dialogueShots } from './dialogue'
+import { addShoulders } from './shoulders'
 import type { AnimatorLayer, AnimatorScene } from '../types'
 
 type Drawing = {
@@ -11,12 +13,12 @@ type Drawing = {
   showFrom?: number; hideAt?: number; cel?: Partial<Cel>
 }
 type Line = {
-  id?: string; filename: string; actor: string; text?: string; startTime: number; volume?: number
+  id?: string; filename: string; actor: string; text?: string; startTime?: number; duration?: number; volume?: number
   driver?: Voice['driver']; cues: unknown[]
 }
 export type Direction = {
   name?: string; width?: number; height?: number; duration?: number; fps?: 24 | 30 | 60
-  layers: Drawing[]; shots?: Shot[]; lines?: Line[]
+  layers: Drawing[]; shots?: Shot[]; lines?: Line[]; direction?: 'dialogue'; overShoulder?: boolean
 }
 
 function exposure(layer: AnimatorLayer, spec: Drawing, duration: number) {
@@ -44,8 +46,9 @@ function drawingFor(spec: Drawing, aspect: number) {
   if (layer.cel.kind !== 'actor' && spec.showFrom && !('shift' in (spec.cel ?? {}))) layer.cel.shift = -spec.showFrom
   return layer
 }
-function draw(scene: AnimatorScene, spec: Drawing) {
+function draw(scene: AnimatorScene, spec: Drawing, dialogue: boolean) {
   const layer = drawingFor(spec, scene.width / scene.height)
+  if (dialogue && layer.cel?.kind === 'actor' && !(spec.cel && 'beats' in spec.cel)) delete layer.cel.beats
   layer.z = scene.layers.length * 10
   const { x = layer.transform.x, y = layer.transform.y, scale = layer.transform.scale } = spec
   layer.transform = { ...layer.transform, x, y, scale }
@@ -55,15 +58,31 @@ function draw(scene: AnimatorScene, spec: Drawing) {
   scene.layers.push(layer)
 }
 
-function speak(scene: AnimatorScene, line: Line, index: number) {
+function schedule(input: Direction) {
+  const dialogue = input.direction === 'dialogue', fps = input.fps ?? 24
+  if (dialogue && !input.lines?.length) throw new Error('Dialogue direction needs at least one line.')
+  const up = (t: number) => Math.ceil(t * fps) / fps
+  let end = 0
+  const lines = (input.lines ?? []).map(line => {
+    if (!dialogue && line.startTime === undefined) throw new Error('Specify startTime or use dialogue direction.')
+    const startTime = line.startTime ?? up(end + (end ? .36 : .62))
+    const cues = parseMouthCues(line.cues)
+    const span = Math.max(line.duration ?? 0, cues.at(-1)?.end ?? 0)
+    end = Math.max(end, startTime + span)
+    return { ...line, startTime, cues }
+  })
+  const duration = input.duration ?? (dialogue ? up(end + 1.05) : 8)
+  if (dialogue && (end > duration + 1e-6 || duration > 600)) throw new Error('Dialogue exceeds the scene duration. Shorten it or split the scene.')
+  return { lines, duration }
+}
+function speak(scene: AnimatorScene, line: ReturnType<typeof schedule>['lines'][number], index: number) {
   const actor = scene.layers.find(layer => layer.id === line.actor)?.cel
   const tracks = scene.audioTracks ??= []
   const id = line.id ?? 'speech-' + (index + 1)
   if (actor?.kind !== 'actor') throw new Error('Unknown dialogue actor ' + line.actor)
   if (line.startTime >= scene.duration) throw new Error('Dialogue starts after the scene.')
   if (tracks.some(t => t.id === id)) throw new Error('Duplicate audio id ' + id)
-  const cues = parseMouthCues(line.cues)
-  const voice: Voice = { trackId: id, filename: line.filename, driver: line.driver ?? 'manual', cues }
+  const voice: Voice = { trackId: id, filename: line.filename, driver: line.driver ?? 'manual', cues: line.cues }
   actor.speech = [...(actor.speech ?? []), voice]
   tracks.push({ id, name: line.text || line.filename, kind: 'speech', filename: line.filename,
     startTime: line.startTime, volume: line.volume ?? 1, prompt: line.text })
@@ -71,13 +90,18 @@ function speak(scene: AnimatorScene, line: Line, index: number) {
 
 /** Input bounds and allowed keys are checked by cel_composition.validated_input before the Node process starts. */
 export function composeCels(input: Direction) {
+  const { lines, duration } = schedule(input)
   const scene: AnimatorScene = {
     version: 1, name: input.name ?? i18n.t('scene3d:cel.studio'), width: input.width ?? 1280, height: input.height ?? 720,
-    duration: input.duration ?? 8, fps: input.fps ?? 24, generationPolicy: 'provided_only', layers: [],
+    duration, fps: input.fps ?? 24, generationPolicy: 'provided_only', layers: [],
   }
-  input.layers.forEach(layer => draw(scene, layer))
-  input.lines?.forEach((line, i) => speak(scene, line, i))
-  const shots: Shot[] = input.shots ?? [{ start: 0, move: 'wide' }]
+  const dialogue = input.direction === 'dialogue'
+  input.layers.forEach(layer => draw(scene, layer, dialogue))
+  lines.forEach((line, i) => speak(scene, line, i))
+  if (dialogue) directDialogue(scene)
+  const auto = dialogue && !input.shots ? dialogueShots(scene) : []
+  const shots: Shot[] = input.shots ?? (auto.length ? auto : [{ start: 0, move: 'wide' }])
   scene.layers.push(planCamera(scene, shots, 'cel-camera', i18n.t('scene3d:cel.camera')))
+  if (input.overShoulder) addShoulders(scene, shots, i18n.t('scene3d:cel.shoulder'))
   return scene
 }

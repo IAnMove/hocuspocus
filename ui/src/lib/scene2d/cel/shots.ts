@@ -2,6 +2,7 @@
  * Cuts land on whole frames. Neither renderer knows about these presets. */
 import { createSceneEvaluator, type SceneEvaluator } from '../evaluate'
 import { normalizeScene2DLayers } from '../normalize'
+import { getSceneLayerTiming, layerTimeToSceneTime } from '../../sceneTimeline'
 import type { AnimatorLayer, AnimatorScene } from '../types'
 import type { SceneKeyframe } from '../../../types'
 import { DEG, mix, smooth } from './acting'
@@ -52,9 +53,9 @@ function lens(scene: AnimatorScene, e: SceneEvaluator, layer: AnimatorLayer, sec
   const headRoom = subject.lead ? move === 'follow' ? 20 : bound(30 + (size - 1.4) * 7.6, 27, 47) : 50
   const x = 50 + (subject.x - 50 + (lead + pan) / zoom) / depth
   const y = 50 + (subject.y - 50 + (50 - headRoom) / zoom) / depth
-  // Keep the frame within a unit plate when the camera can do so without losing a travelling actor.
+  // Keep a plate inside the frame. A moving actor's eyes can cross the plate edge during a leap.
   const pad = 50 / scale
-  return { x: move === 'follow' ? x : bound(x, pad, 100 - pad), y: bound(y, pad, 100 - pad), scale }
+  return { x: move === 'follow' || subject.lead ? x : bound(x, pad, 100 - pad), y: subject.lead ? y : bound(y, pad, 100 - pad), scale }
 }
 function twoShot(scene: AnimatorScene, e: SceneEvaluator, actors: AnimatorLayer[], seconds: number): CameraPoint {
   const [a, b] = actors.map(actor => mark(scene, e, actor, seconds))
@@ -71,16 +72,59 @@ function twoShot(scene: AnimatorScene, e: SceneEvaluator, actors: AnimatorLayer[
   return { x: bound(x, pad, 100 - pad), y: bound(y, pad, 100 - pad), scale }
 }
 function framing(scene: AnimatorScene, e: SceneEvaluator, shot: Shot) {
-  if (shot.move === 'wide') return () => ({ x: 50, y: 50, scale: 1 })
+  if (shot.move === 'wide') return { targets: [], at: () => ({ x: 50, y: 50, scale: 1 }) }
   const find = (id?: string) => scene.layers.find(layer => layer.id === id && layer.visible && layer.type !== 'camera' && layer.type !== 'effect')
   const target = find(shot.target)
   if (!target) throw new Error('Missing camera target.')
   if (shot.move === 'two') {
     const partner = find(shot.partner)
     if (!partner || target === partner) throw new Error('Select two distinct camera targets.')
-    return (time: number) => twoShot(scene, e, [target, partner], time)
+    const targets = [target, partner]
+    return { targets, at: (time: number) => twoShot(scene, e, targets, time) }
   }
-  return (time: number, amount: number) => lens(scene, e, target, time, shot.move, amount)
+  return { targets: [target], at: (time: number, amount: number) => lens(scene, e, target, time, shot.move, amount) }
+}
+
+/** A take can be minutes long while the jump lasts less than a second. Sample the arc in
+ * the actor's local time and always keep a key on a change of gait or a visibility boundary. */
+function actionTimes(layer: AnimatorLayer) {
+  const times = (layer.animation.keyframes ?? []).map(k => k.time)
+  const actor = layer.cel
+  if (actor?.kind !== 'actor' || actor.reducedMotion) return times
+  for (const beat of actor.beats ?? []) {
+    if (!beat.action) continue
+    times.push(beat.time)
+    if (beat.action === 'jump') {
+      for (let i = 0; i <= 6; i++) times.push(beat.time + .25 + i / 8)
+    }
+  }
+  return times
+}
+function targetFrames(layer: AnimatorLayer, frames: Set<number>, start: number, stop: number, fps: number) {
+  const { trimStart, trimEnd, loop, span, speed } = getSceneLayerTiming(layer)
+  const period = span / speed
+  for (const time of actionTimes(layer)) {
+    if (time < trimStart || time > trimEnd) continue
+    const t = layerTimeToSceneTime(layer, time)
+    const first = loop ? Math.max(0, Math.ceil((start / fps - t) / period)) : 0
+    const last = loop ? Math.min(first + 72, Math.floor((stop / fps - t) / period)) : 0
+    for (let i = first; i <= last; i++) {
+      const frame = Math.ceil((t + i * period) * fps - 1e-7)
+      if (frame > start && frame < stop) frames.add(frame)
+    }
+  }
+}
+function shotSamples(targets: AnimatorLayer[], move: Move, start: number, stop: number, fps: number) {
+  const span = stop - start, count = Math.min(span, samples(move, span / fps))
+  const frames = new Set<number>()
+  for (let i = 0; i <= count; i++) frames.add(start + Math.round(span * i / count))
+  for (const target of targets) targetFrames(target, frames, start, stop, fps)
+  return [...frames].sort((a, b) => a - b)
+}
+function checkVisibility(targets: AnimatorLayer[], times: number[], e: SceneEvaluator, length: number) {
+  for (const target of targets) {
+    if (!times.some(f => e.layerState(target, f / length).opacity > 0)) throw new Error('Camera target is never visible: ' + target.id)
+  }
 }
 export function shotFrames(scene: AnimatorScene, shots: Shot[]): SceneKeyframe[] {
   const fps = scene.fps ?? 30, last = Math.floor(scene.duration * fps + 1e-7)
@@ -89,15 +133,16 @@ export function shotFrames(scene: AnimatorScene, shots: Shot[]): SceneKeyframe[]
   const evaluator = createSceneEvaluator({ ...scene, layers: scene.layers.filter(l => l.type !== 'camera') })
   const frames: SceneKeyframe[] = []
   for (const [i, shot] of entries.entries()) {
-    const sample = framing(scene, evaluator, shot)
+    const { targets, at } = framing(scene, evaluator, shot)
     const stop = entries[i + 1] ? entries[i + 1].frame - 1 : last
     if (!Number.isFinite(stop) || stop <= shot.frame || stop > last || !MOVES.includes(shot.move)) throw new Error('Invalid shot span.')
     const span = stop - shot.frame
-    const steps = Math.min(span, samples(shot.move, span / fps))
-    for (let j = 0; j <= steps; j++) {
-      const frame = shot.frame + Math.round(span * j / steps), time = frame / fps
-      const point = sample(time, (frame - shot.frame) / span)
-      frames.push({ id: 'framing-' + frame, time, ...point, rotation: 0, opacity: 1, curve: j === steps ? 'hold' : 'linear' })
+    const times = shotSamples(targets, shot.move, shot.frame, stop, fps)
+    checkVisibility(targets, times, evaluator, fps * scene.duration)
+    for (const frame of times) {
+      const time = frame / fps
+      const point = at(time, (frame - shot.frame) / span)
+      frames.push({ id: 'framing-' + frame, time, ...point, rotation: 0, opacity: 1, curve: frame === stop ? 'hold' : 'linear' })
     }
   }
   return frames

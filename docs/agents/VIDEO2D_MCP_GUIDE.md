@@ -117,7 +117,12 @@ por defecto es un resumen. Usa `full:true` para recibir la escena editable.
 ```
 
 Para hablar, añade `workspace` y `lines` al `input`. Cada línea necesita
-`actor` (id de capa), `filename` (grabación real del workspace) y `startTime`.
+`actor` (id de capa) y `filename` (grabación real del workspace).
+Con `direction:"dialogue"` puedes omitir los tiempos y enviar las líneas
+en orden. Se generan gestos, miradas, reacciones y cortes editables.
+`overShoulder:true` añade contraplanos con el oyente de espaldas.
+Para una dirección manual especifica `startTime` en cada línea. Cada
+gesto admite `view:"front"` o `view:"back"`.
 Incluye `text` con la frase literal y `language:"es"` para español.
 El servidor mide la boca en CPU. Si ya hay intervalos, envía `cues` para
 conservarlos. Consulta los avisos y revisa el resultado. La operación

@@ -253,21 +253,34 @@ def test_automatic_dialogue_measures_only_uncued_takes_and_preserves_a_manual_co
     def measure(window, source, *, whole_clip):
         assert whole_clip
         read.append((window.dialogue, window.language, source))
-        return {"mouthCues": [{"start": .01, "end": .18, "value": "F"}], "recognizer": "phonetic",
+        return {"mouthCues": [{"start": .01, "end": .18, "value": "F"}], "duration": 1.75, "recognizer": "phonetic",
                 "fallbackReason": "phoneme_not_installed"}
 
     monkeypatch.setattr(speech, "analyze_source", measure)
     line = {"actor": "lead", "filename": clip.name, "startTime": 1, "text": "Tú", "language": "es"}
     manual = {"actor": "lead", "filename": "other.wav", "startTime": 2,
               "cues": [{"start": 0, "end": .13, "viseme": "F", "manual": True}]}
-    request = _anime(full=True, lines=[line, manual], workspace="series")
+    request = _anime(full=True, lines=[line, manual, {**line, "startTime": 3}], workspace="series")
     result = execute(request, workspace_dir=lambda name: str(tmp_path))["result"]
-    first, second = result["document"]["layers"][1]["cel"]["speech"]
+    first, second, repeat = result["document"]["layers"][1]["cel"]["speech"]
+    assert first["trackId"] != repeat["trackId"] and first["cues"] == repeat["cues"]
     assert read == [("Tú", "es", clip)]
     assert first["driver"] == "phonetic" and first["cues"] == [{"start": .01, "end": .18, "viseme": "U"}]
     assert second["cues"] == manual["cues"] and second["driver"] == "manual"
-    assert result["warnings"] == [{"code": "phoneme_not_installed", "line": 0, "recognizer": "phonetic"}]
+    assert result["warnings"] == [{"code": "phoneme_not_installed", "line": i, "recognizer": "phonetic"} for i in [0, 2]]
     assert list(tmp_path.iterdir()) == [clip] and "cues" not in line
+    # Dialogue direction uses the full audio duration, including silence after the last vowel.
+    takes = [{k: v for k, v in line.items() if k != "startTime"}] * 2
+    auto = _anime(full=True, lines=takes, workspace="series", direction="dialogue", overShoulder=True)
+    for key in ("shots", "duration"):
+        del auto["input"][key]
+    doc = execute(auto, workspace_dir=lambda name: str(tmp_path))["result"]["document"]
+    a, b = [track["startTime"] for track in doc["audioTracks"]]
+    assert b > a + 1.75 and doc["duration"] >= b + 1.75
+    assert len(read) == 2  # once per request, never cached across workspace changes
+    with pytest.raises(CompileError):
+        execute(_anime(lines=takes, workspace="series"), workspace_dir=lambda name: str(tmp_path))
+    assert len(read) == 2
 
 
 @pytest.mark.parametrize("changes", [{}, {"workspace": "unavailable"}, {"workspace": "../other"}])
@@ -282,7 +295,7 @@ def test_raw_dialogue_requires_a_readable_workspace_voice(changes, tmp_path, mon
 @pytest.mark.skipif(not TSX.is_file(), reason="ui node_modules is not installed")
 def test_terminal_example_compiles_without_audio_or_media_and_never_overwrites_a_project(tmp_path):
     import json
-    from scripts.compose_cels import preview_times, produce
+    from scripts.compose_cels import audio_files, preview_times, produce
 
     example = ROOT / "docs" / "development" / "procedural-video" / "rooftop.direction.json"
     folder = tmp_path / "original"
@@ -296,3 +309,11 @@ def test_terminal_example_compiles_without_audio_or_media_and_never_overwrites_a
     assert not doc.get("audioTracks")
     with pytest.raises(FileExistsError):
         produce(example, folder)
+    take = tmp_path / "voice.wav"
+    take.write_bytes(b"fixture")
+    doc["audioTracks"] = [{"filename": take.name}]
+    assert audio_files(doc, tmp_path) == {take.name: take}
+    for name in ("../voice.wav", r"other\voice.wav", "file:voice.wav", "missing.wav", example.name):
+        doc["audioTracks"] = [{"filename": name}]
+        with pytest.raises(ValueError):
+            audio_files(doc, tmp_path)
