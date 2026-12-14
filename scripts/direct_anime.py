@@ -11,7 +11,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "app")]
 
-from scripts.anime import dubbing, media, outline, pickup, score, writer  # noqa: E402
+from scripts.anime import dubbing, media, outline, pickup, score, storyboard, writer  # noqa: E402
 from scripts.anime.transport import LocalAPI  # noqa: E402
 from scripts.compose_cels import QUALITIES, produce  # noqa: E402
 from services import anime_script, cel_composition, video2d_compile  # noqa: E402
@@ -29,6 +29,7 @@ def parser():
     local = cli.add_argument_group("Local scriptwriter for an idea, annotated outline or revision")
     local.add_argument("--llm", help="OpenAI-compatible loopback base URL, e.g. http://127.0.0.1:8080/v1")
     local.add_argument("--model", help="Name loaded by your local inference server")
+    local.add_argument("--storyboard", action="store_true", help="Stage a two-actor idea with one visual reveal")
     local.add_argument("--polish", action="store_true", help="Give each line with an include phrase its own acting pass")
     local.add_argument("--revise", metavar="KEY", help="Ask for just one pickup: background, detail or voice-02")
     local.add_argument("--note", help="One short editorial instruction for --revise")
@@ -83,6 +84,12 @@ def _script(args):
         spec = anime_script.expand(_input(args.source)) if args.source else {"idea": args.idea}
     if args.polish and "outline" not in spec:
         raise ValueError("--polish is for an annotated outline")
+    if args.storyboard:
+        if not args.llm or args.revise or args.note or "story" in spec or "idea" not in spec or "outline" in spec:
+            raise ValueError("Use --storyboard with an idea, --llm and --model")
+        idea = spec.pop("idea")
+        return storyboard.write(idea, spec, LocalAPI(args.llm), args.model, args.out,
+                                thinking=args.thinking, mode=args.response)
     if "outline" in spec:
         if not args.llm or args.revise or args.note or "story" in spec or "idea" in spec:
             raise ValueError("Use an outline alone with --llm and --model")

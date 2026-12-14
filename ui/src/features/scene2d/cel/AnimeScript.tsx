@@ -16,6 +16,7 @@ function setup(values: FormData, scene: AnimatorScene) {
   const place = String(values.get('place') ?? '').trim(), detail = String(values.get('detail') ?? '').trim()
   return {
     story: { title: String(values.get('title')).trim(), light: values.get('light'), weather: values.get('weather'),
+      ...(values.get('moment') && { moment: { kind: values.get('moment'), line: Number(values.get('momentLine')) } }),
       ...(place && { place }), ...(detail && { detail }) },
     language: values.get('language'), cast: { A: role('A'), B: role('B') }, set: values.get('set'),
     format: scene.width === scene.height ? 'square' : scene.width > scene.height ? 'landscape' : 'portrait',
@@ -39,7 +40,25 @@ function Casting({ who }: { who: 'A' | 'B' }) {
   </div>
 }
 
-function Details() {
+function Moment({ script }: { script: string }) {
+  const t = useCelLabel()
+  const [kind, select] = useState('')
+  const lines = script.split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, 20)
+  return <>
+    <label>{t('moment')}<select className={field} name="moment" onChange={event => select(event.target.value)} value={kind}>
+      <option value="">{t('noMoment')}</option>
+      {['aurora', 'comet', 'whale', 'fireflies', 'signal', 'radio'].map(k => <option value={k} key={k}>{t('catalog.' + k)}</option>)}
+    </select></label>
+    {kind && lines.length > 0 && <>
+      <label>{t('momentLine')}<select className={field} name="momentLine" key={lines.length} defaultValue={Math.ceil(lines.length / 2)}>
+        {lines.map((line, i) => <option key={i} value={i + 1}>{i + 1} · {line.slice(0, 50)}</option>)}
+      </select></label>
+      <p>{t('momentHint')}</p>
+    </>}
+  </>
+}
+
+function Details({ script }: { script: string }) {
   const t = useCelLabel()
   return <>
     <label>{t('scriptTitle')}<input className={field} maxLength={72} name="title" defaultValue={t('demoTitle')} /></label>
@@ -60,6 +79,7 @@ function Details() {
           <option value="es">{t('languageEs')}</option><option value="en">{t('languageEn')}</option>
         </select></label>
       </div>
+      <Moment script={script} />
       <label>{t('scriptPlace')}<textarea className={field} rows={2} name="place" maxLength={480} /></label>
       <label>{t('detail')}<input className={field} name="detail" maxLength={360} /></label>
       <label>{t('scriptSeed')}<input type="number" className={field} name="seed" defaultValue={41} min={0} max={2147483647} /></label>
@@ -128,7 +148,7 @@ function ScriptEditor({ workspace, scene, onUpdate, onSelect, onSeek }: Props) {
             onClick={() => { edit(); setScript(JSON.stringify(row.script, null, 2)) }}>{row.name}</button>)}
         </div>
       </details>
-      {script.trimStart().startsWith('{') ? <p>{t('jsonScript')}</p> : <Details />}
+      {script.trimStart().startsWith('{') ? <p>{t('jsonScript')}</p> : <Details script={script} />}
       <button type="button" className={highlight} onClick={() => void run()}>{t('rehearse')}</button>
     </fieldset>
     {progress && <p role="status">{progress} <button type="button" className={button} onClick={() => pending.current?.abort()}>{t('cancel')}</button></p>}

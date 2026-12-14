@@ -326,3 +326,61 @@ def test_artwork_is_local_static_metadata_free_and_deduplicated(tmp_path):
     for name in ("../sky.png", "sky.png?foo=1", "missing.gif", "sky.txt"):
         with pytest.raises(ValueError):
             checked_image(tmp_path, name)
+
+
+@pytest.mark.parametrize(("cue", "effect", "shot"), [
+    ("aurora", "aurora", "sky"), ("comet", "comet", "sky"), ("whale", "whale", "sky"),
+    ("fireflies", "fireflies", "back"), ("signal", "signal", "back"), ("radio", "echo", "detail"),
+])
+def test_one_visual_cue_stages_only_its_location_and_never_rewrites_words(cue, effect, shot):
+    from services.anime_script import plan
+
+    source = {"story": {"title": "Moment", "lines": [
+        {"who": "A", "text": "¿Lo oyes?"}, {"who": "B", "text": "Allí."},
+        {"who": "A", "text": "¡Ah!", "gesture": "wave"}, {"who": "B", "text": "Adiós."}],
+        "changes": [{"line": 2, "set": "coast"}, {"line": 4, "set": "roof"}],
+        "moment": {"kind": cue, "line": 2}}}
+    before = deepcopy(source)
+    result = plan(source)["story"]
+    assert source == before
+    assert result["lines"][0] == source["story"]["lines"][0]
+    assert result["lines"][-1] == source["story"]["lines"][-1]
+    assert result["lines"][1]["shot"] == shot and result["lines"][2]["gesture"] == "wave"
+    assert result["effects"][0]["kind"] == effect and result["effects"][0]["line"] == 2
+    assert "ending" not in result and "prop" not in result
+    assert ("prop" in result["changes"][0]) == (cue == "radio")
+    assert [r["text"] for r in result["lines"]] == [r["text"] for r in source["story"]["lines"]]
+    assert plan({"story": result})["story"] == result
+
+
+def test_visual_cue_keeps_manual_performance_and_rejects_invalid_lines_or_overflow():
+    from services.anime_script import plan
+
+    raw = {"title": "Test", "lines": [{"who": "A", "text": "¡Fíjate!", "shot": "close", "pause": .25},
+                                      {"who": "B", "text": "¿Qué?", "look": "down"}],
+           "moment": {"kind": "fireflies", "line": 2}}
+    script = plan({"story": raw})["story"]
+    first, second = script["lines"]
+    assert first["shot"] == "close" and first["pause"] == .25 and second["look"] == "down"
+    script["effects"][0]["travel"]["y"] = -1
+    assert plan({"story": raw})["story"]["effects"][0]["travel"]["y"] > 0
+    with pytest.raises(ValueError, match="existing line"):
+        plan({"story": {**raw, "moment": {"kind": "signal", "line": 3}}})
+    with pytest.raises(ValueError, match="one effect"):
+        plan({"story": {**raw, "effects": [{"kind": "comet", "line": 1}] * 8}})
+
+
+@requires_node
+def test_sky_moment_sits_above_the_water_and_behind_the_cast():
+    from services.scene2d_export import validated_document
+
+    story = {"title": "Luz", "lines": [{"who": "A", "text": "Cierra los ojos."},
+                                         {"who": "B", "text": "Mira el cielo."}],
+             "moment": {"kind": "aurora", "line": 2}}
+    output = execute(command(story=story, set="coast"))["result"]
+    by_id = {l["id"]: l for l in validated_document(output["document"])["layers"]}
+    aurora = by_id["anime-effect-0"]
+    assert by_id["cel-harbor"]["z"] < aurora["z"] < by_id["cel-lighthouse"]["z"] < by_id["A"]["z"]
+    assert aurora["cel"]["kind"] == "aurora" and any(cut.get("sky") for cut in output["cuts"])
+    start = output["timeline"][1]["start"]
+    assert -aurora["cel"]["shift"] == pytest.approx(start - 2.1, abs=1 / 24)

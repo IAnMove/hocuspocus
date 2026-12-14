@@ -614,6 +614,10 @@
   },
   "cel": {
     "studio": "Anime dibujado",
+    "moment": "Sorpresa visual",
+    "noMoment": "Sin sorpresa",
+    "momentLine": "Frase en la que se descubre",
+    "momentHint": "El montaje prepara las miradas, el plano y la reacción. Elige noche para ver mejor la aurora.",
     "scriptExamples": "Guiones de ejemplo",
     "examplesHint": "Elige un guion en español para sustituir el texto del borrador. Puedes editarlo antes de ensayar.",
     "takeLimit": "La numeración de tomas termina en 1000.",
@@ -811,6 +815,7 @@
       "brush": "Pincelada",
       "fireflies": "Luciérnagas",
       "terrace": "Mirador urbano",
+      "aurora": "Aurora boreal",
       "radio": "Radio de bolsillo",
       "whale": "Ballena celeste",
       "shadow": "Sombra de paso",

@@ -1,0 +1,146 @@
+"""An opt-in, single-location short from a paragraph. Keep each decision small for local writers."""
+from __future__ import annotations
+
+import json
+import re
+
+from scripts.anime import writer
+from services.anime_moment import KINDS
+from services.anime_script import BEATS, plan
+
+STAGE = """Identify only what is in the brief, in JSON. Give the film a short title in the requested language.
+Choose one exact value per field:
+set is "coast" (sea, pier, lighthouse), "platform" (station), "carriage" (inside a train), or "roof" (rooftop).
+light is "night" for night, "dawn" for morning or "dusk" for sunset.
+weather is "still", unless explicitly asked for "snow", "petals" or "rain".
+arrival is "A" or "B" only if that actor runs into the scene, otherwise "none".
+event is the main visible phenomenon, one of "aurora", "comet" (shooting star), "whale", "fireflies",
+"signal" (distant flash), "radio" or "none". Do not add a phenomenon of your own.
+Return exactly the six requested fields: title, set, light, weather, arrival, event."""
+
+STAGE_ES = """Lee el encargo de una película de animación. Extrae solo los hechos que aparecen en él.
+Contesta solo JSON con estas seis claves. No pongas explicaciones.
+"title" es un título ingenioso de hasta cinco palabras.
+"set" sitio. Si se ve el mar o un faro usa "coast", azotea "roof", andén "platform", vagón "carriage".
+"light" de noche "night", amanecer "dawn", atardecer "dusk".
+"weather" usa "still" salvo que pida explícitamente nieve "snow", lluvia "rain" o pétalos "petals".
+"arrival" nombre exacto de quien entra en escena corriendo. Si nadie corre, escribe "none".
+"event" fenómeno principal. Elige uno entre "aurora", "comet", "whale", "fireflies", "signal", "radio" o
+"none" si no hay. No inventes un evento."""
+
+SPANISH = """Escribe únicamente el diálogo de la escena, desde el comienzo de la historia hasta el remate exacto del encargo.
+Respeta los hechos, quién dice cada cosa y el orden. Español coloquial de España que dirías en voz alta. Réplicas
+breves de dos a doce palabras. No añadas un final distinto ni una frase más. Sin metáforas, nombres como
+vocativos, muletillas ni moraleja. Cuando vean la sorpresa, que se note en lo que dicen. Evita las repeticiones.
+Usa la cantidad de frases del encargo o bien ocho. No incluyas narrador ni acotaciones. La respuesta debe ser un
+objeto JSON con la lista de frases y el prefijo del hablante en cada una. Formato {"lines":["A: una frase",
+"B: respuesta", "..."]}."""
+
+ENGLISH = """Write only the eight spoken lines of an original animated short. Use conversational English.
+Respect the order of events and number of lines requested in the brief. Each speaker responds to the last.
+Name the phenomenon when it is revealed, never before. Stop on the punchline. No filler, repeated dialogue,
+narrator or directions. Return JSON with an array of lines, each prefixed with A: or B: to mark the role.
+Format {"lines":["A: one line","B: the answer", "..."]}."""
+
+ACTING = """Direct the existing lines of a hand-drawn anime. Return JSON with exactly these three keys.
+beats: one emotion per line, in order. Valid values: quiet, ask, wonder, fear, anger, joy, sad, resolve.
+reveal: the number of the first line where the characters SEE the event in front of them. Count from 1.
+Choose a reaction line if there is no event. Do not select an earlier promise or question.
+place: one English description for a painter of the EMPTY location BEFORE the action. Maximum 36 words.
+Include the landmark, materials and light. Leave room for the actors in the foreground. Never describe
+the event, people, words, weather or objects in motion. For a carriage show only the view beyond the glass.
+Format {"beats":["ask","quiet"],"reveal":2,"place":"A deserted pier with a lighthouse, warm lights at night"}"""
+
+
+def _setting(obj, fixed, names=None):
+    if set(obj) != {"title", "set", "light", "weather", "arrival", "event"}:
+        raise ValueError("Only title, set, light, weather, arrival and event")
+    arrival = obj["arrival"]
+    if arrival not in ("A", "B", "none"):
+        matches = [actor for actor, name in (names or {}).items() if arrival == name]
+        if len(matches) == 1:
+            obj = {**obj, "arrival": matches[0]}
+    if obj["arrival"] not in ("A", "B", "none") or obj["event"] not in [*KINDS, "none"]:
+        raise ValueError("Unknown arrival or event")
+    story = {k: obj[k] for k in ("title", "light", "weather")}
+    plan({"story": {**story, "lines": [{"who": "A", "text": "OK"}]}, "set": obj["set"]})
+    if fixed and obj["set"] != fixed:
+        raise ValueError(f'Keep set "{fixed}"')
+    if obj["set"] == "carriage":
+        obj = {**obj, "arrival": "none", "weather": "still"}
+    return obj
+
+
+def _labelled(line, names):
+    """Some writers use the cast's exact names as their speaker labels."""
+    if not isinstance(line, str) or line.startswith(("A:", "B:")):
+        return line
+    label, separator, text = line.partition(":")
+    matches = [who for who, name in names.items() if name == label.strip()]
+    if separator and len(matches) == 1:
+        return {"who": matches[0], "text": text.strip()}
+    return line
+
+
+def _dialogue(obj, setting, turns, names=None):
+    if set(obj) != {"lines"} or not isinstance(obj["lines"], list):
+        raise ValueError('Return only {"lines":["A: ...","B: ..."]}')
+    lines = [_labelled(line, names or {}) for line in obj["lines"]]
+    rows = writer.dialogue({"title": setting["title"], "lines": lines}, turns)["lines"]
+    if len(rows) < (len(turns) or 4) or {row["who"] for row in rows} != {"A", "B"}:
+        raise ValueError("Write a complete scene for both speakers, A and B")
+    texts = [row["text"].strip("¿?¡!.,… ").casefold() for row in rows]
+    long_lines = [s for s in texts if len(s.split()) > 4]
+    if len(set(long_lines)) != len(long_lines):
+        raise ValueError("Do not repeat a previous sentence")
+    return rows
+
+
+def _direct(obj, setting, rows):
+    if set(obj) != {"place", "reveal", "beats"}:
+        raise ValueError("Only place, reveal and beats")
+    marks, cue = obj["beats"], obj["reveal"]
+    if not isinstance(marks, list) or len(marks) != len(rows) or any(b not in BEATS for b in marks):
+        raise ValueError(f"Choose exactly {len(rows)} beats from {BEATS}")
+    if type(cue) is not int or not 1 <= cue <= len(rows):
+        raise ValueError(f"reveal is an integer from 1 to {len(rows)}")
+    story = {key: setting[key] for key in ("title", "light", "weather")}
+    story.update(place=obj["place"], lines=[{**row, "beat": beat} for row, beat in zip(rows, marks)])
+    if setting["arrival"] != "none":
+        story["entrance"] = {setting["arrival"]: "run"}
+    if setting["event"] != "none":
+        story["moment"] = {"kind": setting["event"], "line": cue}
+    else:
+        story["lines"][cue - 1]["shot"] = "reaction"
+    plan({"story": story, "set": setting["set"]})
+    return story
+
+
+def write(idea, config, api, model, folder, *, thinking="auto", mode="json"):
+    if not isinstance(idea, str) or not 1 <= len(idea.strip()) <= 4000 or not model or config.get("assets"):
+        raise ValueError("A storyboard needs --model, an idea of 1–4000 characters and no attached files")
+    turns = re.findall(r"^\s*([AB])[:.]\s+", idea, flags=re.MULTILINE)
+    if turns and (len(turns) > 20 or set(turns) != {"A", "B"}):
+        raise ValueError("Use both speakers in at most 20 turns")
+    base = plan({**config, "story": {"title": "Cast", "lines": [{"who": "A", "text": "OK"}]}})
+    names = {k: role["name"] for k, role in base["cast"].items()}
+    note = {"cast": names, "language": base["language"], "brief": idea}
+    if "set" in config:
+        note["set"] = config["set"]
+    client = writer._Client(api, model, folder, base["seed"], thinking, mode)
+    setup = STAGE_ES if base["language"] == "es" else STAGE
+    setting = client.complete("setting", setup, json.dumps(note, ensure_ascii=False),
+                              lambda obj: _setting(obj, config.get("set"), names), temperature=.32)
+    writer._save(folder / "setting.json", setting)
+    prompt = SPANISH if base["language"] == "es" else ENGLISH
+    context = {"A": names["A"], "B": names["B"], "brief": idea}
+    if turns:
+        context["turns"] = turns
+    rows = client.complete("dialogue", prompt, json.dumps(context, ensure_ascii=False),
+                           lambda obj: _dialogue(obj, setting, turns, names), temperature=.5)
+    writer._save(folder / "dialogue.json", {"title": setting["title"], "lines": rows})
+    shot = {"setting": setting, "lineCount": len(rows),
+            "lines": [f"{i}. {r['who']}: {r['text']}" for i, r in enumerate(rows, 1)]}
+    story = client.complete("acting", ACTING, json.dumps(shot, ensure_ascii=False),
+                            lambda obj: _direct(obj, setting, rows), temperature=.33)
+    return {**config, "set": setting["set"], "story": story}

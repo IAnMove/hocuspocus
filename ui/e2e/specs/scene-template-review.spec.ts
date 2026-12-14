@@ -649,10 +649,14 @@ test('rehearses an anime script, invalidates a stale preview and requires a sepa
     expect(JSON.parse(await script.inputValue()).story.effects[0].kind).toBe('whale')
     expect(requests).toEqual([])
     await script.fill('A: Wait.\nB: I am here.')
+    await panel.locator('summary').filter({ hasText: /Cast, .*paintings/i }).click()
+    await panel.getByLabel('Visual reveal').selectOption('aurora')
+    await panel.getByLabel('Line that reveals it').selectOption('2')
     await rehearse.click()
     await expect(panel.getByText(/Silent rehearsal/)).toBeVisible()
     expect(requests[0]).toMatchObject({ operation: 'scenes.anime.direct', input: { full: true, story: {
       lines: [{ who: 'A', text: 'Wait.' }, { who: 'B', text: 'I am here.' }],
+      moment: { kind: 'aurora', line: 2 },
     } } })
     await script.fill('A: Wait.\nB: Here.')
     await expect(panel.getByText(/Silent rehearsal/)).toBeHidden()

@@ -97,6 +97,12 @@ Un guion propio puede ser tan breve como este.
 {"version":1,"input":{"full":true,"set":"roof","story":{"title":"El mensaje","prop":"radio","lines":[{"who":"A","text":"¿Lo oyes?","beat":"ask","shot":"detail"},{"who":"B","text":"Nos está llamando.","beat":"wonder","look":"sky"}]}}}
 ```
 
+Para coordinar el gesto, la pausa, el efecto y la reacción con una frase,
+añade a `story` un `"moment":{"kind":"radio","line":1}`. Las frases empiezan
+en 1. También puedes usar `aurora`, `comet`, `whale`, `signal` o `fireflies`.
+Deja un hueco libre entre los ocho efectos. Conserva los planos que quieras
+fijar y usa `shot:"auto"` para que el motor elija los demás.
+
 Revisa los planos de `result.cuts` y las frases de `result.timeline`.
 Sin tomas son duraciones aproximadas con subtítulos. `result.media`
 contiene propuestas, sin trabajos en cola. Solo si se ha pedido producir,

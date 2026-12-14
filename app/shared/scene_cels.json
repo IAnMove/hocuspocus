@@ -602,6 +602,29 @@
       }
     },
     {
+      "id": "cel-aurora",
+      "name": "Northern lights / Aurora boreal",
+      "description": "Curtains of light open across the sky and ripple in the water. Start at the reveal, above the sea and behind the actors.",
+      "layer": {
+        "id": "cel-aurora",
+        "name": "Northern lights / Aurora boreal",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 15,
+        "parallax": 0,
+        "parallaxZoom": true,
+        "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1},
+          "end": {"x":50,"y":50,"scale":1},
+          "duration": 12,
+          "curve": "linear"
+        },
+        "cel": {"kind":"aurora","seed":48,"period":14,"wind":0.65,"color":"#55ffc4"}
+      }
+    },
+    {
       "id": "cel-radio",
       "name": "Pocket radio / Radio de bolsillo",
       "description": "A cherry-red transistor radio with a moving tuning needle and a lit dial. Use alone for a cutaway, with echo to show a sound.",

@@ -55,7 +55,7 @@ export function celStarter(width: number, height: number) {
   }
   return normalizeScene2D(scene)
 }
-const backdrop = ['sky', 'comet', 'harbor', 'lighthouse', 'pier', 'train', 'platform', 'roof', 'terrace', 'carriage']
+const backdrop = ['sky', 'comet', 'harbor', 'aurora', 'lighthouse', 'pier', 'train', 'platform', 'roof', 'terrace', 'carriage']
 function rank(cel?: Cel) {
   if (!cel || cel.kind === 'actor') return backdrop.length
   const depth = backdrop.indexOf(cel.kind)

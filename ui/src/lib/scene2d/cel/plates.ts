@@ -9,6 +9,7 @@ import { roof } from './roof'
 import { pier } from './pier'
 import { fireflies } from './fireflies'
 import { brush } from './brush'
+import { aurora } from './aurora'
 import { radio } from './radio'
 import { whale } from './whale'
 import { shadow, echo } from './atmosphere'
@@ -153,7 +154,7 @@ const light: Painter = (c, p, t, w) => {
   c.restore()
 }
 const painters: Record<Plate['kind'], Painter> = {
-  sky, harbor, lighthouse, pier, roof, terrace, carriage, platform: (c, p, _t, w) => platform(c, p, w), train, petals, comet, rain, snow, fireflies, radio, whale, echo, shadow, brush, rays: streaks, speed: streaks, signal, light,
+  sky, harbor, lighthouse, pier, roof, terrace, carriage, platform: (c, p, _t, w) => platform(c, p, w), train, petals, comet, rain, snow, fireflies, radio, aurora, whale, echo, shadow, brush, rays: streaks, speed: streaks, signal, light,
 }
 export function paintPlate(c: Ctx, plate: Plate, seconds: number, width: number) {
   painters[plate.kind](c, plate, seconds + (plate.shift ?? 0), width)

@@ -108,7 +108,7 @@
         "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647},
         "wind": {"type": "number", "minimum": -2, "maximum": 2},
         "reducedMotion": {"type": "boolean"},
-        "kind": {"enum": ["sky", "harbor", "pier", "platform", "train", "comet", "petals", "rain", "snow", "fireflies", "radio", "whale", "shadow", "echo", "brush", "speed", "rays", "signal", "light", "roof", "terrace", "carriage", "lighthouse"]},
+        "kind": {"enum": ["sky", "harbor", "pier", "platform", "train", "comet", "petals", "rain", "snow", "fireflies", "aurora", "radio", "whale", "shadow", "echo", "brush", "speed", "rays", "signal", "light", "roof", "terrace", "carriage", "lighthouse"]},
         "palette": {"enum": ["dawn", "dusk", "night"]},
         "color": {
           "type": "string",

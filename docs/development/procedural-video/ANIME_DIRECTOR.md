@@ -67,6 +67,19 @@ El cliente admite HTTP en `127.0.0.1`, `localhost` o `[::1]`, con base vacía o 
 - Con modelos de razonamiento, si se trunca la respuesta, reduce el presupuesto de razonamiento en el servidor o usa `--thinking off` si la plantilla admite `enable_thinking`. Con `auto` se respeta la plantilla. Cada respuesta tiene un límite de 4096 tokens.
 - Para 4B, dale un lugar, una relación, un objeto concreto, qué sabe cada personaje y el giro final. Escucha si los dos dicen lo mismo, si se llaman por su propio nombre y si la imagen revela el final demasiado pronto.
 
+### De un párrafo al corto
+
+En [el cumpleaños de Lía](aurora.idea.json), el encargo incluye el desenlace sin dictar las réplicas. El modo `--storyboard` pide tres decisiones por separado. El modelo elige lugar, hora, entrada y sorpresa, después escribe la conversación y por último marca emociones, fondo y la frase en que se revela la sorpresa. Se comprueba cada respuesta antes de pasar a la siguiente. Empieza por dos personajes y un escenario. Si quieres que el orden sea obligatorio, escribe una intención por línea con `A:` o `B:` en el encargo.
+
+```sh
+app/env/bin/python scripts/direct_anime.py docs/development/procedural-video/aurora.idea.json \
+  --storyboard --llm "$BASE" --model "$MODELO" --out aurora-01 --sheet --html
+```
+
+Para producir el corto de una vez con las voces locales, añade a esa misma orden `--voices cpu --voice-dir app/ckpts --check-voices app/ckpts --retakes 2 --score glass --mp4 --quality final`. Sin pinturas, el fondo y la aurora se dibujan por código. Guarda `setting.json`, `dialogue.json`, `story.json` y `writer.json` para revisar qué decidió el escritor y cuánto consumió. Si ya te gusta la historia, parte de `aurora-01/story.json` en la próxima ejecución para mantenerla.
+
+En Video 2D también puedes pegar las frases, elegir **Sorpresa visual** y señalar en qué frase se descubre. En el Wizard o por MCP añade `"moment":{"kind":"aurora","line":5}` dentro de `story`. Sirven también `comet`, `whale`, `signal`, `radio` y `fireflies`. El motor reserva uno de los ocho efectos, prepara la mirada y la pausa, muestra el suceso y vuelve a la reacción. Respeta las indicaciones explícitas y los límites entre lugares. Para la aurora elige `coast` y `light:"night"` para ver el reflejo en el mar.
+
 ### Mantener la historia y encargar las réplicas
 
 Una [idea de seis turnos](billete.idea.json) deja al escritor bastante libertad. La [escaleta del viaje de agosto](agosto.outline.json) y la [escaleta de la ballena](cielo.outline.json) fijan las intervenciones y las decisiones de cámara. En `outline.lines[].text` escribe **la intención**. En `story.lines[].text` escribe **lo que se oye**. Cada turno de la escaleta puede llevar una frase obligatoria `include` de hasta 56 caracteres. Con `--polish` esos turnos se escriben individualmente con contexto. Consume más llamadas.
@@ -146,7 +159,7 @@ Pide `scenes.catalog` con `kind:"cels"` e `id:"anime-sky"` o `"anime-august"`. E
 2. Elige entre `platform`, `carriage`, `coast` y `roof`. Con `story.changes` puedes cambiar de lugar hasta tres veces, al empezar una frase. Por ejemplo, `[{"line":4,"set":"coast","light":"night","entrance":{"A":"run"}}]`. La numeración comienza en uno y los cambios empiezan en la segunda frase o después. En el vagón los actores permanecen sentados.
 3. `beat` admite `quiet`, `ask`, `wonder`, `fear`, `anger`, `joy`, `sad` y `resolve`. Afecta al gesto, la reacción y la indicación de voz. Añade `gesture`, `look` o `pause` en segundos para un momento especial. En `shot` puedes dejar `auto` o pedir `wide`, `two`, `close`, `push`, `reaction`, `profile`, `detail`, `back` o `sky`. Un plano de cielo da espacio al vuelo por encima de los actores.
 4. Si necesitas pinturas, describe en inglés un espacio vacío en `place` y un único objeto sin texto en `detail`. Para un vagón describe solo lo que se ve por la ventanilla. Un detalle sin imagen se cubre con una reacción o el objeto dibujado de `prop:"radio"`. Al recibir una imagen de detalle, esta sustituye al objeto. Puedes omitir ambas descripciones.
-5. Cada efecto se ancla a una frase con `line`, `when` igual a `start` o `end` y un `offset` de −3 a 3 s. Usa `fireflies`, `comet`, `whale`, `shadow`, `echo`, `signal`, `brush`, `speed` o `rays`. Las coordenadas `x` e `y` son porcentajes. `travel` indica el destino con `x`, `y` y `seconds`. `echo` dibuja ondas, sin generar audio.
+5. Cada efecto se ancla a una frase con `line`, `when` igual a `start` o `end` y un `offset` de −3 a 3 s. Usa `aurora`, `fireflies`, `comet`, `whale`, `shadow`, `echo`, `signal`, `brush`, `speed` o `rays`. Las coordenadas `x` e `y` son porcentajes. `travel` indica el destino con `x`, `y` y `seconds`. `echo` dibuja ondas, sin generar audio.
 6. La respuesta breve indica la duración y cuántos medios se proponen. Con `full:true`, revisa `result.document`, `timeline`, `cuts`, `warnings` y `media`. Ensayar no guarda, exporta ni ejecuta modelos. Para generar medios cuando el usuario lo pida usa las órdenes de `media[].command` con el identificador de intención que recibiste. Consulta los trabajos y recibos del servidor. Conserva los archivos del mismo espacio de trabajo.
 7. Llama de nuevo con `assets` dentro de `input`. Pasa nombres reales en `background` y `detail`. Para lugares posteriores usa `background2`, `detail2` y así hasta el cuarto. Los nombres de las grabaciones van en `takes`, uno por frase en orden. Los tiempos se miden sobre esas pistas. La sincronización usa el analizador instalado. Si no está disponible, se estima la apertura por energía y se emite un aviso. Sigue la [guía de montaje y entrega por MCP](../../agents/VIDEO2D_MCP_GUIDE.md).
 

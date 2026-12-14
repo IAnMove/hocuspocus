@@ -41,10 +41,12 @@ def _move(layer, target):
 def foreground(scene, story):
     # Keep the sky behind the skyline or the nearest actor, even with a painted backdrop.
     sky = next((layer["z"] for layer in scene["layers"] if layer["id"] == "cel-sky"), -10)
+    sea = next((layer["z"] for layer in scene["layers"] if layer["id"] == "cel-harbor"), sky)
+    depths = {"whale": sky + 5, "aurora": sea + 3}
     for i, layer in enumerate(scene["layers"]):
         if layer["id"].startswith("anime-effect-"):
             cue = story["effects"][int(layer["id"].rsplit("-", 1)[1])]
             # Fireflies and brush strokes may start at a mark on the insert.
-            layer.update(parallaxZoom=True, z=sky + 5 if cue["kind"] == "whale" else 810 + i)
+            layer.update(parallaxZoom=True, z=depths.get(cue["kind"], 810 + i))
             if cue.get("travel"):
                 _move(layer, cue["travel"])

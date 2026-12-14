@@ -9,6 +9,7 @@ from copy import deepcopy
 from functools import cache
 import json
 
+from services import anime_moment
 from services.anime_locations import IMAGE_KEYS, validate as validate_locations
 from services.anime_media import requests_for
 from services.scene_cels import CEL_SCHEMA
@@ -25,7 +26,9 @@ DESCRIPTION = (
     'Try {"story":"anime-august"} for three locations, or {"story":"anime-sky"} for a sky whale. '
     'Example input {"story":{"title":"Night","lines":[{"who":"A","text":"Still here?","beat":"ask"},'
     '{"who":"B","text":"Yes."}]}}. No timings. Optional place (empty set) and detail (a story object) '
-    "guide Qwen Image. Full returns result.document, timeline and proposed generation.image / generation.speech "
+    'guide Qwen Image. Optional story.moment={"kind":"aurora","line":2} stages the reveal and directs both '
+    "actors. Use aurora, comet, whale, fireflies, signal or radio. Line numbers start at 1. "
+    "Full returns result.document, timeline and proposed generation.image / generation.speech "
     "commands. Run them only when requested. Call again with the same workspace and assets containing the returned "
     "background and detail filenames and ordered takes, one per line. The final edit follows actual recordings. "
     "Without takes the motion and on-screen dialogue are estimated. Never invent asset names."
@@ -53,7 +56,7 @@ _LINE = _object({"who": {"enum": ["A", "B"]}, "text": _words(180, spoken=True),
 _PLATE = CEL_SCHEMA["oneOf"][1]["properties"]
 _MARK = {"type": "number", "minimum": 0, "maximum": 100}
 _EFFECT = _object({
-    "kind": {"enum": ["fireflies", "brush", "comet", "whale", "shadow", "echo", "signal", "rays", "speed"]},
+    "kind": {"enum": ["fireflies", "brush", "comet", "whale", "aurora", "shadow", "echo", "signal", "rays", "speed"]},
     "line": {"type": "integer", "minimum": 1, "maximum": 20},
     "when": {"enum": ["start", "end"]},
     "offset": {"type": "number", "minimum": -3, "maximum": 3},
@@ -78,6 +81,8 @@ _CHANGE = _object({"line": {"type": "integer", "minimum": 2, "maximum": 20}, "se
 STORY = _object({
     "title": _words(72),
     **_STAGE,
+    "moment": _object({"kind": {"enum": anime_moment.KINDS},
+                       "line": {"type": "integer", "minimum": 1, "maximum": 20}}, "kind", "line"),
     "ending": {"enum": ["together", "hold", "detail", "back"]},
     "changes": {"type": "array", "maxItems": 3, "items": _CHANGE},
     "effects": {"type": "array", "maxItems": 8, "items": _EFFECT},
@@ -154,6 +159,7 @@ def plan(data: dict) -> dict:
               "format": "landscape", "assets": {}, **deepcopy(data)}
     # JSON Schema integers include 1.0. Keep request hashes and native RNG seeds
     # stable across a JSON round trip through JavaScript.
+    anime_moment.apply(result["story"])
     result["seed"] = int(result["seed"])
     if "artTakes" in result:
         result["artTakes"] = {key: int(n) for key, n in result["artTakes"].items()}

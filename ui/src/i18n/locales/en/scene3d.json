@@ -614,6 +614,10 @@
   },
   "cel": {
     "studio": "Drawn anime",
+    "moment": "Visual reveal",
+    "noMoment": "None",
+    "momentLine": "Line that reveals it",
+    "momentHint": "The edit sets the actors’ gaze, camera angle and reaction. Choose night to see the northern lights clearly.",
     "scriptExamples": "Example scripts",
     "examplesHint": "Choose a Spanish script to replace the draft text. You can edit it before rehearsal.",
     "takeLimit": "Take numbers go up to 1000.",
@@ -811,6 +815,7 @@
       "brush": "Brush stroke",
       "fireflies": "Fireflies",
       "terrace": "City terrace",
+      "aurora": "Northern lights",
       "radio": "Pocket radio",
       "whale": "Sky whale",
       "shadow": "Passing shadow",

@@ -361,3 +361,75 @@ def test_pickup_updates_only_the_requested_background_and_refuses_a_missing_set(
     assert [a["key"] for a, b in zip(plan(spec)["media"], plan(changed)["media"]) if a != b] == ["background2"]
     with pytest.raises(ValueError, match="location"):
         revise(spec, "background3", "Later in the day.", api, "d", tmp_path)
+
+
+STAGE = {"title": "Luz", "set": "coast", "weather": "still", "light": "night",
+         "arrival": "B", "event": "aurora"}
+
+
+def test_storyboard_from_one_brief_leaves_the_words_and_cast_under_separate_control(tmp_path, monkeypatch):
+    from scripts.direct_anime import _script, parser
+    from services.anime_script import plan
+
+    script = ["A: ¿Dónde vamos?", "B: Ven al faro.", "A: ¡La aurora!", "B: Para ti."]
+    direction = {"place": "A pier and lighthouse", "reveal": 3, "beats": ["ask", "quiet", "wonder", "joy"]}
+    replies = iter([{**STAGE, "workspace": "other"}, STAGE, {"lines": script}, direction])
+    seen = []
+    def local(self, path, body):
+        assert self.base == "http://127.0.0.1:8080/v1/"
+        seen.append((path, body["model"]))
+        return answer(next(replies))
+
+    monkeypatch.setattr(LocalAPI, "post", local)
+    args = parser().parse_args(["--idea", "Una aurora.", "--llm", "http://127.0.0.1:8080/v1",
+                                "--model", "prueba", "--out", str(tmp_path), "--storyboard"])
+    spec = _script(args)
+    assert seen == [("chat/completions", "prueba")] * 4
+    assert list(sorted(spec)) == ["set", "story"] and spec["set"] == "coast"
+    assert spec["story"]["entrance"] == {"B": "run"}
+    assert spec["story"]["moment"] == {"line": 3, "kind": "aurora"}
+    result = plan(spec)
+    assert [line["text"] for line in result["story"]["lines"]] == [s[3:] for s in script]
+    assert [r["key"] for r in result["media"]] == ["background", "voice-01", "voice-02", "voice-03", "voice-04"]
+    assert json.loads((tmp_path / "setting.json").read_text()) == STAGE
+    assert json.loads((tmp_path / "writer.json").read_text())["calls"][-1]["stage"] == "acting"
+
+
+def test_storyboard_guards_direction_and_preserves_a_fixed_set():
+    from scripts.anime import storyboard
+
+    scene = {**STAGE, "set": "carriage", "weather": "snow"}
+    stage = storyboard._setting(scene, "carriage")
+    assert stage["arrival"] == "none" and stage["weather"] == "still"
+    with pytest.raises(ValueError, match="Keep set"):
+        storyboard._setting(scene, "coast")
+    with pytest.raises(ValueError):
+        storyboard._setting({**scene, "event": "run-command"}, None)
+    phrase = "A: Una frase que tiene suficiente longitud."
+    for lines in [[phrase], [phrase, "B: Sí.", phrase, "B: Vale."]]:
+        with pytest.raises(ValueError):
+            storyboard._dialogue({"lines": lines}, stage, [])
+    rows = [{"who": "A", "text": "¿Dónde?"}, {"who": "B", "text": "Allí."}]
+    good = {"reveal": 1, "beats": ["ask", "quiet"], "place": "The horizon"}
+    for change in ({"reveal": False}, {"reveal": 3}, {"beats": ["angry", "quiet"]}, {"text": "extra"}):
+        with pytest.raises(ValueError):
+            storyboard._direct({**good, **change}, stage, rows)
+    story = storyboard._direct(good, {**stage, "event": "none"}, rows)
+    assert "moment" not in story and story["lines"][0]["shot"] == "reaction"
+    assert "shot" not in rows[0]
+
+
+def test_storyboard_maps_exact_cast_names_but_declines_unknown_and_ambiguous_labels():
+    from scripts.anime import storyboard
+
+    names = {"A": "Lía", "B": "Nico"}
+    assert storyboard._setting({**STAGE, "arrival": "Nico"}, None, names) == STAGE
+    with pytest.raises(ValueError):
+        storyboard._setting({**STAGE, "arrival": "Nico"}, None, {"A": "Nico", "B": "Nico"})
+    assert storyboard._setting(STAGE, None, {"A": "B", "B": "A"}) == STAGE
+    data = {"lines": ["Lía: ¿Ya?", "Nico: Mira."]}
+    assert storyboard._dialogue(data, STAGE, ["A", "B"], names) == [
+        {"who": "A", "text": "¿Ya?"}, {"who": "B", "text": "Mira."}]
+    for bad in [{"A": "Lía", "B": "Lía"}, {"A": "Lía", "B": "Nicolás"}]:
+        with pytest.raises(ValueError):
+            storyboard._dialogue(data, STAGE, ["A", "B"], bad)
