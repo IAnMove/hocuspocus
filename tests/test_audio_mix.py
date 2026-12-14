@@ -68,3 +68,28 @@ def test_no_effect_analysis_when_no_audible_pair_or_opted_out(tmp_path):
     assert effect_control([speech], 2, None) is None
     assert effect_control([effect], 2, None) is None
     assert effect_control([speech, effect], 2, 0) is None
+
+
+def test_short_first_voice_leaves_the_mix_clock_running_through_the_last_effect(tmp_path, monkeypatch):
+    observed = []
+
+    def capture(command, **kwargs):
+        assert kwargs["input"] == b"gain"
+        observed.append(command[command.index("-filter_complex") + 1])
+        Path(command[-1]).touch()
+        return type("R", (), {"returncode": 0})()
+
+    target, fx = tmp_path / "sound.m4a", tmp_path / "fx.wav"
+    fx.touch()
+    (tmp_path / "line.wav").touch()
+    monkeypatch.setattr(audio_mix, "effect_control", lambda *_args: b"gain")
+    monkeypatch.setattr(audio_mix.subprocess, "run", capture)
+    assert audio_mix.mix_audio_only(target, [], tmp_path, 8) is None
+    tracks = [{"filename": "line.wav", "kind": "speech", "startTime": .32}]
+    assert audio_mix.mix_audio_only(target, tracks, tmp_path, 8, extras=[fx]) == target
+    mix_audio_tracks(tmp_path / "silent.mp4", tracks, tmp_path, 8, extras=[fx])
+    for offset, graph in enumerate(observed):
+        assert f"[{offset + 2}:a]aresample=48000,pan=" in graph
+        assert f"[a{offset + 1}]apad=whole_len=386048[clocked]" in graph
+        assert "[clocked][ducked]amix=" in graph and graph.endswith("atrim=0:8.0000[mix]")
+    assert len(observed) == 2

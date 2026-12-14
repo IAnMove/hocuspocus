@@ -333,3 +333,51 @@ def test_terminal_example_compiles_without_audio_or_media_and_never_overwrites_a
         doc["audioTracks"] = [{"filename": name}]
         with pytest.raises(ValueError):
             audio_files(doc, tmp_path)
+
+
+def test_portable_scene_keeps_only_the_matched_voice_and_explicit_captions():
+    import json
+    from services.cel_player import playback_document
+
+    take = {"filename": "private.wav", "id": "secret", "kind": "speech", "volume": 1, "prompt": "Buenos días"}
+    voice = {"trackId": "secret", "filename": "private.wav", "cues": [{"start": 0, "end": 1, "viseme": "A"}]}
+    actor = {"kind": "actor", "speech": [voice, {**voice, "filename": "old.wav"}], "cues": voice["cues"]}
+    scene = {"audioTracks": [take], "layers": [{"cel": actor, "thumbnail": "private", "animation": {"events": ["private"]}}],
+             "narrative": {"prompt": "private"}, "copilotAudit": ["private"]}
+    public = playback_document(scene)
+    assert not any(key in json.dumps(public, ensure_ascii=False) for key in ("private", "secret", "Buenos", "old.wav"))
+    assert playback_document(scene, captions=True)["audioTracks"][0]["prompt"] == "Buenos días"
+    track, = public["audioTracks"]
+    spoken, = public["layers"][0]["cel"]["speech"]
+    assert (spoken["trackId"], spoken["filename"]) == (track["id"], track["filename"])
+    assert voice["filename"] == "private.wav" and len(actor["speech"]) == 2
+    take["filename"] = "new.wav"
+    silent = playback_document(scene)["layers"][0]["cel"]
+    assert not silent["speech"] and "cues" not in silent
+
+
+@pytest.mark.skipif(not TSX.is_file(), reason="ui node_modules is not installed")
+def test_offline_player_uses_inert_data_one_hashed_script_and_no_video(tmp_path):
+    import base64
+    import hashlib
+    import json
+    import re
+    from scripts.compose_cels import produce
+
+    example = ROOT / "docs" / "development" / "procedural-video" / "carriage.direction.json"
+    scene = tmp_path / "short.json"
+    title = "Estación </script><script>window.injected = true</script> ##PLAYER##"
+    scene.write_text(json.dumps({"name": title, "version": 1, "duration": 2, "layers": []}), encoding="utf-8")
+    output = tmp_path / "release"
+    with pytest.raises(ValueError, match="require --html"):
+        produce(scene, output, episodes=[example])
+    produce(scene, output, html=True, episodes=[example])
+    page = (output / "player.html").read_text(encoding="utf-8")
+    data, player = re.findall(r"<script[^>]*>(.*?)</script>", page, re.S)
+    first, second = json.loads(data)
+    assert first["scene"]["name"] == title and not first["audio"] and not second["audio"]
+    assert any(layer.get("cel", {}).get("kind") == "carriage" for layer in second["scene"]["layers"])
+    digest = base64.b64encode(hashlib.sha256(player.encode("utf-8")).digest()).decode("ascii")
+    assert f"script-src 'sha256-{digest}'" in page and "default-src 'none'" in page
+    assert "data:video/" not in page and "<video" not in page and "three.js" not in player
+    assert {path.name for path in output.iterdir()} == {"player.html", "clip.maestro-scene.json"}

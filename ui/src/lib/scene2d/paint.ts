@@ -110,6 +110,11 @@ function textInk(finish: AnimatorScene['finish']): TextInkTrap | undefined {
 
 /** Paint one frame at scene progress [0, 1]. Returns false without a 2D context. */
 export function paintScene2D(canvas: HTMLCanvasElement, current: AnimatorScene, progress: number, evaluator: SceneEvaluator, lookup: SceneMediaLookup): boolean {
+  return paintSceneFrame(canvas, current, progress, evaluator, lookup, paintSceneFx)
+}
+
+/** A portable cel scene with no screen cues can omit the WebGL effect renderer entirely. */
+export function paintSceneFrame(canvas: HTMLCanvasElement, current: AnimatorScene, progress: number, evaluator: SceneEvaluator, lookup: SceneMediaLookup, screenFx?: typeof paintSceneFx): boolean {
   const { renderedLayerStates, seamCoverStates } = evaluator
   const sceneProgress = Math.max(0, Math.min(1, progress))
   const sceneSeconds = sceneProgress * current.duration
@@ -154,7 +159,7 @@ export function paintScene2D(canvas: HTMLCanvasElement, current: AnimatorScene, 
         context.restore()
       })
     })
-  paintSceneFx(context, canvas.width, canvas.height, sceneSeconds, current.sfx, undefined,
+  screenFx?.(context, canvas.width, canvas.height, sceneSeconds, current.sfx, undefined,
     layerPicturePoint(canvas, current, evaluator, lookup, sceneProgress, sceneSeconds))
   const envelope = beatEnvelope(current.rhythm, sceneSeconds)
   if (!current.finish?.applyToTexts) paintSceneFinish(context, canvas.width, canvas.height, sceneSeconds, current.finish, envelope, current.layers, current.duration)

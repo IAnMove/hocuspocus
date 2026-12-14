@@ -135,6 +135,12 @@ prepara el documento y deja el guardado y la exportación para llamadas
 posteriores. La [guía de dirección](../development/procedural-video/DRAWN_ANIME.md)
 incluye el catálogo de gestos, el formato de la voz, el Wizard y la terminal.
 
+Si el usuario quiere reproducirlo sin renderizar vídeo, guarda el
+`result.document` junto a las pistas y utiliza la [exportación HTML de la terminal](../development/procedural-video/DRAWN_ANIME.md#ver-y-compartir-sin-generar-un-vídeo)
+con `--html`. El comando MCP prepara la escena. El empaquetado local crea
+`player.html` con los dibujos y la mezcla. Añade `--captions` únicamente
+si el texto de los diálogos se puede incluir en el archivo.
+
 ## 2. Inspeccionar — `scenes.assets.inspect`
 
 Describe ficheros que ya están en el workspace (tamaño, alfa, duración). No

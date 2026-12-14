@@ -30,7 +30,22 @@ app/env/bin/python scripts/compose_cels.py docs/development/procedural-video/roo
 app/env/bin/python scripts/compose_cels.py docs/development/procedural-video/carriage.direction.json --out prueba-vagon --sheet --mp4 --quality final
 ```
 
-Elige una carpeta nueva. El comando produce `clip.maestro-scene.json`, `sheet.png` y `movie.mp4`. La hoja muestra el centro de cada plano hasta ocho planos. Para más cortes o un documento ya compilado toma ocho muestras repartidas. El ejemplo del repositorio es mudo y no necesita archivos externos. Sin `--sheet` ni `--mp4` se compone únicamente el proyecto. El comando acepta un sobre completo como el del ejemplo, su objeto `input` o una escena guardada solo con capas `cel` y `camera`. Copia las pistas desde la carpeta del JSON o desde `--audio-dir`. La carpeta de salida contiene un proyecto que se puede trasladar a otro workspace con los WAV.
+Elige una carpeta nueva. Esas órdenes producen `clip.maestro-scene.json`, `sheet.png` y `movie.mp4`. La hoja muestra el centro de cada plano hasta ocho planos. Para más cortes o un documento ya compilado toma ocho muestras repartidas. Con solo `--out` se compone el proyecto. El comando acepta un sobre completo como el del ejemplo, su objeto `input` o una escena guardada solo con capas `cel` y `camera`. Copia las pistas desde la carpeta del JSON o desde `--audio-dir`. La carpeta de salida contiene un proyecto que se puede trasladar a otro workspace con los WAV.
+
+### Ver y compartir sin generar un vídeo
+
+```sh
+app/env/bin/python scripts/compose_cels.py docs/development/procedural-video/rooftop.direction.json --out mis-capitulos --html --episode docs/development/procedural-video/carriage.direction.json
+```
+
+Abre `mis-capitulos/player.html` en el navegador. El archivo funciona sin conexión. Elige un capítulo, salta a un plano o usa las flechas para comprobar un apoyo del pie. En **Explorar las capas y la actuación** desmarca **Cámara** y vuelve a activarla para estudiar el encuadre. El panel indica la vista, el gesto, la expresión y la boca de cada actor activo.
+
+- Para empaquetar el HTML basta con Node, `npm ci` en `ui` y el entorno de Python. El archivo lleva el dibujante de HocusPocus, los datos de las escenas y, cuando hay sonido, la mezcla AAC. FFmpeg y ffprobe se usan para la mezcla. Los efectos de pantalla con síntesis de sonido también necesitan Chromium de Playwright durante el empaquetado. El receptor solo necesita un navegador que admita Canvas 2D y AAC si hay audio.
+- Con `--episode capítulo.json` puedes añadir capítulos al reproductor. Repite la opción en orden. Cada uno busca sus pistas junto a su JSON, salvo que indiques una carpeta común con `--audio-dir`. La copia editable de la carpeta de salida, la hoja y el MP4 corresponden a la primera escena.
+- Añade `--captions` para incluir el texto de las pistas de voz enlazadas como subtítulos opcionales. Se toma de `audioTracks[].prompt`, los tiempos se calculan con las marcas de boca. Revisa antes de compartir los nombres, textos y datos de las capas. Las pistas originales siguen en la carpeta editable. Solo necesitas compartir `player.html` para reproducir.
+- La imagen se calcula en directo hasta 1280 píxeles de lado mayor. El reproductor sigue el reloj del sonido y puede saltar fotogramas si el equipo va justo. Las fuentes disponibles dependen del equipo. Usa `--mp4 --quality final` para fijar resolución, tipografía y cada fotograma. El HTML incorpora código del programa e incluye su licencia en **Créditos y licencia del reproductor**.
+
+### Una frase con voz propia
 
 Para probar una frase propia, guarda el siguiente objeto como `dialogo.json`, junto a una grabación `luz.wav` del texto citado, de menos de cinco segundos. Sustituye archivo y texto por los tuyos. Ejecuta `app/env/bin/python scripts/compose_cels.py dialogo.json --out prueba-luz --sheet --mp4`.
 

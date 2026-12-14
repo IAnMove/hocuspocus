@@ -1,4 +1,4 @@
-"""Compose a Video 2D cel scene from a direction file. Optionally paint a contact sheet and an MP4."""
+"""Compose a Video 2D cel scene. Optionally save a live HTML player, a contact sheet or an MP4."""
 from __future__ import annotations
 
 import argparse
@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
 
 from services import video2d_compile, video2d_preview  # noqa: E402
+from services.cel_player import write_player  # noqa: E402
 from services.scene2d_export import (  # noqa: E402
     AUDIO_EXTENSIONS, QUALITIES, Scene2DExportService, validated_document,
 )
@@ -103,7 +104,17 @@ def export_movie(document: dict, folder: Path, files: dict[str, Path], quality: 
         (root / name).rename(folder / "movie.mp4")
 
 
-def produce(source: Path, folder: Path, *, sheet=False, mp4=False, quality="draft", audio_dir=None) -> None:
+def episode(source: Path, audio_dir: Path | None) -> tuple[dict, Path]:
+    directory = audio_dir or source.parent
+    document = compose(json.loads(source.read_text(encoding="utf-8-sig")), directory)
+    audio_files(document, directory)
+    return document, directory
+
+
+def produce(source: Path, folder: Path, *, sheet=False, mp4=False, quality="draft", audio_dir=None,
+            html=False, captions=False, episodes=()) -> None:
+    if (episodes or captions) and not html:
+        raise ValueError("--episode and --captions require --html")
     if folder.exists():
         raise FileExistsError(folder)
     request = json.loads(source.read_text(encoding="utf-8-sig"))
@@ -113,6 +124,9 @@ def produce(source: Path, folder: Path, *, sheet=False, mp4=False, quality="draf
     (folder / "clip.maestro-scene.json").write_text(json.dumps(document, indent=2, ensure_ascii=False), encoding="utf-8")
     for name, path in files.items():
         shutil.copyfile(path, folder / name)
+    if html:
+        playlist = [(document, folder)] + [episode(path, audio_dir) for path in episodes]
+        write_player(playlist, folder / "player.html", captions=captions)
     if sheet:
         times = preview_times(request, document["duration"])
         size = video2d_preview.preview_frame_size(document)
@@ -127,12 +141,16 @@ def main():
     parser.add_argument("--out", type=Path, required=True, help="New folder for the editable scene and its local audio")
     parser.add_argument("--audio-dir", type=Path, help="Directory holding the WAV or other local tracks, defaults to the JSON folder")
     parser.add_argument("--sheet", action="store_true", help="Render a PNG with up to eight panels")
+    parser.add_argument("--html", action="store_true", help="Draw live from a portable player.html with optional mixed audio")
+    parser.add_argument("--episode", type=Path, action="append", default=[], help="Append a scene to the HTML only. Repeatable")
+    parser.add_argument("--captions", action="store_true", help="Include speech prompts as optional HTML subtitles")
     parser.add_argument("--mp4", action="store_true", help="Export movie.mp4 with the native renderer and audio mixer")
     parser.add_argument("--quality", choices=QUALITIES, default="draft")
     args = parser.parse_args()
     os.environ.setdefault("HOCUS_SCENE_RENDER_DEVICE", "cpu")
     try:
-        produce(args.source, args.out, sheet=args.sheet, mp4=args.mp4, quality=args.quality, audio_dir=args.audio_dir)
+        produce(args.source, args.out, sheet=args.sheet, mp4=args.mp4, quality=args.quality, audio_dir=args.audio_dir,
+                html=args.html, episodes=args.episode, captions=args.captions)
     except Exception as error:
         parser.exit(1, f"compose_cels: {getattr(error, 'detail', error)}\n")
     print(args.out.resolve())

@@ -1,4 +1,7 @@
-import { readFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { readFile, writeFile } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
 import { speechTestWav } from '../helpers/speechAssets'
 import { celStarter } from '../../src/lib/scene2d/cel/studio'
 import type { Scene } from '../../src/types'
@@ -559,6 +562,46 @@ test('owned renderer seeks to the same cel frame out of order without requesting
   expect(result.equal).toBe(true)
   expect(result.changed).toBe(true)
   expect(result.length).toBeGreaterThan(10000)
+  expect(requests).toEqual([])
+})
+
+test('portable cel player draws the native frame offline and can remove and restore the camera', async ({ page }, info) => {
+  const scene = celStarter(512, 288)
+  await page.goto('/scene2d-render.html')
+  await page.waitForFunction(() => !!window.__scene2dExport)
+  const reference = await page.evaluate(async doc => {
+    const renderer = window.__scene2dExport
+    try {
+      await renderer.load(doc, { width: doc.width, height: doc.height, fps: doc.fps })
+      return await renderer.frame(75 / doc.fps!)
+    } finally { renderer.dispose() }
+  }, scene)
+
+  const script = execFileSync(process.execPath, ['scripts/buildCelPlayer.mjs'], { encoding: 'utf8' })
+  const shell = await readFile('scripts/celPlayer.html', 'utf8')
+  const digest = createHash('sha256').update(script).digest('base64')
+  const clips = [{ scene, audio: '' }, { scene: celStarter(420, 700), audio: '' }]
+  const player = shell.replace('##HASH##', digest).replace('##CLIPS##', () => JSON.stringify(clips)).replace('##PLAYER##', () => script)
+  const file = info.outputPath('player.html')
+  await writeFile(file, player)
+  const requests: string[] = []
+  await page.context().setOffline(true)
+  await page.goto(pathToFileURL(file).href)
+  page.on('request', request => requests.push(request.url()))
+  const canvas = page.locator('#canvas')
+  const snapshot = () => canvas.evaluate(el => (el as HTMLCanvasElement).toDataURL('image/png'))
+  await page.locator('#seek').fill('75')
+  expect(await snapshot() === reference).toBe(true)
+  await page.locator('#study summary').click()
+  await page.getByLabel('Camera', { exact: true }).uncheck()
+  expect(await snapshot() === reference).toBe(false)
+  await page.getByLabel('Camera', { exact: true }).check()
+  expect(await snapshot() === reference).toBe(true)
+  await page.locator('#pick').selectOption('1')
+  await expect(canvas).toHaveAttribute('height', '700')
+  await page.locator('#play').click()
+  await expect.poll(async () => Number(await page.locator('#seek').inputValue())).toBeGreaterThan(0)
+  await expect(page.locator('video, img')).toHaveCount(0)
   expect(requests).toEqual([])
 })
 
