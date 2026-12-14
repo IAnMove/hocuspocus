@@ -702,6 +702,7 @@
     "expression": "Expresión",
     "lookX": "Mirada horizontal",
     "lookY": "Mirada vertical",
+    "eyelids": "Cierre de párpados",
     "ease": "Transición (s)",
     "exposure": "Fotogramas por pose",
     "beatHint": "Mueve el cursor y elige una acción para marcar un gesto. La mirada dirige la mano al señalar. La boca siempre sigue el audio.",

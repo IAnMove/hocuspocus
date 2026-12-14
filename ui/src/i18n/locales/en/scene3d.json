@@ -702,6 +702,7 @@
     "expression": "Expression",
     "lookX": "Horizontal gaze",
     "lookY": "Vertical gaze",
+    "eyelids": "Eyelid closure",
     "ease": "Transition (s)",
     "exposure": "Frames per pose",
     "beatHint": "Move the playhead and choose an action to set a beat. Gaze guides the pointing hand. Speech stays at full frame rate.",

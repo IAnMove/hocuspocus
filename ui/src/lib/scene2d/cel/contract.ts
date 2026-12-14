@@ -10,7 +10,7 @@ export const PALETTES = ['dawn', 'dusk', 'night'] as const
 export const SWATCHES = ['skin', 'hairColor', 'eyes', 'jacket', 'accent'] as const
 export const DRIVERS = ['phonetic', 'pocketSphinx', 'wav2vec2-phoneme', 'energy', 'manual'] as const
 export type Action = typeof ACTIONS[number]
-export type Beat = { time: number; action?: Action; view?: typeof VIEWS[number]; expression?: Expression; lookX?: number; lookY?: number; transition?: number }
+export type Beat = { time: number; action?: Action; view?: typeof VIEWS[number]; expression?: Expression; lookX?: number; lookY?: number; eyelids?: number; transition?: number }
 export type Voice = { trackId: string; filename: string; driver: typeof DRIVERS[number]; cues: MouthCue[] }
 type Common = { seed?: number; wind?: number; reducedMotion?: boolean }
 export type Actor = Common & Partial<Record<typeof SWATCHES[number], string>> & {
@@ -47,7 +47,7 @@ function items(value: unknown, max: number): unknown[] {
 function checkBeats(value: unknown) {
   let prev = -1
   for (const beat of items(value, 512)) {
-    record(beat, ['time', 'action', 'view', 'expression', 'lookX', 'lookY', 'transition'])
+    record(beat, ['time', 'action', 'view', 'expression', 'lookX', 'lookY', 'eyelids', 'transition'])
     number(beat.time, 0, 3600)
     if (typeof beat.time !== 'number' || beat.time <= prev) throw new Error('Cel beats must be in chronological order.')
     prev = beat.time
@@ -57,6 +57,7 @@ function checkBeats(value: unknown) {
     number(beat.transition, 0, 3)
     number(beat.lookX, -1, 1)
     number(beat.lookY, -1, 1)
+    number(beat.eyelids, 0, 1)
   }
 }
 function checkCues(value: unknown) {

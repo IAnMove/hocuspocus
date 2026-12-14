@@ -28,6 +28,7 @@ DESCRIPTION = (
     '{"who":"B","text":"Yes."}]}}. No timings. Optional place (empty set) and detail (a story object) '
     'guide Qwen Image. Optional story.moment={"kind":"aurora","line":2} stages the reveal and directs both '
     "actors. Use aurora, comet, whale, fireflies, signal or radio. Line numbers start at 1. "
+    "Set eyelids on a spoken line from 0 (normal blinking) to 1 (eyes closed while speaking). "
     'To continue a scene, set story.opening="continue" and use when="scene" plus elapsed seconds on an effect. '
     "Full returns result.document, timeline and proposed generation.image / generation.speech "
     "commands. Run them only when requested. Call again with the same workspace and assets containing the returned "
@@ -52,6 +53,7 @@ _LINE = _object({"who": {"enum": ["A", "B"]}, "text": _words(180, spoken=True),
                  "take": {"type": "integer", "minimum": 1, "maximum": 1000},
                  "pause": {"type": "number", "minimum": .1, "maximum": 6},
                  "look": {"enum": ["partner", "sky", "horizon", "down", "away"]},
+                 "eyelids": {"type": "number", "minimum": 0, "maximum": 1},
                  "gesture": {"enum": ["rest", "nod", "listen", "heart", "point", "reach", "wave", "brace"]},
                  "beat": {"enum": BEATS}, "shot": {"enum": ANGLES}}, "who", "text")
 _PLATE = CEL_SCHEMA["oneOf"][1]["properties"]

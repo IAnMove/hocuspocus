@@ -47,7 +47,8 @@
               "view": {"enum": ["front", "profile", "back"]},
               "expression": {"enum": ["neutral", "happy", "angry", "worried", "surprised", "sleepy"]},
               "lookX": {"type": "number", "minimum": -1, "maximum": 1},
-              "lookY": {"type": "number", "minimum": -1, "maximum": 1}
+              "lookY": {"type": "number", "minimum": -1, "maximum": 1},
+              "eyelids": {"type": "number", "minimum": 0, "maximum": 1}
             },
             "required": ["time"],
             "additionalProperties": false

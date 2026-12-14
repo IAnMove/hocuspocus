@@ -68,6 +68,29 @@ test('design transfer between episodes cannot replace the performance, voice or 
   assert.throws(() => readDesign(' '.repeat(5000) + file))
 })
 
+test('sustained eyelids blend, survive a cut and leave the syllable clock running', () => {
+  const { actor, layer, track } = voiced()
+  const held: Actor = { ...actor, exposure: 1, beats: [
+    { time: .5, eyelids: 1, transition: .5 }, { time: 1, view: 'profile' },
+    { time: 1.5, eyelids: 0, transition: .5 },
+  ] }
+  const frame = (t: number) => actorFrame(held, layer, t, 24, [track])
+  assert.ok(frame(.58).eyelids > 0 && frame(.58).eyelids < 1)
+  assert.equal(frame(.8).blink, 1)
+  assert.equal(frame(1.09).beat.view, 'profile')
+  assert.deepEqual([frame(1.02).mouth, frame(1.09).mouth], ['M', 'A'])
+  assert.equal(frame(1.09).blink, 1)
+  assert.equal(frame(1.8).eyelids, 0)
+  assert.equal(actorFrame({ ...held, reducedMotion: true }, layer, 1.09, 24, [track]).blink, 1)
+  assert.equal(actorFrame({ ...held, reducedMotion: true }, layer, 1.8, 24, [track]).blink, 0)
+  const half = writeBeat(held, 1, { eyelids: .5 })
+  assert.equal(actingAt(half, 1.2).next.eyelids, .5)
+  assert.deepEqual(parseCel(half), half)
+  for (const eyelids of [-.01, 1.1, '1', true, null, NaN]) {
+    assert.throws(() => parseCel({ kind: 'actor', beats: [{ time: 0, eyelids }] }))
+  }
+})
+
 test('the actor holds on threes while each syllable follows its own audio clock', () => {
   const { actor, layer, track } = voiced()
   const frame = (t: number, patch = {}) => actorFrame(actor, layer, t, 24, [{ ...track, ...patch }])

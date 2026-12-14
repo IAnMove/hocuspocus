@@ -29,7 +29,7 @@ const poses: Record<Action, Pose> = {
   run: [21, -16, 5, 103, 1, 99],
   jump: [6, -4, 12, 8, -9, 6],
 }
-export const neutralBeat: Required<Beat> = { time: 0, transition: .32, action: 'rest', view: 'front', expression: 'neutral', lookX: 0, lookY: 0 }
+export const neutralBeat: Required<Beat> = { time: 0, transition: .32, action: 'rest', view: 'front', expression: 'neutral', lookX: 0, lookY: 0, eyelids: 0 }
 export function actingAt(actor: Actor, seconds: number) {
   let prev = neutralBeat
   let next = neutralBeat
@@ -101,7 +101,8 @@ function actingPose(actor: Actor, t: number, still: boolean) {
   const gazeY = mix(prev.lookY, next.lookY, aim)
   const yaw = mix(prev.lookX, next.lookX, turn) * side
   pose[1] += mix(prev.lookY, next.lookY, turn) * 10
-  return { pose, gazeX, gazeY, yaw, side, beat: next, strideTime, age, phase }
+  const eyelids = mix(prev.eyelids, next.eyelids, aim)
+  return { pose, gazeX, gazeY, yaw, side, beat: next, strideTime, age, phase, eyelids }
 }
 
 type Tracks = Scene['audioTracks']
@@ -133,7 +134,7 @@ export function actorFrame(actor: Actor, layer: SceneLayer, seconds: number, fps
   const breeze = (actor.wind ?? .65) * p.side
   const wind = still ? 0 : breeze * (1 + .26 * Math.sin(clock * 4.12 + seed) + .18 * Math.sin(clock * 7.19))
   const breath = still ? 0 : Math.sin(clock * 2 + seed) * 2.7
-  const blink = still ? 0 : blinkAt(t, seed)
+  const blink = Math.max(p.eyelids, still ? 0 : blinkAt(t, seed))
   // A cut to a reverse angle follows the scene clock even when the pose holds for two or three frames.
   const view = actingAt(actor, local).next.view
   const mouth = view === 'back' ? 'rest' : celMouth(actor, local, seconds, tracks)

@@ -74,6 +74,7 @@ function Direction({ actor, time, layer, onChange, onSeek }: Pick<Inspector, 'la
       <span className="self-end pb-1">{t('viewHint')}</span>
       <Slider name="lookX" value={beat.lookX} change={lookX => edit({ lookX })} />
       <Slider name="lookY" value={beat.lookY} change={lookY => edit({ lookY })} />
+      <Slider name="eyelids" min={0} value={beat.eyelids} change={eyelids => edit({ eyelids })} />
       <Slider name="ease" min={0} max={3} value={at ? beat.transition : .32} change={transition => edit({ transition })} />
       <label>{t('exposure')}
         <select className={field} aria-label={t('exposure')} value={actor.exposure ?? 2} onChange={e => onChange({ ...actor, exposure: Number(e.target.value) as 1 | 2 | 3 })}>

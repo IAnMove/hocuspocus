@@ -110,8 +110,42 @@ def test_story_directs_a_silent_editable_rehearsal_before_running_any_model(tmp_
     assert short["lineCount"] == 4 and short["images"] == 2 and short["voices"] == 4
 
 
+@requires_node
+def test_held_eyes_follow_the_speaker_without_replacing_audio_or_a_cut(tmp_path):
+    from services.scene2d_export import validated_document
+
+    original = command()
+    original["input"]["story"]["lines"][0]["shot"] = "profile"
+    modified = deepcopy(original)
+    modified["input"]["story"]["lines"][0]["eyelids"] = 1
+    base = execute(original, workspace_dir=lambda name: str(tmp_path))["result"]
+    result = execute(modified, workspace_dir=lambda name: str(tmp_path))["result"]
+    assert result["media"] == base["media"] and result["cuts"] == base["cuts"]
+    assert result["timeline"][0]["eyelids"] == 1
+    doc = validated_document(result["document"])
+    actors = {layer["id"]: layer["cel"] for layer in doc["layers"] if layer["type"] == "cel"}
+    first = result["timeline"][0]
+    lids = [(b["time"], b["eyelids"]) for b in actors["A"]["beats"] if "eyelids" in b]
+    assert [level for _, level in lids] == [1, 0]
+    assert lids[0][0] < first["start"] and lids[1][0] == pytest.approx(first["end"], abs=1 / 48)
+    assert all("eyelids" not in b for b in actors["B"]["beats"])
+
+
+def test_adjacent_lines_can_keep_the_eyes_closed_until_the_last_sound():
+    from services.anime_acting import performance
+
+    rows = [{"who": "A", "start": 1, "end": 2, "eyelids": 1, "beat": "quiet"},
+            {"who": "A", "start": 2.125, "end": 5, "eyelids": 1, "beat": "quiet"},
+            {"who": "A", "start": 6, "end": 9, "eyelids": .4, "beat": "quiet"}]
+    beats = performance("A", rows, [{"start": 3, "view": "profile"}])
+    lids = [(b["time"], b["eyelids"]) for b in beats if "eyelids" in b]
+    assert lids == [(.75, 1), (1.875, 1), (5, 0), (5.75, .4), (9, 0)]
+    assert next(b for b in beats if b["time"] == 3)["view"] == "profile"
+
+
 @pytest.mark.parametrize("bad", [
     {"url": "https://example.org"},
+    {"eyelids": 1.1}, {"eyelids": -.01}, {"eyelids": True},
     {"who": "C"}, {"text": " "}, {"text": "/etc/sample.wav"}, {"text": "dos\nlíneas"},
     {"text": "final\n"}, {"text": "final\u2028"}, {"text": "a\\b"},
     {"text": "README.md"}, {"text": ".env"}, {"text": "D:file.txt"},

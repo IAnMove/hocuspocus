@@ -77,7 +77,7 @@ def _row(line, i, start, length, insert, count):
     shot = line.get("shot", "auto")
     if shot == "auto":
         shot = "detail" if i == insert else _automatic(beat, i, count)
-    acting = {k: line[k] for k in ("look", "gesture") if k in line}
+    acting = {k: line[k] for k in ("look", "gesture", "eyelids") if k in line}
     return dict(who=line["who"], beat=beat, shot=shot, text=line["text"], start=start, end=start + length, **acting)
 
 
@@ -167,6 +167,21 @@ def _listener(events, row, look, span):
     _at(events, row["start"] + offset, transition=.34, action=action, expression=reaction, lookX=x, lookY=y)
 
 
+def _eyelids(events, who, rows):
+    """Prepare on the existing speaker beat. A short gap between closed lines needs no extra blink."""
+    release = None
+    for row in rows:
+        if row["who"] != who or not row.get("eyelids"):
+            continue
+        start = row["start"] - .24
+        if release is not None and release < start:
+            _at(events, release, eyelids=0)
+        _at(events, start, eyelids=row["eyelids"])
+        release = row["end"]
+    if release is not None:
+        _at(events, release, eyelids=0)
+
+
 def performance(who, rows, cuts, entrance=None):
     events = {}
     look = 1 if who == "A" else -1
@@ -177,6 +192,7 @@ def performance(who, rows, cuts, entrance=None):
     for row in rows:
         perform = _speaker if who == row["who"] else _listener
         perform(events, row, look, row["end"] - row["start"])
+    _eyelids(events, who, rows)
     view = "front"
     for cut in cuts:
         if cut["view"] != view:
