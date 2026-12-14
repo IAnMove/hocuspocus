@@ -2,10 +2,11 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-##HASH##'; style-src 'unsafe-inline'; media-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-##HASH##'; style-src 'unsafe-inline'; media-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HocusPocus</title>
 <style>
+/*##FACES##*/
 *{box-sizing:border-box}
 :root{color-scheme:dark;--honey:#ffdb91;--fog:#bfc7db;--line:#36425e;--panel:#172039;accent-color:var(--honey)}
 body{margin:0;background:radial-gradient(ellipse at 86% 0,#232d53,transparent 58%),#0b1120;color:#f5f4ed;font:15px/1.5 system-ui,sans-serif;min-height:100vh}
@@ -85,6 +86,9 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
 <details id="study">
   <summary data-en="Explore the layers and performance">Explorar las capas y la actuación</summary>
   <div class="toggles" id="layers"></div>
+  <label class="row"><span data-en="Longest side limit">Límite del lado mayor</span>
+    <select id="quality"><option value="640">640 px</option><option value="960">960 px</option><option selected value="1280">1280 px</option><option value="1920">1920 px</option></select>
+  </label>
   <div class="facts" id="facts"></div>
   <p class="hint" data-en="Space to play or pause. Use the left and right arrows to step one frame at a time. Layer switches leave the soundtrack alone.">Espacio para reproducir o pausar. Usa las flechas para avanzar o retroceder un fotograma. Los interruptores de capas mantienen el sonido.</p>
 </details>

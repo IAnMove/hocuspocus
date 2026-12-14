@@ -56,10 +56,10 @@ function isolate(original: AnimatorScene, hidden: Set<Group>) {
   return scene
 }
 
-export function picture(canvas: HTMLCanvasElement, clip: Clip, hidden: Set<Group>) {
+export function picture(canvas: HTMLCanvasElement, clip: Clip, hidden: Set<Group>, maxEdge: number) {
   const original = normalizeScene2D(clip.scene)
   const { width, height } = original
-  const factor = Math.min(1, 1280 / Math.max(width, height))
+  const factor = Math.min(1, maxEdge / Math.max(width, height))
   canvas.width = Math.round(width * factor)
   canvas.height = Math.round(height * factor)
   const { duration } = clip.scene

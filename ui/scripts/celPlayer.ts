@@ -7,9 +7,11 @@ const clips = JSON.parse(byId('clips').textContent!) as Clip[]
 const canvas = byId<HTMLCanvasElement>('canvas')
 const pick = byId<HTMLSelectElement>('pick')
 const speed = byId<HTMLSelectElement>('speed')
+const quality = byId<HTMLSelectElement>('quality')
 const seek = byId<HTMLInputElement>('seek')
 const study = byId<HTMLDetailsElement>('study')
 const hidden = new Set<Group>()
+const compose = (source: Clip) => picture(canvas, source, hidden, Number(quality.value))
 const audio = new Audio()
 let spanish = location.hash === '#es' || navigator.language.startsWith('es')
 let clip = clips[0]
@@ -31,7 +33,8 @@ function explain() {
   if (!study.open) return
   const { zoom, cast } = film.performanceAt(frame)
   const { option, mouths } = spanish ? CEL_TERMS.es : CEL_TERMS.en
-  const lines = [say('Cámara', 'Camera') + ' ×' + zoom.toFixed(2) + '   ·   ' + film.fps + ' fps']
+  const size = canvas.width + ' × ' + canvas.height
+  const lines = [say('Cámara', 'Camera') + ' ×' + zoom.toFixed(2) + '   ·   ' + film.fps + ' fps   ·   ' + size]
   for (const { name, beat, mouth } of cast) {
     const pose = [beat.view, beat.action, beat.expression].map(key => option[key]).join(' / ')
     lines.push(name + '   ·   ' + pose + say('   ·   Boca ', '   ·   Mouth ') + mouths[mouth])
@@ -105,6 +108,11 @@ async function toggle() {
   tick(id)
 }
 
+function redraw() {
+  film = compose(clip)
+  render(frame, true)
+}
+
 function switches() {
   byId('layers').replaceChildren()
   for (const key of Object.keys(groups) as Group[]) {
@@ -115,8 +123,7 @@ function switches() {
     input.onchange = () => {
       if (input.checked) hidden.delete(key)
       else hidden.add(key)
-      film = picture(canvas, clip, hidden)
-      render(frame, true)
+      redraw()
     }
     const label = document.createElement('label')
     label.append(input, say(groups[key][0], groups[key][1]))
@@ -162,7 +169,7 @@ function select(index: number) {
   pause()
   clip = clips[index]
   hidden.clear()
-  film = picture(canvas, clip, hidden)
+  film = compose(clip)
   if (clip.audio) audio.src = 'data:audio/mp4;base64,' + clip.audio
   else { audio.removeAttribute('src'); audio.load() }
   seek.max = String(film.last)
@@ -179,6 +186,7 @@ clips.forEach((item, i) => pick.add(new Option(pad(i + 1) + '   ' + item.scene.n
 pick.hidden = clips.length < 2
 byId('title').hidden = !pick.hidden
 pick.onchange = () => select(pick.selectedIndex)
+quality.onchange = redraw
 byId('language').onclick = () => { spanish = !spanish; translate() }
 canvas.onclick = byId('play').onclick = toggle
 byId('prev').onclick = () => jump(frame - 1)
@@ -200,4 +208,8 @@ document.addEventListener('keydown', event => {
   else return
   event.preventDefault()
 })
-select(0)
+select(pick.selectedIndex)
+// Redraw the current frame when a vendored font arrives, without resetting playback or a seek.
+if (document.fonts.size) {
+  void Promise.allSettled(Array.from(document.fonts, face => face.load())).then(() => render(frame, true))
+}

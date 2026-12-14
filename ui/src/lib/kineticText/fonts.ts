@@ -21,6 +21,7 @@ export async function ensureTextFonts(texts: readonly Pick<KineticText, 'font'>[
     const face = cue.font ? CUSTOM_FACE[cue.font] : undefined
     if (face) faces.add(face)
   }
-  await Promise.all([...faces].map(face => document.fonts.load(`16px "${face}"`).catch(() => undefined)))
+  // Select both latin and latin-ext Unicode ranges before the canvas paints its first title.
+  await Promise.all([...faces].map(face => document.fonts.load(`16px "${face}"`, 'AŠ').catch(() => undefined)))
   await document.fonts.ready
 }

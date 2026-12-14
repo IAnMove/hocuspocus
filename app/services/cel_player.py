@@ -6,6 +6,7 @@ import hashlib
 import html
 import json
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
@@ -42,6 +43,8 @@ def _layer(layer: dict, aliases: dict) -> dict:
 def playback_document(scene: dict, captions: bool = False) -> dict:
     """Leave voice filenames, copilot history, model prompts and provenance out of the player."""
     result = _pick(scene, SCENE_FIELDS)
+    if scene.get("lyrics"):
+        result["lyrics"] = _pick(scene["lyrics"], ("mode", "lines", "style"))
     aliases, tracks = {}, []
     for index, track in enumerate(scene.get("audioTracks", [])):
         alias = f"take-{index}"
@@ -82,6 +85,43 @@ def _digest(code: str) -> str:
     return base64.b64encode(hashlib.sha256(code.encode("utf-8")).digest()).decode("ascii")
 
 
+def _font_roles(scene: dict) -> set[str]:
+    roles = {text.get("font", "sans") for text in scene.get("texts") or []}
+    style = (scene.get("lyrics") or {}).get("style") or {}
+    roles.add(style.get("font", "sans"))
+    return roles
+
+
+def _font_credits(faces: list[dict], directory: Path) -> str:
+    credits = [f'{face["source"]}. {face["copyright"]} {face["license"]}.' for face in faces]
+    if any(entry["license"].startswith("SIL ") for entry in faces):
+        credits.append((directory / "CourierPrime-OFL.txt").read_text(encoding="utf-8").split("\n", 1)[1])
+    if any(entry["license"].startswith("Apache ") for entry in faces):
+        credits.append((directory / "PermanentMarker-LICENSE.txt").read_text(encoding="utf-8"))
+    return "\n".join(credits)
+
+
+def _fonts(clips: list[dict]) -> tuple[str, str]:
+    """Include just the local kinetic faces in use, with the native weights and Unicode ranges."""
+    catalog = json.loads((ROOT / "app" / "shared" / "fonts.json").read_text(encoding="utf-8"))
+    roles = set().union(*(_font_roles(clip["scene"]) for clip in clips))
+    faces = [entry for entry in catalog["entries"]
+             if "kineticRole" in entry and entry["kineticRole"] in roles and entry["files"]]
+    if not faces:
+        return "", ""
+    rules = (UI / "src" / "lib" / "kineticText" / "fonts.css").read_text(encoding="utf-8")
+    blocks = re.findall(r"@font-face\s*\{[^}]+\}", rules)
+    directory = UI / "public" / "fonts"
+    css = []
+    for face in faces:
+        for path in face["files"]:
+            # Only the repository catalog can select a file. Never interpret a document value as a path.
+            rule = next(rule for rule in blocks if path in rule)
+            data = base64.b64encode((directory / Path(path).name).read_bytes()).decode("ascii")
+            css.append(rule.replace(path, f"data:font/woff2;base64,{data}"))
+    return "\n".join(css), _font_credits(faces, directory)
+
+
 def write_player(episodes: list[tuple[dict, Path]], destination: Path, *, captions: bool = False) -> None:
     """Takes validated cel scenes and local audio directories. All user data stays in inert JSON."""
     screens = any(scene.get("sfx") for scene, _ in episodes)
@@ -94,8 +134,9 @@ def write_player(episodes: list[tuple[dict, Path]], destination: Path, *, captio
     if screens:
         licenses.append(UI / "node_modules" / "three" / "LICENSE")
     license_text = "\n\n".join(path.read_text(encoding="utf-8") for path in licenses)
-    shell = (SCRIPTS / "celPlayer.html").read_text(encoding="utf-8")
-    page = shell.replace("##HASH##", _digest(player)).replace("##NOTICE##", html.escape(license_text))
+    fonts, credits = _fonts(clips)
+    shell = (SCRIPTS / "celPlayer.html").read_text(encoding="utf-8").replace("/*##FACES##*/", fonts)
+    page = shell.replace("##HASH##", _digest(player)).replace("##NOTICE##", html.escape(license_text + "\n\n" + credits))
     header, footer = page.split("##CLIPS##")
     with destination.open("xb") as target:
         target.write((header + data + footer.replace("##PLAYER##", player)).encode("utf-8"))

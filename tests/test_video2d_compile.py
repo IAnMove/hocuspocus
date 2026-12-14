@@ -343,8 +343,10 @@ def test_portable_scene_keeps_only_the_matched_voice_and_explicit_captions():
     voice = {"trackId": "secret", "filename": "private.wav", "cues": [{"start": 0, "end": 1, "viseme": "A"}]}
     actor = {"kind": "actor", "speech": [voice, {**voice, "filename": "old.wav"}], "cues": voice["cues"]}
     scene = {"audioTracks": [take], "layers": [{"cel": actor, "thumbnail": "private", "animation": {"events": ["private"]}}],
-             "narrative": {"prompt": "private"}, "copilotAudit": ["private"]}
+             "narrative": {"prompt": "private"}, "copilotAudit": ["private"],
+             "lyrics": {"source": {"file": "private.lrc"}, "lines": [{"id": "line"}]}}
     public = playback_document(scene)
+    assert public["lyrics"] == {"lines": [{"id": "line"}]}
     assert not any(key in json.dumps(public, ensure_ascii=False) for key in ("private", "secret", "Buenos", "old.wav"))
     assert playback_document(scene, captions=True)["audioTracks"][0]["prompt"] == "Buenos días"
     track, = public["audioTracks"]
@@ -354,6 +356,21 @@ def test_portable_scene_keeps_only_the_matched_voice_and_explicit_captions():
     take["filename"] = "new.wav"
     silent = playback_document(scene)["layers"][0]["cel"]
     assert not silent["speech"] and "cues" not in silent
+
+
+def test_portable_titles_and_lyrics_use_only_their_own_vendored_fonts():
+    from services.cel_player import _fonts
+
+    plain = {"scene": {"texts": [{"font": "mono"}, {}], "lyrics": {"lines": []}}}
+    assert _fonts([plain]) == ("", "")
+    title = {"scene": {"texts": [{"font": "serif"}, {"font": "../../private.woff2"}]}}
+    song = {"scene": {"lyrics": {"style": {"font": "marker"}}}}
+    css, credits = _fonts([plain, title, song, title])
+    assert css.count("data:font/woff2;base64,") == 3
+    assert not any(token in css for token in ("private", "/fonts/", "Hocus Display"))
+    assert css.count("Hocus Serif") == 2 and css.count("Hocus Marker") == 1
+    assert "SIL OPEN FONT LICENSE" in credits and "Apache License" in credits
+    assert "Claus Eggers Sørensen" in credits and "Font Diner" in credits
 
 
 @pytest.mark.skipif(not TSX.is_file(), reason="ui node_modules is not installed")
@@ -380,4 +397,5 @@ def test_offline_player_uses_inert_data_one_hashed_script_and_no_video(tmp_path)
     digest = base64.b64encode(hashlib.sha256(player.encode("utf-8")).digest()).decode("ascii")
     assert f"script-src 'sha256-{digest}'" in page and "default-src 'none'" in page
     assert "data:video/" not in page and "<video" not in page and "three.js" not in player
+    assert "font-src data:" in page and "##FACES##" not in page and "@font-face" not in page
     assert {path.name for path in output.iterdir()} == {"player.html", "clip.maestro-scene.json"}

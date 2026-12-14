@@ -191,7 +191,7 @@ window.__scene2dExport = {
     await Promise.all(next.layers.filter(layer => layer.visible && (layer.type === 'image' || layer.type === 'overlay' || layer.type === 'video') && layer.source.trim()).map(async layer => {
       media.set(layer.id, layer.type === 'video' ? await loadVideo(layer.source) : await loadImage(layer.source))
     }))
-    await ensureTextFonts(next.texts)
+    await ensureTextFonts(next.lyrics ? [...(next.texts ?? []), next.lyrics.style] : next.texts)
     sequenceImages.clear()
     await Promise.all(next.layers.flatMap(layer => {
       if (layer.sequence?.kind === 'frames') return layer.sequence.sources.map(async (source, index) => { sequenceImages.set(`${layer.id}:${index}`, await loadImage(source)) })
