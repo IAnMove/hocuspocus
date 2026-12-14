@@ -11,6 +11,8 @@ export function CharacterLoadDialog({ onClose, onSelect }: {
   const [query, setQuery] = useState(''), [offset, setOffset] = useState(0)
   const [page, setPage] = useState<CharacterReferenceList>(), [error, setError] = useState('')
   const [opening, setOpening] = useState(false)
+  const search = useRef<HTMLInputElement>(null)
+  useEffect(() => { search.current?.focus() }, [])
   const owner = useRef<AbortController | null>(null)
   useEffect(() => () => owner.current?.abort(), [])
   useEffect(() => {
@@ -41,7 +43,7 @@ export function CharacterLoadDialog({ onClose, onSelect }: {
       <div className="flex items-center justify-between"><h2 className="font-semibold">{t('profile.load')}</h2>
         <button type="button" onClick={onClose} aria-label={t('profile.close')}><X size={18} /></button></div>
       <label className="flex items-center gap-2 rounded border border-border bg-bg-primary p-2 text-sm"><Search size={16} />
-        <input autoFocus type="search" className="w-full bg-transparent" value={query} aria-label={t('profile.search')}
+        <input ref={search} type="search" maxLength={200} className="w-full bg-transparent" value={query} aria-label={t('profile.search')}
           disabled={opening} title={opening ? t('personCreator.loading') : undefined}
           placeholder={t('profile.search')} onChange={event => { setQuery(event.target.value); go(0) }} />
       </label>

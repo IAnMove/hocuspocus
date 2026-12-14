@@ -26,14 +26,18 @@ async function describe(workspace: string, photos: string[], language: string, s
   return draft
 }
 
-export function CharacterDescriptionFields({ workspace, photos, description, personality, onChange }: Fields & {
-  workspace: string; photos: string[]; onChange: (changes: Partial<Fields>) => void
+export function CharacterDescriptionFields({ workspace, photos, description, personality, onChange, onAnalyzing }: Fields & {
+  onAnalyzing?: (busy: boolean) => void; workspace: string; photos: string[]; onChange: (changes: Partial<Fields>) => void
 }) {
   const { t, i18n } = useUiTranslation('characters')
   const [draft, setDraft] = useState(''), [pending, setPending] = useState(false), [error, setError] = useState('')
   const owner = useRef<AbortController | null>(null)
   const cancel = () => { owner.current?.abort(); setPending(false); setDraft(''); setError('') }
   useEffect(() => () => owner.current?.abort(), [])
+  useEffect(() => {
+    onAnalyzing?.(pending)
+    return () => onAnalyzing?.(false)
+  }, [pending, onAnalyzing])
   const suggest = async () => {
     cancel()
     const request = new AbortController()
@@ -51,7 +55,7 @@ export function CharacterDescriptionFields({ workspace, photos, description, per
   }
   return <div className="space-y-2 text-xs text-text-secondary">
     <label className="block">{t('profile.appearance')}
-      <textarea className={input} rows={3} value={description} maxLength={4000} placeholder={t('personCreator.notesPlaceholder')}
+      <textarea aria-label={t('profile.appearance')} className={input} rows={3} value={description} maxLength={4000} placeholder={t('personCreator.notesPlaceholder')}
         onChange={event => onChange({ description: event.target.value })} />
     </label>
     {photos.length > 0 && <div className="space-y-2">
@@ -61,7 +65,7 @@ export function CharacterDescriptionFields({ workspace, photos, description, per
       <p className="text-[11px] text-text-muted">{t('profile.visionHint', { count: photos.length })}</p>
       {error && <p role="alert" className="text-red-300">{error}</p>}
       {draft && <div className="space-y-2 rounded border border-violet-400/40 p-2">
-        <label>{t('profile.suggestion')}<textarea className={input} rows={4} maxLength={4000} value={draft} onChange={e => setDraft(e.target.value)} /></label>
+        <label>{t('profile.suggestion')}<textarea aria-label={t('profile.suggestion')} className={input} rows={4} maxLength={4000} value={draft} onChange={e => setDraft(e.target.value)} /></label>
         <div className="flex gap-2">
           <button type="button" className={button} onClick={() => { onChange({ description: draft }); cancel() }}>{t('profile.apply')}</button>
           <button type="button" className={button} onClick={cancel}>{t('profile.discard')}</button>
@@ -69,7 +73,7 @@ export function CharacterDescriptionFields({ workspace, photos, description, per
       </div>}
     </div>}
     <label className="block">{t('profile.personality')}
-      <textarea className={input} rows={2} maxLength={4000} value={personality ?? ''} placeholder={t('profile.personalityHint')}
+      <textarea aria-label={t('profile.personality')} className={input} rows={2} maxLength={4000} value={personality ?? ''} placeholder={t('profile.personalityHint')}
         onChange={event => onChange({ personality: event.target.value })} />
     </label>
   </div>

@@ -139,3 +139,17 @@ test('photo labels follow their URL through reordering, deletion and clearing', 
   assert.deepEqual(removed.portraitTags, { b: { style: '3d' } })
   assert.deepEqual(applyPortrait(removed, { ...portraitFrom(removed), tags: {} }).portraitTags, {})
 })
+
+test('personality stays separate from art prompts and old drawings resolve against their owner', async () => {
+  const { profileArtwork } = await import('../src/features/characters/characterProfile')
+  const kit = createCharacterKit('Luz', 'cutout')
+  kit.base = { ...drawing, source: 'old drawing.png' }
+  const value = { ...portrait, personality: 'Patient and kind' }
+  const saved = applyPortrait(kit, value)
+  assert.equal(portraitFrom(saved).personality, 'Patient and kind')
+  assert.equal(portraitPrompt(value, '2d').includes('Patient'), false)
+  assert.equal(applyPortrait(saved, { ...value, personality: '' }).personality, undefined)
+  assert.equal(profileArtwork('story', kit)?.source, '/api/v1/file/old%20drawing.png?workspace=story')
+  kit.base = { ...drawing, workspace: 'original' }
+  assert.equal(profileArtwork('story', kit)?.source, '/api/v1/file/result.png?workspace=original')
+})
