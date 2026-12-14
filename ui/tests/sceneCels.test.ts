@@ -428,3 +428,39 @@ test('carriage blocking keeps seated shoes apart and profiles in dialogue follow
     assert.doesNotThrow(() => parseSceneFile(serializeSceneFile(doc)))
   }
 })
+
+test('automatic dialogue opens up around an entrance or exit and never needs an invisible listener', () => {
+  const cues = [{ start: 0, end: 3, value: 'C' }]
+  const directed = composeCels({
+    duration: 5, direction: 'dialogue', overShoulder: true,
+    layers: [{ preset: 'cel-pilot' }, { preset: 'cel-courier', showFrom: .5, hideAt: 2 }],
+    lines: [{ startTime: .75, actor: 'cel-pilot', filename: 'question.wav', cues }],
+  })
+  const camera = directed.layers.find(l => l.type === 'camera')!
+  const keys = camera.animation.keyframes!
+  assert.equal(keys[0].scale, 1)
+  assert.ok(keys.some(k => k.scale > 2), 'the visible speaker still gets a close shot')
+  assert.equal(keys.at(-1)!.scale, 1)
+  assert.ok(!directed.layers.some(l => l.id.startsWith('cel-shoulder')))
+  assert.equal(directed.audioTracks!.length, 1)
+  // An authored cut retains the strict target check.
+  assert.throws(() => shotFrames(directed, [
+    { start: 0, move: 'wide' }, { start: 3, move: 'two', target: 'cel-pilot', partner: 'cel-courier' },
+  ]), /visible/)
+})
+
+test('camera cuts require two actual output frames and visibility before the endpoint', () => {
+  for (const fps of [24, 30, 60] as const) {
+    for (const extra of [0, .49, .5, .51]) {
+      const duration = 2 + extra / fps, count = 2 * fps + (extra > .5 ? 1 : 0)
+      const layers = [{ preset: 'cel-pilot' }]
+      const shots = (last: number) => [{ move: 'wide' as const, start: 0 },
+        { move: 'close' as const, target: 'cel-pilot', start: (count - last) / fps }]
+      assert.throws(() => composeCels({ duration, fps, layers, shots: shots(1) }), /span/)
+      assert.doesNotThrow(() => composeCels({ duration, fps, layers, shots: shots(2) }))
+    }
+  }
+  assert.throws(() => composeCels({ duration: 2, fps: 24,
+    layers: [{ preset: 'cel-pilot', showFrom: 1.99 }],
+    shots: [{ move: 'close', target: 'cel-pilot', start: 0 }] }), /visible/)
+})

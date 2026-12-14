@@ -3,7 +3,7 @@ import fontCatalog from '../../../../app/shared/fonts.json' with { type: 'json' 
 import { FX_CATALOG } from '../../features/sceneFx/types'
 import { TEXT_TEMPLATES } from '../kineticText'
 import { FINISH_PRESETS } from '../scene2d/finish'
-import { ACTIONS, COSTUMES, HAIR, PLATES } from '../scene2d/cel/contract'
+import { ACTIONS, COSTUMES, HAIR, PLATES, VIEWS } from '../scene2d/cel/contract'
 import { NARRATIVE_SCENE_TEMPLATES } from '../sceneNarrative'
 import type { SceneRecipeInventoryItem } from '../sceneRecipe'
 import { RECIPE_RIG_ANIMATIONS, RECIPE_RIG_PROFILES } from './inputs'
@@ -84,7 +84,7 @@ OUTPUT CONTRACT:
 - Every custom-layer shot needs one camera layer and at least one visible cel, image, video, model3d or overlay layer. A template shot gets those layers from its selected template.
 - For drawn anime or procedural acting use custom layers of type "cel". Otherwise prefer a narrative template for a character, dialogue, reaction, reveal, travel or standard world beat. A template shot has "template", "slots" and "controls" and omits "layers".
 - Image, video, model3d and overlay layers reference an asset id through "asset". Effects use "atmosphere" and no asset. Camera layers use "cameraPreset" and no asset.
-- For a cel-only scene emit assets:[], generationPolicy:"provided_only". No source, asset, SVG, script or external URL on a cel. Example actor layer {"id":"lead","type":"cel","parallax":1,"cel":{"kind":"actor","hair":"pony","costume":"hoodie","exposure":2,"beats":[{"time":0,"action":"listen"},{"time":1.25,"action":"nod","expression":"happy","lookX":0.6,"transition":0.3}]}}. Reuse its design across shots. Times in seconds, increasing. lookX and lookY range from -1 to 1. Actions: ${ACTIONS.join(', ')}. Hair: ${HAIR.join(', ')}. Costume: ${COSTUMES.join(', ')}.
+- For a cel-only scene emit assets:[], generationPolicy:"provided_only". No source, asset, SVG, script or external URL on a cel. Example actor layer {"id":"lead","type":"cel","parallax":1,"cel":{"kind":"actor","hair":"pony","costume":"hoodie","exposure":2,"beats":[{"time":0,"action":"listen"},{"time":1.25,"action":"nod","expression":"happy","lookX":0.6,"transition":0.3}]}}. Reuse its design across shots. Times in seconds, increasing. Beat view can be ${VIEWS.join(', ')}. For a train conversation place the carriage over the background, give both actors seated:true and show their profiles. lookX and lookY range from -1 to 1. Actions: ${ACTIONS.join(', ')}. Hair: ${HAIR.join(', ')}. Costume: ${COSTUMES.join(', ')}.
 - Build scenery and effects as separate cel layers with cel.kind from ${PLATES.join(', ')}. Put sky and harbor behind actors, weather in front. For example {"id":"dawn","type":"cel","parallax":0,"cel":{"kind":"sky","palette":"dawn"}}. A cel actor uses its own mouth. Bind a real speech track and measured phonemes in Anime after audio is available. Do not invent timing data or request mouth images.
 - Asset ids, layer ids and shot names are unique and stable. An inventory source takes precedence over generation.
 - Within one shot, reference each model3d asset from exactly one model3d layer. Keep sequential movement, turns and pauses on that single layer; never duplicate a persistent object into parallel layers.

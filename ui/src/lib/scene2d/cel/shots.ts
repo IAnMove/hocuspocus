@@ -121,10 +121,41 @@ function shotSamples(targets: AnimatorLayer[], move: Move, start: number, stop: 
   for (const target of targets) targetFrames(target, frames, start, stop, fps)
   return [...frames].sort((a, b) => a - b)
 }
+/** Match frame_count in world3d_export, including Python's even rounding of half frames.
+ * A final key at the scene duration controls interpolation but is never a rendered frame. */
+export function lastPicture(length: number) {
+  const count = Math.round(length)
+  return count - (count % 2 && count - length === .5 ? 2 : 1)
+}
+
 function checkVisibility(targets: AnimatorLayer[], times: number[], e: SceneEvaluator, length: number) {
+  const last = lastPicture(length)
   for (const target of targets) {
-    if (!times.some(f => e.layerState(target, f / length).opacity > 0)) throw new Error('Camera target is never visible: ' + target.id)
+    if (!times.some(f => f <= last && e.layerState(target, f / length).opacity > 0)) throw new Error('Camera target is never visible: ' + target.id)
   }
+}
+
+/** Leave space for an entrance or exit. A silent listener can leave a reverse angle
+ * without cancelling the speaker's close-up. Handwritten shots keep their exact targets. */
+export function coverEntrances(scene: AnimatorScene, shots: Shot[]): Shot[] {
+  const fps = scene.fps ?? 30, length = scene.duration * fps
+  const e = createSceneEvaluator(scene)
+  const cast = new Map(scene.layers.map(layer => [layer.id, layer]))
+  const adjusted = shots.map((shot, index): Shot => {
+    if (shot.move === 'wide') return shot
+    const start = Math.round(shot.start * fps), next = shots[index + 1]
+    const stop = next ? Math.round(next.start * fps) - 1 : lastPicture(length)
+    const present = (id?: string) => {
+      const layer = id && cast.get(id)
+      return layer && shotSamples([layer], shot.move, start, stop, fps)
+        .every(frame => e.layerState(layer, frame / length).opacity > 0)
+    }
+    if (!present(shot.target)) return { start: shot.start, move: 'wide' }
+    if (!shot.partner || present(shot.partner)) return shot
+    return shot.move === 'two' ? { start: shot.start, move: 'wide' }
+      : { start: shot.start, move: shot.move, target: shot.target }
+  })
+  return adjusted.filter((shot, i) => shot.move !== 'wide' || adjusted[i - 1]?.move !== 'wide')
 }
 export function shotFrames(scene: AnimatorScene, shots: Shot[]): SceneKeyframe[] {
   const fps = scene.fps ?? 30, last = Math.floor(scene.duration * fps + 1e-7)
@@ -135,7 +166,7 @@ export function shotFrames(scene: AnimatorScene, shots: Shot[]): SceneKeyframe[]
   for (const [i, shot] of entries.entries()) {
     const { targets, at } = framing(scene, evaluator, shot)
     const stop = entries[i + 1] ? entries[i + 1].frame - 1 : last
-    if (!Number.isFinite(stop) || stop <= shot.frame || stop > last || !MOVES.includes(shot.move)) throw new Error('Invalid shot span.')
+    if (!Number.isFinite(stop) || Math.min(stop, lastPicture(fps * scene.duration)) <= shot.frame || stop > last || !MOVES.includes(shot.move)) throw new Error('Invalid shot span.')
     const span = stop - shot.frame
     const times = shotSamples(targets, shot.move, shot.frame, stop, fps)
     checkVisibility(targets, times, evaluator, fps * scene.duration)

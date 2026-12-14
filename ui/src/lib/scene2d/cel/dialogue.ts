@@ -3,7 +3,7 @@
 import { createSceneEvaluator } from '../evaluate'
 import type { AnimatorLayer, AnimatorScene } from '../types'
 import type { Actor, Beat, Voice } from './contract'
-import type { Shot } from './shots'
+import { coverEntrances, type Shot } from './shots'
 import { SEAT_DROP } from './acting'
 
 type Turn = {
@@ -133,5 +133,5 @@ export function dialogueShots(scene: AnimatorScene): Shot[] {
   }
   const last = lines.at(-1)!
   if (last.listener) add(pair(last, last.end - .08))
-  return shots
+  return coverEntrances(scene, shots)
 }

@@ -155,3 +155,47 @@ test('a procedural anime request keeps the directed cels and drops a guessed Stu
   const next = reconcileProgrammaticVideoRequest(request, { reply: '', actions: [action, { type: 'start_generation' }] })
   assert.deepEqual(next.actions, [action])
 })
+
+test('drawn anime and zero-generation dialogue prompts keep the 2D command without a Studio job', async () => {
+  const { reconcileAgentTurnWithRequest } = await import('../src/features/agent/agentActions.ts')
+  const sceneCommand = { version: 1, operation: 'scenes.cels.compose', input: {
+    layers: [{ preset: 'cel-carriage' }, { preset: 'cel-pilot', cel: { seated: true, beats: [{ time: 0, view: 'profile' }] } }],
+  } }
+  for (const request of [
+    'Monta un diálogo en Anime dibujado con las voces locales.',
+    'Hazme un anime sin generar imágenes ni vídeo.',
+    'Prepara una animación sin generación de vídeo con mi grabación «genera una nave».',
+    'Stage a drawn anime dialogue in the carriage.',
+    'Make an anime without generating any images or video.',
+  ]) {
+    const action = { type: 'prepare_programmatic_video', intent: request, generationPolicy: 'provided_only', outputNames: [], sceneCommand }
+    const turn = await reconcileAgentTurnWithRequest(request, {
+      reply: 'Generating', actions: [{ type: 'prepare_video' }, action, { type: 'start_generation' }],
+    })
+    assert.deepEqual(turn.actions, [action], request)
+    assert.match(turn.reply, /Video 2D/i, request)
+  }
+  const fallback = reconcileProgrammaticVideoRequest('Hazme un anime sin generar vídeo.', {
+    reply: 'Starting', actions: [{ type: 'start_generation' }],
+  })
+  assert.equal(fallback.actions.length, 1)
+  assert.equal(fallback.actions[0].type, 'prepare_programmatic_video')
+  assert.equal(fallback.actions[0].generationPolicy, 'provided_only')
+})
+
+test('drawn anime help, explicit opt-outs and quoted dialogue do not initiate an edit', async () => {
+  const how = reconcileProgrammaticVideoRequest('¿Cómo monto un diálogo en Anime dibujado?', blankTurn)
+  assert.deepEqual(how.actions, [])
+  assert.match(how.reply, /Video 2D/i)
+  for (const request of [
+    'No quiero anime dibujado, hazme un vídeo en Studio.',
+    'Make an anime trailer with Kling.',
+    'Crea un vídeo donde diga «Hazme un anime sin generar imágenes ni vídeo».',
+    'Create a cinematic video with the title “Drawn anime”.',
+  ]) assert.equal(reconcileProgrammaticVideoRequest(request, blankTurn), null, request)
+  const { getCapability } = await import('../src/features/agent/capabilityRegistry.ts')
+  const { description } = getCapability('prepare_programmatic_video').inputSchema.properties.scene_command
+  assert.match(description, /front.+profile.+back/)
+  assert.match(description, /cel-carriage/)
+  assert.match(description, /seated/)
+})

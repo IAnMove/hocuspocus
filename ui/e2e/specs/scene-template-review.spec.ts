@@ -618,3 +618,43 @@ test('stages attached voice takes in the chosen order only after reviewing the c
     expect(state.recordingRequests).toEqual([])
   } finally { await closeApp(page, session) }
 })
+
+test('voice inspector follows only the selected actor and can pin a take while scrubbing', async ({ page }) => {
+  const session = await prepareReviewPage(page)
+  const state = reviewRouteState()
+  await installReviewRoutes(page, state)
+  const scene = celStarter(1280, 720)
+  const [other, last, first] = ['other', 'last', 'first'].map((id, i) => ({
+    id, name: id, filename: id + '.wav', startTime: i === 1 ? 5 : 0, volume: 1, kind: 'speech' as const,
+  }))
+  scene.audioTracks = [other, last, first]
+  const lead = scene.layers.find(layer => layer.id === 'cel-pilot')!
+  if (lead.cel?.kind !== 'actor') throw Error('Missing lead.')
+  lead.cel.speech = [last, first].map(take => ({
+    trackId: take.id, filename: take.filename, driver: 'manual',
+    cues: [{ start: 0, end: 3, viseme: take === first ? 'A' : 'O', manual: true }],
+  }))
+  await page.addInitScript(({ key, doc }) => sessionStorage.setItem(key, doc),
+    { key: PENDING_SCENE_KEY, doc: JSON.stringify(scene) })
+  try {
+    await page.goto('/scene-template-review?editor=1')
+    const panel = page.getByTestId('cel-studio')
+    await panel.getByRole('button', { name: /Drawn anime/ }).click()
+    await panel.getByRole('button', { name: lead.name, exact: true }).click()
+    const frame = panel.getByRole('slider', { name: 'Frame', exact: true })
+    const voice = panel.getByRole('combobox', { name: 'Voice track' })
+    const mouth = panel.getByRole('combobox', { name: 'Mouth', exact: true })
+    await expect(voice).toHaveValue('first')
+    await expect(mouth).toHaveValue('A')
+    await frame.press('End')
+    await expect(voice).toHaveValue('last')
+    await expect(mouth).toHaveValue('O')
+    await voice.selectOption('first')
+    await frame.press('ArrowLeft')
+    await expect(voice).toHaveValue('first')
+    await panel.getByRole('button', { name: 'Follow voice at playhead' }).click()
+    await expect(voice).toHaveValue('last')
+    await expect(mouth).toHaveValue('O')
+    expect(state.recordingRequests).toEqual([])
+  } finally { await closeApp(page, session) }
+})

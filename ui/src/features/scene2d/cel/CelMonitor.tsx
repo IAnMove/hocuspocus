@@ -4,6 +4,7 @@ import { useUiTranslation } from '../../../i18n'
 import { createSceneEvaluator } from '../../../lib/scene2d/evaluate'
 import { paintScene2D } from '../../../lib/scene2d/paint'
 import { canPaintShot } from '../../../lib/scene2d/cel/studio'
+import { lastPicture } from '../../../lib/scene2d/cel/shots'
 import type { AnimatorLayer, AnimatorScene } from '../../../lib/scene2d/types'
 import { CelPreview } from './CelPreview'
 import { button, highlight, useCelLabel } from './labels'
@@ -39,7 +40,7 @@ function Detail({ scene, seconds, actor }: Frame & { actor: AnimatorLayer }) {
 function Transport({ scene, seconds, busy, onSeek, onPlay, playing }: Monitor) {
   const t = useCelLabel()
   const { t: format } = useUiTranslation('scene3d')
-  const fps = scene.fps ?? 30, last = Math.max(0, Math.ceil(scene.duration * fps) - 1)
+  const fps = scene.fps ?? 30, last = Math.max(0, lastPicture(scene.duration * fps))
   const frame = Math.min(last, Math.round(seconds * fps))
   const label = t(playing ? 'pause' : 'play')
   const locked = busy && !playing

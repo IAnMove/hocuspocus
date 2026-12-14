@@ -792,7 +792,10 @@
     "seated": "Sentado",
     "seatHint": "La posición sentada mantiene los pies en el suelo y desactiva la marcha y el salto. Al levantarse se recuperan los gestos de desplazamiento.",
     "alreadyFirst": "Esta es la primera frase.",
-    "alreadyLast": "Esta es la última frase."
+    "alreadyLast": "Esta es la última frase.",
+    "wizardHow": "En Video 2D, abre Anime dibujado y después Montar un diálogo. Puedes pedirme «Prepara un anime dibujado en el vagón con las voces pregunta.wav y respuesta.wav». Usa los nombres reales de las grabaciones de tu espacio de trabajo.",
+    "wizardOpening": "Voy a preparar la escena en Video 2D con dibujos y movimientos editables. Podrás revisar los planos antes de guardar o exportar.",
+    "followVoice": "Seguir la voz en el cursor"
   },
   "layerTypes": {
     "cel": "dibujo",
