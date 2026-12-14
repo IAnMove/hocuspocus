@@ -79,11 +79,40 @@ Repite la llamada con `"kind": "text"` antes de elegir un rótulo y con
 `"kind": "finish"` antes de `set_finish`. La respuesta es el JSON del catálogo:
 objetos con `id`. Copia esos ids; no los inventes.
 
+### Dirigir un anime a partir de unas frases
+
+En el perfil Series, llama a `scenes.anime.direct` con este argumento para
+ensayar un corto completo en español. La operación es de solo lectura.
+
+```json
+{"version":1,"input":{"story":"anime-sky","full":true}}
+```
+
+Para otro ejemplo sin ilustraciones usa `anime-august`. Para editar el guion,
+pide a `scenes.catalog` el `kind:"cels"` y el `id` del ejemplo. Copia
+`result.entry.script` en `input`, conserva `full:true` y sustituye los textos.
+Un guion propio puede ser tan breve como este.
+
+```json
+{"version":1,"input":{"full":true,"set":"roof","story":{"title":"El mensaje","prop":"radio","lines":[{"who":"A","text":"¿Lo oyes?","beat":"ask","shot":"detail"},{"who":"B","text":"Nos está llamando.","beat":"wonder","look":"sky"}]}}}
+```
+
+Revisa los planos de `result.cuts` y las frases de `result.timeline`.
+Sin tomas son duraciones aproximadas con subtítulos. `result.media`
+contiene propuestas, sin trabajos en cola. Solo si se ha pedido producir,
+ejecuta las `command` elegidas con las herramientas de generación disponibles
+en el perfil y los permisos del usuario. Mantén el mismo `workspace`.
+Para volver a montar, pasa los nombres reales de las grabaciones en
+`input.assets.takes`, una por frase y en orden. Las ilustraciones
+`assets.background` y `assets.detail` son opcionales. Puedes seguir
+con el paso 7 usando `result.document`. La [guía del director](../development/procedural-video/ANIME_DIRECTOR.md)
+incluye varias localizaciones, edición de una sola toma y el recorrido del Wizard.
+
 ### Alternativa sin imágenes ni vídeo generados
 
 Para anime dibujado consulta `scenes.catalog` con `kind:"cels"`. Con
 `id:"cel-platform"` devuelve `result.entry.document`, una escena completa.
-Los demás ids devuelven una capa. Pásalos en `layers[].preset` a
+Los ids de capas también llevan el prefijo `cel-`. Pásalos en `layers[].preset` a
 `scenes.cels.compose`, ordenados del fondo al primer término. Esta vía
 permite saltar directamente al paso 7 con `result.document`. La respuesta
 por defecto es un resumen. Usa `full:true` para recibir la escena editable.
