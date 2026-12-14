@@ -157,7 +157,7 @@ def _check_release(clips, movie):
         raise ValueError("Missing chapters or subtitles")
 
 
-def assemble(projects: list[Path], out: Path, *, title="", language="und", music_db=0., html=False):
+def assemble(projects: list[Path], out: Path, *, title="", language="und", music_db=0., html=False, web=False):
     if not projects or not -36 <= music_db <= 0 or not re.fullmatch("[a-z]{3}", language):
         raise ValueError("Choose projects, a three-letter language tag and a music gain from -36 to 0 dB")
     if out.exists():
@@ -177,6 +177,11 @@ def assemble(projects: list[Path], out: Path, *, title="", language="und", music
         if html:
             write_player([(c.scene, c.root) for c in clips], work / "player.html", captions=True)
             files.append("player.html")
+        if web:
+            # Some WebKit/GStreamer backends reject MP4 timed text. Pair this copy with dialogue.vtt.
+            _ffmpeg(work, "-i", "movie.mp4", "-map", "0:v:0", "-map", "0:a:0", "-c", "copy",
+                    "-movflags", "+faststart", "web.mp4")
+            files.append("web.mp4")
         out.mkdir()
         for name in files:
             (work / name).rename(out / name)
@@ -190,6 +195,7 @@ def main():
     parser.add_argument("--language", default="und", help="Three-letter language tag for audio and subtitles, e.g. spa")
     parser.add_argument("--music-db", type=float, default=0., help="Additional music gain from -36 to 0 dB")
     parser.add_argument("--html", action="store_true", help="Also write an offline player with the same mix")
+    parser.add_argument("--web", action="store_true", help="Also write web.mp4 for browsers with external WebVTT")
     args = parser.parse_args()
     try:
         assemble(**vars(args))

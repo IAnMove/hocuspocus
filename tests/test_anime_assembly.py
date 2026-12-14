@@ -58,12 +58,17 @@ def test_chapters_keep_every_frame_and_align_a_quieter_score_after_a_silent_clip
         path.write_text("<html></html>", encoding="utf-8")
 
     monkeypatch.setattr(reel, "write_player", player)
-    reel.assemble([a, b], target, title="Final\n[CHAPTER]\nSTART=9", language="spa", music_db=-6, html=True)
+    reel.assemble([a, b], target, title="Final\n[CHAPTER]\nSTART=9", language="spa", music_db=-6, html=True, web=True)
     assert (target / "player.html").is_file()
     assert json.loads((b / "render/clip.maestro-scene.json").read_bytes()) == second
-    assert {p.name for p in target.iterdir()} == {"player.html", "movie.mp4", "dialogue.vtt", "chapters.json"}
+    names = {"player.html", "movie.mp4", "web.mp4", "dialogue.vtt", "chapters.json"}
+    assert {p.name for p in target.iterdir()} == names
     movie = target / "movie.mp4"
     assert _frames(movie) == _frames(a / "render/movie.mp4") + _frames(b / "render/movie.mp4")
+    web = target / "web.mp4"
+    assert _frames(web) == _frames(movie)
+    streams = {s["codec_type"]: s for s in reel._probe(web)["streams"]}
+    assert "subtitle" not in streams and streams["audio"]["tags"]["language"] == "spa"
     probe = reel._probe(movie)
     assert [c["tags"]["title"] for c in probe["chapters"]] == [first["name"], second["name"]]
     assert float(probe["chapters"][1]["start_time"]) == pytest.approx(13 / 24, abs=.00051)
