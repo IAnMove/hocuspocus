@@ -96,3 +96,135 @@ def test_missed_anchor_never_records_a_bad_take(monkeypatch, tmp_path):
     assert len(history) == 2 and not (folder / "media").exists()
     assert not (folder / "story.json").exists()
     assert (folder / "writer.json").is_file()
+
+
+@pytest.mark.parametrize(("brief", "roles"), [
+    ("Seis turnos en orden A B A B B A. Ella saluda.", "ABABBA"),
+    ("Orden de turnos: B, A, B, A", "BABA"),
+    ("They speak in order B A A B!", "BAAB"),
+    ("Turn order: A, B, B, A\r\nMorning.", "ABBA"),
+    ("Un andén.\nB: Señala el cartel\nA. Le hace gracia", "BA"),
+    ("En orden alfabético van Ana y Bea. Luego A y B salen.", ""),
+    ("Las puertas se abren en orden A B C.", ""),
+])
+def test_an_explicit_role_order_in_a_paragraph_is_a_contract(brief, roles):
+    from scripts.anime.writer import turn_order
+
+    assert turn_order(brief) == list(roles)
+
+
+def test_validate_order_before_contacting_the_local_writer(monkeypatch, tmp_path):
+    history = _mock(monkeypatch, [])
+    for brief in ("En orden A B.\nB: Oh\nA: Eh", "En orden A B. En orden A B A.", "En orden " + "A B " * 11):
+        with pytest.raises(ValueError, match="turn"):
+            _script(_args(tmp_path, ["--idea", brief, "--storyboard"]))
+    with pytest.raises(ValueError, match="must-say"):
+        _script(_args(tmp_path, ["--idea", "En orden A B.", "--storyboard", "--must-say", "3", "mar"]))
+    assert history == []
+
+
+def test_a_cast_list_from_a_small_writer_cannot_move_a_required_phrase(monkeypatch, tmp_path):
+    names = {"A": "Miranda", "B": "Dani"}
+    raw = {"idea": "Un vagón. En orden A B A B.", "cast": {a: {"name": n} for a, n in names.items()}}
+    source = tmp_path / "brief.json"
+    source.write_text(json.dumps(raw))
+    dialogue = ["A: ¿Dónde está mi billete?", "B: ¡Mira!", "A: Solo veo el cielo.", "B: En la ventana."]
+    history = _mock(monkeypatch, [
+        {"title": "Viaje", "set": "carriage", "light": "dawn", "weather": "still", "event": "none", "arrival": "none"},
+        {"lines": ["A: Miranda", "B: Dani", *dialogue]},
+        {"place": "Rolling hills", "reveal": 4, "beats": ["ask", "quiet", "wonder", "joy"]},
+    ])
+    spec = _script(_args(tmp_path, [str(source), "--storyboard", "--must-say", "4", "la ventana"]))
+    assert [r["text"] for r in spec["story"]["lines"]] == [row[3:] for row in dialogue]
+    assert len(history) == 3 and json.loads(history[1][-1]["content"])["turns"] == list("ABAB")
+
+
+def test_a_wrong_length_or_order_is_not_silently_truncated():
+    from scripts.anime.writer import dialogue
+
+    names = {"A": "Miranda", "B": "Dani"}
+    script = {"title": "Viaje", "lines": ["A: Miranda", "B: Dani", "B: Deprisa.", "A: ¿Eh?"]}
+    with pytest.raises(ValueError, match="turns"):
+        dialogue(script, "AB", names)
+    with pytest.raises(ValueError, match="turns"):
+        dialogue(script, "BA", {**names, "B": "Daniel"})
+    assert len(dialogue(script, "ABBA", names)["lines"]) == 4
+    assert len(dialogue(script, (), names)["lines"]) == 4
+
+
+def _prior(tmp_path):
+    """Reuse the last of two locations, with a specific painting, voice and costume."""
+    old = {"workspace": "film", "format": "portrait", "seed": 500, "artTakes": {"background2": 3, "detail2": 2},
+           "cast": {"A": {"name": "Maia", "voice": "serena", "design": {"hair": "bob"}},
+                    "B": {"name": "Teo", "look": "scholar", "voice": "ryan"}},
+           "set": "coast", "story": {
+               "title": "Amanece", "place": "A lighthouse", "light": "night",
+               "lines": [{"who": "A", "text": "No se ve."}, {"who": "B", "text": "¡Al tejado!"},
+                         {"who": "A", "text": "¿Lo oyes?"}, {"who": "B", "text": "Por fin."}],
+               "changes": [{"set": "roof", "line": 3, "place": "Old bricks", "light": "dawn",
+                            "weather": "petals", "detail": "A red radio.", "entrance": {"B": "walk"}}],
+               "effects": [{"line": 4, "kind": "whale"}]}}
+    src = tmp_path / "previous.json"
+    src.write_text(json.dumps(old))
+    return src, old
+
+
+def test_continue_from_keeps_the_final_set_and_exact_painting_requests(monkeypatch, tmp_path):
+    from services.anime_script import plan
+
+    source, old = _prior(tmp_path)
+    history = _mock(monkeypatch, [
+        {"lines": ["B: ¿Ahora?", "A: ¡La radio!", "B: Viene de lejos.", "A: ¡La oigo!"]},
+        {"title": "Hola", "event": "radio", "beats": ["ask", "wonder", "quiet", "joy"], "reveal": 2},
+    ])
+    spec = _script(_args(tmp_path, ["--storyboard", "--idea", "En orden B A B A. Suena la radio.",
+                                    "--continue-from", str(source), "--must-say", "2", "radio"]))
+    assert len(history) == 2  # No new location or painting decision
+    brief = json.loads(history[0][1]["content"])
+    assert brief["previous"] == ["B: ¡Al tejado!", "A: ¿Lo oyes?", "B: Por fin."]
+    assert brief["A"] == "Maia" and brief["B"] == "Teo"
+    assert "título" in history[1][0]["content"]
+    assert spec["cast"] == plan(old)["cast"] and spec["set"] == "roof"
+    assert spec["format"] == "portrait" and spec["artTakes"] == {"background": 3, "detail": 2}
+    story = spec["story"]
+    assert story["light"] == "dawn" and story["weather"] == "petals" and story["opening"] == "continue"
+    assert "entrance" not in story and "effects" not in story
+    assert story["moment"] == {"kind": "radio", "line": 2}
+    before = {m["key"]: m["command"] for m in plan(old)["media"]}
+    after = {m["key"]: m["command"] for m in plan(spec)["media"]}
+    assert after["background"] == before["background2"] and after["detail"] == before["detail2"]
+    assert json.loads(source.read_text()) == old
+
+
+def test_continue_sends_neither_art_nor_workspace_and_drops_an_unrelated_insert(monkeypatch, tmp_path):
+    src, old = _prior(tmp_path)
+    old["assets"] = {"background2": "real-photo.png", "takes": ["audio.wav"] * 4}
+    old["workspace"] = "private-workspace"
+    old["language"] = "en"
+    old["story"]["changes"][0]["detail"] = "A ticket"
+    src.write_text(json.dumps(old))
+    history = _mock(monkeypatch, [
+        {"lines": ["B: Now?", "A: Look!"]},
+        {"title": "Sunrise", "event": "none", "beats": ["ask", "joy"], "reveal": 2, "place": "Other set"},
+        {"title": "Sunrise", "event": "none", "beats": ["ask", "joy"], "reveal": 2},
+    ])
+    spec = _script(_args(tmp_path, ["--storyboard", "--idea", "Turn order: B A.", "--continue-from", str(src)]))
+    assert len(history) == 3
+    for secret in ("real-photo.png", "audio.wav", "private-workspace", "A ticket", "Old bricks", "serena"):
+        assert secret not in json.dumps(history)
+    assert "assets" not in spec and "detail" not in spec["story"]
+    assert spec["story"]["place"] == "Old bricks" and spec["story"]["lines"][1]["shot"] == "reaction"
+
+
+def test_continue_rejects_conflicting_inputs_and_malformed_prior_before_any_calls(monkeypatch, tmp_path):
+    history = _mock(monkeypatch, [])
+    src, old = _prior(tmp_path)
+    other = tmp_path / "override.json"
+    other.write_text(json.dumps({"idea": "Hello", "cast": {"B": {"name": "Ben"}}}))
+    for options in (["--idea", "Rooftop"], [str(other), "--storyboard"]):
+        with pytest.raises(ValueError, match="continue-from"):
+            _script(_args(tmp_path, [*options, "--continue-from", str(src)]))
+    src.write_text(json.dumps({**old, "path": "invalid"}))
+    with pytest.raises(ValueError, match="path"):
+        _script(_args(tmp_path, ["--idea", "Here", "--storyboard", "--continue-from", str(src)]))
+    assert history == []

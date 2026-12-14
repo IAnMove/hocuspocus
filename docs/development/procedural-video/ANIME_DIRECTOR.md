@@ -80,6 +80,26 @@ Para producir el corto de una vez con las voces locales, añade a esa misma orde
 
 En Video 2D también puedes pegar las frases, elegir **Sorpresa visual** y señalar en qué frase se descubre. En el Wizard o por MCP añade `"moment":{"kind":"aurora","line":5}` dentro de `story`. Sirven también `comet`, `whale`, `signal`, `radio` y `fireflies`. El motor reserva uno de los ocho efectos, prepara la mirada y la pausa, muestra el suceso y vuelve a la reacción. Respeta las indicaciones explícitas y los límites entre lugares. Para la aurora elige `coast` y `light:"night"` para ver el reflejo en el mar.
 
+Escribe `En orden A B A B B A.` en tu párrafo para fijar seis turnos, o empieza cada línea de la idea con `A:` o `B:`. En inglés también puedes usar `Turn order: B A A B.`. El orden explícito se verifica antes de doblar. Si el escritor devuelve los dos nombres del reparto como entradas extra al principio, se retiran solo si coinciden exactamente y quedan todos los turnos pedidos. Un orden incorrecto pasa por una corrección. Comprueba las palabras y la intención de cada frase en `dialogue.json` antes de producir una versión larga.
+
+### Escribir otro capítulo con los mismos personajes
+
+Con `--storyboard`, usa `--continue-from` seguido del `story.json` anterior y añade una idea nueva. Este ejemplo parte del ensayo del cumpleaños y sigue en el muelle.
+
+```sh
+app/env/bin/python scripts/direct_anime.py \
+  --continue-from aurora-01/story.json --storyboard \
+  --idea "En orden B A B A. Nico pregunta si guarda el recibo del regalo. Lía se ríe. Él pregunta qué ha dicho. Ella pide otro cumpleaños mañana." \
+  --must-say 4 "mañana" --llm "$BASE" --model "$MODELO" \
+  --out aurora-03 --sheet --html
+```
+
+El escritor recibe el encargo nuevo, los nombres, el tipo de escenario y hasta las tres últimas réplicas como contexto. Escribe el diálogo y después decide el título, las emociones y el momento visual. HocusPocus conserva el diseño, la selección de voz, el idioma, la semilla, el formato, el espacio de trabajo y la última localización, incluidos el fondo, la iluminación y el tiempo. Entra directamente en el primer plano del nuevo guion. Los archivos, las grabaciones anteriores y las indicaciones del pintor se quedan fuera del mensaje al escritor.
+
+Si guardaste las pinturas, añade `--reuse aurora-01 --art cached` para usarlas sin generar imágenes. La ruta de `--reuse` debe contener `media/` con las tomas y sus recibos. `--continue-from` recupera los ajustes del fondo, no sus archivos. Un fondo dibujado por código seguirá dibujado por código. No se repiten la entrada del personaje ni los efectos anteriores. Si quieres retomar un efecto en pleno movimiento, ajusta `elapsed` en el guion nuevo como se indica más abajo.
+
+La entrada nueva admite el texto de `--idea` o un JSON con solo `idea`. Para cambiar de lugar o de reparto, parte de una nueva escaleta. Una continuación usa solo el último lugar del capítulo anterior. Si aparece una radio y el plano de detalle anterior describía una radio, se puede reutilizar esa pintura. En otro caso el motor dibuja la radio.
+
 ### Conservar una pista o un remate
 
 Si una palabra es importante para entender lo que ocurre, indica en qué frase debe oírse. La numeración empieza en 1. Para que las posiciones sean estables, enumera los turnos con `A:` y `B:` en el encargo.

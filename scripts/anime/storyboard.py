@@ -2,9 +2,8 @@
 from __future__ import annotations
 
 import json
-import re
 
-from scripts.anime import pickup, writer
+from scripts.anime import continuity, pickup, writer
 from scripts.anime.phrases import contains
 from services.anime_moment import KINDS
 from services.anime_script import BEATS, plan
@@ -37,8 +36,8 @@ Usa la cantidad de frases del encargo o bien ocho. No incluyas narrador ni acota
 objeto JSON con la lista de frases y el prefijo del hablante en cada una. Formato {"lines":["A: una frase",
 "B: respuesta", "..."]}."""
 
-ENGLISH = """Write only the eight spoken lines of an original animated short. Use conversational English.
-Respect the order of events and number of lines requested in the brief. Each speaker responds to the last.
+ENGLISH = """Write just the dialogue of an original animated short. Use conversational English.
+Respect the order of events and number of lines in the brief. Default to eight. Each speaker responds to the last.
 Name the phenomenon when it is revealed, never before. Stop on the punchline. No filler, repeated dialogue,
 narrator or directions. Return JSON with an array of lines, each prefixed with A: or B: to mark the role.
 Format {"lines":["A: one line","B: the answer", "..."]}."""
@@ -87,7 +86,7 @@ def _dialogue(obj, setting, turns, names=None):
     if set(obj) != {"lines"} or not isinstance(obj["lines"], list):
         raise ValueError('Return only {"lines":["A: ...","B: ..."]}')
     lines = [_labelled(line, names or {}) for line in obj["lines"]]
-    rows = writer.dialogue({"title": setting["title"], "lines": lines}, turns)["lines"]
+    rows = writer.dialogue({"title": setting["title"], "lines": lines}, turns, names)["lines"]
     if len(rows) < (len(turns) or 4) or {row["who"] for row in rows} != {"A", "B"}:
         raise ValueError("Write a complete scene for both speakers, A and B")
     texts = [row["text"].strip("¿?¡!.,… ").casefold() for row in rows]
@@ -97,35 +96,53 @@ def _dialogue(obj, setting, turns, names=None):
     return rows
 
 
-def _direct(obj, setting, rows):
-    if set(obj) != {"place", "reveal", "beats"}:
-        raise ValueError("Only place, reveal and beats")
-    marks, cue = obj["beats"], obj["reveal"]
+def _perform(story, rows, marks, cue, event):
     if not isinstance(marks, list) or len(marks) != len(rows) or any(b not in BEATS for b in marks):
         raise ValueError(f"Choose exactly {len(rows)} beats from {BEATS}")
     if type(cue) is not int or not 1 <= cue <= len(rows):
         raise ValueError(f"reveal is an integer from 1 to {len(rows)}")
-    story = {key: setting[key] for key in ("title", "light", "weather")}
-    story.update(place=obj["place"], lines=[{**row, "beat": beat} for row, beat in zip(rows, marks)])
-    if setting["arrival"] != "none":
-        story["entrance"] = {setting["arrival"]: "run"}
-    if setting["event"] != "none":
-        story["moment"] = {"kind": setting["event"], "line": cue}
+    story["lines"] = [{**row, "beat": beat} for row, beat in zip(rows, marks)]
+    if event != "none":
+        story["moment"] = {"kind": event, "line": cue}
     else:
         story["lines"][cue - 1]["shot"] = "reaction"
+
+
+def _direct(obj, setting, rows):
+    if set(obj) != {"place", "reveal", "beats"}:
+        raise ValueError("Only place, reveal and beats")
+    story = {key: setting[key] for key in ("title", "light", "weather")}
+    story["place"] = obj["place"]
+    if setting["arrival"] != "none":
+        story["entrance"] = {setting["arrival"]: "run"}
+    _perform(story, rows, obj["beats"], obj["reveal"], setting["event"])
     plan({"story": story, "set": setting["set"]})
     return story
 
 
-def _spoken(client, base, context, setting, turns, names, required):
-    language = base["language"]
+def _instructions(language, turns, continuing, required):
     prompt = SPANISH if language == "es" else ENGLISH
-    minimum = max(required, default=0)
+    if turns:
+        order = " ".join(turns)
+        prompt += (f"\nEscribe exactamente {len(turns)} réplicas en este orden: {order}. Omite la lista de personajes."
+                   if language == "es" else
+                   f"\nWrite exactly {len(turns)} lines in this order: {order}. Do not repeat the cast list.")
+    if continuing:
+        prompt += ("\nLo que figura en previous ya ocurrió. Continúa a partir de ahí sin repetir esas frases."
+                   if language == "es" else "\nStart after the previous lines. Do not reproduce them.")
     if required:
         if language == "es":
             prompt += "\nLas frases numeradas desde 1 deben incluir literalmente las palabras de mustSay."
         else:
             prompt += "\nThe lines numbered from 1 must contain the exact phrases given in mustSay."
+    return prompt
+
+
+def _spoken(client, base, context, setting, turns, names, required):
+    language = base["language"]
+    prompt = _instructions(language, turns, "previous" in context, required)
+    minimum = max(required, default=0)
+    if required:
         context = {**context, "mustSay": required}
 
     def check(obj):
@@ -146,27 +163,53 @@ def _spoken(client, base, context, setting, turns, names, required):
     return rows
 
 
-def write(idea, config, api, model, folder, *, thinking="auto", mode="json", required=None):
+def _continue(client, previous, context, turns, names, required, folder):
+    config = previous.config
+    context = {**context, "previous": previous.recent, "location": config["set"]}
+    rows = _spoken(client, config, context, {"title": previous.title}, turns, names, required)
+    shot = {"location": config["set"], "lineCount": len(rows),
+            "lines": [f"{i}. {r['who']}: {r['text']}" for i, r in enumerate(rows, 1)]}
+    prompt = continuity.DIRECT_ES if config["language"] == "es" else continuity.DIRECT
+
+    def check(obj):
+        story = previous.new_story(obj)
+        _perform(story, rows, obj["beats"], obj["reveal"], obj["event"])
+        plan({**config, "story": story})
+        return story
+
+    story = client.complete("acting", prompt, json.dumps(shot, ensure_ascii=False), check, temperature=.33)
+    writer._save(folder / "dialogue.json", {"title": story["title"], "lines": rows})
+    return {**config, "story": story}
+
+
+def write(idea, config, api, model, folder, *, thinking="auto", mode="json", required=None, previous=None):
     if not isinstance(idea, str) or not 1 <= len(idea.strip()) <= 4000 or not model or config.get("assets"):
         raise ValueError("A storyboard needs --model, an idea of 1–4000 characters and no attached files")
-    turns = re.findall(r"^\s*([AB])[:.]\s+", idea, flags=re.MULTILINE)
+    turns = writer.turn_order(idea)
     if turns and (len(turns) > 20 or set(turns) != {"A", "B"}):
         raise ValueError("Use both speakers in at most 20 turns")
     if turns and max(required or {}, default=0) > len(turns):
         raise ValueError("--must-say refers to a line outside the supplied turns")
+    if previous is not None and config:
+        raise ValueError("For --continue-from, supply just a new idea. The previous script defines the cast and set.")
+    resume = continuity.Continuation(previous) if previous is not None else None
+    if resume:
+        config = resume.config
     base = plan({**config, "story": {"title": "Cast", "lines": [{"who": "A", "text": "OK"}]}})
     names = {k: role["name"] for k, role in base["cast"].items()}
+    client = writer._Client(api, model, folder, base["seed"], thinking, mode)
+    context = {"A": names["A"], "B": names["B"], "brief": idea}
+    if turns:
+        context["turns"] = turns
+    if resume:
+        return _continue(client, resume, context, turns, names, required or {}, folder)
     note = {"cast": names, "language": base["language"], "brief": idea}
     if "set" in config:
         note["set"] = config["set"]
-    client = writer._Client(api, model, folder, base["seed"], thinking, mode)
     setup = STAGE_ES if base["language"] == "es" else STAGE
     setting = client.complete("setting", setup, json.dumps(note, ensure_ascii=False),
                               lambda obj: _setting(obj, config.get("set"), names), temperature=.32)
     writer._save(folder / "setting.json", setting)
-    context = {"A": names["A"], "B": names["B"], "brief": idea}
-    if turns:
-        context["turns"] = turns
     rows = _spoken(client, base, context, setting, turns, names, required or {})
     writer._save(folder / "dialogue.json", {"title": setting["title"], "lines": rows})
     shot = {"setting": setting, "lineCount": len(rows),

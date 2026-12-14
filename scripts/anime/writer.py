@@ -47,12 +47,41 @@ def object_from(response):
     return obj
 
 
-def dialogue(obj, turns=()):
-    if (set(obj) != {"title", "lines"} or not isinstance(obj["lines"], list)
-            or not 1 <= len(obj["lines"]) <= 20):
+def turn_order(idea):
+    """Recognise explicit A/B directions only. A speaker's name in ordinary prose is not a cue."""
+    labels = re.findall(r"^\s*([AB])[:.]\s+", idea, flags=re.MULTILINE)
+    orders = re.findall(
+        r"\b(?i:en orden|orden de turnos|in order|turn order)\b[ \t:]*"
+        r"([AB](?:[ \t,]+[AB])+)[ \t]*(?=[.!?;]|\r?$)", idea, flags=re.MULTILINE,
+    )
+    for order in orders:
+        requested = re.findall("[AB]", order)
+        if labels and labels != requested:
+            raise ValueError("Conflicting A/B turn orders in the brief")
+        labels = requested
+    return labels
+
+
+def _spoken_only(lines, turns, names):
+    # A small writer may echo the cast before the dialogue. Only drop the two exact
+    # entries when they are extra. The spoken lines still have to match the supplied order.
+    if not turns or not names or len(lines) != len(turns) + 2:
+        return lines
+    for role, line in zip("AB", lines):
+        name = names.get(role)
+        if not name or line not in (f"{role}: {name}", {"who": role, "text": name}):
+            return lines
+    return lines[2:]
+
+
+def dialogue(obj, turns=(), names=None):
+    if set(obj) != {"title", "lines"} or not isinstance(obj["lines"], list):
+        raise ValueError("Expected a title and a list of lines")
+    spoken = _spoken_only(obj["lines"], turns, names)
+    if not 1 <= len(spoken) <= 20:
         raise ValueError("Expected title and 1 to 20 lines only")
     lines = []
-    for item in obj["lines"]:
+    for item in spoken:
         if isinstance(item, str) and item[:2] in ("A:", "B:"):
             lines.append({"who": item[0], "text": item[2:].strip()})
         elif isinstance(item, dict) and set(item) == {"who", "text"}:
@@ -134,12 +163,12 @@ def write(idea: str, config: dict, api: LocalAPI, model: str, folder: Path, *, t
     premise = (json.dumps(names, ensure_ascii=False) + "\n" if names else "") + idea
     client = _Client(api, model, folder, defaults["seed"], thinking, mode)
     first = WRITER_EN if defaults["language"] == "en" else WRITER
-    turns = re.findall(r"^\s*([AB])[:.]\s+", idea, flags=re.MULTILINE)
+    turns = turn_order(idea)
     if len(turns) > 20:
         raise ValueError("Split outlines longer than twenty turns into scenes")
     if turns:
         premise += f"\nExactly {len(turns)} turns: {', '.join(turns)}."
-    draft = client.complete("dialogue", first, premise, lambda obj: dialogue(obj, turns))
+    draft = client.complete("dialogue", first, premise, lambda obj: dialogue(obj, turns, names))
     _save(folder / "dialogue.json", draft)
     context = f"{premise}\n{len(draft['lines'])} lines:\n{json.dumps(draft, ensure_ascii=False)}"
     instructions = DIRECTOR

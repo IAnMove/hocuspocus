@@ -30,6 +30,8 @@ def parser():
     local.add_argument("--llm", help="OpenAI-compatible loopback base URL, e.g. http://127.0.0.1:8080/v1")
     local.add_argument("--model", help="Name loaded by your local inference server")
     local.add_argument("--storyboard", action="store_true", help="Stage a two-actor idea with one visual reveal")
+    local.add_argument("--continue-from", type=Path, metavar="STORY",
+                       help="With --storyboard, keep the last location, cast and painting settings of a local story.json")
     local.add_argument("--must-say", nargs=2, action="append", metavar=("LINE", "WORDS"),
                      help="Keep a short phrase in this line of a storyboard or voice revision. Repeat for other lines.")
     local.add_argument("--polish", action="store_true", help="Give each line with an include phrase its own acting pass")
@@ -87,12 +89,15 @@ def _script(args):
         spec = anime_script.expand(_input(args.source)) if args.source else {"idea": args.idea}
     if args.polish and "outline" not in spec:
         raise ValueError("--polish is for an annotated outline")
+    if args.continue_from and not args.storyboard:
+        raise ValueError("Use --continue-from with --storyboard and a new idea")
     if args.storyboard:
         if not args.llm or args.revise or args.note or "story" in spec or "idea" not in spec or "outline" in spec:
             raise ValueError("Use --storyboard with an idea, --llm and --model")
         idea = spec.pop("idea")
         return storyboard.write(idea, spec, LocalAPI(args.llm), args.model, args.out,
-                                thinking=args.thinking, mode=args.response, required=required)
+                                thinking=args.thinking, mode=args.response, required=required,
+                                previous=_input(args.continue_from) if args.continue_from else None)
     if "outline" in spec:
         if not args.llm or args.revise or args.note or "story" in spec or "idea" in spec:
             raise ValueError("Use an outline alone with --llm and --model")
