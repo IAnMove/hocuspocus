@@ -1,3 +1,4 @@
+import type { Plate } from '../src/lib/scene2d/cel/contract'
 import { actorFrame } from '../src/lib/scene2d/cel/acting'
 import { lastPicture } from '../src/lib/scene2d/cel/shots'
 import { createSceneEvaluator } from '../src/lib/scene2d/evaluate'
@@ -16,11 +17,19 @@ export type Clip = { scene: AnimatorScene; audio: string; art?: Record<string, s
 declare const WITH_SCREEN_FX: boolean
 const paint = WITH_SCREEN_FX ? paintScene2D : paintSceneFrame
 
+// Exhaustive so new animation effects never silently disappear into the set.
+const plateGroup: Record<Plate['kind'], 'set' | 'fx'> = {
+  sky: 'set', harbor: 'set', pier: 'set', platform: 'set', train: 'set', carriage: 'set',
+  terrace: 'set', roof: 'set', lighthouse: 'set', radio: 'set',
+  aurora: 'fx', comet: 'fx', fireflies: 'fx', whale: 'fx', shadow: 'fx', echo: 'fx', brush: 'fx',
+  speed: 'fx', rays: 'fx', signal: 'fx', light: 'fx', petals: 'fx', rain: 'fx', snow: 'fx',
+}
+
 function group(layer: AnimatorLayer): Group {
   if (layer.type === 'camera') return 'camera'
   if (layer.cel?.kind === 'actor') return 'cast'
-  if (layer.cel && ['comet', 'signal', 'light', 'speed', 'rays', 'petals', 'rain', 'snow', 'fireflies', 'brush'].includes(layer.cel.kind)) return 'fx'
-  return 'set'
+  if (layer.type === 'effect') return 'fx'
+  return layer.cel ? plateGroup[layer.cel.kind] : 'set'
 }
 
 function cuts(scene: AnimatorScene, fps: number, last: number) {

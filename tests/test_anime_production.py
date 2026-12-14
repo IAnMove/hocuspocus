@@ -45,7 +45,7 @@ def test_dubbing_only_retries_suspect_lines_and_reuses_identical_deliveries(tmp_
 
     monkeypatch.setattr(media, "_worker", worker)
     heard = iter(["Cierro ya", "Otra cosa.", "Espera"])
-    monkeypatch.setattr(dubbing, "_recognizer", lambda *a: lambda p: (next(heard), 1.5))
+    monkeypatch.setattr(dubbing, "_recognizer", lambda *a: lambda p: (next(heard), 1.5, None))
     report = []
     selected, recorded, checks = dubbing.review(spec, ready, report, args)
     assert calls == [(["voice-02"], 2)]
@@ -67,7 +67,7 @@ def test_dubbing_keeps_an_earlier_take_on_ties_or_regression(tmp_path, monkeypat
                                 "--check-voices", str(tmp_path), "--retakes", "2"])
     supplied = {**spec, "assets": {"takes": ["earlier.wav"]}}
     transcript = iter(["No me veo", "Ya la veo", "Ya le veo"])
-    monkeypatch.setattr(dubbing, "_recognizer", lambda *a: lambda p: (next(transcript), 1.5))
+    monkeypatch.setattr(dubbing, "_recognizer", lambda *a: lambda p: (next(transcript), 1.5, None))
     monkeypatch.setattr(media, "_worker", lambda *a: None)
     # One missed word is tolerated in short Spanish lines. Use a longer line to test tied warnings.
     output, _, checks = dubbing.review(spec, supplied, [], args)
@@ -85,6 +85,23 @@ def test_dubbing_keeps_an_earlier_take_on_ties_or_regression(tmp_path, monkeypat
     dubbing.validate(args, supplied)
     with pytest.raises(ValueError, match="assets.takes"):
         dubbing.validate(args, spec)
+
+
+def test_word_timing_catches_a_long_sound_before_a_correct_short_line():
+    from scripts.anime.dubbing import _metrics, _rank
+
+    def line(duration, first, last):
+        return _metrics("Mira al cielo.", "¡Mira al cielo!", duration, "es", [], (first, last))
+
+    lead = line(3.256, 2.04, 3.18)
+    tail = line(3.2, .08, 1.5)
+    normal = line(1.43, .12, 1.24)
+    assert lead["wer"] == 0 and lead["beforeWords"] == 2.04 and lead["retry"] and lead["review"]
+    assert tail["afterWords"] == 1.7 and tail["checkTiming"] and tail["retry"]
+    assert not normal["checkTiming"] and not normal["review"]
+    assert _rank(normal) < _rank(lead)
+    assert not line(10., 1., 9.)["checkTiming"]
+    assert not line(1.3, .46, .93)["checkTiming"]
 
 
 def test_dubbing_distinguishes_spanish_word_boundaries_from_words_lost_or_slow_delivery():

@@ -129,7 +129,7 @@ app/env/bin/python scripts/direct_anime.py voz-cielo/story.json --out pintura-ci
   --score tide --html --mp4 --quality final
 ```
 
-La primera orden graba las nueve voces línea por línea y dibuja todos los fotogramas. La segunda reutiliza esas tomas y pinta dos imágenes para el mismo montaje. Para evaluar el doblaje con un Whisper ya instalado, añade `--check-voices app/ckpts --retakes 2` a la primera orden. El informe `voice-review.json` conserva la transcripción, la tasa de errores de palabras, el ritmo y las alternativas. Revisa de oído los avisos. Una separación distinta de las mismas sílabas puede levantar un aviso sin merecer otra grabación.
+La primera orden graba las nueve voces línea por línea y dibuja todos los fotogramas. La segunda reutiliza esas tomas y pinta dos imágenes para el mismo montaje. Para evaluar el doblaje con un Whisper ya instalado, añade `--check-voices app/ckpts --retakes 2` a la primera orden. El informe `voice-review.json` conserva la transcripción, la tasa de errores de palabras, el ritmo y las alternativas. Si hay marcas de palabra, `beforeWords` y `afterWords` miden en segundos cuánto queda fuera de lo reconocido. `checkTiming` pide revisión cuando uno de esos tramos dura al menos 0,9 segundos y cubre el 28 % de la toma o más. Es útil para descubrir una risa larga antes de una frase bien transcrita. No se recorta la pista a partir de estas estimaciones. Revisa de oído los avisos. Una separación distinta de las mismas sílabas puede levantar un aviso sin merecer otra grabación.
 
 | Opción | Recurso local |
 | --- | --- |
@@ -137,6 +137,8 @@ La primera orden graba las nueve voces línea por línea y dibuja todos los foto
 | `--check-voices RUTA` | Un directorio local de faster-whisper con modelo, configuración y tokenizador, o la raíz de checkpoints con faster-whisper-small instalado. Usa CPU. |
 | `--art gpu` | [Qwen Image 2.1 Turbo](https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo) instalado con `qwen_image_2.1_turbo_int8_convrot.safetensors`, `Qwen3-VL-8B-Instruct/qwen3vl_8b_int8_convrot.safetensors` y `vae/qwen_image_2.1_vae_bf16.safetensors`. |
 | `--score` | Música instrumental original sintetizada en CPU con `tide`, `august`, `dusk`, `glass` o `rail`. La mezcla reserva 12 dB de atenuación bajo el diálogo. |
+
+La boca sigue el audio. Si has instalado el alineador de fonemas en HocusPocus, se usa en CPU con el texto de cada frase y su idioma. Si solo tienes Rhubarb, se utiliza su reconocimiento fonético. En un equipo sin ninguno de los dos queda una aproximación por volumen. Para conservar exactamente una sincronización que ya te gusta, vuelve a montar el documento guardado con `scripts/compose_cels.py`. Volver a analizar las mismas voces con otro motor puede cambiar la boca.
 
 El trabajador de imágenes de la terminal requiere una sola GPU NVIDIA y `nvidia-smi`. Para arrancar pide al menos 11 500 MiB libres, como máximo un 10 % de actividad y hasta 3000 MiB en otros procesos de cómputo. Son límites conservadores de este comando. No garantizan que el modelo quepa en todas las máquinas. Si aparece otro proceso o aumenta su uso de memoria, el trabajador puede interrumpir el lote. No descarga el LLM. Con la GPU ocupada usa la primera orden o aporta imágenes locales. Studio conserva su propia cola y gestión de recursos.
 

@@ -4,7 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import JSZip from 'jszip'
 import { speechTestWav } from '../helpers/speechAssets'
-import { celStarter } from '../../src/lib/scene2d/cel/studio'
+import { cels, celStarter } from '../../src/lib/scene2d/cel/studio'
 import type { Scene } from '../../src/types'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { closeApp } from '../helpers/gotoApp'
@@ -581,7 +581,8 @@ test('portable cel player draws the native frame offline and can remove and rest
   const script = execFileSync(process.execPath, ['scripts/buildCelPlayer.mjs'], { encoding: 'utf8' })
   const shell = await readFile('scripts/celPlayer.html', 'utf8')
   const digest = createHash('sha256').update(script).digest('base64')
-  const clips = [{ scene, audio: '' }, { scene: celStarter(420, 700), audio: '' }]
+  const aurora = { ...scene, layers: cels.filter(layer => ['sky', 'aurora'].includes(layer.cel?.kind ?? '')) }
+  const clips = [{ scene, audio: '' }, { scene: celStarter(420, 700), audio: '' }, { scene: aurora, audio: '' }]
   const player = shell.replace('##HASH##', digest).replace('##CLIPS##', () => JSON.stringify(clips)).replace('##PLAYER##', () => script)
   const file = info.outputPath('player.html')
   await writeFile(file, player)
@@ -610,6 +611,17 @@ test('portable cel player draws the native frame offline and can remove and rest
   await expect(page.locator('#seek')).toHaveValue('32')
   await page.locator('#play').click()
   await expect.poll(async () => Number(await page.locator('#seek').inputValue())).toBeGreaterThan(32)
+  await page.locator('#pick').selectOption('2')
+  await page.locator('#seek').fill('96')
+  const night = await snapshot()
+  await page.getByLabel('Effects', { exact: true }).uncheck()
+  const sky = await snapshot()
+  expect(sky === night).toBe(false)
+  await page.getByLabel('Set', { exact: true }).uncheck()
+  expect(await snapshot() === sky).toBe(false)
+  await page.getByLabel('Set', { exact: true }).check()
+  await page.getByLabel('Effects', { exact: true }).check()
+  expect(await snapshot() === night).toBe(true)
   await expect(page.locator('video, img')).toHaveCount(0)
   expect(requests).toEqual([])
 })

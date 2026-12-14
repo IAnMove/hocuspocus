@@ -43,13 +43,26 @@ def _recognizer(root, language):
         if duration > 90:
             raise ValueError("Use recordings up to 90 seconds")
         wav = _window_wav(path, 0, duration)
-        segments, _ = model.transcribe(BytesIO(wav), language=language, beam_size=4,
-                                       temperature=0, condition_on_previous_text=False)
-        return " ".join(segment.text.strip() for segment in segments).strip(), duration
+        segments, _ = model.transcribe(BytesIO(wav), language=language, beam_size=4, max_new_tokens=192,
+                                       word_timestamps=True, temperature=0, condition_on_previous_text=False)
+        parts = list(segments)
+        words = [word for part in parts for word in part.words or ()]
+        span = (float(words[0].start), float(words[-1].end)) if words else None
+        return " ".join(segment.text.strip() for segment in parts).strip(), duration, span
     return transcript
 
 
-def _metrics(text, heard, duration, language, names):
+def _timing(duration, span):
+    # A perfect transcript can conceal a long laugh or an unrelated sound.
+    # Preserve breathing room. Never cut the recording to the ASR timestamps.
+    if not span:
+        return {"checkTiming": False}
+    lead, tail = max(0., span[0]), max(0., duration - span[1])
+    return {"beforeWords": round(lead, 3), "afterWords": round(tail, 3),
+            "checkTiming": max(lead, tail) >= max(.9, .28 * duration)}
+
+
+def _metrics(text, heard, duration, language, names, span=None):
     from services.speech_qa import PACE_RANGE, compare_transcript, words
     from services.speech_text_es import merge_names
 
@@ -64,10 +77,12 @@ def _metrics(text, heard, duration, language, names):
         # very same sounds again won't solve a difference in word boundaries.
         original = "".join(merge_names(expected, names))
         boundaries = bool(original) and original == "".join(merge_names(words(heard, language), names))
-    return {"transcript": heard, "wer": round(error, 4), "werRaw": round(raw, 4),
+    timing = _timing(duration, span)
+    delivery = pace_warning or timing["checkTiming"]
+    return {**timing, "transcript": heard, "wer": round(error, 4), "werRaw": round(raw, 4),
             "threshold": round(threshold, 4), "wordsPerSecond": round(pace, 2),
             "checkPace": pace_warning, "sameSounds": boundaries,
-            "review": mismatch or pace_warning, "retry": (mismatch and not boundaries) or pace_warning}
+            "review": mismatch or delivery, "retry": (mismatch and not boundaries) or delivery}
 
 
 def _measure(rows, indices, files, read, cache, source):
@@ -77,14 +92,15 @@ def _measure(rows, indices, files, read, cache, source):
         name = files[i]
         if name not in cache:
             cache[name] = read(name)
-        metrics = _metrics(rows[i]["text"], *cache[name], source["language"], cast)
+        heard, duration, span = cache[name]
+        metrics = _metrics(rows[i]["text"], heard, duration, source["language"], cast, span)
         result[i] = {"take": rows[i].get("take", 1), "file": name, **metrics}
     return result
 
 
 def _rank(item):
     # Prefer the words, then plausible delivery. Leave ties with the earlier performance.
-    return (0 if item["sameSounds"] else item["wer"], item["checkPace"], item["wer"])
+    return (0 if item["sameSounds"] else item["wer"], item["checkTiming"], item["checkPace"], item["wer"])
 
 
 def _next(spec, current):
