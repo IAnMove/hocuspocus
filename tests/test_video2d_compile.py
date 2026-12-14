@@ -26,6 +26,7 @@ def _compile(template_id="cinema-establishing", *, full=False, **extra):
 def test_catalog_lists_compile_operations_without_mutation():
     published = command_catalog()
     assert [item["name"] for item in published] == [
+        "scenes.anime.direct",
         "scenes.cels.compose",
         "scenes.template.compile",
         "scenes.text.template",

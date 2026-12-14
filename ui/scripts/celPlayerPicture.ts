@@ -12,14 +12,14 @@ export const groups = {
   fx: ['Efectos', 'Effects'], titles: ['Textos', 'Titles'],
 } as const
 export type Group = keyof typeof groups
-export type Clip = { scene: AnimatorScene; audio: string }
+export type Clip = { scene: AnimatorScene; audio: string; art?: Record<string, string> }
 declare const WITH_SCREEN_FX: boolean
 const paint = WITH_SCREEN_FX ? paintScene2D : paintSceneFrame
 
 function group(layer: AnimatorLayer): Group {
   if (layer.type === 'camera') return 'camera'
   if (layer.cel?.kind === 'actor') return 'cast'
-  if (layer.cel && ['comet', 'signal', 'light', 'speed', 'rays', 'petals', 'rain'].includes(layer.cel.kind)) return 'fx'
+  if (layer.cel && ['comet', 'signal', 'light', 'speed', 'rays', 'petals', 'rain', 'snow', 'fireflies', 'brush'].includes(layer.cel.kind)) return 'fx'
   return 'set'
 }
 
@@ -56,7 +56,8 @@ function isolate(original: AnimatorScene, hidden: Set<Group>) {
   return scene
 }
 
-export function picture(canvas: HTMLCanvasElement, clip: Clip, hidden: Set<Group>, maxEdge: number) {
+export function picture(canvas: HTMLCanvasElement, clip: Clip, hidden: Set<Group>, maxEdge: number,
+  images?: Map<string, HTMLImageElement>) {
   const original = normalizeScene2D(clip.scene)
   const { width, height } = original
   const factor = Math.min(1, maxEdge / Math.max(width, height))
@@ -74,7 +75,7 @@ export function picture(canvas: HTMLCanvasElement, clip: Clip, hidden: Set<Group
 
   function draw(frame: number) {
     const t = seconds(frame)
-    paint(canvas, scene, t / scene.duration, evaluator, () => null)
+    paint(canvas, scene, t / scene.duration, evaluator, layer => images?.get(layer.source) ?? null)
     const context = canvas.getContext('2d')
     if (context && step && scene.stopMotionJitter) {
       shiftHeldFrame(context, canvas.width, canvas.height, stopMotionOffset(holdBlock(t, fps, step), scene.stopMotionJitter))

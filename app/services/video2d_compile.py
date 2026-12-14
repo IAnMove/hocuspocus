@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import parse_qs, unquote, urlparse
 
-from services import cel_composition, resource_scheduler
+from services import anime_direction, anime_script, cel_composition, resource_scheduler
 from services.mcp_compact import compact_compile
 from services.resource_scheduler import ResourceAcquireCancelled
 from services.video2d_catalogs import CATALOGS
@@ -30,22 +30,26 @@ BRIDGE_TIMEOUT = 30
 UI_ROOT = Path(__file__).resolve().parents[2] / "ui"
 TSX = UI_ROOT / "node_modules" / "tsx" / "dist" / "cli.mjs"
 SCRIPT = UI_ROOT / "scripts" / "video2d-compile.ts"
-OPERATIONS = ("scenes.template.compile", "scenes.text.template", "scenes.lyrics.import", cel_composition.OPERATION)
+OPERATIONS = ("scenes.template.compile", "scenes.text.template", "scenes.lyrics.import",
+              cel_composition.OPERATION, anime_script.OPERATION)
 LYRIC_FORMATS = ("srt", "lrc", "plain", "timing-bundle")
 FRAME_RATES = (24, 30, 60)
 FIELDS = {
+    anime_script.OPERATION: frozenset({*anime_script.PROPERTIES, "full"}),
     cel_composition.OPERATION: frozenset({*cel_composition.PROPERTIES, "full"}),
     "scenes.template.compile": frozenset({"templateId", "controls", "assets", "width", "height", "duration", "fps", "full"}),
     "scenes.text.template": frozenset({"templateId", "fields", "start", "duration", "width", "height", "full"}),
     "scenes.lyrics.import": frozenset({"format", "text", "duration", "full"}),
 }
 REQUIRED = {
+    anime_script.OPERATION: frozenset({"story"}),
     cel_composition.OPERATION: frozenset({"layers"}),
     "scenes.template.compile": frozenset({"templateId"}),
     "scenes.text.template": frozenset({"templateId"}),
     "scenes.lyrics.import": frozenset({"format", "text"}),
 }
 DESCRIPTIONS = {
+    anime_script.OPERATION: anime_script.DESCRIPTION,
     cel_composition.OPERATION: cel_composition.DESCRIPTION,
     "scenes.template.compile": (
         "Compile one scene template with the UI TypeScript builders. assets maps slot id (subject_1, subject_2, "
@@ -568,12 +572,31 @@ def _shape(name: str, result: dict, early: list[dict] | None = None) -> dict:
     return {"lyrics": lyrics}
 
 
+def _compile_actors(request):
+    reply = spawn_bridge({"operation": cel_composition.OPERATION, "input": request})
+    return _shape(cel_composition.OPERATION, _bridge_result(reply))
+
+
+def _direct_anime(data, workspace_dir, full):
+    try:
+        shaped = anime_direction.direct(data, workspace_dir, _compile_actors)
+    except (ValueError, TypeError) as error:
+        raise CompileError("invalid_anime", str(error)) from error
+    if full:
+        shaped.update(cel_composition.prepared(shaped["document"]))
+        return shaped
+    return anime_direction.summary(shaped)
+
+
 def execute(command: Any, *, workspace_dir: WorkspaceDir | None = None) -> dict[str, Any]:
     name, raw = _envelope(command)
     data = dict(raw)
     full = data.pop("full", False)
     if type(full) is not bool:
         raise CompileError("compile_bad_envelope", "full")
+    if name == anime_script.OPERATION:
+        return {"version": 1, "status": "completed", "operation": name,
+                "result": _direct_anime(data, workspace_dir, full)}
     warnings: list[dict] = []
     if name == "scenes.template.compile":
         prepared = prepare_template(data, workspace_dir=workspace_dir)
@@ -629,6 +652,7 @@ def command_catalog() -> list[dict[str, Any]]:
         "duration": {"type": "number", "minimum": 0.2, "maximum": 3600},
     }
     specs = {
+        anime_script.OPERATION: (anime_script.PROPERTIES, ["story"]),
         cel_composition.OPERATION: (cel_composition.PROPERTIES, ["layers"]),
         "scenes.template.compile": (template_input, ["templateId"]),
         "scenes.text.template": (text_input, ["templateId"]),

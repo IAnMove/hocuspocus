@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException
 
 from services.video2d_catalogs import CatalogError, query_catalog
 
-TEMPLATE_COMMANDS = ("scenes.templates.suggest", "scenes.catalog", "scenes.cels.compose")
+TEMPLATE_COMMANDS = ("scenes.templates.suggest", "scenes.catalog", "scenes.cels.compose", "scenes.anime.direct")
 
 
 def create_video2d_catalog_router() -> APIRouter:

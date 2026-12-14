@@ -4,7 +4,14 @@ import { type Plate } from './contract'
 import { type Ctx, glow, line, oval, path, rect } from './ink'
 import { flare, harbor, sky } from './sky'
 import { platform, train } from './station'
+import { terrace } from './terrace'
 import { roof } from './roof'
+import { pier } from './pier'
+import { fireflies } from './fireflies'
+import { brush } from './brush'
+import { radio } from './radio'
+import { whale } from './whale'
+import { shadow, echo } from './atmosphere'
 import { carriage } from './carriage'
 import { lighthouse, answeringLight } from './lighthouse'
 
@@ -44,6 +51,23 @@ const petals: Painter = (c, p, t, width) => {
     c.translate(x, y); c.rotate(phase * .58); c.scale(z, z * Math.cos(phase))
     path(c, 'M-8 0 Q-3 -7 8 -3 L6 -1 L8 0 Q5 5 -8 0Z', color)
     line(c, 'M-6 .1 Q-2 -1 4 -1', '#fff2de', .92)
+    c.restore()
+  }
+}
+// Snow drifts in depth. Out-of-focus flakes are largest near the lens.
+const snow: Painter = (c, p, time, width) => {
+  const seed = p.seed ?? 31, color = p.color ?? '#fffcf0'
+  const t = time / (p.period ?? 12), wind = p.wind ?? .58
+  for (let i = 0; i < 175 * (p.intensity ?? 1); i++) {
+    const z = .35 + 1.4 * noise(seed, i) ** 2
+    const age = t * z, sway = Math.sin(i * 5 + t * 11) * 29
+    const x = (wrap(noise(seed, i + 232) - wind * .55 * age) - .5) * (width + 116) + sway
+    const y = wrap(noise(seed, i + 521) + age * .75) * 1070 - 35
+    const radius = 1.1 + z ** 3 * 1.12
+    c.save()
+    c.globalAlpha *= .36 + .22 * (1 + Math.cos(i + age * 12))
+    if (z > 1.39) glow(c, x, y, radius * 2.8, color, .86)
+    else oval(c, x, y, radius, radius * .84, color, age * 6)
     c.restore()
   }
 }
@@ -129,7 +153,7 @@ const light: Painter = (c, p, t, w) => {
   c.restore()
 }
 const painters: Record<Plate['kind'], Painter> = {
-  sky, harbor, lighthouse, roof, carriage, platform: (c, p, _t, w) => platform(c, p, w), train, petals, comet, rain, rays: streaks, speed: streaks, signal, light,
+  sky, harbor, lighthouse, pier, roof, terrace, carriage, platform: (c, p, _t, w) => platform(c, p, w), train, petals, comet, rain, snow, fireflies, radio, whale, echo, shadow, brush, rays: streaks, speed: streaks, signal, light,
 }
 export function paintPlate(c: Ctx, plate: Plate, seconds: number, width: number) {
   painters[plate.kind](c, plate, seconds + (plate.shift ?? 0), width)

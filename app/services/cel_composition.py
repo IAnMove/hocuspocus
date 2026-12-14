@@ -87,7 +87,8 @@ def validated_input(data: dict) -> dict:
     for index, layer in enumerate(data["layers"]):
         base = PRESETS[layer["preset"]]
         allowed = _ACTOR if base["kind"] == "actor" else _PLATE
-        if layer.get("cel", {}).keys() - allowed.keys():
+        fields = layer.get("cel", {}).keys()
+        if fields - allowed.keys() or ("stroke" in fields and base["kind"] != "brush"):
             raise ValueError(f"layers[{index}]: fields do not match the preset")
     for index, line in enumerate(data.get("lines", [])):
         if "." + line["filename"].rsplit(".", 1)[-1].lower() not in AUDIO_EXTENSIONS:
@@ -95,7 +96,7 @@ def validated_input(data: dict) -> dict:
     return data
 
 
-def _spoken(line, workspace, workspace_dir):
+def _spoken(line, workspace, workspace_dir, analyzer):
     from services.speech_file_commands import analyze_source, freeze_window, SpeechAnalysisError, SpeechAnalysisUnavailable
 
     if not workspace or workspace_dir is None:
@@ -104,7 +105,7 @@ def _spoken(line, workspace, workspace_dir):
                "language": line.get("language", ""), "engine": line.get("engine", "auto")}
     try:
         window, source, _ = freeze_window({"version": 1, "input": payload}, workspace_dir)
-        analysis = analyze_source(window, source, whole_clip=True)
+        analysis = analyze_source(window, source, whole_clip=True, **({"analyzer": analyzer} if analyzer else {}))
     except HTTPException as error:
         raise ValueError("Use a local voice file in the specified workspace, up to 32 MB") from error
     except (SpeechAnalysisError, SpeechAnalysisUnavailable, subprocess.SubprocessError, OSError) as error:
@@ -127,7 +128,7 @@ def _check_lines(data: dict) -> None:
             raise ValueError(f"lines[{i}]: check the actor id and start time")
 
 
-def prepare(data: dict, workspace_dir) -> tuple[dict, list[dict]]:
+def prepare(data: dict, workspace_dir, *, analyzer=None) -> tuple[dict, list[dict]]:
     """Precomputed cues keep manual edits and never trigger a file lookup."""
     valid = validated_input(data)
     _check_lines(valid)
@@ -136,7 +137,7 @@ def prepare(data: dict, workspace_dir) -> tuple[dict, list[dict]]:
         if "cues" not in line:
             key = tuple(line.get(k) for k in ("filename", "text", "language", "engine"))
             if key not in measured:
-                measured[key] = _spoken(line, valid.get("workspace"), workspace_dir)
+                measured[key] = _spoken(line, valid.get("workspace"), workspace_dir, analyzer)
             driver, cues, duration, reason = measured[key]
             line = {**line, "driver": driver, "cues": cues}
             if duration:

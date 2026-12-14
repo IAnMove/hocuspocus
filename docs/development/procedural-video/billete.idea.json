@@ -1,0 +1,32 @@
+{
+  "workspace": "viaje",
+  "seed": 1621,
+  "language": "es",
+  "set": "carriage",
+  "cast": {
+    "A": {
+      "name": "Clara",
+      "voice": "vivian",
+      "look": "pilot",
+      "design": {
+        "jacket": "#ca6555",
+        "accent": "#f8bc47",
+        "hairColor": "#301e33",
+        "hair": "bob",
+        "eyes": "#389090"
+      }
+    },
+    "B": {
+      "name": "Leo",
+      "voice": "ryan",
+      "look": "courier",
+      "design": {
+        "hairColor": "#1b273c",
+        "jacket": "#284a5a",
+        "accent": "#f39443",
+        "hair": "tousled"
+      }
+    }
+  },
+  "idea": "Escena de anime romántica. Dos amigos están en un tren al amanecer. Clara se muda a otra ciudad y cree que viaja sola. Leo ha subido al tren para despedirse de ella. Escribe solo seis frases muy cortas, una por cada punto. Usa la palabra «billete» y español de Madrid.\nA: Clara se asusta al ver que las puertas se han cerrado.\nB: Leo sonríe y le dice que no pasa nada.\nA: Ella pregunta por qué no se ha bajado del tren.\nB: Leo dice que ha comprado un billete para ir con ella.\nA: Clara le pregunta hasta dónde la acompaña.\nB: Él le contesta que hasta donde ella quiera."
+}

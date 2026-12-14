@@ -50,6 +50,26 @@ test('a current Wizard scene still reaches its editor exactly once', async () =>
   assert.ok(sessionStorage.getItem('hocuspocus:prepared-scene:digest-ok'))
 })
 
+test('a directed script stays with its Wizard workspace and never triggers a generation', async () => {
+  const { actorScript } = await import('../src/features/scene2d/cel/lastScript')
+  const { celStarter } = await import('../src/lib/scene2d/cel/studio')
+  const input = { story: { title: 'Moon', lines: [{ who: 'A', text: 'Look!' }] } }
+  const command = { version: 1 as const, operation: 'scenes.anime.direct', input }
+  useStore.setState({ activeWorkspace: 'trail', browsingUploads: false, mediaFilter: 'video' })
+  const requests: string[] = []
+  globalThis.fetch = async (url, init) => {
+    requests.push(String(url))
+    assert.deepEqual(JSON.parse(String(init?.body)), { ...command, input: { ...input, workspace: 'trail', full: true } })
+    return Response.json({ status: 'completed', result: { state: 'prepared', document: celStarter(640, 360), sha256: 'story-digest' } })
+  }
+  function Editor() { useSceneDocumentHandoff('2d', () => undefined); return null }
+  render(<Editor />)
+  await act(async () => { await prepareWizardScene(command) })
+  assert.deepEqual(actorScript('trail'), input)
+  assert.equal(actorScript('elsewhere'), undefined)
+  assert.deepEqual(requests, ['/api/v1/scenes/templates/commands'])
+})
+
 test('the Wizard opens a composed anime scene in Video 2D and keeps a recoverable editable document', async () => {
   const { isScenePreparationCommand } = await import('../src/features/sceneFx/wizard')
   const { composeCels } = await import('../src/lib/scene2d/cel/compose')

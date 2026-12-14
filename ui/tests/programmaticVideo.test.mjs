@@ -148,6 +148,16 @@ test('registered programmatic capability parses an object and never accepts mode
   })
 })
 
+test('the Wizard can pass a tiny script without creating Qwen jobs in the same turn', () => {
+  const request = 'Monta un diálogo en Anime dibujado con las voces locales.'
+  const sceneCommand = { version: 1, operation: 'scenes.anime.direct', input: {
+    story: { title: 'Voces', lines: [{ who: 'A', text: '¿Me oyes?' }, { who: 'B', text: 'Sí.' }] },
+  } }
+  const action = { type: 'prepare_programmatic_video', intent: request, generationPolicy: 'provided_only', outputNames: [], sceneCommand }
+  const next = reconcileProgrammaticVideoRequest(request, { reply: '', actions: [action, { type: 'start_generation' }] })
+  assert.deepEqual(next.actions, [action])
+})
+
 test('a procedural anime request keeps the directed cels and drops a guessed Studio generation', () => {
   const request = 'Hazme un anime procedural con Noa y Teo, sin generar imágenes ni vídeo.'
   const sceneCommand = { version: 1, operation: 'scenes.cels.compose', input: { layers: [{ preset: 'cel-runner' }, { preset: 'cel-scholar' }] } }

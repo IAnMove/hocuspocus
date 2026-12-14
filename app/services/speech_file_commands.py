@@ -76,7 +76,7 @@ def _window_wav(source, start, duration):
     return output.getvalue()
 
 
-def analyze_source(window, source, *, whole_clip=False):
+def analyze_source(window, source, *, whole_clip=False, analyzer=None):
     """Measure mouth cues without writing a file to the workspace."""
     available = _probe_duration(source) - window.start
     if whole_clip and available > window.duration:
@@ -84,8 +84,9 @@ def analyze_source(window, source, *, whole_clip=False):
     duration = min(window.duration, available)
     if duration <= 0:
         raise SpeechAnalysisError("The analysis window begins after the audio ends.")
-    result = analyze_voice(_window_wav(source, window.start, duration), dialogue=window.dialogue,
-                           language=window.language, engine=window.engine, isolate_vocals=window.isolate_vocals)
+    recognize = analyzer or analyze_voice
+    result = recognize(_window_wav(source, window.start, duration), dialogue=window.dialogue,
+                       language=window.language, engine=window.engine, isolate_vocals=window.isolate_vocals)
     # Global source-clock cues can be shared by all shots with speech.offset=t0.
     for key in ("mouthCues", "phonemes"):
         for cue in result.get(key, []):

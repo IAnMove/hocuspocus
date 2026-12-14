@@ -12,8 +12,13 @@ const templates = catalog.entries as unknown as Entry[]
 export const cels = templates.flatMap(entry => entry.layer ? [entry.layer] : [])
 const sample = templates.find(entry => entry.id === 'cel-platform')!.document!
 
+export function stagePainting(layer: AnimatorLayer) {
+  return layer.visible && layer.type === 'image' && !layer.sequence &&
+    /^\/api\/v1\/file\/[^/?#\\]+\.(?:png|webp|jpe?g)\?workspace=[A-Za-z0-9_-]+$/i.test(layer.source)
+}
+
 export function canPaintShot(scene: AnimatorScene) {
-  return scene.layers.every(l => !l.visible || ['cel', 'effect', 'camera'].includes(l.type))
+  return scene.layers.every(l => !l.visible || ['cel', 'effect', 'camera'].includes(l.type) || stagePainting(l))
 }
 function fixedLayer(layer: AnimatorLayer, x: number, y: number, scale: number) {
   const pos = { x, y, scale }
@@ -50,7 +55,7 @@ export function celStarter(width: number, height: number) {
   }
   return normalizeScene2D(scene)
 }
-const backdrop = ['sky', 'comet', 'harbor', 'lighthouse', 'train', 'platform', 'roof', 'carriage']
+const backdrop = ['sky', 'comet', 'harbor', 'lighthouse', 'pier', 'train', 'platform', 'roof', 'terrace', 'carriage']
 function rank(cel?: Cel) {
   if (!cel || cel.kind === 'actor') return backdrop.length
   const depth = backdrop.indexOf(cel.kind)

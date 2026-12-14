@@ -1,0 +1,380 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "anime-august",
+      "name": "La primera de agosto",
+      "description": "Spanish dialogue in three locations. One family, a train and shooting stars. Sin imágenes, quince frases, tres escenarios.",
+      "script": {
+        "seed": 158,
+        "language": "es",
+        "set": "platform",
+        "cast": {
+          "A": {
+            "name": "Inés",
+            "voice": "vivian",
+            "look": "runner",
+            "design": {
+              "skin": "#fac79f",
+              "hair": "pony",
+              "hairColor": "#442035",
+              "eyes": "#37898b",
+              "costume": "hoodie",
+              "jacket": "#ca515b",
+              "accent": "#f7ab46"
+            }
+          },
+          "B": {
+            "name": "Álex",
+            "voice": "aiden",
+            "look": "courier",
+            "design": {
+              "skin": "#daa588",
+              "hair": "tousled",
+              "hairColor": "#221f36",
+              "eyes": "#986043",
+              "glasses": true,
+              "jacket": "#125966",
+              "accent": "#d0dc76",
+              "costume": "pilot"
+            }
+          }
+        },
+        "story": {
+          "title": "La primera de agosto",
+          "light": "night",
+          "weather": "still",
+          "changes": [
+            {
+              "line": 5,
+              "set": "carriage",
+              "light": "night"
+            },
+            {
+              "line": 9,
+              "set": "coast",
+              "light": "night",
+              "entrance": {
+                "A": "walk",
+                "B": "walk"
+              }
+            }
+          ],
+          "ending": "back",
+          "lines": [
+            {
+              "who": "A",
+              "text": "Álex, ¿no estabas aún en Berlín?",
+              "beat": "wonder",
+              "shot": "two",
+              "gesture": "reach"
+            },
+            {
+              "who": "B",
+              "text": "Te prometí ver las estrellas fugaces esta noche, ¿no?",
+              "beat": "joy",
+              "shot": "close",
+              "gesture": "nod"
+            },
+            {
+              "who": "A",
+              "text": "No veo ninguna estrella, es todo luz.",
+              "beat": "sad",
+              "shot": "profile",
+              "look": "sky"
+            },
+            {
+              "who": "B",
+              "text": "¡Dale, Inés, que el tren ya sale!",
+              "beat": "resolve",
+              "shot": "two",
+              "gesture": "point",
+              "look": "horizon"
+            },
+            {
+              "who": "A",
+              "text": "¿Te acuerdas de la regla de papá?",
+              "beat": "ask",
+              "shot": "two"
+            },
+            {
+              "who": "B",
+              "text": "Sí, el que ve la primera estrella pide un deseo.",
+              "beat": "quiet",
+              "shot": "profile"
+            },
+            {
+              "who": "A",
+              "text": "No se cumple, si cuentas tu deseo.",
+              "beat": "joy",
+              "shot": "close",
+              "gesture": "point"
+            },
+            {
+              "who": "B",
+              "text": "Te toca a ti, Inés, este año.",
+              "beat": "joy",
+              "shot": "two",
+              "take": 2
+            },
+            {
+              "who": "A",
+              "text": "¡Pide un deseo, Álex, ya ha salido una estrella fugaz!",
+              "beat": "wonder",
+              "shot": "back",
+              "look": "sky",
+              "gesture": "point",
+              "pause": 0.82
+            },
+            {
+              "who": "B",
+              "text": "¡Te tocaba a ti, Inés!",
+              "beat": "ask",
+              "shot": "profile",
+              "take": 5
+            },
+            {
+              "who": "A",
+              "text": "Anoche ya pedí mi deseo.",
+              "beat": "quiet",
+              "shot": "push",
+              "look": "down",
+              "pause": 0.82
+            },
+            {
+              "who": "B",
+              "text": "¿Qué pediste anoche?",
+              "beat": "ask",
+              "shot": "close",
+              "pause": 0.7
+            },
+            {
+              "who": "A",
+              "text": "Pedí que volvieras a casa.",
+              "beat": "sad",
+              "shot": "push",
+              "gesture": "heart",
+              "pause": 1.04
+            },
+            {
+              "who": "B",
+              "text": "Ya no se cumple, como dijo papá.",
+              "beat": "joy",
+              "shot": "reaction"
+            },
+            {
+              "who": "A",
+              "text": "Ya estás aquí, ya lo tengo todo.",
+              "beat": "joy",
+              "shot": "close",
+              "gesture": "nod",
+              "pause": 4.7
+            }
+          ],
+          "effects": [
+            {
+              "line": 9,
+              "kind": "comet",
+              "period": 3.55,
+              "duration": 3.55,
+              "offset": -0.18,
+              "y": 45
+            },
+            {
+              "line": 15,
+              "when": "end",
+              "kind": "comet",
+              "offset": 0.65,
+              "period": 3.7,
+              "duration": 3.7,
+              "y": 40,
+              "color": "#ffdd9c"
+            },
+            {
+              "line": 15,
+              "when": "end",
+              "kind": "comet",
+              "offset": 1.19,
+              "period": 3.15,
+              "duration": 3.15,
+              "y": 54,
+              "intensity": 0.65
+            }
+          ],
+          "entrance": {
+            "A": "run"
+          }
+        }
+      }
+    },
+    {
+      "id": "anime-sky",
+      "name": "El mar de arriba",
+      "description": "A radio picks up a whale song above the city. Ballena celeste en una azotea. Nine Spanish lines, two optional Qwen stills.",
+      "script": {
+        "seed": 25088,
+        "language": "es",
+        "set": "roof",
+        "cast": {
+          "A": {
+            "name": "Maia",
+            "voice": "serena",
+            "look": "pilot",
+            "design": {
+              "skin": "#ce8763",
+              "hair": "bob",
+              "hairColor": "#142749",
+              "eyes": "#295469",
+              "jacket": "#ba4357",
+              "accent": "#f8bf56",
+              "costume": "courier"
+            }
+          },
+          "B": {
+            "name": "Teo",
+            "voice": "ryan",
+            "look": "scholar",
+            "design": {
+              "skin": "#ffc497",
+              "hair": "crop",
+              "hairColor": "#71322b",
+              "eyes": "#4a5f42",
+              "jacket": "#256e6a",
+              "accent": "#f3cd89",
+              "costume": "hoodie",
+              "glasses": true
+            }
+          }
+        },
+        "story": {
+          "title": "El mar de arriba",
+          "prop": "radio",
+          "light": "dawn",
+          "weather": "still",
+          "place": "An empty rooftop overlooking a distant cityscape, golden clouds parting at dawn, rusty metal railing on the edge, main light source the rising sun casting orange hues.",
+          "detail": "Small red transistor radio with a silver antenna resting on a wooden crate in the shade.",
+          "effects": [
+            {
+              "kind": "whale",
+              "line": 6,
+              "when": "end",
+              "offset": -0.75,
+              "period": 16,
+              "duration": 16,
+              "wind": 0.6
+            },
+            {
+              "kind": "echo",
+              "line": 4,
+              "duration": 4.08,
+              "offset": 0.12,
+              "period": 2.04,
+              "x": 45.1,
+              "y": 66.55,
+              "travel": {
+                "x": 44.52,
+                "y": 68.28,
+                "seconds": 4.08
+              },
+              "color": "#ffdf9c",
+              "intensity": 1.38
+            },
+            {
+              "kind": "shadow",
+              "line": 5,
+              "duration": 8.05,
+              "offset": -1.55,
+              "period": 8.05,
+              "wind": -0.85,
+              "intensity": 0.93
+            },
+            {
+              "kind": "echo",
+              "line": 9,
+              "when": "end",
+              "offset": 0.37,
+              "duration": 3.72,
+              "period": 3.72,
+              "x": 32,
+              "y": 40,
+              "color": "#ffffef",
+              "intensity": 1.49
+            }
+          ],
+          "ending": "back",
+          "lines": [
+            {
+              "who": "A",
+              "text": "¿Oyes lo de la radio?",
+              "beat": "ask",
+              "shot": "two",
+              "gesture": "listen"
+            },
+            {
+              "who": "B",
+              "text": "Es el canto de una ballena, ¿no?",
+              "beat": "quiet",
+              "shot": "profile"
+            },
+            {
+              "who": "A",
+              "text": "No puede ser, el mar está a quinientos kilómetros.",
+              "beat": "joy",
+              "shot": "close",
+              "take": 2
+            },
+            {
+              "who": "B",
+              "text": "Sube el volumen, que no se oye bien.",
+              "beat": "resolve",
+              "shot": "detail"
+            },
+            {
+              "who": "A",
+              "text": "¡Algo enorme tapa el sol!",
+              "beat": "fear",
+              "shot": "push",
+              "look": "sky",
+              "gesture": "brace"
+            },
+            {
+              "who": "B",
+              "text": "Mira arriba, hay algo raro.",
+              "beat": "wonder",
+              "shot": "profile",
+              "look": "sky",
+              "gesture": "point",
+              "pause": 1.55
+            },
+            {
+              "who": "A",
+              "text": "¡Una ballena por aquí! ¡Es increíble!",
+              "beat": "wonder",
+              "shot": "sky",
+              "look": "sky",
+              "pause": 3.1,
+              "gesture": "point"
+            },
+            {
+              "who": "B",
+              "text": "Creo que está perdida, no sabemos adonde va.",
+              "beat": "sad",
+              "shot": "sky",
+              "look": "sky",
+              "pause": 1.4,
+              "take": 2
+            },
+            {
+              "who": "A",
+              "text": "Pásame la radio, que hablo balleno.",
+              "beat": "joy",
+              "shot": "close",
+              "gesture": "reach",
+              "pause": 4.7
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

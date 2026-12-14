@@ -33,7 +33,10 @@ export function actorOffset(layer: SceneLayer, seconds: number, fps: number) {
   const actor = layer.cel
   if (layer.type !== 'cel' || actor?.kind !== 'actor' || (actor.reducedMotion && !actor.seated)) return
   const tick = (actor.exposure ?? 2) / fps
-  return travel(actor, Math.floor(sceneTimeToLayerTime(layer, seconds) / tick + 1e-7) * tick)
+  const offset = travel(actor, Math.floor(sceneTimeToLayerTime(layer, seconds) / tick + 1e-7) * tick)
+  // Keep the blocking mark at the end of the entrance independent of gait, scale and aspect.
+  if (actor.anchorTime && !actor.inPlace && !actor.seated) offset.x -= travel(actor, actor.anchorTime).x
+  return offset
 }
 
 function leap(age: number) {

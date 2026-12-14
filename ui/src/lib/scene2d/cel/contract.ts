@@ -2,7 +2,7 @@
 import { EXPRESSIONS, VISEMES, type Expression, type MouthCue } from '../../../features/scene3d/speech/types'
 
 export const ACTIONS = ['rest', 'nod', 'listen', 'heart', 'point', 'reach', 'wave', 'brace', 'walk', 'run', 'jump'] as const
-export const PLATES = ['sky', 'harbor', 'platform', 'train', 'comet', 'petals', 'rain', 'speed', 'rays', 'signal', 'light', 'roof', 'carriage', 'lighthouse'] as const
+export const PLATES = ['sky', 'harbor', 'pier', 'platform', 'train', 'comet', 'petals', 'rain', 'snow', 'fireflies', 'radio', 'whale', 'shadow', 'echo', 'brush', 'speed', 'rays', 'signal', 'light', 'roof', 'terrace', 'carriage', 'lighthouse'] as const
 export const HAIR = ['bob', 'crop', 'pony', 'tousled'] as const
 export const VIEWS = ['front', 'profile', 'back'] as const
 export const COSTUMES = ['pilot', 'courier', 'hoodie'] as const
@@ -14,12 +14,14 @@ export type Beat = { time: number; action?: Action; view?: typeof VIEWS[number];
 export type Voice = { trackId: string; filename: string; driver: typeof DRIVERS[number]; cues: MouthCue[] }
 type Common = { seed?: number; wind?: number; reducedMotion?: boolean }
 export type Actor = Common & Partial<Record<typeof SWATCHES[number], string>> & {
-  kind: 'actor'; inPlace?: boolean; seated?: boolean; hair?: typeof HAIR[number]; costume?: typeof COSTUMES[number]; glasses?: boolean
+  kind: 'actor'; lighting?: typeof PALETTES[number]; inPlace?: boolean; anchorTime?: number; seated?: boolean
+  hair?: typeof HAIR[number]; costume?: typeof COSTUMES[number]; glasses?: boolean
   facing?: 'left' | 'right'; exposure?: 1 | 2 | 3; beats?: Beat[]; cues?: MouthCue[]; speech?: Voice[]
 }
+export type BrushPoint = { x: number; y: number; pressure?: number }
 export type Plate = Common & {
   kind: typeof PLATES[number]; color?: string; palette?: typeof PALETTES[number]
-  intensity?: number; period?: number; shift?: number
+  intensity?: number; period?: number; shift?: number; stroke?: BrushPoint[]
 }
 export type Cel = Actor | Plate
 
@@ -83,8 +85,10 @@ function checkVoices(value: unknown) {
 }
 const common = ['kind', 'seed', 'wind', 'reducedMotion']
 function checkActor(item: Actor) {
-  record(item, [...common, ...SWATCHES, 'inPlace', 'seated', 'hair', 'costume', 'glasses', 'facing', 'exposure', 'beats', 'cues', 'speech'])
+  record(item, [...common, ...SWATCHES, 'lighting', 'inPlace', 'anchorTime', 'seated', 'hair', 'costume', 'glasses', 'facing', 'exposure', 'beats', 'cues', 'speech'])
+  choose(item.lighting, PALETTES)
   choose(item.inPlace, [true, false])
+  number(item.anchorTime, 0, 600)
   choose(item.seated, [true, false])
   choose(item.hair, HAIR)
   choose(item.costume, COSTUMES)
@@ -96,8 +100,20 @@ function checkActor(item: Actor) {
   if (item.cues !== undefined) checkCues(item.cues)
   checkVoices(item.speech)
 }
+function checkStroke(value: unknown) {
+  const stroke = items(value, 64)
+  if (stroke.length < 2) throw new Error('A brush stroke needs at least two points.')
+  for (const point of stroke) {
+    record(point, ['x', 'y', 'pressure'])
+    if (point.x === undefined || point.y === undefined) throw new Error('A brush point needs coordinates.')
+    number(point.x, -1, 1)
+    number(point.y, -1, 1)
+    number(point.pressure, 0, 1)
+  }
+}
 function checkPlate(item: Plate) {
-  record(item, [...common, 'color', 'palette', 'intensity', 'period', 'shift'])
+  record(item, [...common, 'color', 'palette', 'intensity', 'period', 'shift', ...(item.kind === 'brush' ? ['stroke'] : [])])
+  if (item.stroke !== undefined) checkStroke(item.stroke)
   choose(item.kind, PLATES)
   color(item.color)
   choose(item.palette, PALETTES)

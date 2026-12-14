@@ -222,11 +222,12 @@ export type AccentCheck = {
 
 /** Transcript, word error rate, pitch and pace of a workspace take (qa.speech). */
 export async function checkSpeech(details: { workspace: string; file: string; text: string; language: string
-  pitchRange?: [number, number] }): Promise<SpeechCheck> {
+  pitchRange?: [number, number]; names?: string[]; signal?: AbortSignal }): Promise<SpeechCheck> {
   const reply = await postJson<{ result: SpeechCheck }>('/api/v1/qa/speech', {
     workspace: details.workspace, file: details.file, text: details.text, language: details.language,
     ...(details.pitchRange ? { pitch_range: details.pitchRange } : {}),
-  }, 'Could not check the voice')
+    ...(details.names?.length ? { names: details.names } : {}),
+  }, 'Could not check the voice', details.signal)
   return reply.result
 }
 

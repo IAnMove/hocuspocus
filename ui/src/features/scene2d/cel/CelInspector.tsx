@@ -42,6 +42,8 @@ function Look({ actor, name, change, onDesign }: { actor: Actor; name: string; c
   return <details>
     <summary className="cursor-pointer text-text-primary">{t('design')}</summary>
     <div className="my-1 grid grid-cols-2 gap-2">
+      <Choice name="palette" values={['unlit', ...PALETTES] as const} value={actor.lighting ?? 'unlit'}
+        change={lighting => change({ ...actor, lighting: lighting === 'unlit' ? undefined : lighting })} />
       <Choice name="hair" values={HAIR} value={defaults.hairType} change={hair => change({ ...actor, hair })} />
       <Choice name="costume" values={COSTUMES} value={actor.costume ?? 'pilot'} change={costume => change({ ...actor, costume })} />
       <label><input type="checkbox" className="mr-1" aria-label={t('glasses')} checked={!!actor.glasses} onChange={e => change({ ...actor, glasses: e.target.checked })} />{t('glasses')}</label>
@@ -88,15 +90,15 @@ function Direction({ actor, time, layer, onChange, onSeek }: Pick<Inspector, 'la
     {actor.seated && <p>{t('seatHint')}</p>}
   </>
 }
-const colors = { lighthouse: '#ffcd72', train: '#ff745c', comet: '#abf7ff', petals: '#ffcad3', rain: '#cbe5ff', light: '#ffcd83', signal: '#ffe58c', rays: '#fff3cd', speed: '#fff3cd' }
-const periods = { lighthouse: 6, roof: 2, carriage: 8, train: 10, comet: 7, petals: 9, rain: 1.8, light: 5, signal: 6, rays: .68, speed: .68 }
+const colors = { lighthouse: '#ffcd72', train: '#ff745c', comet: '#abf7ff', petals: '#ffcad3', rain: '#cbe5ff', snow: '#fffcf0', fireflies: '#ffcd48', whale: '#409bbb', shadow: '#15193f', echo: '#ffefbf', brush: '#fff2a1', light: '#ffcd83', signal: '#ffe58c', rays: '#fff3cd', speed: '#fff3cd' }
+const periods = { lighthouse: 6, roof: 2, carriage: 8, train: 10, comet: 7, petals: 9, rain: 1.8, snow: 12, fireflies: 12, whale: 16, shadow: 8, echo: 2, brush: 1.8, light: 5, signal: 6, rays: .68, speed: .68 }
 function Surface({ plate, change }: { plate: Plate; change: (p: Plate) => void }) {
   const t = useCelLabel()
-  const painted = ['sky', 'harbor', 'platform', 'train', 'roof', 'carriage', 'lighthouse'].includes(plate.kind)
+  const painted = ['sky', 'harbor', 'platform', 'train', 'roof', 'carriage', 'pier', 'lighthouse'].includes(plate.kind)
   const tint = colors[plate.kind as keyof typeof colors]
   const period = periods[plate.kind as keyof typeof periods]
   const intensity = !['roof', 'platform'].includes(plate.kind)
-  const particles = ['rain', 'petals', 'speed', 'rays', 'light'].includes(plate.kind)
+  const particles = ['rain', 'snow', 'fireflies', 'whale', 'shadow', 'brush', 'petals', 'speed', 'rays', 'light'].includes(plate.kind)
   return <>
     {painted && <Choice name="palette" values={PALETTES} value={plate.palette ?? 'dusk'} change={palette => change({ ...plate, palette })} />}
     {tint && <label className="flex items-center gap-2">{t('tint')}<input type="color" aria-label={t('tint')} value={plate.color ?? tint} onChange={e => change({ ...plate, color: e.target.value })} /></label>}
@@ -117,7 +119,7 @@ export function CelInspector(props: Inspector) {
   if (!cel || layer.type !== 'cel') return null
   const time = localFrame(layer, seconds, scene.fps ?? 30)
   const direction = ['comet', 'train', 'speed'].includes(cel.kind)
-  const wind = !direction && !['platform', 'harbor', 'rays', 'signal', 'lighthouse'].includes(cel.kind)
+  const wind = !direction && !['platform', 'harbor', 'rays', 'brush', 'signal', 'lighthouse'].includes(cel.kind)
   return <fieldset className="min-w-0 space-y-2 text-[11px] text-text-muted" disabled={layer.locked} title={layer.locked ? t('locked') : layer.name}>
     <legend className="font-medium text-cyan-200">{layer.name}</legend>
     {cel.kind === 'actor' ? <>

@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 
 from services.audio_mix import duck_db, mix_audio_only
+from services.cel_artwork import embed_art
 
 ROOT = Path(__file__).resolve().parents[2]
 UI = ROOT / "ui"
@@ -18,7 +19,7 @@ SCRIPTS = UI / "scripts"
 SCENE_FIELDS = ("version", "name", "width", "height", "fps", "duration", "motionStep", "stopMotionJitter",
                 "sfx", "texts", "lyrics", "finish", "rhythm")
 LAYER_FIELDS = ("id", "type", "name", "visible", "source", "z", "transform", "animation", "cel", "focus",
-                "parallax", "parallaxZoom", "relationship", "effects", "strip", "beatPulse")
+                "parallax", "parallaxZoom", "relationship", "effects", "strip", "beatPulse", "fill")
 
 
 def _pick(value: dict, keys: tuple[str, ...]) -> dict:
@@ -128,7 +129,11 @@ def write_player(episodes: list[tuple[dict, Path]], destination: Path, *, captio
     player = _build("--effects") if screens else _build()
     if "</script" in player.lower():
         raise ValueError("Unexpected closing script tag in player bundle")
-    clips = [{"scene": playback_document(scene, captions), "audio": _soundtrack(scene, root)} for scene, root in episodes]
+    clips = []
+    for scene, root in episodes:
+        public = playback_document(scene, captions)
+        art = embed_art(public, root)
+        clips.append({"scene": public, "audio": _soundtrack(scene, root), **({"art": art} if art else {})})
     data = json.dumps(clips, ensure_ascii=True, allow_nan=False, separators=(",", ":")).replace("<", "\\u003c")
     licenses = [ROOT / "LICENSE", ROOT / "app" / "LICENSE.txt"]
     if screens:

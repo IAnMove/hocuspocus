@@ -1,0 +1,136 @@
+{
+  "workspace": "cielo",
+  "seed": 25088,
+  "language": "es",
+  "set": "roof",
+  "cast": {
+    "A": {
+      "name": "Maia",
+      "voice": "serena",
+      "look": "pilot",
+      "design": {
+        "skin": "#ce8763",
+        "hair": "bob",
+        "hairColor": "#142749",
+        "eyes": "#295469",
+        "jacket": "#ba4357",
+        "accent": "#f8bf56",
+        "costume": "courier"
+      }
+    },
+    "B": {
+      "name": "Teo",
+      "voice": "ryan",
+      "look": "scholar",
+      "design": {
+        "skin": "#ffc497",
+        "hair": "crop",
+        "hairColor": "#71322b",
+        "eyes": "#4a5f42",
+        "jacket": "#256e6a",
+        "accent": "#f3cd89",
+        "costume": "hoodie",
+        "glasses": true
+      }
+    }
+  },
+  "outline": {
+    "title": "El mar de arriba",
+    "prop": "radio",
+    "context": "Maia y Teo son dos amigos radioaficionados. Están solos en una azotea al amanecer. La ciudad queda a quinientos kilómetros del mar. En su transistor se oye una canción muy grave y hermosa. Es una enorme ballena azul que nada en el cielo bajo las nubes. Hay que ayudarla a volver a casa. Escena de misterio que acaba con alegría. Hablan de tú a tú en español de España. Respuestas brevísimas.",
+    "light": "dawn",
+    "weather": "still",
+    "place": "An empty rooftop overlooking a distant cityscape, golden clouds parting at dawn, rusty metal railing on the edge, main light source the rising sun casting orange hues.",
+    "detail": "Small red transistor radio with a silver antenna resting on a wooden crate in the shade.",
+    "effects": [
+      {
+        "kind": "whale",
+        "line": 6,
+        "when": "end",
+        "offset": -0.75,
+        "period": 16,
+        "duration": 16,
+        "wind": 0.6
+      }
+    ],
+    "ending": "back",
+    "lines": [
+      {
+        "who": "A",
+        "text": "Tú oyes algo en la radio. Preguntas a Teo si lo oye también.",
+        "include": "oyes",
+        "beat": "ask",
+        "shot": "two",
+        "gesture": "listen"
+      },
+      {
+        "who": "B",
+        "text": "Reconoces la canción de una ballena.",
+        "include": "canto de una ballena",
+        "beat": "quiet",
+        "shot": "profile"
+      },
+      {
+        "who": "A",
+        "text": "Te ríes porque el mar está a quinientos kilómetros.",
+        "include": "quinientos kilómetros",
+        "beat": "joy",
+        "shot": "close"
+      },
+      {
+        "who": "B",
+        "text": "Le pides que suba el volumen de la radio.",
+        "include": "volumen",
+        "beat": "resolve",
+        "shot": "detail"
+      },
+      {
+        "who": "A",
+        "text": "De pronto ya no hay luz. Algo enorme está tapando el sol.",
+        "include": "el sol",
+        "beat": "fear",
+        "shot": "push",
+        "look": "sky",
+        "gesture": "brace"
+      },
+      {
+        "who": "B",
+        "text": "Le pides a tu amiga que mire al cielo. No dices su nombre.",
+        "include": "mira arriba",
+        "beat": "wonder",
+        "shot": "profile",
+        "look": "sky",
+        "gesture": "point",
+        "pause": 1.55
+      },
+      {
+        "who": "A",
+        "text": "No te puedes creer que una ballena esté nadando por las nubes.",
+        "include": "una ballena",
+        "beat": "wonder",
+        "shot": "sky",
+        "look": "sky",
+        "pause": 3.1,
+        "gesture": "point"
+      },
+      {
+        "who": "B",
+        "text": "Teo, preocupado por la ballena, cree que se ha perdido.",
+        "include": "está perdida",
+        "beat": "sad",
+        "shot": "sky",
+        "look": "sky",
+        "pause": 1.4
+      },
+      {
+        "who": "A",
+        "text": "Pide la radio porque tú hablas balleno.",
+        "include": "hablo balleno",
+        "beat": "joy",
+        "shot": "close",
+        "gesture": "reach",
+        "pause": 4.7
+      }
+    ]
+  }
+}

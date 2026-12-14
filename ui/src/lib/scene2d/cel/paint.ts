@@ -2,6 +2,7 @@ import type { Scene, SceneLayer } from '../../../types'
 import { sceneTimeToLayerTime } from '../../sceneTimeline'
 import { actorFrame } from './acting'
 import { paintActor } from './figure'
+import { lightActor } from './lighting'
 import { paintPlate } from './plates'
 import type { Ctx } from './ink'
 import { hasCanvasFilterEffects } from '../layerStyle'
@@ -24,7 +25,8 @@ function planeFor(canvas: HTMLCanvasElement): Ctx {
 export function drawCelLayer(c: Ctx, scene: Scene, layer: SceneLayer, seconds: number, width: number, height: number, effects: LayerEffects) {
   if (!c.globalAlpha) return
   if (!hasCanvasFilterEffects(effects)) c.filter = 'none'
-  if (c.filter === 'none' && c.globalAlpha === 1 && c.globalCompositeOperation === 'source-over') {
+  const lit = layer.cel?.kind === 'actor' && layer.cel.lighting
+  if (!lit && c.filter === 'none' && c.globalAlpha === 1 && c.globalCompositeOperation === 'source-over') {
     paintCel(c, scene, layer, seconds, width, height)
     return
   }
@@ -50,7 +52,11 @@ export function paintCel(c: Ctx, scene: Scene, layer: SceneLayer, seconds: numbe
   c.beginPath()
   c.rect(-span / 2, 0, span, 1000)
   c.clip()
-  if (cel.kind === 'actor') paintActor(c, cel, actorFrame(cel, layer, seconds, scene.fps ?? 30, scene.audioTracks))
-  else paintPlate(c, cel, cel.reducedMotion ? 0 : sceneTimeToLayerTime(layer, seconds), span)
+  if (cel.kind === 'actor') {
+    c.save()
+    paintActor(c, cel, actorFrame(cel, layer, seconds, scene.fps ?? 30, scene.audioTracks))
+    c.restore()
+    if (cel.lighting) lightActor(c, planeFor(c.canvas), cel, seconds)
+  } else paintPlate(c, cel, cel.reducedMotion ? 0 : sceneTimeToLayerTime(layer, seconds), span)
   c.restore()
 }

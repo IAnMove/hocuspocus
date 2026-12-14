@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
 
 from services import video2d_compile, video2d_preview  # noqa: E402
+from services.cel_artwork import artwork, image_name  # noqa: E402
 from services.cel_player import write_player  # noqa: E402
 from services.scene2d_export import (  # noqa: E402
     AUDIO_EXTENSIONS, QUALITIES, Scene2DExportService, validated_document,
@@ -42,8 +43,12 @@ def compose(request: dict, audio_dir: Path | None = None) -> dict:
         document = result["document"]
     scene = validated_document(document)
     for layer in scene["layers"]:
-        if layer["type"] not in ("cel", "camera") or layer.get("source") or "sequence" in layer:
-            raise ValueError("Only camera and cel layers are supported offline")
+        if "sequence" in layer or layer["type"] not in ("cel", "camera", "image"):
+            raise ValueError("Only camera, cel and local still layers are supported offline")
+        if layer["type"] == "image":
+            image_name(layer.get("source", ""))
+        elif layer.get("source"):
+            raise ValueError("Camera and cel layers must not reference files")
     return scene
 
 
@@ -85,7 +90,8 @@ def wait_for_movie(service: Scene2DExportService) -> str:
 
 
 def export_movie(document: dict, folder: Path, files: dict[str, Path], quality: str) -> None:
-    with tempfile.TemporaryDirectory(dir=folder) as temp, video2d_preview.local_render_origin() as url:
+    stills = artwork(document, folder)
+    with tempfile.TemporaryDirectory(dir=folder) as temp, video2d_preview.local_render_origin(stills) as url:
         root = Path(temp)
         for name, source in files.items():
             shutil.copyfile(source, root / name)
@@ -119,7 +125,8 @@ def produce(source: Path, folder: Path, *, sheet=False, mp4=False, quality="draf
         raise FileExistsError(folder)
     request = json.loads(source.read_text(encoding="utf-8-sig"))
     document = compose(request, audio_dir or source.parent)
-    files = audio_files(document, audio_dir or source.parent)
+    art = artwork(document, audio_dir or source.parent)
+    files = {**art, **audio_files(document, audio_dir or source.parent)}
     folder.mkdir(parents=True, exist_ok=False)
     (folder / "clip.maestro-scene.json").write_text(json.dumps(document, indent=2, ensure_ascii=False), encoding="utf-8")
     for name, path in files.items():
@@ -130,7 +137,7 @@ def produce(source: Path, folder: Path, *, sheet=False, mp4=False, quality="draf
     if sheet:
         times = preview_times(request, document["duration"])
         size = video2d_preview.preview_frame_size(document)
-        (folder / "sheet.png").write_bytes(video2d_preview.paint_contact_sheet(document, times, size))
+        (folder / "sheet.png").write_bytes(video2d_preview.paint_contact_sheet(document, times, size, stills=art))
     if mp4:
         export_movie(document, folder, files, quality)
 

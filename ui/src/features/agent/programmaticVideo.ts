@@ -14,7 +14,7 @@ export interface AgentPrepareProgrammaticVideoAction {
 
 const normalize = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const VIDEO_CONTEXT = /\b(video|videos|videoclip|videoclips|escena|escenas|scene|scenes|clip|clips|compositor|video3d|video2d|anime|animacion|animation)\b/
-const DRAWN_ANIME = /\b(?:anime dibujado|drawn anime|anime procedural|procedural anime)\b/
+const DRAWN_ANIME = /\b(?:anime dibujado|drawn anime|anime procedural|procedural anime|anime de dialogo|anime con dialogo|anime a partir de un guion|anime from a script|anime dialogue)\b/
 const NO_GENERATED_VIDEO = /\b(?:sin (?:generar|generacion de) (?:imagenes ni )?videos?|without generat(?:ing|ion of) (?:any )?(?:images (?:or|and) )?videos?|zero video generation)\b/
 const PROGRAMMATIC = /\b(video\s*3d|compositor|procedural|programmatic|programatico|programatica|sin video (?:ia|generativo)|without (?:ai|generative) video|no generative video)\b|\b(?:sin|no uses?|no utilices?|without)\s+(?:generadores? de video|minimax|wan|kling|video generation)\b/
 const PROVIDED = /\b(?:solo|solamente|unicamente)\s+(?:con\s+)?(?:(?:mis|los|tus)\s+)?(?:assets|recursos|imagenes|modelos)\b|\b(?:only|just)\s+(?:(?:use|using|with)\s+)?(?:(?:my|the|our)\s+)?(?:(?:existing|provided|supplied|current|available)\s+)?(?:assets|resources|images|models)\b|\b(?:sin generar (?:nada|recursos|assets)|provided.only)\b/
@@ -63,7 +63,7 @@ export function reconcileProgrammaticVideoRequest(request: string, turn: AgentTu
     // Keep the exact shared command, but never a guessed Studio/Director GPU fallback.
     return {
       ...turn,
-      reply: prepared.sceneCommand?.operation === 'scenes.cels.compose'
+      reply: prepared.sceneCommand && ['scenes.cels.compose', 'scenes.anime.direct'].includes(prepared.sceneCommand.operation)
         ? i18n.t('scene3d:cel.wizardOpening') : i18n.t('wizard:replies.programmaticPrepared'),
       actions: [prepared],
     }
@@ -82,7 +82,8 @@ export function reconcileProgrammaticVideoRequest(request: string, turn: AgentTu
   }
 }
 
-const celDirection = 'For Anime dibujado, drawn anime or image-free acting in Video 2D use scene_command={"version":1,"operation":"scenes.cels.compose","input":{"duration":5,"layers":[{"preset":"cel-sky"},{"preset":"cel-harbor"},{"preset":"cel-station"},{"preset":"cel-pilot","id":"lead","cel":{"beats":[{"time":0,"action":"listen"},{"time":2,"action":"wave","expression":"happy"}]}}],"shots":[{"start":0,"move":"wide"},{"start":1.5,"move":"push","target":"lead"}]}}. '
+const celDirection = 'For a spoken anime, keep the exact words. Send scene_command={"version":1,"operation":"scenes.anime.direct","input":{"story":{"title":"Night","lines":[{"who":"A","text":"¿Sigues ahí?","beat":"ask"},{"who":"B","text":"Aquí estoy.","beat":"quiet"}]}}}. Up to 20 lines. No timings. Optional story.place (empty set), detail (one object), light night/dusk/dawn and weather still/rain/snow/petals. Use assets.takes in line order only with known workspace filenames. Without takes this opens a silent rehearsal with captions. Prepare only. '
+  + 'For Anime dibujado, drawn anime or image-free acting in Video 2D use scene_command={"version":1,"operation":"scenes.cels.compose","input":{"duration":5,"layers":[{"preset":"cel-sky"},{"preset":"cel-harbor"},{"preset":"cel-station"},{"preset":"cel-pilot","id":"lead","cel":{"beats":[{"time":0,"action":"listen"},{"time":2,"action":"wave","expression":"happy"}]}}],"shots":[{"start":0,"move":"wide"},{"start":1.5,"move":"push","target":"lead"}]}}. '
   + 'List real preset ids via video2d_templates scenes.catalog kind cels. Layers back to front. Actors cel-pilot, cel-courier, cel-runner, cel-scholar. Beats in seconds: rest/nod/listen/heart/point/reach/wave/brace/walk/run/jump. Shots: wide/medium/close/push/pull/follow/pan/accent/two (partner id). For existing recordings provide lines[{actor,filename,startTime,text,language}]. With direction:"dialogue" send lines in order and omit startTime, duration, shots and beats for auto timing, gaze, reactions and cuts. overShoulder:true adds reverse angles. Beat view is front, profile or back. For seated dialogue order cel-sky, cel-harbor, cel-lighthouse, cel-carriage, then cel-pilot and cel-courier with cel.seated true on both actors. Omit their positions for automatic seat alignment. Voice files come from the active workspace. Omit cues for local analysis or supply measured cues. No image, video or speech generation.'
 
 export function registerProgrammaticVideoCapability(register: typeof defineCapability) {

@@ -7,6 +7,7 @@ import { canPaintShot } from '../../../lib/scene2d/cel/studio'
 import { lastPicture } from '../../../lib/scene2d/cel/shots'
 import type { AnimatorLayer, AnimatorScene } from '../../../lib/scene2d/types'
 import { CelPreview } from './CelPreview'
+import { usePaintings } from './usePaintings'
 import { button, highlight, useCelLabel } from './labels'
 
 type Frame = { scene: AnimatorScene; seconds: number }
@@ -17,12 +18,15 @@ type Monitor = Frame & {
 
 export function Framing({ scene, seconds, small = false }: Frame & { small?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const paintings = usePaintings(scene)
+  const t = useCelLabel()
   const evaluator = useMemo(() => createSceneEvaluator(scene), [scene])
   const aspect = scene.width / scene.height
   const w = small ? 224 : 768, h = small ? 160 : 540
   useLayoutEffect(() => {
-    if (ref.current) paintScene2D(ref.current, scene, seconds / scene.duration, evaluator, () => null)
-  }, [scene, seconds, evaluator])
+    if (ref.current) paintScene2D(ref.current, scene, seconds / scene.duration, evaluator, layer => paintings?.images?.get(layer.source) ?? null)
+  }, [scene, seconds, evaluator, paintings])
+  if (paintings && !paintings.images) return <p role="alert">{t('artError')}</p>
   return <canvas aria-hidden="true" ref={ref} className={small ? 'mx-auto mb-1 max-h-20 max-w-full rounded' : 'h-full min-h-0 w-full min-w-0 object-contain'}
     width={Math.min(w, Math.round(h * aspect))} height={Math.min(h, Math.round(w / aspect))} />
 }

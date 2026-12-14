@@ -384,6 +384,27 @@
       }
     },
     {
+      "id": "cel-pier",
+      "name": "Pier / Muelle",
+      "description": "Perspective planks, mooring posts, lamps and a swaying rope between the water and the cast.",
+      "layer": {
+        "id": "cel-pier",
+        "name": "Pier / Muelle",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 28,
+        "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1},
+          "end": {"x":50,"y":50,"scale":1},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"pier","palette":"night","wind":0.65,"seed":9}
+      }
+    },
+    {
       "id": "cel-lighthouse",
       "name": "Lighthouse / Faro",
       "description": "A painted lighthouse on a rocky island. Centre the camera on its lens. Three short signals and one long signal per cycle.",
@@ -423,6 +444,27 @@
           "curve": "linear"
         },
         "cel": {"kind":"carriage","seed":67,"palette":"night","period":8,"wind":1}
+      }
+    },
+    {
+      "id": "cel-terrace",
+      "name": "City terrace / Mirador urbano",
+      "description": "Open rooftop overlooking an ink city with a clear sky for a reveal. Place above the sky, below the actors.",
+      "layer": {
+        "id": "cel-terrace",
+        "name": "City terrace / Mirador urbano",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 30,
+        "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1},
+          "end": {"x":50,"y":50,"scale":1},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"terrace","seed":91,"palette":"dawn"}
       }
     },
     {
@@ -536,6 +578,155 @@
           "curve": "linear"
         },
         "cel": {"kind":"petals","seed":31,"wind":0.87,"intensity":0.65}
+      }
+    },
+    {
+      "id": "cel-brush",
+      "name": "Brush stroke / Pincelada",
+      "description": "Paint a crescent or draw a custom line with a soft bristle brush. Set pressure along the stroke.",
+      "layer": {
+        "id": "cel-brush",
+        "name": "Brush stroke / Pincelada",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 71,
+        "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1},
+          "end": {"x":50,"y":50,"scale":1},
+          "duration": 6,
+          "curve": "linear"
+        },
+        "cel": {"kind":"brush","seed":41,"period":1.8}
+      }
+    },
+    {
+      "id": "cel-radio",
+      "name": "Pocket radio / Radio de bolsillo",
+      "description": "A cherry-red transistor radio with a moving tuning needle and a lit dial. Use alone for a cutaway, with echo to show a sound.",
+      "layer": {
+        "id": "cel-radio",
+        "name": "Pocket radio / Radio de bolsillo",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 800,
+        "parallax": 0,
+        "parallaxZoom": true,
+        "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1},
+          "end": {"x":50,"y":50,"scale":1.12},
+          "duration": 6,
+          "curve": "ease"
+        },
+        "cel": {"kind":"radio","seed":41,"palette":"dawn"}
+      }
+    },
+    {
+      "id": "cel-whale",
+      "name": "Sky whale / Ballena celeste",
+      "description": "A sky whale glides overhead with articulated flukes, pectoral fins and a trail of light. Negative wind reverses its flight.",
+      "layer": {
+        "id": "cel-whale",
+        "name": "Sky whale / Ballena celeste",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 5,
+        "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1},
+          "end": {"x":50,"y":50,"scale":1},
+          "duration": 16,
+          "curve": "linear"
+        },
+        "cel": {"kind":"whale","seed":41,"period":16}
+      }
+    },
+    {
+      "id": "cel-shadow",
+      "name": "Passing shadow / Sombra de paso",
+      "description": "Soft overhead shadow crossing a set. Use negative wind to move it to the right.",
+      "layer": {
+        "id": "cel-shadow",
+        "name": "Passing shadow / Sombra de paso",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 70,
+        "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1},
+          "end": {"x":50,"y":50,"scale":1},
+          "duration": 12,
+          "curve": "linear"
+        },
+        "cel": {"kind":"shadow","seed":41,"period":8}
+      }
+    },
+    {
+      "id": "cel-echo",
+      "name": "Sound waves / Ondas de sonido",
+      "description": "Concentric, glancing rings centred at the layer position. A quiet visual response to a sound.",
+      "layer": {
+        "id": "cel-echo",
+        "name": "Sound waves / Ondas de sonido",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 70,
+        "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1},
+          "end": {"x":50,"y":50,"scale":1},
+          "duration": 12,
+          "curve": "linear"
+        },
+        "cel": {"kind":"echo","seed":41,"period":2}
+      }
+    },
+    {
+      "id": "cel-fireflies",
+      "name": "Fireflies / Luciérnagas",
+      "description": "Golden lights emerge at the layer centre, spread out and settle in the distance.",
+      "layer": {
+        "id": "cel-fireflies",
+        "name": "Fireflies / Luciérnagas",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 70,
+        "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1},
+          "end": {"x":50,"y":50,"scale":1},
+          "duration": 12,
+          "curve": "linear"
+        },
+        "cel": {"kind":"fireflies","seed":41,"period":12}
+      }
+    },
+    {
+      "id": "cel-snow",
+      "name": "Snow / Nieve",
+      "description": "Depth layers of drifting snow with soft flakes close to the camera.",
+      "layer": {
+        "id": "cel-snow",
+        "name": "Snow / Nieve",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 70,
+        "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1},
+          "end": {"x":50,"y":50,"scale":1},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"snow","seed":31,"wind":0.58,"period":12}
       }
     },
     {

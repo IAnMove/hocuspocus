@@ -11,7 +11,8 @@ const quality = byId<HTMLSelectElement>('quality')
 const seek = byId<HTMLInputElement>('seek')
 const study = byId<HTMLDetailsElement>('study')
 const hidden = new Set<Group>()
-const compose = (source: Clip) => picture(canvas, source, hidden, Number(quality.value))
+let images = new Map<string, HTMLImageElement>()
+const compose = (source: Clip) => picture(canvas, source, hidden, Number(quality.value), images)
 const audio = new Audio()
 let spanish = location.hash === '#es' || navigator.language.startsWith('es')
 let clip = clips[0]
@@ -89,6 +90,7 @@ function tick(id: number) {
 }
 
 async function toggle() {
+  if (byId<HTMLButtonElement>('play').disabled) return
   if (playing) { pause(); return }
   if (frame === film.last) render(0)
   const id = ++generation
@@ -165,9 +167,31 @@ function translate() {
   render(frame, true)
 }
 
+function loadArt(source: Clip) {
+  const active = new Map<string, HTMLImageElement>()
+  images = active
+  const play = byId<HTMLButtonElement>('play')
+  const entries = Object.entries(source.art ?? {})
+  play.disabled = entries.length > 0
+  if (!play.disabled) return
+  void Promise.all(entries.map(async ([key, contents]) => {
+    const img = new Image()
+    img.src = 'data:image/png;base64,' + contents
+    await img.decode()
+    active.set(key, img)
+  })).then(() => {
+    if (images !== active) return
+    play.disabled = false
+    render(frame, true)
+  }).catch(() => {
+    if (images === active) byId('error').textContent = say('No se pudo abrir la ilustración.', 'Could not load a painting.')
+  })
+}
+
 function select(index: number) {
   pause()
   clip = clips[index]
+  loadArt(clip)
   hidden.clear()
   film = compose(clip)
   if (clip.audio) audio.src = 'data:audio/mp4;base64,' + clip.audio

@@ -103,6 +103,9 @@ CATALOGS = {operation: load_catalog(filename) for operation, filename in CATALOG
 EFFECTS_CATALOG = load_catalog("scene_effects.json")
 GRAPHICS_CATALOG = load_catalog("scene_graphics.json")
 CEL_CATALOG = load_catalog("scene_cels.json")
+ANIME_EXAMPLES = load_catalog("anime_examples.json")
+CEL_CATALOG["entries"].extend(ANIME_EXAMPLES["entries"])
+_require_ids(CEL_CATALOG["entries"], "cels")
 LYRIC_LOOKS_CATALOG = _lyric_looks()
 # One ES/EN name and line per text template, motion or camera preset, finish and lyric look, keyed by kind and id.
 LINES = json.loads((ROOT / "video2d_lines.json").read_text(encoding="utf-8"))
@@ -578,7 +581,8 @@ def query_operation() -> dict[str, Any]:
             + _TRAITS_TEXT +
             f"At most {PAGE_LIMIT} entries; truncated and total when over the cap. "
             "Effects entries are scene_effects.json; world kinds stay on scenes.effects.catalog. "
-            "For image-free anime, query kind cels. id cel-platform returns entry.document. Other ids return a "
+            "For anime use kind cels. Id anime-august or anime-sky returns entry.script for scenes.anime.direct. "
+            "Id cel-platform returns entry.document. Other ids return a "
             "reusable entry.layer for scenes.cels.compose (pass preset = the catalog id). "
             "Graphics entries are scene_graphics.json: parameterized drawings timed in beats, no custom code. "
             f"To choose a music card for a shot, {SUGGEST_OPERATION} ranks them for a writer's line. "

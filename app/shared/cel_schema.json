@@ -9,11 +9,13 @@
         "kind": {"const": "actor"},
         "facing": {"enum": ["left", "right"]},
         "inPlace": {"type": "boolean"},
+        "anchorTime": {"type": "number", "minimum": 0, "maximum": 600},
         "seated": {"type": "boolean"},
         "hair": {"enum": ["bob", "crop", "pony", "tousled"]},
         "costume": {"enum": ["pilot", "courier", "hoodie"]},
         "glasses": {"type": "boolean"},
         "exposure": {"enum": [1, 2, 3]},
+        "lighting": {"enum": ["dawn", "dusk", "night"]},
         "skin": {
           "type": "string",
           "pattern": "^#[a-fA-F0-9]{6}$"
@@ -106,7 +108,7 @@
         "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647},
         "wind": {"type": "number", "minimum": -2, "maximum": 2},
         "reducedMotion": {"type": "boolean"},
-        "kind": {"enum": ["sky", "harbor", "platform", "train", "comet", "petals", "rain", "speed", "rays", "signal", "light", "roof", "carriage", "lighthouse"]},
+        "kind": {"enum": ["sky", "harbor", "pier", "platform", "train", "comet", "petals", "rain", "snow", "fireflies", "radio", "whale", "shadow", "echo", "brush", "speed", "rays", "signal", "light", "roof", "terrace", "carriage", "lighthouse"]},
         "palette": {"enum": ["dawn", "dusk", "night"]},
         "color": {
           "type": "string",
@@ -114,8 +116,20 @@
         },
         "intensity": {"type": "number", "minimum": 0, "maximum": 2},
         "period": {"type": "number", "minimum": 0.25, "maximum": 120},
-        "shift": {"type": "number", "minimum": -600, "maximum": 600}
+        "shift": {"type": "number", "minimum": -600, "maximum": 600},
+        "stroke": {
+          "type": "array", "minItems": 2, "maxItems": 64,
+          "items": {
+            "type": "object", "required": ["x", "y"], "additionalProperties": false,
+            "properties": {
+              "x": {"type": "number", "minimum": -1, "maximum": 1},
+              "y": {"type": "number", "minimum": -1, "maximum": 1},
+              "pressure": {"type": "number", "minimum": 0, "maximum": 1}
+            }
+          }
+        }
       },
+      "dependentSchemas": {"stroke": {"properties": {"kind": {"const": "brush"}}}},
       "required": ["kind"],
       "additionalProperties": false
     }

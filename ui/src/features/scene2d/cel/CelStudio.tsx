@@ -3,6 +3,7 @@ import type { AnimatorLayer, AnimatorScene } from '../../../lib/scene2d/types'
 import { bindVoice, cels, celStarter, insertCel, setCel } from '../../../lib/scene2d/cel/studio'
 import { carrySceneSidecars } from '../../../lib/sceneNarrative'
 import { CelInspector } from './CelInspector'
+import { AnimeScript } from './AnimeScript'
 import { CelDialogue } from './CelDialogue'
 import { CelMonitor } from './CelMonitor'
 import { CelPreview } from './CelPreview'
@@ -40,9 +41,20 @@ function Starter({ scene, onUpdate, onSelect, onSeek }: Props) {
 function sampleClass(layer: AnimatorLayer) {
   switch (layer.cel?.kind) {
     case 'actor': return 'origin-top scale-[2.4]'
-    case 'petals': case 'rain': return 'scale-[3.6] brightness-200'
+    case 'fireflies': case 'petals': case 'rain': case 'snow': return 'scale-[3.6] brightness-200'
     case 'light': case 'rays': case 'speed': return 'brightness-200'
+    case 'echo': return 'scale-[2.4] brightness-200'
+    case 'shadow': return 'bg-[#ffca82]'
     default: return ''
+  }
+}
+function sampleTime(layer: AnimatorLayer) {
+  switch (layer.cel?.kind) {
+    case 'train': return 8.5
+    case 'whale': return 8
+    case 'echo': return 1.08
+    case 'light': return 2.5
+    default: return 3.2
   }
 }
 function Shelf({ scene, onUpdate, makeId, onSelect }: Props) {
@@ -51,7 +63,7 @@ function Shelf({ scene, onUpdate, makeId, onSelect }: Props) {
   const sample = useMemo(() => celStarter(320, 180), [])
   const plates = useMemo(() => cels.map(layer => {
     const c = layer.cel
-    return c?.kind === 'rain' || c?.kind === 'petals' ? { ...layer, cel: { ...c, intensity: 2 } } : layer
+    return c?.kind === 'rain' || c?.kind === 'petals' || c?.kind === 'snow' ? { ...layer, cel: { ...c, intensity: 2 } } : layer
   }), [])
   const add = (preset: AnimatorLayer, name: string) => {
     const id = makeId()
@@ -63,7 +75,7 @@ function Shelf({ scene, onUpdate, makeId, onSelect }: Props) {
     <div className="mt-1 grid grid-cols-[repeat(auto-fit,minmax(78px,1fr))] gap-1">
       {open && cels.map((layer, index) => {
         const name = t('catalog.' + layer.id.slice(4))
-        const time = layer.cel?.kind === 'train' ? 8.5 : layer.cel?.kind === 'light' ? 2.5 : 3.2
+        const time = sampleTime(layer)
         return <button type="button" key={layer.id} onClick={() => add(layer, name)} disabled={full}
           title={full ? t('full') : name} className={button + ' truncate'}>
           <span className="relative my-1 block aspect-video overflow-hidden rounded bg-[#171c37]">
@@ -83,6 +95,7 @@ function Controls(props: Props & { layers: AnimatorLayer[] }) {
   const label = (l: AnimatorLayer) => cels.some(p => p.id === l.id && p.name === l.name) ? t('catalog.' + l.id.slice(4)) : l.name
   return <fieldset className="min-w-0 space-y-2" disabled={busy} title={busy ? t('busy') : t('studio')}>
       <Starter {...props} />
+      <AnimeScript {...props} />
       <CelDialogue {...props} />
       <Shelf {...props} />
       {layers.length > 0 && <div className="flex flex-wrap gap-1 border-t border-border pt-2">
