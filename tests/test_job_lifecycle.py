@@ -798,8 +798,10 @@ def watch():
     while time.time() < deadline:
         message = str(job.get("message") or "")
         if message.startswith("waiting for the GPU:"):
-            with open(seen, "w", encoding="utf-8") as handle:
+            # The parent polls for existence. Publish only after closing the buffered writer.
+            with open(seen + ".tmp", "w", encoding="utf-8") as handle:
                 handle.write(message)
+            os.replace(seen + ".tmp", seen)
             return
         time.sleep(0.02)
 
