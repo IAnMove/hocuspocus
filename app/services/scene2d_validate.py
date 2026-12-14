@@ -16,6 +16,8 @@ from urllib.parse import unquote, urlsplit
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 
+from services.scene_cels import cel_errors
+
 from services.mcp_compact import compact_scene
 from services.media_refs import parse_media_ref
 from services.scene2d_schema import FONTS, LAYER_TYPES, document_schema, fill_sfx_colors
@@ -494,7 +496,7 @@ def _warn_layer_media(layer: Any, index: int, workspace: str, workspace_dir: Cal
                       uploads_dir: Callable[[], str], warnings: list[dict[str, Any]]) -> None:
     if not isinstance(layer, dict):
         return
-    if layer.get("type") in {"effect", "camera"} or layer.get("visible") is False:
+    if layer.get("type") in {"effect", "camera", "cel"} or layer.get("visible") is False:
         return
     if layer.get("type") not in {"image", "video", "overlay", "model3d"}:
         return
@@ -573,6 +575,9 @@ def normalize_document(raw: Any, *, workspace: str, workspace_dir: Callable[[str
     _normalize_sfx(document)
     _normalize_layers(document)
     _schema_errors(document, errors)
+    if not errors:
+        for path, issue in cel_errors(document.get("layers")):
+            _add(errors, _issue("invalid_cel", path, issue))
     _duplicate_ids(document.get("layers"), "layers", errors)
     _duplicate_ids(document.get("texts"), "texts", errors)
     _duplicate_ids(document.get("sfx"), "sfx", errors)

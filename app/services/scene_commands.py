@@ -13,6 +13,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator, ValidationError
 
+from services.scene_cels import validate_cels
+
 CATALOG = json.loads((Path(__file__).parent.parent / 'shared' / 'scene_effects.json').read_text())
 PRESETS = {entry['id']: entry for entry in CATALOG}
 ANIME_COUNT = sum(1 for item in CATALOG if item['collection'] == 'anime')
@@ -104,6 +106,7 @@ class DocumentInput(Strict):
             raise ValueError('Scene object IDs must be unique')
         if len(json.dumps(value, allow_nan=False)) > 2 * 1024 * 1024:
             raise ValueError('Scene exceeds 2 MB')
+        validate_cels(value.get('layers'))
         return self
 
 

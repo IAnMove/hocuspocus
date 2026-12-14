@@ -24,6 +24,7 @@ def _compile(template_id="cinema-establishing", *, full=False, **extra):
 def test_catalog_lists_compile_operations_without_mutation():
     published = command_catalog()
     assert [item["name"] for item in published] == [
+        "scenes.cels.compose",
         "scenes.template.compile",
         "scenes.text.template",
         "scenes.lyrics.import",
@@ -170,3 +171,128 @@ def test_compile_bridge_holds_the_cpu_lane(monkeypatch):
     monkeypatch.setattr("services.video2d_compile.subprocess.run", fake_run)
     assert spawn_bridge({"operation": "scenes.text.template", "input": {}})["ok"] is True
     assert seen["active"] == 1
+
+
+def _anime(**changes):
+    data = {
+        "layers": [
+            {"preset": "cel-sky", "cel": {"palette": "dawn"}},
+            {"preset": "cel-pilot", "id": "lead", "cel": {"beats": [
+                {"time": 0, "action": "walk"}, {"time": 1.5, "action": "listen", "lookX": .7}]}},
+            {"preset": "cel-rain", "showFrom": 1, "hideAt": 3},
+        ],
+        "shots": [{"move": "wide", "start": 0}, {"start": 2, "move": "push", "target": "lead"}],
+        "lines": [{"actor": "lead", "id": "hola", "filename": "hello.wav", "startTime": 2, "driver": "phonetic",
+                   "cues": [{"start": .01, "end": .1, "value": "A"}, {"start": .1, "end": .31, "value": "D"}]}],
+        "duration": 4, "width": 720, "height": 1280, **changes,
+    }
+    return {"version": 1, "operation": "scenes.cels.compose", "input": data}
+
+
+@pytest.mark.skipif(not TSX.is_file(), reason="ui node_modules is not installed")
+def test_compose_produces_an_editable_portrait_scene_using_the_same_voice_and_camera_contracts(tmp_path):
+    from services.mcp_profiles import SERIES_TOOLS
+    from services.scene2d_export import media_refs, validated_document
+    from services.scene2d_validate import normalize_document
+    from services.video2d_compile import command_handlers
+
+    assert {"scenes.cels.compose", "scenes.video2d.validate"} <= SERIES_TOOLS
+    assert "scenes.cels.compose" in command_handlers()
+    short = execute(_anime())["result"]
+    assert "document" not in short and short["layerIds"] == ["cel-sky", "lead", "cel-rain", "cel-camera"]
+    assert short["size"] == {"width": 720, "height": 1280}
+    doc = execute(_anime(full=True))["result"]["document"]
+    assert doc["generationPolicy"] == "provided_only" and doc["fps"] == 24
+    assert all(not layer["source"] for layer in doc["layers"])
+    assert [r["filename"] for r in media_refs(validated_document(doc), "test")] == ["hello.wav"]
+    checked = normalize_document(doc, workspace="test", workspace_dir=lambda _: str(tmp_path), uploads_dir=lambda: str(tmp_path))
+    assert checked["errors"] == []
+    sky, lead, rain, camera = doc["layers"]
+    assert sky["cel"]["palette"] == "dawn"
+    assert lead["transform"]["scale"] < .8
+    assert lead["cel"]["beats"][1]["action"] == "listen"
+    assert [c["viseme"] for c in lead["cel"]["speech"][0]["cues"]] == ["M", "A"]
+    assert doc["audioTracks"][0]["startTime"] == 2
+    assert [k["opacity"] for k in rain["animation"]["keyframes"]] == [0, 1, 0, 0]
+    assert camera["animation"]["keyframes"][1]["curve"] == "hold"
+    assert camera["animation"]["keyframes"][-1]["scale"] > 1
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("changes", [
+    {"layers": [{"preset": "missing"}]},
+    {"layers": [{"preset": "cel-sky", "cel": {"hair": "bob"}}]},
+    {"layers": [{"preset": "cel-courier", "cel": {"path": "M0 0"}}]},
+    {"layers": [{"preset": "cel-rain", "cel": {"intensity": float("inf")}}]},
+    {"lines": [{"actor": "lead", "filename": "../voice.wav", "startTime": 0, "cues": [{"start": 0, "end": 1, "value": "A"}]}]},
+    {"lines": [{"actor": "lead", "filename": "voice.mp4", "startTime": 0, "cues": [{"start": 0, "end": 1, "value": "A"}]}]},
+    {"shots": [{"move": "invented-motion", "start": 0}]},
+])
+def test_bad_anime_input_never_runs_the_typescript_bridge(changes, monkeypatch):
+    monkeypatch.setattr("services.video2d_compile.spawn_bridge", lambda payload: pytest.fail(str(payload)))
+    with pytest.raises(CompileError) as caught:
+        execute(_anime(**changes))
+    assert caught.value.code == "invalid_cel"
+
+
+@pytest.mark.skipif(not TSX.is_file(), reason="ui node_modules is not installed")
+def test_cel_composition_reports_a_missing_speaker():
+    with pytest.raises(CompileError) as caught:
+        execute(_anime(layers=[{"preset": "cel-sky"}]))
+    assert caught.value.code == "invalid_cel"
+
+
+@pytest.mark.skipif(not TSX.is_file(), reason="ui node_modules is not installed")
+def test_automatic_dialogue_measures_only_uncued_takes_and_preserves_a_manual_correction(tmp_path, monkeypatch):
+    from services import speech_file_commands as speech
+
+    clip = tmp_path / "hola.wav"
+    clip.write_bytes(b"fixture")
+    read = []
+
+    def measure(window, source, *, whole_clip):
+        assert whole_clip
+        read.append((window.dialogue, window.language, source))
+        return {"mouthCues": [{"start": .01, "end": .18, "value": "F"}], "recognizer": "phonetic",
+                "fallbackReason": "phoneme_not_installed"}
+
+    monkeypatch.setattr(speech, "analyze_source", measure)
+    line = {"actor": "lead", "filename": clip.name, "startTime": 1, "text": "Tú", "language": "es"}
+    manual = {"actor": "lead", "filename": "other.wav", "startTime": 2,
+              "cues": [{"start": 0, "end": .13, "viseme": "F", "manual": True}]}
+    request = _anime(full=True, lines=[line, manual], workspace="series")
+    result = execute(request, workspace_dir=lambda name: str(tmp_path))["result"]
+    first, second = result["document"]["layers"][1]["cel"]["speech"]
+    assert read == [("Tú", "es", clip)]
+    assert first["driver"] == "phonetic" and first["cues"] == [{"start": .01, "end": .18, "viseme": "U"}]
+    assert second["cues"] == manual["cues"] and second["driver"] == "manual"
+    assert result["warnings"] == [{"code": "phoneme_not_installed", "line": 0, "recognizer": "phonetic"}]
+    assert list(tmp_path.iterdir()) == [clip] and "cues" not in line
+
+
+@pytest.mark.parametrize("changes", [{}, {"workspace": "unavailable"}, {"workspace": "../other"}])
+def test_raw_dialogue_requires_a_readable_workspace_voice(changes, tmp_path, monkeypatch):
+    monkeypatch.setattr("services.video2d_compile.spawn_bridge", lambda _: pytest.fail("unexpected bridge"))
+    line = {"actor": "lead", "filename": "unknown.wav", "startTime": 1, "language": "es"}
+    with pytest.raises(CompileError) as caught:
+        execute(_anime(lines=[line], **changes), workspace_dir=lambda _: str(tmp_path))
+    assert caught.value.code == "invalid_cel"
+
+
+@pytest.mark.skipif(not TSX.is_file(), reason="ui node_modules is not installed")
+def test_terminal_example_compiles_without_audio_or_media_and_never_overwrites_a_project(tmp_path):
+    import json
+    from scripts.compose_cels import preview_times, produce
+
+    example = ROOT / "docs" / "development" / "procedural-video" / "rooftop.direction.json"
+    folder = tmp_path / "original"
+    produce(example, folder)
+    doc = json.loads((folder / "clip.maestro-scene.json").read_text(encoding="utf-8"))
+    times = preview_times(json.loads(example.read_text(encoding="utf-8")), doc["duration"])
+    assert len(times) == 7 and all(0 <= time < 12 for time in times)
+    assert len(doc["layers"]) == 15
+    assert {layer["type"] for layer in doc["layers"]} == {"camera", "cel"}
+    assert not any(layer["source"] for layer in doc["layers"])
+    assert not doc.get("audioTracks")
+    with pytest.raises(FileExistsError):
+        produce(example, folder)

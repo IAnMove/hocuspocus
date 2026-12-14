@@ -12,9 +12,10 @@ medios en GPU. Los assets tienen que ser ya URLs durables del workspace
 ## 1. Catálogo — `scenes.catalog`
 
 Descubre ids. No guarda. `kind` es uno de: `templates`, `text`, `finish`,
-`fonts`, `atmospheres`, `motion`, `effects`, `graphics`, `lyric_looks`.
+`fonts`, `atmospheres`, `motion`, `effects`, `graphics`, `lyric_looks`, `cels`.
 
 - `templates` → `app/shared/scene_templates.json`
+- `cels` → `app/shared/scene_cels.json` (actores articulados, fondos, efectos y una escena de ensayo)
 - `text` → `app/shared/text_templates.json`
 - `finish` → `app/shared/finish_presets.json`
 - `fonts` → `app/shared/fonts.json`
@@ -77,6 +78,52 @@ la frase del guionista (`line`), cuántas personas salen (`speakers`), `mood`,
 Repite la llamada con `"kind": "text"` antes de elegir un rótulo y con
 `"kind": "finish"` antes de `set_finish`. La respuesta es el JSON del catálogo:
 objetos con `id`. Copia esos ids; no los inventes.
+
+### Alternativa sin imágenes ni vídeo generados
+
+Para anime dibujado consulta `scenes.catalog` con `kind:"cels"`. Con
+`id:"cel-platform"` devuelve `result.entry.document`, una escena completa.
+Los demás ids devuelven una capa. Pásalos en `layers[].preset` a
+`scenes.cels.compose`, ordenados del fondo al primer término. Esta vía
+permite saltar directamente al paso 7 con `result.document`. La respuesta
+por defecto es un resumen. Usa `full:true` para recibir la escena editable.
+
+```json
+{
+  "version": 1,
+  "input": {
+    "full": true,
+    "duration": 6,
+    "layers": [
+      {"preset":"cel-sky","cel":{"palette":"dawn"}},
+      {"preset":"cel-roof"},
+      {"preset":"cel-runner","id":"noa","x":32,"cel":{"beats":[
+        {"time":0,"action":"listen","lookX":0.86},
+        {"time":1.1,"action":"wave","expression":"happy"}
+      ]}},
+      {"preset":"cel-scholar","id":"teo","x":68,"cel":{"beats":[
+        {"time":0,"lookX":-0.8},
+        {"time":2.4,"action":"nod","expression":"happy"}
+      ]}}
+    ],
+    "shots": [
+      {"start":0,"move":"two","target":"noa","partner":"teo"},
+      {"start":1,"move":"push","target":"noa"},
+      {"start":2.5,"move":"close","target":"teo"},
+      {"start":4.5,"move":"wide"}
+    ]
+  }
+}
+```
+
+Para hablar, añade `workspace` y `lines` al `input`. Cada línea necesita
+`actor` (id de capa), `filename` (grabación real del workspace) y `startTime`.
+Incluye `text` con la frase literal y `language:"es"` para español.
+El servidor mide la boca en CPU. Si ya hay intervalos, envía `cues` para
+conservarlos. Consulta los avisos y revisa el resultado. La operación
+prepara el documento y deja el guardado y la exportación para llamadas
+posteriores. La [guía de dirección](../development/procedural-video/DRAWN_ANIME.md)
+incluye el catálogo de gestos, el formato de la voz, el Wizard y la terminal.
 
 ## 2. Inspeccionar — `scenes.assets.inspect`
 

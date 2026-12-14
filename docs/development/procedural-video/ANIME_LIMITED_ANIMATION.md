@@ -1,6 +1,12 @@
 # Bloque AN — Animación limitada expresiva con imágenes fijas
 
-Estado: **diseñado, no implementado como bloque**. Encargo del usuario, 2026-09-06.
+**Disponible en Video 2D**. [Anime dibujado](DRAWN_ANIME.md) permite dirigir
+actores vectoriales, sincronizar la boca, separar fondos y efectos y preparar
+cortes de cámara sin generar imágenes ni vídeo. Incluye una escena de ensayo
+y un [ejemplo de carrera y salto](rooftop.direction.json) reproducible por terminal.
+
+El bloque de técnicas para imágenes fijas que se describe a continuación
+sigue siendo una propuesta independiente. Encargo del usuario, 2026-09-06.
 30 técnicas/recetas prioritarias; reutilizan cámara, composición y efectos del
 roadmap. No cuentan como otras 30 prestaciones ya disponibles ni se suman
 automáticamente al objetivo de 50 filtros o 50 escenas distintas.

@@ -73,8 +73,8 @@ export function registerVideo2DTemplateCapabilities(register: typeof defineCapab
   register<AgentVideo2DTemplatesAction>({
     name: 'video2d_templates',
     title: 'Find a Video 2D music card for a production shot',
-    description: 'Read-only. scenes.templates.suggest {line, speakers, mood, beat, format, limit} returns up to three music-* cards (cutout choreographies on the beat and the music originals) with a reason and unknown_words; scenes.catalog {kind: "templates", q, id, use, move, subjects, format} searches or opens one card with its slots and controls. Never invent a card id.',
-    useWhen: 'The user wants a cutout choreography, a figure that dances or bounces on the beat, or a Video 2D card for a music-video shot.',
+    description: 'Read-only. scenes.templates.suggest {line, speakers, mood, beat, format, limit} returns up to three music-* cards (cutout choreographies on the beat and the music originals) with a reason and unknown_words; scenes.catalog {kind: "templates", q, id, use, move, subjects, format} searches or opens one card with its slots and controls. For procedural animation, scenes.catalog {kind: "cels"} lists drawings. Open cel-platform to inspect a complete example. Use a preset id with prepare_programmatic_video scene_command scenes.cels.compose. Never invent a card id.',
+    useWhen: 'The user wants a procedural anime preset, a cutout choreography, a figure that dances or bounces on the beat, or a Video 2D card for a music-video shot.',
     parameters: ['operation', 'input'],
     inputSchema: {
       type: 'object', additionalProperties: false,

@@ -1,6 +1,7 @@
 // Pure Video 2D document normalization shared by the Scene Animator import and
 // the headless scene2d renderer. Character-kit synchronization stays in the editor.
 import { canonicalSceneFps } from '../sceneFps'
+import { celFields } from './cel/contract'
 import { holdFields } from '../../features/stopMotion'
 import { normalizeFaceBinding } from '../cutoutDialogue'
 import { parseFinish } from './finish'
@@ -13,7 +14,7 @@ import { boundedNumber, finiteNumber, normalizedAtmosphere, normalizedEffects, n
 import type { AnimatorLayer, AnimatorLayerType, AnimatorScene } from './types'
 
 export const isMissingSource = (source: string) => source.startsWith('blob:')
-export const isAnimatorLayerType = (value: unknown): value is AnimatorLayerType => value === 'model3d' || value === 'image' || value === 'video' || value === 'overlay' || value === 'effect' || value === 'camera'
+export const isAnimatorLayerType = (value: unknown): value is AnimatorLayerType => value === 'model3d' || value === 'image' || value === 'video' || value === 'overlay' || value === 'effect' || value === 'camera' || value === 'cel'
 export const assignZ = (layers: AnimatorLayer[]) => layers.map((layer, index) => ({ ...layer, z: index * 10 }))
 export const normalizeZ = (layers: AnimatorLayer[]) => assignZ([...layers].sort((a, b) => a.z - b.z))
 
@@ -236,7 +237,8 @@ function normalizeLayer(rawLayer: RawLayer, context: LayerContext): AnimatorLaye
       orbit: normalizeOrbit(rawLayer, isCamera, context.visualIds),
       ...layerPath(rawLayer),
     },
-    missingAsset: isCamera || isEffect ? false : Boolean(rawLayer.missingAsset || !source.trim() || context.isMissing(source)),
+    missingAsset: isCamera || isEffect || rawLayer.type === 'cel' ? false : Boolean(rawLayer.missingAsset || !source.trim() || context.isMissing(source)),
+    ...celFields(rawLayer),
     ...layerExtras(rawLayer),
     ...focusFields(rawLayer),
     ...playbackField(rawLayer),

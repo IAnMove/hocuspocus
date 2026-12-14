@@ -100,3 +100,12 @@ test('headless normalization gives screen effects their catalog colour and drops
   assert.match(readFileSync(new URL('../src/features/scene2d/ownedRenderer.ts', import.meta.url), 'utf8'), /kineticText\/fonts\.css/)
   assert.match(readFileSync(new URL('../src/lib/kineticText/fonts.css', import.meta.url), 'utf8'), /Hocus Marker[\s\S]*Hocus Hand|Hocus Hand[\s\S]*Hocus Marker/)
 })
+
+test('procedural cels use normal camera coordinates and survive a round trip without a missing file', () => {
+  const cel = { kind: 'actor' as const, seed: 11, beats: [{ time: 0, action: 'wave' as const }] }
+  const doc = scene([layer('hero', { type: 'cel', source: '', cel }), layer('cam', { type: 'camera', z: 90 })])
+  const restored = normalizeScene2D(JSON.parse(JSON.stringify(doc)))
+  assert.equal(restored.layers[0].missingAsset, false)
+  assert.deepEqual(restored.layers[0].cel, cel)
+  assert.equal(createSceneEvaluator(restored).renderedLayerStates(restored.layers[0], 0)[0].x, 50)
+})

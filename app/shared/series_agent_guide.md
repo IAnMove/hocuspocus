@@ -7,6 +7,21 @@ those ids and file names, never invent one.
 
 Check kit animations, approved poses and missing sounds. For world3d.templates.plan and .suggest pass speakers and cast_size including listeners. Assign castSlots. Optional 2D advice: call series.shot.direct with duration, mood, cast back to front and timed lines. Check warnings. Only custom renderers apply the camera keys and gestures.
 
+## Image-free anime in Video 2D
+
+For a standalone drawn scene use `scenes.catalog` with `kind:"cels"`. Open
+`cel-platform` for an editable example. Use the other ids as presets in
+`scenes.cels.compose`. Send `full:true`, `duration`, `layers` back to front
+and `shots` starting at 0. For example, layer `{"preset":"cel-pilot","id":"lead","cel":{"beats":[{"time":0,"action":"listen"},{"time":1.5,"action":"nod","expression":"happy"}]}}`
+and shot `{"start":0,"move":"push","target":"lead"}`. For a two-shot set
+`move:"two"` and a distinct `partner` id. Reuse hair, costume and colors
+across shots. With existing voice clips add `workspace` and `lines` entries
+with `actor`, `filename`, `startTime`, literal `text` and `language`. Use
+measured `cues` when available or let the local analyzer supply them.
+Check warnings, validate and preview `result.document` before saving or
+exporting through Video 2D. This produces a separate scene. The Series
+script and approved character kits remain unchanged.
+
 ## The shape of the work
 
 1. **Read:** `series.guide` (this), then `series.episode.get` for an earlier episode to copy its style.

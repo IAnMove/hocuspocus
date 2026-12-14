@@ -147,3 +147,11 @@ test('registered programmatic capability parses an object and never accepts mode
     sceneCommand: showcase,
   })
 })
+
+test('a procedural anime request keeps the directed cels and drops a guessed Studio generation', () => {
+  const request = 'Hazme un anime procedural con Noa y Teo, sin generar imágenes ni vídeo.'
+  const sceneCommand = { version: 1, operation: 'scenes.cels.compose', input: { layers: [{ preset: 'cel-runner' }, { preset: 'cel-scholar' }] } }
+  const action = { type: 'prepare_programmatic_video', intent: request, generationPolicy: 'provided_only', outputNames: [], sceneCommand }
+  const next = reconcileProgrammaticVideoRequest(request, { reply: '', actions: [action, { type: 'start_generation' }] })
+  assert.deepEqual(next.actions, [action])
+})

@@ -16,10 +16,10 @@ export function isEffectTrack(track: { key: string }) {
 }
 
 /** Preview uses the player's clip bounds. Only the offline mixer has decoded sample levels. */
-export function previewEffectGain(seconds: number, start: number, end: number, speed: number, volume: number) {
+export function previewEffectGain(seconds: number, start: number, end: number, speed: number, volume: number, effectGain = EFFECT_GAIN) {
   if (end <= start || volume <= 0) return 1
   const ramp = Math.max(0, ((start - seconds) / speed - EDGE) / ATTACK, ((seconds - end) / speed - EDGE) / RELEASE)
-  const floor = EFFECT_GAIN * Math.min(1, volume)
+  const floor = effectGain * Math.min(1, volume)
   return floor + (1 - floor) * Math.min(1, ramp)
 }
 

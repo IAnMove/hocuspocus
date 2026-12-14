@@ -1,4 +1,7 @@
 import { readFile } from 'node:fs/promises'
+import { speechTestWav } from '../helpers/speechAssets'
+import { celStarter } from '../../src/lib/scene2d/cel/studio'
+import type { Scene } from '../../src/types'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { closeApp } from '../helpers/gotoApp'
 import { installApiRoutes, type ApiRouteSession } from '../helpers/apiRoutes'
@@ -464,4 +467,85 @@ test('migrates legacy decisions without overwriting them or approving the new mu
   } finally {
     await closeApp(page, session)
   }
+})
+
+test('directs a cel, binds local voice, saves editable camera cuts and reopens without image assets', async ({ page }) => {
+  const session = await prepareReviewPage(page)
+  const state = reviewRouteState()
+  await installReviewRoutes(page, state)
+  const scene = celStarter(1280, 720)
+  scene.audioTracks = [{ id: 'line', name: 'Voice', kind: 'speech', filename: 'line.wav', startTime: 0, volume: 1 }]
+  await page.addInitScript(({ key, doc }) => sessionStorage.setItem(key, doc),
+    { key: PENDING_SCENE_KEY, doc: JSON.stringify(scene) })
+  await page.route('**/api/v1/file/line.wav*', route => route.fulfill({ contentType: 'audio/wav', body: speechTestWav(1) }))
+  await page.route('**/api/v1/character-kits/speech/analyze*', route => route.fulfill({ json: {
+    recognizer: 'phonetic', duration: 1, mouthCues: [{ start: 0, end: .31, value: 'D' }, { start: .31, end: 1, value: 'X' }],
+  } }))
+  try {
+    await page.goto('/scene-template-review?editor=1')
+    const panel = page.getByTestId('cel-studio')
+    await panel.getByRole('button', { name: /Drawn anime/ }).click()
+    await panel.getByRole('button', { name: scene.layers.find(layer => layer.id === 'cel-pilot')!.name, exact: true }).click()
+    const canvas = page.locator('canvas[data-layer-id="cel-pilot"]').first()
+    await expect(canvas).toBeVisible()
+    const before = await canvas.evaluate(el => (el as HTMLCanvasElement).toDataURL())
+    await panel.getByLabel('Action', { exact: true }).selectOption('heart')
+    await panel.getByRole('button', { name: 'Analyse phonemes' }).click()
+    await expect(panel.getByLabel('Mouth', { exact: true })).toHaveValue('A')
+    await panel.getByLabel('Mouth', { exact: true }).selectOption('O')
+    expect(await canvas.evaluate(el => (el as HTMLCanvasElement).toDataURL())).not.toBe(before)
+    await panel.getByText('Hair, outfit and colours', { exact: true }).click()
+    const [download] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: 'Save design' }).click()])
+    const design = await readFile(await download.path())
+    expect(download.suggestedFilename()).toMatch(/\.cel\.json$/)
+    expect(design.toString()).not.toContain('line.wav')
+    await panel.getByLabel('Haircut', { exact: true }).selectOption('pony')
+    await panel.locator('input[type=file]').setInputFiles({ name: 'hero.cel.json', mimeType: 'application/json', buffer: design })
+    await expect(panel.getByLabel('Haircut', { exact: true })).toHaveValue('bob')
+    await expect(panel.getByLabel('Mouth', { exact: true })).toHaveValue('O')
+    await panel.getByText('Plan camera and cuts', { exact: true }).click()
+    await panel.getByLabel('Camera subject').selectOption('cel-pilot')
+    await panel.getByRole('button', { name: /Set shot/ }).click()
+    await panel.getByRole('button', { name: 'Create editable camera' }).click()
+    await page.getByRole('button', { name: 'Save scene', exact: true }).first().click()
+    await expect.poll(() => state.postedPayloads.length).toBe(1)
+    const saved = state.postedPayloads[0].scene as Scene
+    expect(saved.layers.filter(l => l.type === 'camera').map(l => l.visible)).toEqual([false, true])
+    expect(saved.layers.find(l => l.visible && l.type === 'camera')?.animation.keyframes?.length).toBeGreaterThan(2)
+    const speaker = saved.layers.find(layer => layer.id === 'cel-pilot')!
+    expect(speaker.source).toBe('')
+    expect(speaker.cel).toMatchObject({ kind: 'actor', speech: [{ trackId: 'line', filename: 'line.wav' }] })
+    if (speaker.cel?.kind !== 'actor') throw new Error('Missing actor')
+    expect(speaker.cel.beats?.[0].action).toBe('heart')
+    expect(speaker.cel.speech?.[0].cues[0]).toMatchObject({ viseme: 'O', manual: true })
+    await page.getByLabel('Scene name', { exact: true }).fill('Not saved')
+    await page.getByRole('button', { name: 'Open scene', exact: true }).first().click()
+    await confirmLibraryScene(page.getByRole('dialog', { name: 'Open 3D Video scene' }), 'review')
+    await expect(page.getByLabel('Scene name', { exact: true })).toHaveValue(scene.name)
+    await expect.poll(async () => (await readAutosave(page))?.layers).toEqual(saved.layers)
+    expect(state.recordingRequests).toEqual([])
+  } finally { await closeApp(page, session) }
+})
+
+test('owned renderer seeks to the same cel frame out of order without requesting image or video assets', async ({ page }) => {
+  const scene = celStarter(512, 288)
+  await page.goto('/scene2d-render.html')
+  await page.waitForFunction(() => !!window.__scene2dExport)
+  const requests: string[] = []
+  page.on('request', request => {
+    if (['image', 'media'].includes(request.resourceType()) || request.url().includes('/api/v1/file/')) requests.push(request.url())
+  })
+  const result = await page.evaluate(async doc => {
+    const renderer = window.__scene2dExport
+    try {
+      await renderer.load(doc, { width: doc.width, height: doc.height, fps: doc.fps })
+      const start = await renderer.frame(.25), close = await renderer.frame(3.125)
+      const reverse = await renderer.frame(5.5), replay = await renderer.frame(3.125)
+      return { equal: close === replay, changed: start !== close && reverse !== close, length: close.length }
+    } finally { renderer.dispose() }
+  }, scene)
+  expect(result.equal).toBe(true)
+  expect(result.changed).toBe(true)
+  expect(result.length).toBeGreaterThan(10000)
+  expect(requests).toEqual([])
 })

@@ -25,6 +25,7 @@ import subprocess
 import threading
 import time
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import quote
@@ -227,7 +228,7 @@ def _needs_app_origin(document: dict) -> bool:
 
 def _assert_preview_media(document: dict) -> None:
     for layer in document.get("layers") or []:
-        if layer.get("type") in {"effect", "camera"} or layer.get("visible") is False:
+        if layer.get("type") in {"effect", "camera", "cel"} or layer.get("visible") is False:
             continue
         urls = _layer_urls(layer)
         if not urls:
@@ -260,6 +261,16 @@ def _serve_dist() -> tuple[_DistServer, str]:
 def _stop_server(server: _DistServer) -> None:
     server.shutdown()
     server.server_close()
+
+
+@contextmanager
+def local_render_origin():
+    """Serve only the built UI on an ephemeral loopback port for offline previews or exports."""
+    server, base = _serve_dist()
+    try:
+        yield base
+    finally:
+        _stop_server(server)
 
 
 def _kill_group(proc: subprocess.Popen) -> None:
@@ -312,11 +323,8 @@ def _serve_and_paint(document: dict, times: list[float], size: tuple[int, int, i
     origin = preview_origin()
     if origin:
         return _run_node(_paint_payload(document, times, size, origin), deadline - time.monotonic())
-    server, base = _serve_dist()
-    try:
+    with local_render_origin() as base:
         return _run_node(_paint_payload(document, times, size, base), deadline - time.monotonic())
-    finally:
-        _stop_server(server)
 
 
 def _paint_on_lane(document: dict, times: list[float], size: tuple[int, int, int]) -> bytes:

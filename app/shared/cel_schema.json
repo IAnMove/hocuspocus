@@ -1,0 +1,121 @@
+{
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+        "wind": {"type": "number", "minimum": -2, "maximum": 2},
+        "reducedMotion": {"type": "boolean"},
+        "kind": {"const": "actor"},
+        "facing": {"enum": ["left", "right"]},
+        "inPlace": {"type": "boolean"},
+        "hair": {"enum": ["bob", "crop", "pony", "tousled"]},
+        "costume": {"enum": ["pilot", "courier", "hoodie"]},
+        "glasses": {"type": "boolean"},
+        "exposure": {"enum": [1, 2, 3]},
+        "skin": {
+          "type": "string",
+          "pattern": "^#[a-fA-F0-9]{6}$"
+        },
+        "hairColor": {
+          "type": "string",
+          "pattern": "^#[a-fA-F0-9]{6}$"
+        },
+        "eyes": {
+          "type": "string",
+          "pattern": "^#[a-fA-F0-9]{6}$"
+        },
+        "jacket": {
+          "type": "string",
+          "pattern": "^#[a-fA-F0-9]{6}$"
+        },
+        "accent": {
+          "type": "string",
+          "pattern": "^#[a-fA-F0-9]{6}$"
+        },
+        "beats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "time": {"type": "number", "minimum": 0, "maximum": 3600},
+              "transition": {"type": "number", "minimum": 0, "maximum": 3},
+              "action": {"enum": ["rest", "nod", "listen", "heart", "point", "reach", "wave", "brace", "walk", "run", "jump"]},
+              "expression": {"enum": ["neutral", "happy", "angry", "worried", "surprised", "sleepy"]},
+              "lookX": {"type": "number", "minimum": -1, "maximum": 1},
+              "lookY": {"type": "number", "minimum": -1, "maximum": 1}
+            },
+            "required": ["time"],
+            "additionalProperties": false
+          },
+          "maxItems": 512
+        },
+        "cues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "start": {"type": "number", "minimum": 0, "maximum": 600},
+              "end": {"type": "number", "minimum": 0, "maximum": 600},
+              "viseme": {"enum": ["rest", "M", "A", "E", "I", "O", "U", "F", "L"]},
+              "manual": {"const": true}
+            },
+            "required": ["start", "end", "viseme"],
+            "additionalProperties": false
+          },
+          "maxItems": 10000
+        },
+        "speech": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "trackId": {"type": "string", "minLength": 1, "maxLength": 200},
+              "filename": {"type": "string", "minLength": 1, "maxLength": 1200},
+              "driver": {"enum": ["phonetic", "pocketSphinx", "wav2vec2-phoneme", "energy", "manual"]},
+              "cues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "start": {"type": "number", "minimum": 0, "maximum": 600},
+                    "end": {"type": "number", "minimum": 0, "maximum": 600},
+                    "viseme": {"enum": ["rest", "M", "A", "E", "I", "O", "U", "F", "L"]},
+                    "manual": {"const": true}
+                  },
+                  "required": ["start", "end", "viseme"],
+                  "additionalProperties": false
+                },
+                "maxItems": 10000
+              }
+            },
+            "required": ["trackId", "filename", "driver", "cues"],
+            "additionalProperties": false
+          },
+          "maxItems": 64
+        }
+      },
+      "required": ["kind"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+        "wind": {"type": "number", "minimum": -2, "maximum": 2},
+        "reducedMotion": {"type": "boolean"},
+        "kind": {"enum": ["sky", "harbor", "platform", "train", "comet", "petals", "rain", "speed", "rays", "signal", "light", "roof"]},
+        "palette": {"enum": ["dawn", "dusk", "night"]},
+        "color": {
+          "type": "string",
+          "pattern": "^#[a-fA-F0-9]{6}$"
+        },
+        "intensity": {"type": "number", "minimum": 0, "maximum": 2},
+        "period": {"type": "number", "minimum": 0.25, "maximum": 120},
+        "shift": {"type": "number", "minimum": -600, "maximum": 600}
+      },
+      "required": ["kind"],
+      "additionalProperties": false
+    }
+  ]
+}

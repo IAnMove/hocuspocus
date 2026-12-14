@@ -460,7 +460,7 @@ export interface OutputFile {
   color?: string
 }
 
-export type SceneLayerType = 'model3d' | 'image' | 'video' | 'overlay' | 'effect' | 'camera'
+export type SceneLayerType = 'model3d' | 'image' | 'video' | 'overlay' | 'effect' | 'camera' | 'cel'
 export type SceneFaceBindingRole = 'mouth' | 'blink' | 'eyes'
 export type SceneFaceBindingState = import('../lib/characterMouthStates').CharacterMouthState | 'blink' | 'open'
 /** Optional semantic metadata for a cutout facial overlay. */
@@ -516,6 +516,8 @@ export type SceneVideoLoop = 'loop' | 'hold' | 'pingpong'
 export interface SceneVideoPlayback { start: number; loop: SceneVideoLoop; speed: number }
 
 export interface SceneLayer {
+  /** Source-free, articulated artwork. Evaluated at the local layer time. */
+  cel?: import('../lib/scene2d/cel/contract').Cel
   characterKitRef?: import('../lib/characterVoice').CharacterKitRef
   id: string
   name: string

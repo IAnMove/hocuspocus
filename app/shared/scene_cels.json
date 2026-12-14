@@ -1,0 +1,609 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "cel-platform",
+      "name": "Andén cero",
+      "description": "Editable anime scene with a shot and reverse shot. Two actors at a seaside station. No image, media or model required. Animación de personajes, miradas, planos y cámara.",
+      "document": {
+        "version": 1,
+        "name": "Andén cero",
+        "width": 1920,
+        "height": 1080,
+        "duration": 8,
+        "fps": 24,
+        "generationPolicy": "provided_only",
+        "layers": [
+          {
+            "id": "cel-sky",
+            "name": "Twilight / Cielo",
+            "type": "cel",
+            "source": "",
+            "visible": true,
+            "z": 0,
+            "parallax": 0.22,
+            "parallaxZoom": true,
+            "transform": {"x":50,"y":50,"scale":1.3,"opacity":1},
+            "animation": {
+              "start": {"x":50,"y":50,"scale":1.3},
+              "end": {"x":50,"y":50,"scale":1.3},
+              "duration": 8,
+              "curve": "linear"
+            },
+            "cel": {"kind":"sky","seed":41,"palette":"dusk","wind":0.7}
+          },
+          {
+            "id": "cel-comet",
+            "name": "Comet / Cometa",
+            "type": "cel",
+            "source": "",
+            "visible": true,
+            "z": 10,
+            "parallax": 0.37,
+            "parallaxZoom": true,
+            "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+            "animation": {
+              "start": {"x":50,"y":50,"scale":1},
+              "end": {"x":50,"y":50,"scale":1},
+              "duration": 8,
+              "curve": "linear"
+            },
+            "cel": {"kind":"comet","period":8,"seed":10}
+          },
+          {
+            "id": "cel-harbor",
+            "name": "Harbor / Puerto",
+            "type": "cel",
+            "source": "",
+            "visible": true,
+            "z": 20,
+            "parallax": 0.5,
+            "parallaxZoom": true,
+            "transform": {"x":50,"y":50,"scale":1.05,"opacity":1},
+            "animation": {
+              "start": {"x":50,"y":50,"scale":1.05},
+              "end": {"x":50,"y":50,"scale":1.05},
+              "duration": 8,
+              "curve": "linear"
+            },
+            "cel": {"kind":"harbor","seed":17,"palette":"dusk"}
+          },
+          {
+            "id": "cel-station",
+            "name": "Station / Estación",
+            "type": "cel",
+            "source": "",
+            "visible": true,
+            "z": 30,
+            "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+            "animation": {
+              "start": {"x":50,"y":50,"scale":1},
+              "end": {"x":50,"y":50,"scale":1},
+              "duration": 8,
+              "curve": "linear"
+            },
+            "cel": {"kind":"platform","seed":14,"palette":"dusk"}
+          },
+          {
+            "id": "cel-pilot",
+            "name": "Lía",
+            "type": "cel",
+            "source": "",
+            "visible": true,
+            "z": 40,
+            "transform": {"x":34,"y":50.35,"scale":0.93,"opacity":1},
+            "animation": {
+              "start": {"x":34,"y":50.35,"scale":0.93},
+              "end": {"x":34,"y":50.35,"scale":0.93},
+              "duration": 8,
+              "curve": "linear"
+            },
+            "cel": {
+              "kind": "actor",
+              "hair": "bob",
+              "costume": "pilot",
+              "skin": "#FFD7C0",
+              "hairColor": "#29264D",
+              "eyes": "#1095A0",
+              "jacket": "#F3E9D5",
+              "accent": "#E74149",
+              "facing": "right",
+              "seed": 9,
+              "exposure": 2,
+              "wind": 0.78,
+              "beats": [
+                {"time":0,"action":"listen","expression":"worried","lookX":0.6,"lookY":0.25},
+                {"time":1.55,"action":"brace","expression":"surprised","lookX":0.4,"lookY":-0.65},
+                {"time":2.22,"action":"point","expression":"happy","lookX":0.8,"lookY":-0.8,"transition":0.48},
+                {"time":4.7,"action":"heart","expression":"happy","lookX":0.7,"lookY":0},
+                {"time":6.7,"action":"wave","expression":"happy","lookX":0.6,"lookY":-0.7}
+              ]
+            }
+          },
+          {
+            "id": "cel-courier",
+            "name": "Nico",
+            "type": "cel",
+            "source": "",
+            "visible": true,
+            "z": 50,
+            "transform": {"x":66,"y":49.8,"scale":0.947,"opacity":1},
+            "animation": {
+              "start": {"x":66,"y":49.8,"scale":0.947},
+              "end": {"x":66,"y":49.8,"scale":0.947},
+              "duration": 8,
+              "curve": "linear"
+            },
+            "cel": {
+              "kind": "actor",
+              "hair": "tousled",
+              "costume": "courier",
+              "skin": "#EAB293",
+              "hairColor": "#743A38",
+              "eyes": "#BD6716",
+              "jacket": "#215176",
+              "accent": "#F0B240",
+              "facing": "left",
+              "seed": 4,
+              "exposure": 2,
+              "wind": -0.42,
+              "beats": [
+                {"time":0,"action":"rest","expression":"neutral","lookX":-0.68},
+                {"time":2.37,"action":"nod","expression":"surprised","lookX":-0.35,"lookY":-0.8},
+                {"time":4.1,"action":"reach","expression":"happy","lookX":-0.6,"lookY":-0.55},
+                {"time":5.7,"action":"wave","expression":"happy","lookX":-0.8,"lookY":-0.45},
+                {"time":7.3,"action":"heart","expression":"happy","lookX":-0.7,"lookY":-0.5}
+              ]
+            }
+          },
+          {
+            "id": "cel-petals",
+            "name": "Petals / Pétalos",
+            "type": "cel",
+            "source": "",
+            "visible": true,
+            "z": 60,
+            "parallax": 1.16,
+            "parallaxZoom": true,
+            "transform": {"x":50,"y":50,"scale":1.25,"opacity":1},
+            "animation": {
+              "start": {"x":50,"y":50,"scale":1.25},
+              "end": {"x":50,"y":50,"scale":1.25},
+              "duration": 8,
+              "curve": "linear"
+            },
+            "cel": {"kind":"petals","seed":31,"wind":0.87,"intensity":0.65}
+          },
+          {
+            "id": "cel-camera",
+            "name": "Camera",
+            "type": "camera",
+            "source": "",
+            "visible": true,
+            "z": 90,
+            "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+            "animation": {
+              "start": {"x":50,"y":50,"scale":1},
+              "end": {"x":50,"y":38,"scale":1.42},
+              "duration": 8,
+              "curve": "ease",
+              "keyframes": [
+                {"id":"cut-0","time":0,"x":50,"y":50,"scale":1,"curve":"ease","rotation":0,"opacity":1},
+                {"id":"cut-1","time":1.46,"x":50,"y":44,"scale":1.28,"curve":"hold","rotation":0,"opacity":1},
+                {"id":"cut-2","time":1.5,"x":37,"y":22.2,"scale":3.08,"curve":"ease","rotation":0,"opacity":1},
+                {"id":"cut-3","time":3.95,"x":38,"y":21,"scale":3.61,"curve":"hold","rotation":0,"opacity":1},
+                {"id":"cut-4","time":4,"x":62.2,"y":20.8,"scale":3.48,"curve":"ease","rotation":0,"opacity":1},
+                {"id":"cut-5","time":6.2,"x":61.8,"y":22,"scale":3.1,"curve":"hold","rotation":0,"opacity":1},
+                {"id":"cut-6","time":6.25,"x":50,"y":34.8,"scale":1.69,"curve":"ease","rotation":0,"opacity":1},
+                {"id":"cut-7","time":8,"x":50,"y":38,"scale":1.42,"curve":"hold","rotation":0,"opacity":1}
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "cel-sky",
+      "name": "Twilight / Cielo",
+      "description": "A deep sky with cloud banks, stars and scattering around a low sun.",
+      "layer": {
+        "id": "cel-sky",
+        "name": "Twilight / Cielo",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 0,
+        "parallax": 0.22,
+        "parallaxZoom": true,
+        "transform": {"x":50,"y":50,"scale":1.3,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1.3},
+          "end": {"x":50,"y":50,"scale":1.3},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"sky","seed":41,"palette":"dusk","wind":0.7}
+      }
+    },
+    {
+      "id": "cel-comet",
+      "name": "Comet / Cometa",
+      "description": "A moving streak and a tail of ionised dust behind the actors.",
+      "layer": {
+        "id": "cel-comet",
+        "name": "Comet / Cometa",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 10,
+        "parallax": 0.37,
+        "parallaxZoom": true,
+        "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1},
+          "end": {"x":50,"y":50,"scale":1},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"comet","period":8,"seed":10}
+      }
+    },
+    {
+      "id": "cel-harbor",
+      "name": "Harbor / Puerto",
+      "description": "A coastal city, mountains, window lights and a path of reflected light on the water.",
+      "layer": {
+        "id": "cel-harbor",
+        "name": "Harbor / Puerto",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 20,
+        "parallax": 0.5,
+        "parallaxZoom": true,
+        "transform": {"x":50,"y":50,"scale":1.05,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1.05},
+          "end": {"x":50,"y":50,"scale":1.05},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"harbor","seed":17,"palette":"dusk"}
+      }
+    },
+    {
+      "id": "cel-train",
+      "name": "Night train / Tren",
+      "description": "A local train with illuminated windows travelling across the frame.",
+      "layer": {
+        "id": "cel-train",
+        "name": "Night train / Tren",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 30,
+        "parallax": 0.83,
+        "parallaxZoom": true,
+        "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1},
+          "end": {"x":50,"y":50,"scale":1},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"train","period":10,"shift":-4,"palette":"dusk"}
+      }
+    },
+    {
+      "id": "cel-station",
+      "name": "Station / Estación",
+      "description": "A railway platform with overhead wires, lights and a gantry.",
+      "layer": {
+        "id": "cel-station",
+        "name": "Station / Estación",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 30,
+        "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1},
+          "end": {"x":50,"y":50,"scale":1},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"platform","seed":14,"palette":"dusk"}
+      }
+    },
+    {
+      "id": "cel-pilot",
+      "name": "Lía",
+      "description": "Anime pilot with a scarf, a bob haircut, articulated hands and a nine-shape mouth.",
+      "layer": {
+        "id": "cel-pilot",
+        "name": "Lía",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 40,
+        "transform": {"x":34,"y":50.35,"scale":0.93,"opacity":1},
+        "animation": {
+          "start": {"x":34,"y":50.35,"scale":0.93},
+          "end": {"x":34,"y":50.35,"scale":0.93},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {
+          "kind": "actor",
+          "hair": "bob",
+          "costume": "pilot",
+          "skin": "#FFD7C0",
+          "hairColor": "#29264D",
+          "eyes": "#1095A0",
+          "jacket": "#F3E9D5",
+          "accent": "#E74149",
+          "facing": "right",
+          "seed": 9,
+          "exposure": 2,
+          "wind": 0.78
+        }
+      }
+    },
+    {
+      "id": "cel-courier",
+      "name": "Nico",
+      "description": "Anime courier with a shoulder strap, cropped jacket and adjustable gaze.",
+      "layer": {
+        "id": "cel-courier",
+        "name": "Nico",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 50,
+        "transform": {"x":66,"y":49.8,"scale":0.947,"opacity":1},
+        "animation": {
+          "start": {"x":66,"y":49.8,"scale":0.947},
+          "end": {"x":66,"y":49.8,"scale":0.947},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {
+          "kind": "actor",
+          "hair": "tousled",
+          "costume": "courier",
+          "skin": "#EAB293",
+          "hairColor": "#743A38",
+          "eyes": "#BD6716",
+          "jacket": "#215176",
+          "accent": "#F0B240",
+          "facing": "left",
+          "seed": 4,
+          "exposure": 2,
+          "wind": -0.42
+        }
+      }
+    },
+    {
+      "id": "cel-roof",
+      "name": "Rooftop / Azotea",
+      "description": "Repeating rooftop, water tank and railing. A cycle travels 1.52 times the layer height. Set wind to 0 for a static roof.",
+      "layer": {
+        "id": "cel-roof",
+        "name": "Rooftop / Azotea",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 30,
+        "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1},
+          "end": {"x":50,"y":50,"scale":1},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"roof","seed":91,"palette":"dawn","period":2,"wind":0}
+      }
+    },
+    {
+      "id": "cel-runner",
+      "name": "Noa",
+      "description": "Sprinter with a ponytail and a hood. Set action to run or jump to travel.",
+      "layer": {
+        "id": "cel-runner",
+        "name": "Noa",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 40,
+        "transform": {"x":32,"y":59.6,"scale":0.73,"opacity":1},
+        "animation": {
+          "start": {"x":32,"y":59.6,"scale":0.73},
+          "end": {"x":32,"y":59.6,"scale":0.73},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {
+          "kind": "actor",
+          "hair": "pony",
+          "costume": "hoodie",
+          "skin": "#A8664E",
+          "hairColor": "#2B1F34",
+          "eyes": "#78B691",
+          "jacket": "#1C676B",
+          "accent": "#FFAD38",
+          "facing": "right",
+          "seed": 27,
+          "exposure": 1,
+          "wind": 0.93
+        }
+      }
+    },
+    {
+      "id": "cel-scholar",
+      "name": "Teo",
+      "description": "Round frames and a short crop. The glasses move with the face.",
+      "layer": {
+        "id": "cel-scholar",
+        "name": "Teo",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 50,
+        "transform": {"x":66,"y":54.1,"scale":0.85,"opacity":1},
+        "animation": {
+          "start": {"x":66,"y":54.1,"scale":0.85},
+          "end": {"x":66,"y":54.1,"scale":0.85},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {
+          "kind": "actor",
+          "hair": "crop",
+          "costume": "hoodie",
+          "skin": "#F4BF9A",
+          "hairColor": "#9087B9",
+          "eyes": "#3E569A",
+          "jacket": "#9D394F",
+          "accent": "#F8DB83",
+          "facing": "left",
+          "seed": 37,
+          "exposure": 2,
+          "wind": 0.56,
+          "glasses": true
+        }
+      }
+    },
+    {
+      "id": "cel-petals",
+      "name": "Petals / Pétalos",
+      "description": "Wind-blown petals at different depths.",
+      "layer": {
+        "id": "cel-petals",
+        "name": "Petals / Pétalos",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 60,
+        "parallax": 1.16,
+        "parallaxZoom": true,
+        "transform": {"x":50,"y":50,"scale":1.25,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1.25},
+          "end": {"x":50,"y":50,"scale":1.25},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"petals","seed":31,"wind":0.87,"intensity":0.65}
+      }
+    },
+    {
+      "id": "cel-rain",
+      "name": "Rain / Lluvia",
+      "description": "Drizzle, long streaks and small contact rings.",
+      "layer": {
+        "id": "cel-rain",
+        "name": "Rain / Lluvia",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 70,
+        "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1},
+          "end": {"x":50,"y":50,"scale":1},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"rain","seed":7,"wind":-0.34,"period":1.75}
+      }
+    },
+    {
+      "id": "cel-speed",
+      "name": "Speed lines / Velocidad",
+      "description": "Directional tapered streaks along the edges. Keep the centre clear.",
+      "layer": {
+        "id": "cel-speed",
+        "name": "Speed lines / Velocidad",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 70,
+        "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1},
+          "end": {"x":50,"y":50,"scale":1},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"speed","seed":7,"wind":-1,"color":"#FFF2C1"}
+      }
+    },
+    {
+      "id": "cel-rays",
+      "name": "Focus lines / Concentración",
+      "description": "Ink lines converging on a clear focal area.",
+      "layer": {
+        "id": "cel-rays",
+        "name": "Focus lines / Concentración",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 70,
+        "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1},
+          "end": {"x":50,"y":50,"scale":1},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"rays","seed":13,"color":"#FFE9BE"}
+      }
+    },
+    {
+      "id": "cel-signal",
+      "name": "Signal / Señal",
+      "description": "A point of light and a trail of reflections. Three short signals and one long.",
+      "layer": {
+        "id": "cel-signal",
+        "name": "Signal / Señal",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 70,
+        "parallax": 0.62,
+        "parallaxZoom": true,
+        "transform": {"x":53,"y":50,"scale":0.8,"opacity":1},
+        "animation": {
+          "start": {"x":53,"y":50,"scale":0.8},
+          "end": {"x":53,"y":50,"scale":0.8},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"signal","seed":16,"period":6,"color":"#FFDD91"}
+      }
+    },
+    {
+      "id": "cel-light",
+      "name": "Window light / Haz de luz",
+      "description": "A band of passing window light with motes of dust. Negative wind reverses its direction.",
+      "layer": {
+        "id": "cel-light",
+        "name": "Window light / Haz de luz",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 70,
+        "parallax": 0,
+        "parallaxZoom": true,
+        "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1},
+          "end": {"x":50,"y":50,"scale":1},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"light","seed":27,"period":5,"color":"#FFCD83"}
+      }
+    }
+  ]
+}

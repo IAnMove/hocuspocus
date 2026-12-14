@@ -5,6 +5,7 @@ import { paintSceneFx, type FxLayerPoint } from '../../features/sceneFx/paint'
 import { paintKineticTexts, paintSceneLyrics, type TextInkTrap } from '../kineticText'
 import { paintSceneFinish } from './finish'
 import { coverDrawState } from './cover'
+import { drawCelLayer } from './cel/paint'
 import { beatEnvelope, sheetCrop } from './motion'
 import { paintSeamOccluder } from '../seamOccluder'
 import type { SceneEvaluator } from './evaluate'
@@ -66,7 +67,7 @@ function sourceFrame(layer: VisualAnimatorLayer, media: SceneMedia, seconds: num
 }
 
 function layerMedia(layer: VisualAnimatorLayer, instanceIndex: number, lookup: SceneMediaLookup): SceneMedia | null {
-  return layer.type === 'effect' ? null : lookup(layer, instanceIndex)
+  return layer.type === 'effect' || layer.type === 'cel' ? null : lookup(layer, instanceIndex)
 }
 
 function drawState(canvas: { width: number; height: number }, layer: VisualAnimatorLayer, state: LayerState, media: SceneMedia | null, seconds: number): LayerState {
@@ -131,7 +132,9 @@ export function paintScene2D(canvas: HTMLCanvasElement, current: AnimatorScene, 
     context.translate(canvas.width * draw.x / 100, canvas.height * draw.y / 100); context.rotate(draw.rotation * Math.PI / 180)
     applyStripFlip(context, draw)
     applyLayerMask(context, effects, width, height)
-    if (layer.type === 'effect') {
+    if (layer.type === 'cel') {
+      drawCelLayer(context, current, layer, sceneSeconds, width, height, effects)
+    } else if (layer.type === 'effect') {
       drawAtmosphere(context, normalizedAtmosphere(layer.atmosphere), sceneSeconds, width, height, effectAnchor(current, layer, evaluator, sceneProgress))
     } else if (layer.type === 'model3d') {
       if (media) context.drawImage(media, -width / 2, -height / 2, width, height)

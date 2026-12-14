@@ -51,7 +51,7 @@ RECEIPT_OPERATION = "scenes.video2d.export.receipt"
 
 CANCEL_OPERATION = "scenes.video2d.export.cancel"
 WORKSPACE_RE = re.compile(r"(?:default|[A-Za-z0-9][A-Za-z0-9_-]{0,119})")
-LAYER_TYPES = frozenset({"image", "video", "overlay", "effect", "camera"})
+LAYER_TYPES = frozenset({"image", "video", "overlay", "effect", "camera", "cel"})
 AUDIO_EXTENSIONS = frozenset({".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac"})
 DURABLE_PREFIXES = ("/api/v1/file/", "/api/v1/uploads/", "/examples/")
 INPUT_KEYS = frozenset({"workspace", "document", "quality", "shutter", "output_name"})
@@ -88,7 +88,7 @@ def validated_document(raw) -> dict:
     for layer in document["layers"]:
         if layer.get("type") not in LAYER_TYPES:
             raise http_error(422, "unsupported_capability",
-                             f"Layer {layer.get('id')}: headless Video 2D export supports image, video, overlay, effect and camera layers")
+                             f"Layer {layer.get('id')}: headless Video 2D export supports image, video, overlay, effect, cel and camera layers")
     return document
 
 
@@ -165,7 +165,7 @@ def media_refs(document: dict, workspace: str) -> list[dict]:
     """Durable media referenced by visual layers, frame sequences and audio tracks."""
     refs = []
     for layer in document["layers"]:
-        if layer.get("type") in {"effect", "camera"} or layer.get("visible") is False:
+        if layer.get("type") in {"effect", "camera", "cel"} or layer.get("visible") is False:
             continue
         _layer_media(refs, layer, workspace)
     for track in document.get("audioTracks") or []:

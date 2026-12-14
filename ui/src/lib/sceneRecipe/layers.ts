@@ -1,6 +1,7 @@
 /** Normalize custom layers, infer a camera and validate relationships and clips. */
 import type { SceneAtmosphereKind, SceneBlendMode, SceneCurve, SceneKeyframe, SceneLayer, SceneLayerType, SceneMask } from '../../types'
 import { normalizeFaceBinding } from '../cutoutDialogue'
+import { parseCel } from '../scene2d/cel/contract'
 import {
   asString, optionalText, boundedNumber, supportsRigAnimation, RECIPE_RIG_ANIMATIONS,
   type RecipeRigAnimation, type SceneRecipeAsset,
@@ -11,6 +12,8 @@ export interface SceneRecipeLayer {
   id: string
   name?: string
   type: SceneLayerType
+  cel?: SceneLayer['cel']
+  parallaxZoom?: boolean
   asset?: string
   source?: string
   fill?: boolean
@@ -203,10 +206,12 @@ function parseLayer(item: unknown, index: number, label: string): SceneRecipeLay
   const layer = item as Record<string, unknown>
   const id = asString(layer.id) || `layer-${index + 1}`
   const type = asString(layer.type) as SceneLayerType
-  const allowed: SceneLayerType[] = ['camera', 'image', 'video', 'model3d', 'overlay', 'effect']
+  const allowed: SceneLayerType[] = ['camera', 'image', 'video', 'model3d', 'overlay', 'effect', 'cel']
   if (!allowed.includes(type)) throw new Error(`Layer ${id} has an unknown type.`)
   return {
     id,
+    ...recipeArtwork(type, layer),
+    ...(layer.parallaxZoom === true ? { parallaxZoom: true } : {}),
     name: optionalText(layer.name),
     type,
     asset: optionalText(layer.asset),
@@ -226,6 +231,12 @@ function parseLayer(item: unknown, index: number, label: string): SceneRecipeLay
     transform: parseTransform(layer.transform),
     animation: parseAnimation(layer.animation, id),
   }
+}
+
+function recipeArtwork(type: SceneLayerType, layer: Record<string, unknown>) {
+  if (type !== 'cel') return {}
+  if (layer.asset || layer.source || layer.sequence !== undefined) throw new Error('A cel cannot load external media.')
+  return { cel: parseCel(layer.cel) }
 }
 
 export function parseLayers(values: unknown, label: string): SceneRecipeLayer[] {
@@ -276,11 +287,11 @@ export function validateLayerAssets(
   assetsById: Map<string, SceneRecipeAsset>,
   clipsByAsset: Map<string, Set<RecipeRigAnimation>>,
 ) {
-  const visible = layers.filter(layer => layer.visible !== false && ['image', 'video', 'model3d', 'overlay'].includes(layer.type))
+  const visible = layers.filter(layer => layer.visible !== false && ['image', 'video', 'model3d', 'overlay', 'cel'].includes(layer.type))
   if (!visible.length) throw new Error(`${label} needs at least one visual layer.`)
   const modelLayersByAsset = new Map<string, string>()
   for (const layer of layers) {
-    if (layer.type === 'camera' || layer.type === 'effect') continue
+    if (layer.type === 'camera' || layer.type === 'effect' || layer.type === 'cel') continue
     if (!layer.asset && !layer.source) throw new Error(`${label} layer ${layer.id} needs an asset or source.`)
     checkModelLayer(layer, modelLayersByAsset, label)
     if (!layer.asset) continue

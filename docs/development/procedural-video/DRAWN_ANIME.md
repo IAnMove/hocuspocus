@@ -1,0 +1,71 @@
+# Anime dibujado en Video 2D
+
+Un proyecto puede contener solo instrucciones de dibujo, actuación y cámara. El editor y el exportador calculan los fotogramas a partir del mismo documento. Los diálogos son archivos de audio del workspace. Si no hay sonido, basta el JSON.
+
+## Probarlo en el editor
+
+1. Abre Video 2D y despliega **Anime dibujado** bajo el escenario. **Ensayar «Andén cero» · 8 s** abre una escena muda con dos personajes. Si ya hay contenido, el editor pide confirmar el reemplazo. Para conservar la escena usa **Añadir personaje, fondo o efecto**.
+2. Elige un personaje. Mueve el cursor, escoge un gesto, una expresión y el punto al que mira. Prueba a mirar hacia un lado antes de levantar el brazo. Cada botón de tiempo vuelve a un gesto para corregirlo o borrarlo. Con 24 fps y **Fotogramas por pose** en 2 hay doce dibujos corporales por segundo. La boca y la cámara siguen los 24 fotogramas.
+3. En **Pelo, vestuario y colores** guarda un diseño `.cel.json`. Selecciona otro actor y pulsa **Aplicar diseño**. Se conservan posición, orientación, ritmo, gestos y pistas. El archivo lleva los cinco colores, peinado, vestuario y gafas. Puedes copiar su objeto `cel` en la orden de composición.
+4. Adjunta una toma de voz. En **Sincronización labial** selecciona la pista y pulsa **Analizar fonemas** o **Usar volumen**. La segunda opción estima la apertura por energía. Para corregir una sílaba, busca su intervalo y cambia la boca en el cursor. Una pista genérica vinculada como diálogo pasa a ser voz en la mezcla.
+5. En **Planificar cámara y cortes** elige el encuadre, el sujeto y **Fijar plano**. Repite en los puntos de corte. El plano de dos pide un segundo sujeto. Las miniaturas de escenas dibujadas permiten comprobar la composición. Pulsa **Crear cámara editable** antes de cerrar el panel. La toma anterior queda oculta. Al mover al actor después del cálculo, vuelve a crear la cámara para actualizar el seguimiento.
+6. Guarda la escena. Para conservar el dibujo a doses, exporta a 24 fps con obturador a 0°. Los efectos de sonido bajan por defecto durante la voz. `audioMix.duckDb` en el documento permite elegir la reducción de los fondos entre 0 y 30 dB. Cero la desactiva.
+
+## Desde terminal
+
+Usa el entorno Python de HocusPocus con las dependencias de desarrollo y Node. El compilador usa `tsx` de `ui/node_modules`. Para las previsualizaciones y el MP4 necesitas la interfaz compilada, Chromium de Playwright y FFmpeg con ffprobe. El motor de dibujo funciona en CPU. Si la interfaz aún no está compilada, ejecuta `npm ci` y `npm run build` dentro de `ui`. Si falta Chromium, ejecuta `npx playwright install chromium` allí. En Windows usa `app\env\Scripts\python.exe` como intérprete.
+
+Desde la raíz, prueba el [ejemplo completo de Noa y Teo](rooftop.direction.json). La carrera incluye fondo móvil, salto, aterrizaje, plano y contraplano, y un encuadre compartido.
+
+```sh
+app/env/bin/python scripts/compose_cels.py docs/development/procedural-video/rooftop.direction.json --out prueba-azotea --sheet --mp4 --quality final
+```
+
+Elige una carpeta nueva. El comando produce `clip.maestro-scene.json`, `sheet.png` y `movie.mp4`. La hoja muestra el centro de cada plano hasta ocho planos. Para más cortes o un documento ya compilado toma ocho muestras repartidas. El ejemplo del repositorio es mudo y no necesita archivos externos. Sin `--sheet` ni `--mp4` se compone únicamente el proyecto. El comando acepta un sobre completo como el del ejemplo, su objeto `input` o una escena guardada solo con capas `cel` y `camera`. Copia las pistas desde la carpeta del JSON o desde `--audio-dir`. La carpeta de salida contiene un proyecto que se puede trasladar a otro workspace con los WAV.
+
+Para probar una frase propia, guarda el siguiente objeto como `dialogo.json`, junto a una grabación `luz.wav` del texto citado, de menos de cinco segundos. Sustituye archivo y texto por los tuyos. Ejecuta `app/env/bin/python scripts/compose_cels.py dialogo.json --out prueba-luz --sheet --mp4`.
+
+```json
+{
+  "duration": 6,
+  "layers": [
+    {"preset":"cel-sky","cel":{"palette":"night"}},
+    {"preset":"cel-harbor"},
+    {"preset":"cel-station"},
+    {"preset":"cel-pilot","id":"lia","cel":{"beats":[
+      {"time":0,"action":"listen","lookX":0.8},
+      {"time":1.1,"action":"point","lookY":-0.7,"expression":"surprised","transition":0.25},
+      {"time":3.4,"action":"heart","expression":"happy"}
+    ]}},
+    {"preset":"cel-petals","cel":{"intensity":0.35}}
+  ],
+  "shots":[{"move":"wide","start":0},{"move":"push","target":"lia","start":1}],
+  "lines":[{"actor":"lia","filename":"luz.wav","startTime":0.65,"text":"¿Ves esa luz? Ha vuelto.","language":"es"}]
+}
+```
+
+## Ask the Wizard y MCP
+
+Un encargo para el Wizard podría ser «Prepara un anime procedural de seis segundos en Video 2D, sin generar imágenes ni vídeo. Cielo al amanecer, azotea, Noa corre y se detiene a los dos segundos. Abre con cámara de seguimiento. Corta a primer plano cuando sonríe y pon pétalos delante. Déjalo abierto para editar». Si hay voz, añade el nombre exacto de la pista del workspace, texto, personaje y segundo de entrada.
+
+El Wizard usa `prepare_programmatic_video` con `scene_command` y la operación `scenes.cels.compose`, ligada al workspace activo. Abre una toma editable. Guardar y exportar son decisiones aparte. Por MCP usa [la guía de Video 2D](../../agents/VIDEO2D_MCP_GUIDE.md). El comando de terminal consume el mismo formato y toma el audio de una carpeta local.
+
+## Dirección para agentes
+
+- `scenes.catalog` con `kind:"cels"` descubre el catálogo. `cel-platform` es una escena de ensayo completa. La capa de suelo de estación se llama `cel-station`. Usa ids únicos al repetir un preset. El orden de `layers` va del fondo al primer término. `x` e `y` son porcentajes del cuadro. Ajusta la profundidad con `parallax`.
+- `showFrom` y `hideAt` controlan la visibilidad. El intervalo empieza en `showFrom` y excluye `hideAt`. Los gestos se escriben en tiempo local de la capa, sin restar `showFrom`. Las capas ambientales inician su ciclo al aparecer salvo que declares `shift`.
+- Los actores son `cel-pilot`, `cel-courier`, `cel-runner` y `cel-scholar`. Conserva los rasgos entre planos. Usa `facing` con `left` o `right`. `lookX` y `lookY` van de −1 a 1, con Y positivo hacia abajo. Cada gesto hereda lo que no cambia. `transition` mide segundos. `expression` acepta `neutral`, `happy`, `worried`, `angry`, `surprised` o `sleepy`.
+- `action` admite `rest`, `nod`, `listen`, `heart`, `point`, `reach`, `wave`, `brace`, `walk`, `run` y `jump`. Caminar y correr desplazan el cuerpo hasta otro gesto. `inPlace:true` permite mover el fondo en su lugar. Reserva 1,32 s para un salto completo. La anticipación dura 0,25 s, el vuelo 0,75 s y la amortiguación 0,32 s. El motor dibuja la trayectoria. No dupliques el desplazamiento con otra animación.
+- Los fondos y efectos son `cel-sky`, `cel-harbor`, `cel-station`, `cel-roof`, `cel-train`, `cel-comet`, `cel-rain`, `cel-petals`, `cel-light`, `cel-signal`, `cel-speed` y `cel-rays`. Las paletas son `dawn`, `dusk` y `night`. Usa `seed` entero para repetir una toma y `reducedMotion:true` para suprimir el movimiento continuo de esa capa. Los cortes de cámara se controlan por separado.
+- `shots` empieza en 0. Deja al menos dos fotogramas por plano. `wide` cubre el cuadro. `medium`, `close`, `push`, `pull`, `pan`, `accent` y `follow` reciben `target`. `two` recibe además `partner`. Son ids de capas visibles. La cámara genera fotogramas clave normales con cortes en fotogramas completos.
+- `lines` usa una grabación por frase. Sin `cues` el servidor necesita `workspace` y un archivo de hasta 90 s y 32 MB. `engine:"auto"` prefiere el alineador fonético instalado y, si falta, usa Rhubarb e informa de `phoneme_not_installed`. Si tampoco está disponible, utiliza el análisis por volumen del editor o proporciona intervalos. Para reutilizar `audio.mouth_cues` pasa `result.mouthCues` como `cues` y `result.recognizer` como `driver`. Se admiten intervalos con `value` de Rhubarb o `viseme` entre `rest M A E I O U F L`. Mide los intervalos desde el inicio del archivo. `startTime` desplaza la frase completa. Silenciar, retirar o sustituir el archivo desactiva esa boca hasta volver a vincularlo.
+
+## Qué se ha tomado de las referencias
+
+| Referencia | Decisión en HocusPocus |
+| --- | --- |
+| [Qwen-SVG](https://qwen.ai/blog?id=qwen-svg) y [repositorio](https://github.com/QwenLM/Qwen-SVG) | Separar piezas, estilo y tiempo en una descripción editable. Solo se aceptan instrucciones JSON acotadas. El pintor usa sus propios trazos. |
+| [GLSL Studies](https://github.com/gokayfem/glsl-studies) | Usar reloj absoluto, semilla y ciclos de luz, viento y partículas. El mismo cálculo sirve para reproducir, saltar a un fotograma y exportar en CPU. |
+| [Control de cámara de Sirio Berati](https://github.com/sirioberati/ai-filmmaking-camera-control-seedance-2-5) | Ensayar el encuadre y los cortes sobre los actores antes de exportar. Los fotogramas clave de Video 2D guardan el resultado. |
+
+Los dibujos son originales de Canvas 2D. No se cargan pesos de Qwen, shaders de terceros, SVG ejecutable ni servicios Seedance. El personaje está articulado en una vista estilizada de tres cuartos. Se puede invertir el lado, pero una vista de espalda, una órbita real alrededor del cuerpo o una identidad a partir de una foto requieren más arte o un modelo 3D. Una cámara que sigue a un personaje más allá del fondo puede descubrir el borde. Planifica fondos que cubran el recorrido o usa `inPlace` y un decorado móvil. El ejemplo de las azoteas deja a propósito sus dos centros fuera del cuadro para abrir el hueco del salto.

@@ -11,6 +11,8 @@ import re
 from copy import deepcopy
 from pathlib import Path
 
+from services.scene_cels import CEL_LAYER
+
 _EFFECTS = json.loads((Path(__file__).resolve().parents[1] / "shared" / "scene_effects.json").read_text(encoding="utf-8"))
 _GRAPHICS = json.loads((Path(__file__).resolve().parents[1] / "shared" / "scene_graphics.json").read_text(encoding="utf-8"))
 EFFECT_IDS = tuple(item["id"] for item in _EFFECTS)
@@ -30,7 +32,7 @@ FONTS = ("sans", "mono", "display", "condensed", "serif", "hand", "marker")
 HEX = {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}
 CURVE = {"enum": ["linear", "ease", "dramatic", "bounce", "hold"]}
 LOOP = {"enum": ["loop", "pingpong", "once"]}
-LAYER_TYPES = ("model3d", "image", "video", "overlay", "effect", "camera")
+LAYER_TYPES = ("model3d", "image", "video", "overlay", "effect", "camera", "cel")
 
 
 def _object(properties: dict, required: list[str] | None = None) -> dict:
@@ -181,7 +183,7 @@ def _animation() -> dict:
 
 
 def _layer() -> dict:
-    return _object({
+    layer = _object({
         "characterKitRef": _object({"id": _string(), "workspace": _string()}, ["id", "workspace"]),
         "id": {"type": "string", "minLength": 1}, "name": _string(), "type": _enum(LAYER_TYPES),
         "source": _string(), "thumbnail": _string(), "visible": {"type": "boolean"}, "z": _number(),
@@ -208,6 +210,8 @@ def _layer() -> dict:
         }, ["x", "y", "scale", "opacity"]),
         "animation": _animation(),
     }, ["id", "name", "type", "source", "visible", "z", "transform", "animation"])
+    layer.update({"if": {"properties": {"type": {"const": "cel"}}}, "then": CEL_LAYER})
+    return layer
 
 
 def _texts() -> dict:

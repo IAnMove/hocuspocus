@@ -44,3 +44,21 @@ def test_a_catalog_refusal_keeps_its_code():
     with pytest.raises(HTTPException) as refused:
         asyncio.run(post({"operation": "scenes.catalog", "version": 2, "input": {}}))
     assert refused.value.status_code == 422 and refused.value.detail["code"] == "catalog_bad_envelope"
+
+
+def test_wizard_opens_the_same_document_as_the_cel_compiler():
+    import hashlib
+    import json
+    from services.video2d_compile import TSX, command_handlers
+
+    if not TSX.is_file():
+        pytest.skip("ui node_modules is not installed")
+    post = _post(command_handlers())
+    result = asyncio.run(post({"operation": "scenes.cels.compose", "version": 1, "input": {
+        "full": True, "name": "Ensayo", "layers": [{"preset": "cel-pilot"}],
+    }}))["result"]
+    document = result["document"]
+    assert result["state"] == "prepared"
+    assert result["sha256"] == hashlib.sha256(json.dumps(document, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    assert document["generationPolicy"] == "provided_only"
+    assert document["layers"][0]["cel"]["kind"] == "actor"

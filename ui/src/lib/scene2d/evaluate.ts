@@ -4,6 +4,7 @@
 import { evaluateSceneLayer, getSceneLayerTiming, sceneLayerMotionProgress, sceneTimeToLayerTime } from '../sceneTimeline'
 import { boundedNumber, isVisualLayer, normalizedStrip, stripOffsets } from './layerStyle'
 import { applyBeatPulse, applyScenePath, beatEnvelope } from './motion'
+import { actorOffset } from './cel/stride'
 import type { AnimatorLayer, AnimatorScene, LayerState } from './types'
 
 export type SceneEvaluator = ReturnType<typeof createSceneEvaluator>
@@ -31,6 +32,13 @@ export function createSceneEvaluator(scene: AnimatorScene) {
   const baseLayerState = (layer: AnimatorLayer, time: number): LayerState => {
     const seconds = time * scene.duration
     const state = applyScenePath({ ...evaluateSceneLayer(layer, sceneTimeToLayerTime(layer, seconds)), z: layer.z }, layer, layer.animation.duration > 0 ? sceneLayerMotionProgress(layer, seconds) : time)
+    const travel = actorOffset(layer, seconds, scene.fps ?? 30)
+    if (travel) {
+      const angle = state.rotation * Math.PI / 180
+      const { x, y } = travel, k = state.scale / 10
+      state.x += (Math.cos(angle) * x - Math.sin(angle) * y) * k * scene.height / scene.width
+      state.y += (Math.sin(angle) * x + Math.cos(angle) * y) * k
+    }
     const pulse = layer.beatPulse
     return pulse ? applyBeatPulse(state, pulse.amount, beatEnvelope(scene.rhythm, seconds, pulse.on)) : state
   }

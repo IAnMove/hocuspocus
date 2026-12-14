@@ -76,7 +76,7 @@ function hasSequence(layer: AnimatorLayer) {
 
 function assertRenderable(layer: AnimatorLayer) {
   if (layer.type === 'model3d') throw new Error('Headless Video 2D export does not support 3D model layers yet; render them in Video 3D.')
-  if (layer.visible && isVisualLayer(layer) && layer.type !== 'effect' && !layer.source.trim() && !hasSequence(layer)) throw new Error(`Layer ${layer.name} has no media source.`)
+  if (layer.visible && isVisualLayer(layer) && layer.type !== 'effect' && layer.type !== 'cel' && !layer.source.trim() && !hasSequence(layer)) throw new Error(`Layer ${layer.name} has no media source.`)
 }
 
 /** Picture time. A hold repeats one frame; without motionStep the clock is the one the caller asked for. */
