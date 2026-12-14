@@ -2,8 +2,9 @@
  * NLP, external models or new track types. Manual takes can be recut by moving the audio. */
 import { createSceneEvaluator } from '../evaluate'
 import type { AnimatorLayer, AnimatorScene } from '../types'
-import type { Beat, Voice } from './contract'
+import type { Actor, Beat, Voice } from './contract'
 import type { Shot } from './shots'
+import { SEAT_DROP } from './acting'
 
 type Turn = {
   speaker: AnimatorLayer; listener?: AnimatorLayer; start: number; end: number
@@ -47,7 +48,7 @@ function turns(scene: AnimatorScene): Turn[] {
 
 function gaze(actor: AnimatorLayer, other?: AnimatorLayer) {
   if (!other) return { lookX: 0, lookY: 0 }
-  const face = (l: AnimatorLayer) => l.transform.y - 31.8 * l.transform.scale
+  const face = (l: AnimatorLayer) => l.transform.y - (l.cel?.kind === 'actor' && l.cel.seated ? 31.8 - SEAT_DROP / 10 : 31.8) * l.transform.scale
   const dx = (other.transform.x - actor.transform.x)
   return { lookX: Math.sign(dx) * .72, lookY: Math.max(-.55, Math.min(.55, (face(other) - face(actor)) / 35)) }
 }
@@ -77,6 +78,24 @@ function actingFor(actor: AnimatorLayer, lines: Turn[], fps: number) {
     }
   })
   return [...beats.values()].sort((a, b) => a.time - b.time)
+}
+
+/** A seated pair faces each other in shared shots, then opens towards the camera on a single.
+ * The cuts live in the beat list, so an editor can change any one of them after the rehearsal. */
+export function seatedViews(actors: Actor[], shots: Shot[], fps: number) {
+  const cuts = [...shots].sort((a, b) => a.start - b.start)
+  for (const actor of actors) {
+    const beats = new Map((actor.beats ?? []).map(b => [b.time, b]))
+    let previous: Beat['view'] = 'front'
+    for (const cut of cuts) {
+      const view = cut.move === 'two' || cut.move === 'wide' ? 'profile' : 'front'
+      if (view === previous) continue
+      previous = view
+      const time = Math.round(cut.start * fps) / fps
+      beats.set(time, { ...beats.get(time), time, view })
+    }
+    actor.beats = [...beats.values()].sort((a, b) => a.time - b.time)
+  }
 }
 
 /** Called only while compiling fresh drawings. A handwritten beats array, even an empty one, wins. */

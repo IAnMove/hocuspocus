@@ -384,6 +384,48 @@
       }
     },
     {
+      "id": "cel-lighthouse",
+      "name": "Lighthouse / Faro",
+      "description": "A painted lighthouse on a rocky island. Centre the camera on its lens. Three short signals and one long signal per cycle.",
+      "layer": {
+        "id": "cel-lighthouse",
+        "name": "Lighthouse / Faro",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 25,
+        "transform": {"x":50,"y":44,"scale":1,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":44,"scale":1},
+          "end": {"x":50,"y":44,"scale":1},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"lighthouse","palette":"night","period":6,"color":"#ffcd72"}
+      }
+    },
+    {
+      "id": "cel-carriage",
+      "name": "Night carriage / Vagón",
+      "description": "A pair of facing seats with a transparent moving window. Put sky and harbor behind, then the pilot and courier with seated true. Wind sets the speed.",
+      "layer": {
+        "id": "cel-carriage",
+        "name": "Night carriage / Vagón",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 30,
+        "transform": {"x":50,"y":50,"scale":1,"opacity":1},
+        "animation": {
+          "start": {"x":50,"y":50,"scale":1},
+          "end": {"x":50,"y":50,"scale":1},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"carriage","seed":67,"palette":"night","period":8,"wind":1}
+      }
+    },
+    {
       "id": "cel-roof",
       "name": "Rooftop / Azotea",
       "description": "Repeating rooftop, water tank and railing. A cycle travels 1.52 times the layer height. Set wind to 0 for a static roof.",

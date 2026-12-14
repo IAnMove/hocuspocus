@@ -588,6 +588,7 @@ test('stages attached voice takes in the chosen order only after reviewing the c
     const panel = page.getByTestId('cel-studio')
     await panel.getByRole('button', { name: /Drawn anime/ }).click()
     await panel.getByText('Stage a dialogue', { exact: true }).click()
+    await panel.getByRole('combobox', { name: 'Setting', exact: true }).selectOption('carriage')
     await expect(panel.getByLabel('Speaker for line 1')).toHaveValue('a')
     await panel.getByRole('button', { name: 'Move line down 1' }).click()
     await expect(panel.getByLabel('Speaker for line 1')).toHaveValue('b')
@@ -607,8 +608,10 @@ test('stages attached voice takes in the chosen order only after reviewing the c
     const saved = state.postedPayloads[0].scene as Scene
     expect(saved.audioTracks![0].startTime).toBeGreaterThan(saved.audioTracks![1].startTime + 2)
     expect(saved.layers.find(l => l.id === 'cast-a')?.cel).toMatchObject({
-      hair: 'pony', speech: [{ trackId: 'one', cues: [{ viseme: 'F', manual: true }] }],
+      hair: 'pony', seated: true, speech: [{ trackId: 'one', cues: [{ viseme: 'F', manual: true }] }],
     })
+    expect(saved.layers.some(l => l.cel?.kind === 'carriage')).toBe(true)
+    expect(saved.layers.some(l => l.cel?.kind === 'actor' && l.cel.beats?.some(b => b.view === 'profile'))).toBe(true)
     expect(saved.layers.find(l => l.id === 'cast-b')?.cel).toMatchObject({ speech: [{ trackId: 'two', driver: 'energy' }] })
     expect(saved.layers.some(l => l.id.startsWith('cel-shoulder'))).toBe(true)
     expect(analyses).toBe(1)

@@ -122,7 +122,12 @@ Con `direction:"dialogue"` puedes omitir los tiempos y enviar las líneas
 en orden. Se generan gestos, miradas, reacciones y cortes editables.
 `overShoulder:true` añade contraplanos con el oyente de espaldas.
 Para una dirección manual especifica `startTime` en cada línea. Cada
-gesto admite `view:"front"` o `view:"back"`.
+gesto admite `view:"front"`, `view:"profile"` o `view:"back"`.
+Para una conversación sentados en el tren, usa `cel-sky`, `cel-harbor`,
+`cel-lighthouse` y `cel-carriage`, por ese orden. Añade `cel-pilot` y
+`cel-courier` con `cel:{"seated":true}` en ambos. El modo de diálogo alterna
+perfil en planos compartidos y tres cuartos en los planos individuales.
+Los gestos explícitos del usuario tienen prioridad.
 Incluye `text` con la frase literal y `language:"es"` para español.
 El servidor mide la boca en CPU. Si ya hay intervalos, envía `cues` para
 conservarlos. Consulta los avisos y revisa el resultado. La operación

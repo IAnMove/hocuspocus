@@ -3,6 +3,7 @@ import { normalizeScene2D, normalizeScene2DLayers, normalizeZ } from '../normali
 import type { AnimatorLayer, AnimatorScene } from '../types'
 import { planCamera } from './shots'
 import { actingAt, neutralBeat } from './acting'
+import { seatMarks } from './carriage'
 import type { Actor, Beat, Cel, Voice } from './contract'
 import { sceneTimeToLayerTime } from '../../sceneTimeline'
 
@@ -19,6 +20,12 @@ function fixedLayer(layer: AnimatorLayer, x: number, y: number, scale: number) {
   return { ...layer, transform: { ...layer.transform, ...pos }, animation: { ...layer.animation, start: pos, end: pos } }
 }
 export function composeFor(layer: AnimatorLayer, aspect: number) {
+  if (layer.cel?.kind === 'actor' && layer.cel.seated) {
+    const { scale, offset } = seatMarks(aspect)
+    const right = layer.cel.facing === 'left'
+    const size = scale * (right ? .947 : .93)
+    return fixedLayer(layer, 50 + (right ? 100 : -100) * offset, 94 - size * 46.5, size)
+  }
   if (aspect >= 1.4) return layer
   if (layer.cel?.kind === 'actor') {
     const right = layer.cel.facing === 'left'
@@ -43,11 +50,11 @@ export function celStarter(width: number, height: number) {
   }
   return normalizeScene2D(scene)
 }
-const backdrop = ['sky', 'comet', 'harbor', 'train', 'platform', 'roof']
+const backdrop = ['sky', 'comet', 'harbor', 'lighthouse', 'train', 'platform', 'roof', 'carriage']
 function rank(cel?: Cel) {
-  if (!cel || cel.kind === 'actor') return 6
+  if (!cel || cel.kind === 'actor') return backdrop.length
   const depth = backdrop.indexOf(cel.kind)
-  return depth < 0 ? 8 : depth
+  return depth < 0 ? backdrop.length + 1 : depth
 }
 export function insertCel(scene: AnimatorScene, preset: AnimatorLayer, id: string, name: string) {
   if (scene.layers.length >= 500 || scene.layers.some(layer => layer.id === id)) return scene

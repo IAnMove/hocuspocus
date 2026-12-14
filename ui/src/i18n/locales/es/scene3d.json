@@ -713,7 +713,8 @@
       "jump": "Saltar",
       "two": "Plano de dos",
       "front": "Tres cuartos",
-      "back": "De espaldas"
+      "back": "De espaldas",
+      "profile": "De perfil"
     },
     "mouths": {
       "rest": "Reposo",
@@ -742,7 +743,9 @@
       "light": "Haz de luz",
       "roof": "Azotea",
       "runner": "Noa",
-      "scholar": "Teo"
+      "scholar": "Teo",
+      "carriage": "Vagón",
+      "lighthouse": "Faro"
     },
     "glasses": "Gafas",
     "reverse": "Invertir dirección",
@@ -785,7 +788,11 @@
     "showShoulders": "Añadir el hombro de quien escucha en los contraplanos",
     "lineCount": "Elige de una a 64 frases para montar el diálogo.",
     "autoRead": "Ensayar con fonemas",
-    "quickRead": "Ensayar por volumen"
+    "quickRead": "Ensayar por volumen",
+    "seated": "Sentado",
+    "seatHint": "La posición sentada mantiene los pies en el suelo y desactiva la marcha y el salto. Al levantarse se recuperan los gestos de desplazamiento.",
+    "alreadyFirst": "Esta es la primera frase.",
+    "alreadyLast": "Esta es la última frase."
   },
   "layerTypes": {
     "cel": "dibujo",

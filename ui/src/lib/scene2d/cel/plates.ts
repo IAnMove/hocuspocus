@@ -5,6 +5,8 @@ import { type Ctx, glow, line, oval, path, rect } from './ink'
 import { flare, harbor, sky } from './sky'
 import { platform, train } from './station'
 import { roof } from './roof'
+import { carriage } from './carriage'
+import { lighthouse, answeringLight } from './lighthouse'
 
 type Painter = (c: Ctx, plate: Plate, t: number, width: number) => void
 
@@ -89,8 +91,7 @@ const streaks: Painter = (c, p, t, w) => {
 /** Three soft glints followed by a sustained answering light. */
 const signal: Painter = (c, p, t) => {
   const age = wrap(t / (p.period ?? 6)) * 6
-  const pulse = (a: number, b: number) => smooth((age - a) / .16) * smooth((b - age) / .24)
-  const amount = pulse(.1, .63) + pulse(.9, 1.43) + pulse(1.7, 2.23) + pulse(2.62, 4.93)
+  const amount = answeringLight(age)
   const color = p.color ?? '#ffe58c'
   c.save()
   c.translate(0, 500)
@@ -128,7 +129,7 @@ const light: Painter = (c, p, t, w) => {
   c.restore()
 }
 const painters: Record<Plate['kind'], Painter> = {
-  sky, harbor, roof, platform: (c, p, _t, w) => platform(c, p, w), train, petals, comet, rain, rays: streaks, speed: streaks, signal, light,
+  sky, harbor, lighthouse, roof, carriage, platform: (c, p, _t, w) => platform(c, p, w), train, petals, comet, rain, rays: streaks, speed: streaks, signal, light,
 }
 export function paintPlate(c: Ctx, plate: Plate, seconds: number, width: number) {
   painters[plate.kind](c, plate, seconds + (plate.shift ?? 0), width)

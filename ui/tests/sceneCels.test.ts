@@ -4,7 +4,7 @@ import { actorFrame, actingAt, jump } from '../src/lib/scene2d/cel/acting.ts'
 import { designFile, readDesign } from '../src/lib/scene2d/cel/design.ts'
 import { assembleDialogue, rehearsalCast, rehearsalTakes, type Reading, type Stage } from '../src/lib/scene2d/cel/rehearsal.ts'
 import { composeCels } from '../src/lib/scene2d/cel/compose.ts'
-import { ACTIONS, COSTUMES, DRIVERS, HAIR, PALETTES, PLATES, parseCel, type Actor } from '../src/lib/scene2d/cel/contract.ts'
+import { ACTIONS, COSTUMES, DRIVERS, HAIR, PALETTES, PLATES, VIEWS, parseCel, type Actor } from '../src/lib/scene2d/cel/contract.ts'
 import { MOVES, addCamera, planCamera, shotFrames } from '../src/lib/scene2d/cel/shots.ts'
 import { knee, stride, travel } from '../src/lib/scene2d/cel/stride.ts'
 import { bindVoice, cels, celStarter, insertCel, localFrame, setCel, writeBeat } from '../src/lib/scene2d/cel/studio.ts'
@@ -164,12 +164,13 @@ test('a gesture inserted between two beats inherits the pose and keeps later bea
   assert.equal(exact, 1.55, 'choosing an off-grid preset beat edits it in place')
   const before = layer.cel as Actor
   assert.equal(writeBeat(before, exact, { expression: 'angry' }).beats?.length, before.beats?.length)
-  const cut = parseCel({ kind: 'actor', exposure: 3, beats: [{ time: .51, view: 'back' }, { time: 1.2, view: 'front' }],
+  const cut = parseCel({ kind: 'actor', exposure: 3, beats: [{ time: .51, view: 'back' }, { time: 1.2, view: 'profile' }],
     cues: [{ start: 0, end: 2, viseme: 'F' }] }) as Actor
   const sample = (t: number) => actorFrame(cut, layer, t, 24)
   assert.equal(sample(.51).beat.view, 'back')
   assert.equal(sample(.51).mouth, 'rest')
   assert.equal(sample(.5).beat.view, 'front')
+  assert.equal(sample(1.2).beat.view, 'profile')
   assert.equal(sample(1.2).mouth, 'F')
   assert.throws(() => parseCel({ ...cut, beats: [{ time: 0, view: 'unknown' }] }))
 })
@@ -177,6 +178,7 @@ test('a gesture inserted between two beats inherits the pose and keeps later bea
 test('catalog, shared command contract and browser accept the same artwork', () => {
   const [actor, plate] = schema.oneOf.map(v => v.properties)
   assert.deepEqual(actor.beats!.items.properties.action.enum, ACTIONS)
+  assert.deepEqual(actor.beats!.items.properties.view.enum, VIEWS)
   assert.deepEqual(actor.hair!.enum, HAIR)
   assert.deepEqual(actor.costume!.enum, COSTUMES)
   assert.deepEqual(actor.speech!.items.properties.driver.enum, DRIVERS)
@@ -392,4 +394,37 @@ test('rehearsal keeps unassigned audio, mixing, designs and hand corrections wit
   assert.throws(() => assembleDialogue(scene, [{ ...inputs[1], voice: inputs[0].voice }], options), /Stale/)
   scene.layers[0].locked = true
   assert.throws(() => assembleDialogue(scene, inputs, options), /Cannot replace/)
+})
+
+test('carriage blocking keeps seated shoes apart and profiles in dialogue follow the cut, including on mobile', () => {
+  for (const [width, height] of [[1920, 1080], [1080, 1920], [1024, 1024], [1440, 1024]]) {
+    const doc = composeCels({
+      direction: 'dialogue', overShoulder: true, width, height,
+      layers: [
+        { preset: 'cel-sky' }, { preset: 'cel-lighthouse' }, { preset: 'cel-carriage' },
+        { preset: 'cel-pilot', id: 'a', cel: { seated: true, exposure: 3 } },
+        { preset: 'cel-courier', id: 'b', cel: { seated: true, beats: [{ time: 0, view: 'back' }] } },
+      ],
+      shots: [{ move: 'two', start: 0, target: 'a', partner: 'b' },
+        { move: 'close', start: 1.25, target: 'a', partner: 'b' }, { move: 'wide', start: 2 }],
+      lines: [{ actor: 'a', filename: 'hola.wav', startTime: 0, cues: [{ start: 0, end: 2.5, value: 'D' }] }],
+    })
+    const [a, b] = doc.layers.slice(3, 5)
+    const at = (t: number) => actorFrame(a.cel as Actor, a, t, 24, doc.audioTracks)
+    assert.equal(at(1.24).beat.view, 'profile')
+    assert.equal(at(1.24).mouth, 'A')
+    assert.equal(at(1.25).beat.view, 'front')
+    assert.equal(at(2).beat.view, 'profile')
+    assert.deepEqual((b.cel as Actor).beats, [{ time: 0, view: 'back' }])
+    const fit = createSceneEvaluator(doc)
+    const left = fit.layerState(a, 0), right = fit.layerState(b, 0)
+    const sole = stride(at(.5)).target(1).x + 67
+    assert.ok(left.x + left.scale * sole / 10 * height / width < right.x - right.scale * sole / 10 * height / width)
+    const seated: Actor = { kind: 'actor', seated: true, beats: [{ time: 0, action: 'jump' }] }
+    assert.deepEqual(travel(seated, .625), { x: 0, y: 188 })
+    assert.deepEqual(travel(seated, .625), travel({ ...seated, reducedMotion: true }, .625))
+    assert.equal(stride(at(1)).target(-1).y + at(1).sink, 932)
+    assert.ok(doc.layers.filter(l => l.id.startsWith('cel-shoulder')).every(l => !(l.cel as Actor).seated))
+    assert.doesNotThrow(() => parseSceneFile(serializeSceneFile(doc)))
+  }
 })

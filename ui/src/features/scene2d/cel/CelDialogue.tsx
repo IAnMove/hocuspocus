@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useUiTranslation } from '../../../i18n'
 import { assembleDialogue, rehearsalCast, rehearsalTakes, type Reading, type Role, type Stage, type Take } from '../../../lib/scene2d/cel/rehearsal'
 import { PALETTES } from '../../../lib/scene2d/cel/contract'
 import { cels } from '../../../lib/scene2d/cel/studio'
@@ -26,24 +27,28 @@ function Queue({ takes, change }: { takes: Take[]; change: (takes: Take[]) => vo
   return <div className="max-h-52 space-y-1 overflow-y-auto">
     {takes.map(({ track, role }, i) => <div key={track.id} className="flex items-center gap-1">
       <span className="min-w-0 flex-1 truncate" title={track.filename}>{i + 1} · {track.name}</span>
-      <select className={field + ' max-w-24'} aria-label={t('role') + ' ' + (i + 1)} value={role} onChange={e =>
+      <select className={field + ' max-w-28'} aria-label={t('role') + ' ' + (i + 1)} value={role} onChange={e =>
         change(takes.map((take, n) => n === i ? { ...take, role: e.target.value as Role } : take))}>
-        <option value="a">A</option><option value="b">B</option><option value="keep">{t('leave')}</option>
+        <option value="a">{t('characterA')}</option><option value="b">{t('characterB')}</option><option value="keep">{t('leave')}</option>
       </select>
-      <button type="button" className={button} aria-label={t('earlier') + ' ' + (i + 1)} disabled={!i} onClick={() => swap(i, i - 1)}>↑</button>
-      <button type="button" className={button} aria-label={t('later') + ' ' + (i + 1)} disabled={i + 1 === takes.length} onClick={() => swap(i, i + 1)}>↓</button>
+      <button type="button" className={button} aria-label={t('earlier') + ' ' + (i + 1)} disabled={!i}
+        title={i ? t('earlier') : t('alreadyFirst')} onClick={() => swap(i, i - 1)}>↑</button>
+      <button type="button" className={button} aria-label={t('later') + ' ' + (i + 1)} disabled={i + 1 === takes.length}
+        title={i + 1 === takes.length ? t('alreadyLast') : t('later')} onClick={() => swap(i, i + 1)}>↓</button>
     </div>)}
   </div>
 }
 function Result({ draft, apply }: { draft: AnimatorScene; apply: () => void }) {
   const t = useCelLabel()
+  const { t: format } = useUiTranslation('scene3d')
+  const elapsed = (n: number) => format('recipe.shotDuration', { seconds: n.toFixed(2) })
   const keys = draft.layers.find(l => l.type === 'camera')?.animation.keyframes ?? []
   const starts = keys.filter((_, i) => i === 0 || keys[i - 1].curve === 'hold')
   return <div className="space-y-1 rounded border border-cyan-300/30 p-2" role="group" aria-label={t('previewDraft')}>
-    <p>{t('previewDraft')} · {draft.duration.toFixed(2)} s · {starts.length} {t('cutCount')}</p>
+    <p>{t('previewDraft')} · {elapsed(draft.duration)} · {starts.length} {t('cutCount')}</p>
     <div className="flex gap-1 overflow-x-auto">{starts.map(({ time }, i) =>
       <div key={time} className="w-28 shrink-0"><Framing small scene={draft} seconds={(time + (starts[i + 1]?.time ?? draft.duration)) / 2} />
-        {i + 1} · {time.toFixed(2)} s</div>)}</div>
+        {i + 1} · {elapsed(time)}</div>)}</div>
     <p className="text-amber-300">{t('mountHint')}</p>
     <button className={highlight} type="button" onClick={apply}>{t('mount')}</button>
   </div>
@@ -89,12 +94,13 @@ function Setup(props: Props & { inputs: Take[] }) {
   }
   return <div className="mt-2 space-y-2">
     <p>{t('assembleHint')}</p>
-    <fieldset disabled={!!progress} onChange={dirty} className="min-w-0 space-y-2">
+    <fieldset disabled={!!progress} title={progress ? t('analyzing') : undefined} onChange={dirty} className="min-w-0 space-y-2">
       <div className="grid grid-cols-2 gap-1">
         <Cast label={t('characterA')} all={all} value={a} onChange={setA} />
         <Cast label={t('characterB')} all={all} value={b} onChange={setB} />
         <label>{t('setting')}<select className={field} value={set} onChange={e => setPlace(e.target.value as Stage['set'])}>
           <option value="station">{t('catalog.station')}</option><option value="roof">{t('catalog.roof')}</option>
+          <option value="carriage">{t('catalog.carriage')}</option>
         </select></label>
         <label>{t('palette')}<select className={field} value={palette} onChange={e => setPalette(e.target.value as Stage['palette'])}>
           {PALETTES.map(p => <option key={p} value={p}>{t('option.' + p)}</option>)}

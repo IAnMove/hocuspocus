@@ -2,9 +2,9 @@
 import { EXPRESSIONS, VISEMES, type Expression, type MouthCue } from '../../../features/scene3d/speech/types'
 
 export const ACTIONS = ['rest', 'nod', 'listen', 'heart', 'point', 'reach', 'wave', 'brace', 'walk', 'run', 'jump'] as const
-export const PLATES = ['sky', 'harbor', 'platform', 'train', 'comet', 'petals', 'rain', 'speed', 'rays', 'signal', 'light', 'roof'] as const
+export const PLATES = ['sky', 'harbor', 'platform', 'train', 'comet', 'petals', 'rain', 'speed', 'rays', 'signal', 'light', 'roof', 'carriage', 'lighthouse'] as const
 export const HAIR = ['bob', 'crop', 'pony', 'tousled'] as const
-export const VIEWS = ['front', 'back'] as const
+export const VIEWS = ['front', 'profile', 'back'] as const
 export const COSTUMES = ['pilot', 'courier', 'hoodie'] as const
 export const PALETTES = ['dawn', 'dusk', 'night'] as const
 export const SWATCHES = ['skin', 'hairColor', 'eyes', 'jacket', 'accent'] as const
@@ -14,7 +14,7 @@ export type Beat = { time: number; action?: Action; view?: typeof VIEWS[number];
 export type Voice = { trackId: string; filename: string; driver: typeof DRIVERS[number]; cues: MouthCue[] }
 type Common = { seed?: number; wind?: number; reducedMotion?: boolean }
 export type Actor = Common & Partial<Record<typeof SWATCHES[number], string>> & {
-  kind: 'actor'; inPlace?: boolean; hair?: typeof HAIR[number]; costume?: typeof COSTUMES[number]; glasses?: boolean
+  kind: 'actor'; inPlace?: boolean; seated?: boolean; hair?: typeof HAIR[number]; costume?: typeof COSTUMES[number]; glasses?: boolean
   facing?: 'left' | 'right'; exposure?: 1 | 2 | 3; beats?: Beat[]; cues?: MouthCue[]; speech?: Voice[]
 }
 export type Plate = Common & {
@@ -83,8 +83,9 @@ function checkVoices(value: unknown) {
 }
 const common = ['kind', 'seed', 'wind', 'reducedMotion']
 function checkActor(item: Actor) {
-  record(item, [...common, ...SWATCHES, 'inPlace', 'hair', 'costume', 'glasses', 'facing', 'exposure', 'beats', 'cues', 'speech'])
+  record(item, [...common, ...SWATCHES, 'inPlace', 'seated', 'hair', 'costume', 'glasses', 'facing', 'exposure', 'beats', 'cues', 'speech'])
   choose(item.inPlace, [true, false])
+  choose(item.seated, [true, false])
   choose(item.hair, HAIR)
   choose(item.costume, COSTUMES)
   choose(item.glasses, [true, false])

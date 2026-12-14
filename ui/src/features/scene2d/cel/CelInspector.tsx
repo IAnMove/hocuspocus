@@ -82,14 +82,16 @@ function Direction({ actor, time, layer, onChange, onSeek }: Pick<Inspector, 'la
     <div className="flex flex-wrap items-center gap-2">
       <button className={button} type="button" onClick={() => onChange({ ...actor, facing: actor.facing === 'left' ? 'right' : 'left' })}>{t('flip')}</button>
       <label><input type="checkbox" className="mr-1" aria-label={t('inPlace')} checked={!!actor.inPlace} onChange={e => onChange({ ...actor, inPlace: e.target.checked })} />{t('inPlace')}</label>
+      <label><input type="checkbox" className="mr-1" checked={!!actor.seated} onChange={e => onChange({ ...actor, seated: e.target.checked })} />{t('seated')}</label>
     </div>
+    {actor.seated && <p>{t('seatHint')}</p>}
   </>
 }
-const colors = { train: '#ff745c', comet: '#abf7ff', petals: '#ffcad3', rain: '#cbe5ff', light: '#ffcd83', signal: '#ffe58c', rays: '#fff3cd', speed: '#fff3cd' }
-const periods = { roof: 2, train: 10, comet: 7, petals: 9, rain: 1.8, light: 5, signal: 6, rays: .68, speed: .68 }
+const colors = { lighthouse: '#ffcd72', train: '#ff745c', comet: '#abf7ff', petals: '#ffcad3', rain: '#cbe5ff', light: '#ffcd83', signal: '#ffe58c', rays: '#fff3cd', speed: '#fff3cd' }
+const periods = { lighthouse: 6, roof: 2, carriage: 8, train: 10, comet: 7, petals: 9, rain: 1.8, light: 5, signal: 6, rays: .68, speed: .68 }
 function Surface({ plate, change }: { plate: Plate; change: (p: Plate) => void }) {
   const t = useCelLabel()
-  const painted = ['sky', 'harbor', 'platform', 'train', 'roof'].includes(plate.kind)
+  const painted = ['sky', 'harbor', 'platform', 'train', 'roof', 'carriage', 'lighthouse'].includes(plate.kind)
   const tint = colors[plate.kind as keyof typeof colors]
   const period = periods[plate.kind as keyof typeof periods]
   const intensity = !['roof', 'platform'].includes(plate.kind)
@@ -114,7 +116,7 @@ export function CelInspector(props: Inspector) {
   if (!cel || layer.type !== 'cel') return null
   const time = localFrame(layer, seconds, scene.fps ?? 30)
   const direction = ['comet', 'train', 'speed'].includes(cel.kind)
-  const wind = !direction && !['platform', 'harbor', 'rays', 'signal'].includes(cel.kind)
+  const wind = !direction && !['platform', 'harbor', 'rays', 'signal', 'lighthouse'].includes(cel.kind)
   return <fieldset className="min-w-0 space-y-2 text-[11px] text-text-muted" disabled={layer.locked} title={layer.locked ? t('locked') : layer.name}>
     <legend className="font-medium text-cyan-200">{layer.name}</legend>
     {cel.kind === 'actor' ? <>

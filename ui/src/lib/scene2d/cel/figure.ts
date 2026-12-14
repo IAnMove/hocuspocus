@@ -5,6 +5,7 @@ import { costume, paintFace, type Fabric } from './face'
 import { backHair, frontHair } from './hair'
 import { leg, stride } from './stride'
 import { rearCoat, rearHead } from './reverse'
+import { sideHead } from './profile'
 
 function hand(c: Ctx, f: Acting, a: Fabric, near: boolean) {
   const action = near ? f.beat.action : 'rest'
@@ -45,7 +46,8 @@ function sleeve(c: Ctx, a: Fabric, near: boolean) {
 function arm(c: Ctx, f: Acting, a: Fabric, near: boolean) {
   const upper = f.pose[near ? 4 : 2], lower = f.pose[near ? 5 : 3]
   c.save()
-  c.translate(near ? -72 : 68, 308 + f.breath)
+  const sideways = f.beat.view === 'profile'
+  c.translate((near ? -72 : 68) * (sideways ? .35 : 1), 308 + f.breath)
   c.rotate(-upper * DEG)
   sleeve(c, a, near)
   c.translate(0, 121)
@@ -111,7 +113,7 @@ export function paintActor(c: Ctx, actor: Actor, f: Acting) {
   const a = costume(actor)
   const body = stride(f)
   c.scale(f.side, 1)
-  if (body.lift < 30) oval(c, 24, 963 + body.lift, 171 - body.lift * 2, 13 - body.lift * .4, '#17142852')
+  if (body.lift < 30) oval(c, actor.seated ? 181 : 24, 963 + body.lift - f.sink, actor.seated ? 113 : 171 - body.lift * 2, 13 - body.lift * .4, '#17142852')
   leg(c, 1, body, a)
   leg(c, -1, body, a)
   c.translate(0, body.hip)
@@ -121,12 +123,16 @@ export function paintActor(c: Ctx, actor: Actor, f: Acting) {
   if (!back) ribbon(c, f, a)
   arm(c, f, a, false)
   if (back) arm(c, f, a, true)
+  c.save()
+  if (f.beat.view === 'profile') c.scale(.75, 1)
   coat(c, a, back)
+  c.restore()
   if (back && !a.hoodie) ribbon(c, f, a)
   c.save()
   c.translate(5 + f.yaw * 3, 245 + f.breath)
   c.rotate(f.pose[1] * DEG)
   if (back) rearHead(c, f, a)
+  else if (f.beat.view === 'profile') sideHead(c, f, a)
   else {
     backHair(c, f, a)
     paintFace(c, f, a)

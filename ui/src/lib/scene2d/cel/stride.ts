@@ -1,6 +1,6 @@
 import type { SceneLayer } from '../../../types'
 import { sceneTimeToLayerTime } from '../../sceneTimeline'
-import { clamp, DEG, jump, smooth, TAU, wrap, type Acting } from './acting'
+import { clamp, DEG, jump, SEAT_DROP, smooth, TAU, wrap, type Acting } from './acting'
 import type { Action, Actor } from './contract'
 import type { Fabric } from './face'
 import { type Ctx, ink, line, path, rect, tint } from './ink'
@@ -15,6 +15,7 @@ function distanceFor(action: Action, age: number) {
 
 /** Integrate in layer time from the authored beats, never from the previous render call. */
 export function travel(actor: Actor, seconds: number) {
+  if (actor.seated) return { x: 0, y: SEAT_DROP }
   let action: Action = 'rest', distance = 0, last = 0
   for (const beat of actor.beats ?? []) {
     if (beat.time >= seconds) break
@@ -30,7 +31,7 @@ export function travel(actor: Actor, seconds: number) {
 }
 export function actorOffset(layer: SceneLayer, seconds: number, fps: number) {
   const actor = layer.cel
-  if (layer.type !== 'cel' || actor?.kind !== 'actor' || actor.reducedMotion) return
+  if (layer.type !== 'cel' || actor?.kind !== 'actor' || (actor.reducedMotion && !actor.seated)) return
   const tick = (actor.exposure ?? 2) / fps
   return travel(actor, Math.floor(sceneTimeToLayerTime(layer, seconds) / tick + 1e-7) * tick)
 }
@@ -49,6 +50,9 @@ function leap(age: number) {
 }
 
 export function stride(f: Acting) {
+  if (f.sink) return { hip: 506, lift: 0, target: (side: number) => ({
+    x: side < 0 ? 135 : 225, y: 932 - f.sink, tilt: 0,
+  }) }
   if (!f.still && f.beat.action === 'jump') return leap(f.strideTime)
   const run = f.beat.action === 'run'
   const g = gait(run)

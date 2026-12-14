@@ -18,12 +18,12 @@ export function costume(a: Actor) {
   }
 }
 export type Fabric = ReturnType<typeof costume>
-const eyes: Record<Expression, [height: number, innerBrow: number, outerBrow: number, browY: number]> = {
+export const eyes: Record<Expression, [height: number, innerBrow: number, outerBrow: number, browY: number]> = {
   neutral: [1, 0, 0, 0], happy: [.86, -1, 2, 0], worried: [.88, -5, 3, 0],
   angry: [.76, 6, -6, 3], surprised: [1.19, -3, -1, -6], sleepy: [.42, 0, -1, 2],
 }
 
-function iris(c: Ctx, fabric: Fabric, f: Acting, right: boolean) {
+export function iris(c: Ctx, fabric: Fabric, f: Acting, right: boolean) {
   const { eyes } = fabric
   const dx = (right ? -1 : 1) * (f.gazeX * 5 + (right ? -.5 : 2))
   const dy = f.gazeY * 4
@@ -66,7 +66,7 @@ function eye(c: Ctx, f: Acting, fabric: Fabric, right: boolean) {
   }
   c.restore()
 }
-const mouthSize: Record<Viseme, [number, number]> = {
+export const mouthSize: Record<Viseme, [number, number]> = {
   rest: [0, 0], M: [0, 0], A: [1, 1], E: [1.11, .59], I: [1.12, .36],
   O: [.68, 1.1], U: [.42, .69], F: [.86, .36], L: [.81, .7],
 }

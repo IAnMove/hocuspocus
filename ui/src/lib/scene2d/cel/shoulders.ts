@@ -25,7 +25,7 @@ function reverseDrawing(actor: Actor, left: boolean): Actor {
   const a = costume(actor)
   const shade = (color: string) => tint(color, '#10102b', .36)
   return {
-    ...actor, facing: left ? 'right' : 'left', skin: shade(a.skin), jacket: shade(a.jacket),
+    ...actor, seated: false, facing: left ? 'right' : 'left', skin: shade(a.skin), jacket: shade(a.jacket),
     accent: shade(a.accent), hairColor: shade(a.hair), wind: .18, inPlace: true,
     beats: [{ time: 0, view: 'back', action: 'rest', lookX: left ? .54 : -.54 }],
     speech: undefined, cues: undefined,

@@ -713,7 +713,8 @@
       "jump": "Jump",
       "two": "Two-shot",
       "front": "Three-quarter",
-      "back": "From behind"
+      "back": "From behind",
+      "profile": "Profile"
     },
     "mouths": {
       "rest": "Rest",
@@ -742,7 +743,9 @@
       "light": "Window light",
       "roof": "Rooftop",
       "runner": "Noa",
-      "scholar": "Teo"
+      "scholar": "Teo",
+      "carriage": "Carriage",
+      "lighthouse": "Lighthouse"
     },
     "glasses": "Glasses",
     "reverse": "Reverse direction",
@@ -785,7 +788,11 @@
     "showShoulders": "Show the listener’s shoulder in reverse angles",
     "lineCount": "Select between 1 and 64 lines to stage the dialogue.",
     "autoRead": "Rehearse with phonemes",
-    "quickRead": "Rehearse by loudness"
+    "quickRead": "Rehearse by loudness",
+    "seated": "Seated",
+    "seatHint": "Sitting plants the feet and suspends walking, running and jumping. Standing restores these actions.",
+    "alreadyFirst": "This is already the first line.",
+    "alreadyLast": "This is already the last line."
   },
   "layerTypes": {
     "cel": "cel",

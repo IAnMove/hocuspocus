@@ -4,7 +4,7 @@ import i18n from '../../../i18n'
 import { parseCel, type Cel, type Voice } from './contract'
 import { cels, composeFor } from './studio'
 import { planCamera, type Shot } from './shots'
-import { directDialogue, dialogueShots } from './dialogue'
+import { directDialogue, dialogueShots, seatedViews } from './dialogue'
 import { addShoulders } from './shoulders'
 import type { AnimatorLayer, AnimatorScene } from '../types'
 
@@ -37,14 +37,14 @@ function exposure(layer: AnimatorLayer, spec: Drawing, duration: number) {
 function drawingFor(spec: Drawing, aspect: number) {
   const preset = cels.find(l => l.id === spec.preset)
   if (!preset?.cel) throw new Error('Unknown cel preset.')
-  const layer = composeFor(structuredClone(preset), aspect)
+  const layer = structuredClone(preset)
   layer.name = spec.name ?? preset.name
   layer.id = spec.id ?? preset.id
   if (spec.parallax !== undefined) layer.parallax = spec.parallax
   if (spec.cel?.kind && spec.cel.kind !== preset.cel.kind) throw new Error('Cannot replace a preset kind.')
   layer.cel = parseCel({ ...layer.cel, ...spec.cel })
   if (layer.cel.kind !== 'actor' && spec.showFrom && !('shift' in (spec.cel ?? {}))) layer.cel.shift = -spec.showFrom
-  return layer
+  return composeFor(layer, aspect)
 }
 function draw(scene: AnimatorScene, spec: Drawing, dialogue: boolean) {
   const layer = drawingFor(spec, scene.width / scene.height)
@@ -98,9 +98,11 @@ export function composeCels(input: Direction) {
   const dialogue = input.direction === 'dialogue'
   input.layers.forEach(layer => draw(scene, layer, dialogue))
   lines.forEach((line, i) => speak(scene, line, i))
+  const seated = scene.layers.flatMap(({ cel }) => cel?.kind === 'actor' && cel.seated && !cel.beats ? [cel] : [])
   if (dialogue) directDialogue(scene)
   const auto = dialogue && !input.shots ? dialogueShots(scene) : []
   const shots: Shot[] = input.shots ?? (auto.length ? auto : [{ start: 0, move: 'wide' }])
+  if (dialogue && seated.length) seatedViews(seated, shots, scene.fps ?? 24)
   scene.layers.push(planCamera(scene, shots, 'cel-camera', i18n.t('scene3d:cel.camera')))
   if (input.overShoulder) addShoulders(scene, shots, i18n.t('scene3d:cel.shoulder'))
   return scene

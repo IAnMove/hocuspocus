@@ -10,6 +10,8 @@ export function smooth(t: number) { const u = clamp(t); return u * u * (3 - 2 * 
 export const wrap = (t: number) => t - Math.floor(t)
 export const TAU = Math.PI * 2
 export const DEG = Math.PI / 180
+/** Drop from a standing hip to a seat. The leg solver takes the same distance from the shin target. */
+export const SEAT_DROP = 188
 
 // The upper arm and forearm use independent world angles, in degrees from down towards screen right.
 // Far sleeve first, then the foreground arm. Limbs rotate at their actual seams.
@@ -53,8 +55,15 @@ function jumpPose(age: number): Pose {
   const reach = smooth((age - .14) / .27) * (1 - smooth((age - .78) / .43))
   return [bend * 25 + arc * 12, -arc * 25 - bend * 12, 12 - 68 * reach - 40 * load, 8 - 19 * reach, -9 + reach * 118 - 36 * load, 6 + reach * 118 + impact * 42]
 }
-function poseAt({ action, lookY }: Required<Beat>, age: number, still: boolean): Pose {
+function seatPose(values: Pose, action: Action) {
+  // Let the wrists settle on the lap between gestures.
+  if (action !== 'brace') { values[2] = 18; values[3] = 67 }
+  if (action === 'rest' || action === 'nod') { values[4] = 29; values[5] = 65 }
+}
+function poseAt({ action, lookY }: Required<Beat>, age: number, still: boolean, seated: boolean): Pose {
+  if (seated && ['walk', 'run', 'jump'].includes(action)) action = 'rest'
   const values: Pose = [...poses[action]]
+  if (seated) seatPose(values, action)
   // Follow the eye line. Aiming at a reflection and at a shooting star need different silhouettes.
   if (action === 'point' || action === 'reach') {
     values[4] -= lookY * 27
@@ -79,8 +88,8 @@ function actingPose(actor: Actor, t: number, still: boolean) {
   const { prev, next } = actingAt(actor, t)
   const age = Math.max(0, t - next.time)
   const strideTime = gaitAge(actor, t)
-  const a = poseAt(prev, prev.action === next.action ? strideTime : t - prev.time, still)
-  const b = poseAt(next, strideTime, still)
+  const a = poseAt(prev, prev.action === next.action ? strideTime : t - prev.time, still, !!actor.seated)
+  const b = poseAt(next, strideTime, still, !!actor.seated)
   const phase = !next.transition || !next.time || still ? 1 : clamp(age / (next.action === 'jump' ? Math.min(next.transition, .15) : next.transition))
   // Eyes lead, the head follows, the wrist settles last. A small counter-move prepares a large arm gesture.
   const aim = smooth(phase * 2.45)
@@ -128,7 +137,7 @@ export function actorFrame(actor: Actor, layer: SceneLayer, seconds: number, fps
   // A cut to a reverse angle follows the scene clock even when the pose holds for two or three frames.
   const view = actingAt(actor, local).next.view
   const mouth = view === 'back' ? 'rest' : celMouth(actor, local, seconds, tracks)
-  return { ...p, beat: { ...p.beat, view }, t: clock, wind, breath, blink, mouth, still }
+  return { ...p, beat: { ...p.beat, view }, t: clock, wind, breath, blink, mouth, still, sink: actor.seated ? SEAT_DROP : 0 }
 }
 export type Acting = ReturnType<typeof actorFrame>
 

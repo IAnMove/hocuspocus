@@ -9,6 +9,7 @@
         "kind": {"const": "actor"},
         "facing": {"enum": ["left", "right"]},
         "inPlace": {"type": "boolean"},
+        "seated": {"type": "boolean"},
         "hair": {"enum": ["bob", "crop", "pony", "tousled"]},
         "costume": {"enum": ["pilot", "courier", "hoodie"]},
         "glasses": {"type": "boolean"},
@@ -41,7 +42,7 @@
               "time": {"type": "number", "minimum": 0, "maximum": 3600},
               "transition": {"type": "number", "minimum": 0, "maximum": 3},
               "action": {"enum": ["rest", "nod", "listen", "heart", "point", "reach", "wave", "brace", "walk", "run", "jump"]},
-              "view": {"enum": ["front", "back"]},
+              "view": {"enum": ["front", "profile", "back"]},
               "expression": {"enum": ["neutral", "happy", "angry", "worried", "surprised", "sleepy"]},
               "lookX": {"type": "number", "minimum": -1, "maximum": 1},
               "lookY": {"type": "number", "minimum": -1, "maximum": 1}
@@ -105,7 +106,7 @@
         "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647},
         "wind": {"type": "number", "minimum": -2, "maximum": 2},
         "reducedMotion": {"type": "boolean"},
-        "kind": {"enum": ["sky", "harbor", "platform", "train", "comet", "petals", "rain", "speed", "rays", "signal", "light", "roof"]},
+        "kind": {"enum": ["sky", "harbor", "platform", "train", "comet", "petals", "rain", "speed", "rays", "signal", "light", "roof", "carriage", "lighthouse"]},
         "palette": {"enum": ["dawn", "dusk", "night"]},
         "color": {
           "type": "string",
