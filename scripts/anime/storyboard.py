@@ -1,6 +1,7 @@
 """An opt-in, single-location short from a paragraph. Keep each decision small for local writers."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 import json
 
 from scripts.anime import continuity, pickup, writer
@@ -102,10 +103,25 @@ def _perform(story, rows, marks, cue, event):
     if type(cue) is not int or not 1 <= cue <= len(rows):
         raise ValueError(f"reveal is an integer from 1 to {len(rows)}")
     story["lines"] = [{**row, "beat": beat} for row, beat in zip(rows, marks)]
+    _place_cue(story, event, cue)
+
+
+def _place_cue(story, event, cue):
     if event != "none":
         story["moment"] = {"kind": event, "line": cue}
     else:
         story["lines"][cue - 1]["shot"] = "reaction"
+
+
+def _moment(reveal, turns):
+    if not reveal:
+        return None
+    number, kind = reveal
+    limit = len(turns) or 20
+    events = [*KINDS, "none"]
+    if number not in {str(n) for n in range(1, limit + 1)} or kind not in events:
+        raise ValueError(f"--reveal expects a turn from 1 to {limit} and one of {', '.join(events)}")
+    return {"line": int(number), "kind": kind}
 
 
 def _initial(setting):
@@ -115,9 +131,12 @@ def _initial(setting):
     return story
 
 
-def _draft(folder, config, stage, rows):
+def _draft(folder, config, stage, rows, moment):
     """Leave a playable version if the writer cannot finish the acting pass."""
-    spec = {**config, "story": {**stage, "lines": rows}}
+    story = {**stage, "lines": [row.copy() for row in rows]}
+    if moment:
+        _place_cue(story, moment["kind"], moment["line"])
+    spec = {**config, "story": story}
     plan(spec)
     writer._save(folder / "draft.json", spec)
 
@@ -150,41 +169,62 @@ def _instructions(language, turns, continuing, required):
     return prompt
 
 
-def _spoken(client, base, context, setting, turns, names, required):
+@dataclass(frozen=True)
+class _Brief:
+    idea: str
+    names: dict[str, str]
+    turns: list[str]
+    required: dict[int, str]
+    moment: dict | None
+
+    def dialogue_context(self, previous):
+        context = {"A": self.names["A"], "B": self.names["B"], "brief": self.idea}
+        if self.turns:
+            context["turns"] = self.turns
+        if previous:
+            context.update(previous=previous.recent, location=previous.config["set"])
+        if self.required:
+            context["mustSay"] = self.required
+        return context
+
+
+def _spoken(client, base, setting, brief, previous=None):
     language = base["language"]
-    prompt = _instructions(language, turns, "previous" in context, required)
-    minimum = max(required, default=0)
-    if required:
-        context = {**context, "mustSay": required}
+    prompt = _instructions(language, brief.turns, previous is not None, brief.required)
+    minimum = max(max(brief.required, default=0), brief.moment["line"] if brief.moment else 0)
+    context = brief.dialogue_context(previous)
 
     def check(obj):
-        rows = _dialogue(obj, setting, turns, names)
+        rows = _dialogue(obj, setting, brief.turns, brief.names)
         if len(rows) < minimum:
-            raise ValueError(f"Write at least {minimum} lines to include the required words")
+            raise ValueError(f"Write at least {minimum} lines to include all requested cues")
         return rows
 
     rows = client.complete("dialogue", prompt, json.dumps(context, ensure_ascii=False), check, temperature=.5)
-    for n, phrase in sorted(required.items()):
+    for n, phrase in sorted(brief.required.items()):
         if contains(rows[n - 1]["text"], phrase):
             continue
         spec = {"language": language, "cast": base["cast"], "story": {"title": setting["title"], "lines": rows}}
         note = ("Reformula la frase para incluir las palabras obligatorias. Sé breve." if language == "es"
                 else "Keep it short and include the required words.")
-        edited = pickup.edit(client, spec, f"voice-{n:02}", note, required)
+        edited = pickup.edit(client, spec, f"voice-{n:02}", note, brief.required)
         rows = edited["story"]["lines"]
     return rows
 
 
-def _continue(client, previous, context, turns, names, required, folder):
+def _continue(client, previous, brief, folder):
     config = previous.config
-    context = {**context, "previous": previous.recent, "location": config["set"]}
-    rows = _spoken(client, config, context, {"title": previous.title}, turns, names, required)
-    _draft(folder, config, previous.initial(previous.title), rows)
+    moment = brief.moment
+    rows = _spoken(client, config, {"title": previous.title}, brief, previous)
+    stage = previous.initial(previous.title, moment["kind"] if moment else None)
+    _draft(folder, config, stage, rows, moment)
     shot = {"location": config["set"], "lineCount": len(rows),
-            "lines": [f"{i}. {r['who']}: {r['text']}" for i, r in enumerate(rows, 1)]}
+            "lines": [f"{i}. {r['who']}: {r['text']}" for i, r in enumerate(rows, 1)], "brief": brief.idea}
     prompt = continuity.DIRECT_ES if config["language"] == "es" else continuity.DIRECT
 
     def check(obj):
+        if moment:
+            obj = {**obj, "event": moment["kind"], "reveal": moment["line"]}
         story = previous.new_story(obj)
         _perform(story, rows, obj["beats"], obj["reveal"], obj["event"])
         plan({**config, "story": story})
@@ -195,7 +235,8 @@ def _continue(client, previous, context, turns, names, required, folder):
     return {**config, "story": story}
 
 
-def write(idea, config, api, model, folder, *, thinking="auto", mode="json", required=None, previous=None):
+def write(idea, config, api, model, folder, *, thinking="auto", mode="json", required=None, previous=None,
+          reveal=None):
     if not isinstance(idea, str) or not 1 <= len(idea.strip()) <= 4000 or not model or config.get("assets"):
         raise ValueError("A storyboard needs --model, an idea of 1–4000 characters and no attached files")
     turns = writer.turn_order(idea)
@@ -211,23 +252,33 @@ def write(idea, config, api, model, folder, *, thinking="auto", mode="json", req
     base = plan({**config, "story": {"title": "Cast", "lines": [{"who": "A", "text": "OK"}]}})
     names = {k: role["name"] for k, role in base["cast"].items()}
     client = writer._Client(api, model, folder, base["seed"], thinking, mode)
-    context = {"A": names["A"], "B": names["B"], "brief": idea}
-    if turns:
-        context["turns"] = turns
+    brief = _Brief(idea, names, turns, required or {}, _moment(reveal, turns))
     if resume:
-        return _continue(client, resume, context, turns, names, required or {}, folder)
-    note = {"cast": names, "language": base["language"], "brief": idea}
+        return _continue(client, resume, brief, folder)
+    return _new_scene(client, base, config, brief, folder)
+
+
+def _new_scene(client, base, config, brief, folder):
+    moment = brief.moment
+    note = {"cast": brief.names, "language": base["language"], "brief": brief.idea}
     if "set" in config:
         note["set"] = config["set"]
     setup = STAGE_ES if base["language"] == "es" else STAGE
     setting = client.complete("setting", setup, json.dumps(note, ensure_ascii=False),
-                              lambda obj: _setting(obj, config.get("set"), names), temperature=.32)
+                              lambda obj: _setting(obj, config.get("set"), brief.names), temperature=.32)
+    if moment:
+        setting = {**setting, "event": moment["kind"]}
     writer._save(folder / "setting.json", setting)
-    rows = _spoken(client, base, context, setting, turns, names, required or {})
-    _draft(folder, {**config, "set": setting["set"]}, _initial(setting), rows)
+    rows = _spoken(client, base, setting, brief)
+    _draft(folder, {**config, "set": setting["set"]}, _initial(setting), rows, moment)
     writer._save(folder / "dialogue.json", {"title": setting["title"], "lines": rows})
     shot = {"setting": setting, "lineCount": len(rows),
             "lines": [f"{i}. {r['who']}: {r['text']}" for i, r in enumerate(rows, 1)]}
-    story = client.complete("acting", ACTING, json.dumps(shot, ensure_ascii=False),
-                            lambda obj: _direct(obj, setting, rows), temperature=.33)
+
+    def check(obj):
+        if moment:
+            obj = {**obj, "reveal": moment["line"]}
+        return _direct(obj, setting, rows)
+
+    story = client.complete("acting", ACTING, json.dumps(shot, ensure_ascii=False), check, temperature=.33)
     return {**config, "set": setting["set"], "story": story}

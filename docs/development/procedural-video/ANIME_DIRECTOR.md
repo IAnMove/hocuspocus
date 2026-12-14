@@ -96,11 +96,17 @@ app/env/bin/python scripts/direct_anime.py \
   --out aurora-03 --sheet --html
 ```
 
-El escritor recibe el encargo nuevo, los nombres, el tipo de escenario y hasta las tres últimas réplicas como contexto. Escribe el diálogo y después decide el título, las emociones y el momento visual. HocusPocus conserva el diseño, la selección de voz, el idioma, la semilla, el formato, el espacio de trabajo y la última localización, incluidos el fondo, la iluminación y el tiempo. Entra directamente en el primer plano del nuevo guion. Los archivos, las grabaciones anteriores y las indicaciones del pintor se quedan fuera del mensaje al escritor.
+El escritor recibe el encargo nuevo, los nombres, el tipo de escenario y hasta las tres últimas réplicas como contexto. Escribe el diálogo y después decide el título, las emociones y el momento visual. Para dirigirlo ve las frases aprobadas y el encargo nuevo. Describe qué está pasando en pantalla y en qué tono acaban hablando. HocusPocus conserva el diseño, la selección de voz, el idioma, la semilla, el formato, el espacio de trabajo y la última localización, incluidos el fondo, la iluminación y el tiempo. Entra directamente en el primer plano del nuevo guion. Los archivos, las grabaciones anteriores y las indicaciones del pintor se quedan fuera del mensaje al escritor.
 
 Si guardaste las pinturas, añade `--reuse aurora-01 --art cached` para usarlas sin generar imágenes. La ruta de `--reuse` debe contener `media/` con las tomas y sus recibos. `--continue-from` recupera los ajustes del fondo, no sus archivos. Un fondo dibujado por código seguirá dibujado por código. No se repiten la entrada del personaje ni los efectos anteriores. Si quieres retomar un efecto en pleno movimiento, ajusta `elapsed` en el guion nuevo como se indica más abajo.
 
 La entrada nueva admite el texto de `--idea` o un JSON con solo `idea`. Para cambiar de lugar o de reparto, parte de una nueva escaleta. Una continuación usa solo el último lugar del capítulo anterior. Si aparece una radio y el plano de detalle anterior describía una radio, se puede reutilizar esa pintura. En otro caso el motor dibuja la radio.
+
+### Fijar lo que se ve
+
+Con `--storyboard`, añade `--reveal 4 fireflies` para que las luciérnagas aparezcan al llegar a la cuarta frase. Funciona también con `--continue-from`. Se puede mostrar algo que los personajes nunca nombran. El escritor sigue a cargo del diálogo y la interpretación. Si quieres que lo nombren, añade `--must-say 4 "luciérnagas"`. La primera réplica es la 1.
+
+Escoge un solo efecto entre `aurora`, `comet`, `whale`, `radio`, `fireflies` y `signal`. Si recuerdan algo de ayer que no debe verse, `--reveal 3 none` pide una reacción en la tercera frase y descarta el efecto. La indicación se conserva en `draft.json` y `story.json`. En una escaleta o en un guion para MCP, usa `"moment":{"kind":"fireflies","line":4}` en la historia, o `"shot":"reaction"` en una frase sin añadir un momento.
 
 ### Conservar una pista o un remate
 

@@ -212,6 +212,61 @@ def test_a_failed_storyboard_requirement_does_not_publish_a_draft(monkeypatch, t
     assert not (tmp_path / "draft.json").exists()
 
 
+@pytest.mark.parametrize("event", ["fireflies", "radio", "none"])
+@pytest.mark.parametrize("resume", [False, True])
+def test_requested_event_has_priority_over_the_director_and_survives_in_the_draft(
+        monkeypatch, tmp_path, resume, event):
+    from services.anime_script import plan
+
+    source, _ = _prior(tmp_path)
+    idea = "En orden A B, con humor. Se ve el muelle."
+    setup = {"title": "Velas", "set": "coast", "arrival": "none", "light": "night", "weather": "still", "event": "whale"}
+    direction = {"title": "Otro", "event": "comet"} if resume else {"place": "A wooden pier"}
+    history = _mock(monkeypatch, [*([] if resume else [setup]), {"lines": ["A: ¿Dónde?", "B: ¡Allí!"]},
+                                 {**direction, "reveal": 1, "beats": ["ask", "joy"]}])
+    options = ["--idea", idea, "--storyboard", "--reveal", "2", event, "--must-say", "2", "allí"]
+    if resume:
+        options += ["--continue-from", str(source)]
+    spec = _script(_args(tmp_path, options))
+    shot = json.loads(history[-1][-1]["content"])
+    if resume:
+        assert shot["brief"] == idea and "previous" not in shot
+    else:
+        assert shot["setting"]["event"] == event
+    for output in (spec, json.loads((tmp_path / "draft.json").read_bytes())):
+        plan(output)
+        story = output["story"]
+        assert [r["text"] for r in story["lines"]] == ["¿Dónde?", "¡Allí!"]
+        assert ("detail" in story) == (resume and event == "radio")
+        if event == "none":
+            assert "moment" not in story and story["lines"][1]["shot"] == "reaction"
+        else:
+            assert story["moment"] == {"kind": event, "line": 2}
+            assert all("shot" not in row for row in story["lines"])
+    assert "shot" not in json.loads((tmp_path / "dialogue.json").read_bytes())["lines"][1]
+
+
+def test_invalid_reveal_never_contacts_a_writer(monkeypatch, tmp_path):
+    history = _mock(monkeypatch, [])
+    for number, event in [("0", "radio"), ("3", "whale"), ("x", "none"), ("1.0", "none"), ("1", "unknown")]:
+        args = _args(tmp_path, ["--idea", "En orden A B.", "--storyboard", "--reveal", number, event])
+        with pytest.raises(ValueError, match="--reveal"):
+            _script(args)
+    with pytest.raises(ValueError, match="--reveal"):
+        _script(_args(tmp_path, ["--example", "anime-sky", "--reveal", "2", "whale"]))
+    assert history == []
+
+
+def test_a_visual_cue_cannot_fall_after_the_last_spoken_line(monkeypatch, tmp_path):
+    source, _ = _prior(tmp_path)
+    short = {"lines": ["A: ¿Dónde?", "B: ¡Mira!", "A: ¿En el agua?", "B: Sí."]}
+    history = _mock(monkeypatch, [short, short])
+    with pytest.raises(ValueError, match="at least 5 lines"):
+        _script(_args(tmp_path, ["--idea", "Una señal.", "--storyboard", "--continue-from", str(source),
+                                 "--reveal", "5", "signal"]))
+    assert len(history) == 2 and not (tmp_path / "draft.json").exists()
+
+
 def test_continue_from_keeps_the_final_set_and_exact_painting_requests(monkeypatch, tmp_path):
     from services.anime_script import plan
 
