@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -30,6 +32,20 @@ def test_catalog_lists_compile_operations_without_mutation():
         "scenes.lyrics.import",
     ]
     assert all(item["mutation"] is False and item["inputSchema"]["properties"]["version"]["const"] == 1 for item in published)
+
+
+def test_production_can_read_schema_and_register_commands_without_scene_validation():
+    # Repeat the lightweight production browser's imports in a clean interpreter.
+    program = """
+import sys
+sys.modules["jsonschema"] = None
+from services.scene2d_schema import document_schema
+from services.scene_cels import validate_cels
+from services.video2d_compile import command_catalog
+assert document_schema() and command_catalog()
+validate_cels([{"type": "camera"}])
+"""
+    subprocess.run([sys.executable, "-c", program], check=True, cwd=ROOT / "app", timeout=30)
 
 
 def test_unknown_template_is_rejected_before_node_starts(monkeypatch):

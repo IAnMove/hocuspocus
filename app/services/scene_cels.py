@@ -2,15 +2,22 @@
 from __future__ import annotations
 
 import json
+from functools import cache
 from pathlib import Path
-
-from jsonschema import Draft202012Validator
 
 CEL_SCHEMA = json.loads((Path(__file__).resolve().parents[1] / "shared" / "cel_schema.json").read_text(encoding="utf-8"))
 CEL_LAYER = {"type": "object", "required": ["cel", "source"], "properties": {
     "cel": CEL_SCHEMA, "source": {"const": ""}, "sequence": False,
 }}
-_VALIDATOR = Draft202012Validator(CEL_LAYER)
+
+
+@cache
+def _validator():
+    # Lightweight production clients also import the document schema, without
+    # loading the 2D validation stack. Only actual cel layers need this dependency.
+    from jsonschema import Draft202012Validator
+
+    return Draft202012Validator(CEL_LAYER)
 
 
 def _cue_error(cues: list) -> str:
@@ -43,7 +50,7 @@ def cel_errors(layers):
     for index, layer in enumerate(layers):
         if not isinstance(layer, dict) or layer.get("type") != "cel":
             continue
-        error = next(_VALIDATOR.iter_errors(layer), None)
+        error = next(_validator().iter_errors(layer), None)
         message = "Use a catalog cel, empty source and no sequence" if error else _timing_error(layer["cel"])
         if message:
             yield f"layers[{index}].cel", message

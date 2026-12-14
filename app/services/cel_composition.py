@@ -4,13 +4,11 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
+from functools import cache
 
 from fastapi import HTTPException
 
-from jsonschema import Draft202012Validator
-
 from services.scene_cels import CEL_SCHEMA
-from services.scene2d_validate import AUDIO_EXTENSIONS
 from services.video2d_catalogs import CEL_CATALOG
 
 OPERATION = "scenes.cels.compose"
@@ -55,7 +53,6 @@ PROPERTIES = {
     "overShoulder": {"type": "boolean"},
     "layers": _items(_LAYER, 64, 1), "shots": _items(_SHOT, 64, 1), "lines": _items(_LINE, 64),
 }
-_VALIDATE = Draft202012Validator(_row(PROPERTIES, "layers"))
 DESCRIPTION = (
     "Compose an editable anime scene from scenes.catalog kind cels, with zero images or video. "
     "Order layers back to front. Give repeated presets unique ids. Override artwork in cel, including actor beats. "
@@ -69,11 +66,22 @@ DESCRIPTION = (
 )
 
 
+@cache
+def _validator():
+    # Other production commands use the compiler's catalog and warning helpers
+    # in a CPU-only environment that does not validate any scene documents.
+    from jsonschema import Draft202012Validator
+
+    return Draft202012Validator(_row(PROPERTIES, "layers"))
+
+
 def validated_input(data: dict) -> dict:
     """Reject bad drawings before starting the bridge. A layer cannot change its preset's kind."""
+    from services.scene2d_validate import AUDIO_EXTENSIONS
+
     if len(json.dumps(data, allow_nan=False)) > 1024 * 1024:
         raise ValueError("Cel composition exceeds 1 MB")
-    error = next(_VALIDATE.iter_errors(data), None)
+    error = next(_validator().iter_errors(data), None)
     if error:
         raise ValueError(f"{error.json_path}: {error.message[:180]}")
     for index, layer in enumerate(data["layers"]):
