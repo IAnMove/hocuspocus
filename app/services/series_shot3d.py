@@ -19,7 +19,7 @@ where and who::
 and the render records its lines like any 2D shot, instantiates the scene,
 stretches the template's own effects to the shot's length, places the objects
 (3D models with their animation clip or a clip sequence, or image cutouts; ``add`` puts one the
-template lacks; ``hold`` carries one in a model's hand), makes each cast object talk as its Character Kit cutout
+template lacks; ``hold`` carries one in a model's hand), animates each speaker's existing model face or Character Kit cutout
 (``world3d.scene.talk``, the line audio joins the soundtrack), publishes,
 exports with ``scenes.world3d.export`` and imports the MP4 as the shot's take.
 """
@@ -387,7 +387,7 @@ def _object_binding(workspace: str, root: str | None, entry: dict[str, Any], err
 
 
 def _talking(config: dict[str, Any], lines: list[dict[str, Any]], series_characters: dict[str, str]) -> set[str]:
-    """The cast objects that speak in the shot, which are drawn as their Character Kit cutouts."""
+    """The cast objects that speak in the shot, with a bound model face or as cutouts."""
     speakers = {line["characterId"] for line in lines}
     return {entry["objectId"] for entry in config.get("cast") or []
             if entry["characterId"] in speakers and series_characters.get(entry["characterId"])}
@@ -402,17 +402,18 @@ def _shot_media(config: dict[str, Any], document: Any) -> tuple[dict[str, str], 
     return media, known
 
 
-def _check_carriers(config: dict[str, Any], document: Any, talking: set[str], error: Callable[..., Exception]) -> None:
-    """A held object's carrier is a 3D model of the shot that does not talk: a talking cast member is drawn as its
-    Character Kit cutout, which has no hands. Without the template's objects only the shot's own are known."""
-    media, known = _shot_media(config, document)
+def _check_carriers(config: dict[str, Any], scene: dict, talking: set[str], error: Callable[..., Exception]) -> None:
+    """A speaking actor can still carry props if the scene keeps its prepared model."""
+    media, known = _shot_media(config, scene.get("document"))
+    cutouts = talking.difference(entry["objectId"] for entry in config.get("cast") or []
+                                 if entry["objectId"] in talking and _bound_face(scene, entry) is not None)
     for entry in (item for item in config.get("objects") or [] if "hold" in item):
         carrier = entry["hold"]["carrier"]
-        if carrier in talking:
-            raise error("carrier_is_cutout", f"{entry['objectId']}: {carrier} talks in this shot, so it is drawn as its Character Kit "
-                        "cutout, which has no hands; let a 3D model that does not talk carry it", 400)
+        if carrier in cutouts:
+            raise error("carrier_is_cutout", f"{entry['objectId']}: {carrier} uses a talking cutout, which has no hands. "
+                        "Choose a 3D model or bind its face with world3d.scene.face first.", 400)
         if media.get(carrier, None if known else "model3d") != "model3d":
-            models = sorted(str(key) for key, kind in media.items() if kind == "model3d" and key not in {*talking, entry["objectId"]})
+            models = sorted(str(key) for key, kind in media.items() if kind == "model3d" and key not in {*cutouts, entry["objectId"]})
             raise error("unknown_carrier", f"{entry['objectId']}: hold.carrier {carrier!r} is not a 3D model object of the shot "
                         f"(models: {', '.join(models) or 'none'})", 400)
 
@@ -503,20 +504,40 @@ def _direct(call: Callable, workspace: str, stem: str, scene_id: str, revision: 
         "workspace": workspace, "scene_id": scene_id, "base_revision": revision, "bindings": bindings}}), "set the directions of the cast", error)["scene"]["revision"]
 
 
-def _talk(call: Callable, workspace: str, stem: str, scene_id: str, revision: int, entry: dict[str, str], kit_id: str,
+def _bound_face(scene: dict, entry: dict) -> dict | None:
+    """Keep a prepared character's body. Markers and directional sprites still use cutouts."""
+    from services.series_directional import uses_direction
+
+    object_id = entry["objectId"]
+    if uses_direction(entry) or any(row.get("id") == object_id for row in scene.get("pending") or []):
+        return None
+    slots = (scene.get("document") or {}).get("slots") or []
+    slot = next((row for row in slots if row.get("id") == object_id), {})
+    face = slot.get("faceDecal")
+    if slot.get("media") != "model3d" or not slot.get("sourceUrl") or not isinstance(face, dict):
+        return None
+    return face
+
+
+def _talk(call: Callable, workspace: str, stem: str, scene: dict, revision: int, entry: dict[str, str], kit_id: str,
           spoken: list[dict[str, Any]], error: Callable[..., Exception], kit_revision: int | None = None) -> int:
     """One cast object speaks its lines as its Character Kit; returns the new scene revision."""
     payload = [{"start": line["start"], "cues": line.get("cues") or [], "audio": f"/api/v1/file/{quote(line['filename'])}?workspace={quote(workspace)}"}
                for line in spoken]
-    # A template's subject may be a 3D marker: a talking cutout is an image object.
-    from services.series_room_box import cutout_scale
-    revision = _ok(call("world3d.scene.patch", {"version": 1, "intent_id": f"{stem}-image-{entry['objectId']}", "input": {
-        "workspace": workspace, "scene_id": scene_id, "base_revision": revision,
-        "bindings": [{"object_id": entry["objectId"], "media": "image", **cutout_scale(entry)}]}}), f"prepare {entry['objectId']}", error)["scene"]["revision"]
+    scene_id = scene["sceneId"]
+    face = _bound_face(scene, entry)
+    if face is not None and face.get("kitId") != kit_id:
+        raise error("speaker_face_mismatch", f"{entry['objectId']}: the model's face does not match Character Kit {kit_id}. "
+                    "Bind the cast member's face with world3d.scene.face or choose the matching kit.", 400)
+    if face is None:
+        from services.series_room_box import cutout_scale
+        revision = _ok(call("world3d.scene.patch", {"version": 1, "intent_id": f"{stem}-image-{entry['objectId']}", "input": {
+            "workspace": workspace, "scene_id": scene_id, "base_revision": revision,
+            "bindings": [{"object_id": entry["objectId"], "media": "image", **cutout_scale(entry)}]}}), f"prepare {entry['objectId']}", error)["scene"]["revision"]
     talked = _ok(call("world3d.scene.talk", {"version": 1, "intent_id": f"{stem}-talk-{entry['objectId']}", "input": {
         "workspace": workspace, "scene_id": scene_id, "base_revision": revision, "object_id": entry["objectId"], "kit_id": kit_id,
         **({"kit_revision": kit_revision} if kit_revision is not None else {}),
-        "pose": entry.get("poseId") or "base", "lines": payload}}), f"make {entry['characterId']} talk", error)
+        "pose": entry.get("poseId") or (face or {}).get("pose") or "base", "lines": payload}}), f"make {entry['characterId']} talk", error)
     return talked["scene"]["revision"]
 
 
@@ -542,7 +563,7 @@ def open_shot_scene(call: Callable, workspace: str, stem: str, shot: dict[str, A
         stem = f"{stem}-{identity}"
     scene = _ok(call("world3d.scene.instantiate", {"version": 1, "intent_id": f"{stem}-new", "input": {
         "workspace": workspace, "template_id": template_id}}), "instantiate 3D scene", error)["scene"]
-    _check_carriers(config, scene.get("document"), talking or set(), error)
+    _check_carriers(config, scene, talking or set(), error)
     setup = _setup(workspace, root, config, sound or [], error, effects or [])
     from services.series_plate_checks import backdrop_bindings
     added = backdrop_bindings(scene.get("document"), plate)
@@ -589,11 +610,14 @@ def build_scene(call: Callable, workspace: str, job_id: str, shot: dict[str, Any
     source = scene_source_digest(config, root)
     audio = audio_content(root, (line["filename"] for line in [*lines, *(tracks or [])]))
     held = read_fields(shot)
+    talking = _talking(config, lines, series_characters)
     asked = (config, template_id, source, round(duration, 3), lines, audio, sound, effects, *[extra for extra in (plate, directed, revisions) if extra])
+    if talking:
+        asked += ("speaker-face-v1",)  # A resumed pre-fix job may have already replaced a model.
     digest = hashlib.sha1(repr((*asked, tuple(sorted(held.items()))) if held else asked).encode()).hexdigest()[:10]
     stem = f"{job_id}-{shot['id']}-{digest}"
     scene = open_shot_scene(call, workspace, stem, shot, duration, error, root=root, sound=sound, effects=effects, lines=lines,
-                            talking=_talking(config, lines, series_characters), template_id=template_id, plate=plate)
+                            talking=talking, template_id=template_id, plate=plate)
     from services.series_sets import bind_silent_cast
     scene = bind_silent_cast(call, workspace, stem, scene, config, lines, kits, series_characters)
     scene_id, revision = scene["sceneId"], scene["revision"]
@@ -601,7 +625,7 @@ def build_scene(call: Callable, workspace: str, job_id: str, shot: dict[str, Any
         spoken = [line for line in lines if line["characterId"] == entry["characterId"]]
         kit_id = series_characters.get(entry["characterId"])
         if spoken and kit_id:
-            revision = _talk(call, workspace, stem, scene_id, revision, entry, kit_id, spoken, error, revisions.get(kit_id))
+            revision = _talk(call, workspace, stem, scene, revision, entry, kit_id, spoken, error, revisions.get(kit_id))
     revision = _direct(call, workspace, stem, scene_id, revision, directed, error)
     published = _ok(call("world3d.scene.publish", {"version": 1, "intent_id": f"{stem}-publish-{revision}", "input": {
         "workspace": workspace, "scene_id": scene_id}}), "publish 3D scene", error)["scene"]

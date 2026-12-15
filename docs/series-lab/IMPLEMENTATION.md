@@ -138,6 +138,14 @@ the episode renders on the server.
 
 ## Dialogue and effects in a rendered scene
 
+A saved Video 3D scene can keep an actor's body, animation and held props during
+dialogue. Assign the model a face with `world3d.scene.face` using the same
+Character Kit as the speaking role. In `scene3d.cast`, use the object's ID.
+The shot uses the selected pose or the one on the face. A different kit on
+the model is reported before publishing the scene. Empty template markers,
+image actors and directional sprites continue to use their cutouts. A
+previously approved take stays unchanged until you request a new take.
+
 Keep dialogue and effects separate until export. In Video 2D, use `audioTracks` with `kind: "speech"` for
 voice and `kind: "sfx"` for effects. The mixer combines file effects and the scene's generated effects,
 then measures them against speech every 20 ms. The default effect reduction is 12 dB. A loud hit over a quiet

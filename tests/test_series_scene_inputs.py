@@ -117,3 +117,74 @@ def test_opening_the_editor_follows_source_edits_and_reads_a_saved_scene_once(tm
     intents = [args["intent_id"] for name, args in tools.calls if name == "world3d.scene.instantiate"]
     assert intents[0] != intents[1] == intents[2], "the editor must not replay an older source revision"
     assert len(reads) == (3 if source == "scene" else 0)
+
+
+class _TalkingScene(RenderTools):
+    """Report what was actually placed in the scene after the length/bindings patch."""
+
+    def __init__(self, path, slot, pending):
+        super().__init__(path)
+        self.slot = slot
+        self.pending = pending
+
+    def __call__(self, name, args):
+        result = super().__call__(name, args)
+        if name == "world3d.scene.instantiate" or (name == "world3d.scene.patch" and "duration" in args["input"]):
+            result["result"]["scene"].update(document={"slots": [self.slot]}, pending=self.pending)
+        return result
+
+
+def _speak(tmp_path, *, slot=None, entry=None, pending=None, prop=False):
+    model = {"id": "p", "media": "model3d", "sourceUrl": "/api/v1/file/actor.glb?workspace=cast",
+             "faceDecal": {"kitId": "face", "pose": "neutral"}}
+    tools = _TalkingScene(tmp_path, {**model, **(slot or {})}, pending or [])
+    actor = {"characterId": "a", "objectId": "p", **(entry or {})}
+    shot = {"id": "s", "scene3d": {"template": "two-shot", "cast": [actor]}}
+    if prop:
+        shot["scene3d"]["objects"] = [{"objectId": "balloon", "file": "balloon.glb", "add": True,
+                                       "hold": {"carrier": "p", "hand": "left"}}]
+    lines = [{"characterId": "a", "start": 0.1, "filename": "line.wav", "cues": []}]
+    series_shot3d.build_scene(tools, "cast", "job", shot, lines, 2, {"face": {"revision": 3}},
+                              {"a": "face"}, NativeRenderError)
+    return [(name, args["input"]) for name, args in tools.calls if name.startswith("world3d.scene.")]
+
+
+@pytest.mark.parametrize(("entry", "pose"), [({}, "neutral"), ({"poseId": "happy"}, "happy")])
+def test_prepared_model_speaks_without_replacing_its_body(tmp_path, entry, pose):
+    calls = _speak(tmp_path, entry=entry)
+    assert [name.rsplit(".", 1)[1] for name, _ in calls] == ["instantiate", "patch", "talk", "publish"]
+    speech = calls[2][1]
+    assert (speech["object_id"], speech["kit_id"], speech["pose"]) == ("p", "face", pose)
+    assert speech["kit_revision"] == 3
+    assert speech["base_revision"] == calls[1][1]["base_revision"] + 1
+    assert speech["lines"][0]["audio"] == "/api/v1/file/line.wav?workspace=cast"
+
+
+@pytest.mark.parametrize("changes", [
+    {"slot": {"media": "image"}},
+    {"slot": {"sourceUrl": ""}},
+    {"slot": {"faceDecal": None}},
+    {"pending": [{"id": "p"}]},
+    {"entry": {"heading": 90}},
+])
+def test_speakers_that_still_need_a_cutout(tmp_path, changes):
+    calls = _speak(tmp_path, **changes)
+    assert calls[2][1]["bindings"] == [{"object_id": "p", "media": "image"}]
+    assert calls[3][0] == "world3d.scene.talk"
+    assert calls[3][1]["pose"] == "base"
+
+
+def test_do_not_silently_put_the_wrong_face_on_a_model(tmp_path):
+    with pytest.raises(NativeRenderError) as caught:
+        _speak(tmp_path, slot={"faceDecal": {"kitId": "other"}})
+    assert caught.value.code == "speaker_face_mismatch"
+    assert caught.value.status == 400
+
+
+def test_speaking_with_a_prop_requires_a_body_that_stays_on_screen(tmp_path):
+    calls = _speak(tmp_path, prop=True)
+    assert calls[1][1]["bindings"][0]["hold"] == {"carrier": "p", "hand": "left"}
+    assert calls[2][0] == "world3d.scene.talk"
+    with pytest.raises(NativeRenderError) as caught:
+        _speak(tmp_path, prop=True, entry={"heading": 30})
+    assert caught.value.code == "carrier_is_cutout"
