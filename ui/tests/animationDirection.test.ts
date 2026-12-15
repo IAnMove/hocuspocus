@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { playbackFrame } from '../src/lib/scene2d/cel/shots.ts'
 import { composeCels } from '../src/lib/scene2d/cel/compose.ts'
 import { cameraFile, parseCameraFile, readCameraFile, StaleCamera } from '../src/lib/scene2d/cel/cameraFile.ts'
 import { changed, changeMotion, withNotes, type Defaults } from '../scripts/animation/offlineBoard.ts'
@@ -13,6 +14,19 @@ import { cels } from '../src/lib/scene2d/cel/studio.ts'
 import { parseCel } from '../src/lib/scene2d/cel/contract.ts'
 import type { Board, Motif, ShotReview, StoryShot } from '../src/lib/scene2d/cel/storyboard.ts'
 import type { AnimeDraft } from '../src/features/scene2d/cel/animeDirector.ts'
+
+test('a rounded audio seek cannot send a repeating shot back into the previous cut', () => {
+  assert.equal(playbackFrame(202, 8.416666, 24), 202)
+  for (const fps of [24, 25, 30, 50, 60]) {
+    for (let frame = 0; frame < 1128; frame++) {
+      const truncated = Math.floor(frame / fps * 1e6) / 1e6
+      assert.equal(playbackFrame(frame, truncated, fps), frame)
+      assert.equal(playbackFrame(frame, (frame + 1) / fps, fps), frame + 1)
+    }
+  }
+  assert.equal(playbackFrame(0, 0, 24), 0)
+  assert.equal(playbackFrame(202, 10.1, 24), 242)
+})
 
 const shot: StoryShot = { startFrame: 0, endFrame: 48, angle: 'wide', actors: ['A'], lines: [1], line: 1,
   view: 'front', motion: 'left', reason: 'note', stage: 1, set: 'roof', shot: 1 }

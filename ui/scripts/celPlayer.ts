@@ -1,5 +1,6 @@
 /** Offline transport. With a soundtrack the media clock owns the picture, even on a slow device. */
 import { groups, picture, type Clip, type Group } from './celPlayerPicture'
+import { playbackFrame } from '../src/lib/scene2d/cel/shots'
 import { cameraDesk } from './celPlayerDirector'
 import type { Defaults } from './animation/offlineBoard'
 import type { Board } from '../src/lib/scene2d/cel/storyboard'
@@ -91,7 +92,7 @@ function jump(value: number) {
 function tick(id: number) {
   if (id !== generation) return
   const t = clip.audio ? audio.currentTime : (performance.now() - origin) / 1000 * Number(speed.value)
-  const target = Math.floor(t * film.fps + 1e-6)
+  const target = playbackFrame(frame, t, film.fps)
   if (desk?.looping() && (target >= (film.starts[shot + 1] ?? film.last + 1) || (clip.audio && audio.ended))) {
     replay()
     return
