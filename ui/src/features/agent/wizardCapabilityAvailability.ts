@@ -49,6 +49,8 @@ const SERIES_NEEDS_EPISODE = new Set([
   'generate_series_plan',
   'apply_series_plan',
   'render_series_shots',
+  'prepare_series_episode',
+  'stage_series_episode',
   'edit_series_shot',
   'rerender_series_shot',
   'regenerate_series_line_voice',

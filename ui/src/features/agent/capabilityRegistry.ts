@@ -47,6 +47,7 @@ import type { AgentAttachVideoclipAlternativeSongAction, AgentMountVideoclipAlte
 import type { AgentApplyCharacterKitPresetAction, AgentAttachCharacterKitReferencesAction, AgentBuildCharacterKitAction, AgentCreateCharacterKitAction, AgentOpenCharacterKitAction, AgentOpenCharacterKitRigAction, AgentTrackCharacterKitJobAction } from './characterKitActions'
 import { registerLipsCreatorCapabilities } from './lipsCreatorCapabilities'
 import { registerProductionWorkCapabilities } from './productionWorkCapabilities'
+import { registerSeriesPreparationCapabilities } from './seriesPreparationCapabilities'
 import { registerSeriesShotEditCapabilities } from './seriesShotEditCapabilities'
 import { registerSeriesShotCardCapabilities } from './seriesShotCardCapabilities'
 import { registerSeriesStageCapabilities } from './seriesStageCapabilities'
@@ -1226,6 +1227,7 @@ registerRoomSetCapabilities(defineCapability)
 registerVideo2DTemplateCapabilities(defineCapability)
 registerProductionWorkCapabilities(defineCapability)
 registerSeriesShotEditCapabilities(defineCapability)
+registerSeriesPreparationCapabilities(defineCapability)
 registerSeriesShotCardCapabilities(defineCapability)
 registerSeriesStageCapabilities(defineCapability)
 registerCharacterAnimationCapabilities(defineCapability)

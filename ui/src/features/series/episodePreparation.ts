@@ -36,7 +36,7 @@ export function createEpisodePreparation(get: () => SeriesState) {
     if (state.workspace !== target.workspace || state.activeSeriesId !== target.seriesId || state.activeEpisodeId !== target.episodeId) {
       throw new PreparationChanged()
     }
-    await state.saveNow()
+    if (state.dirty) await state.saveNow()
     const snapshot = assertCurrentEpisode(target)
     const report = await prepareSeriesEpisode(target, locale, language, signal)
     assertCurrentEpisode(target, snapshot)

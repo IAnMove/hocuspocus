@@ -25,6 +25,7 @@ import {
   type ConfiguredStorySongIdentity,
 } from './storyWorkflowIdentity'
 import type { AgentProductionWorksAction } from './productionWorkCapabilities'
+import type { AgentPrepareSeriesEpisode, AgentStageSeriesEpisode } from './seriesPreparationCapabilities'
 import type { AgentEditSeriesShotAction, AgentRecordSeriesLineAction, AgentRerenderSeriesShotAction } from './seriesShotEditCapabilities'
 import type { AgentApplySeriesShotCardAction } from './seriesShotCardCapabilities'
 import type { AgentCheckSeriesLocationStageAction, AgentSetSeriesLocationStageAction } from './seriesStageCapabilities'
@@ -687,6 +688,8 @@ export type AgentAction = AgentOpenTabAction
   | AgentRoomSetsAction
   | AgentVideo2DTemplatesAction
   | AgentProductionWorksAction
+  | AgentPrepareSeriesEpisode
+  | AgentStageSeriesEpisode
   | AgentEditSeriesShotAction
   | AgentRerenderSeriesShotAction
   | AgentRecordSeriesLineAction
