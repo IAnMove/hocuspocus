@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 
+from services.world3d_scene_bounds import MODEL_HEIGHT
 from services.world3d_scene_frame import blank_scene
 from services.world3d_scenes import apply_bindings
 from services.world_workshop.catalog import LOOPS
@@ -73,8 +74,34 @@ def _extents(item: dict):
         yield x - rx, x + rx, y, y + height, z + rz
 
 
+def _track(items: list[dict], data: dict) -> dict:
+    """The renderer applies these offsets to the selected slot's rest anchor at every frame."""
+    actors = [item for item in items if item["source"] == "skell"]
+    default = (actors or items)[0]
+    target = next((item for item in items if item["id"] == data.get("focus")), default)
+    portrait = data["framing"] == "portrait" and target["source"] == "skell"
+    width, height, depth = target["size"]
+    aspect = data["width"] / data["height"]
+    # Fitting the body uses a little extra depth when it turns. A close-up fits the upper body.
+    half = .305 if portrait else .59
+    radius = .22 if portrait else max(width, depth) / (2 * height)
+    span = max(half, radius / aspect)
+    distance = round(MODEL_HEIGHT * (span / math.tan(math.radians(17)) + depth / (2 * height)), 4)
+    offset = -.17 if portrait else 0
+    framing = {"targetSlot": target["id"], "anchor": "head" if portrait else "center",
+               "track": "rest", "relativeToFacing": False, "ease": "smooth",
+               "from": [.31, .17, round(distance * 1.18, 4)], "to": [-.09, .05, distance],
+               "lookFrom": [0, offset, 0], "lookTo": [0, offset, 0]}
+    x, y, z = target["position"]
+    look = [x, y + height * (.76 if portrait else .5), z]
+    eye = [x, look[1] + .1, z + distance * height / MODEL_HEIGHT]
+    return {"family": "follow", "framing": framing, "look": look, "eye": eye, "fov": 34.0}
+
+
 def _camera(items: list[dict], data: dict) -> dict:
     """Frame both ends of a path. Account for the depth of each object and a portrait canvas."""
+    if data["framing"] in ("follow", "portrait"):
+        return _track(items, data)
     actors = [item for item in items if item["source"] == "skell"]
     focus = actors if actors and data["framing"] == "cast" else items
     bounds = [extent for item in focus for extent in _extents(item)]

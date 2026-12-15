@@ -2,7 +2,7 @@ import { TEXT_TEMPLATES } from '../../lib/kineticText'
 import { FX_CATALOG } from '../sceneFx/types'
 import { WORLD_SFX_KINDS } from '../sceneFx/world'
 
-export type AddPickerCategory = 'all' | 'world' | 'overlay' | 'demo' | 'text' | 'prop'
+export type AddPickerCategory = 'all' | 'world' | 'overlay' | 'demo' | 'text' | 'prop' | 'workshop'
 
 export type AddPickerAction =
   | { type: 'world'; kind: string }
@@ -13,7 +13,7 @@ export type AddPickerAction =
 
 export type AddPickerItem = {
   id: string
-  category: Exclude<AddPickerCategory, 'all' | 'prop'>
+  category: Exclude<AddPickerCategory, 'all' | 'prop' | 'workshop'>
   labelNs: 'sceneFx' | 'kineticText'
   labelKey: string
   action: AddPickerAction

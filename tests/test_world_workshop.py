@@ -103,6 +103,22 @@ def test_compose_mounts_a_real_scene_reuses_meshes_and_can_publish(lab):
     assert len(list(folder.glob("*.scene.json"))) == 1
 
 
+@pytest.mark.parametrize(("framing", "anchor"), [("portrait", "head"), ("follow", "center")])
+def test_follow_uses_the_named_actor_rest_anchor_and_adapts_to_vertical_video(lab, framing, anchor):
+    client, _, _ = lab
+    data = {"items": [{"id": "box", **MILL}, {"id": "lead", **LUZ}, {"id": "guest", **LUZ}],
+            "setting": "studio", "framing": framing, "focus": "guest"}
+    camera = call(client, COMPOSE, data, "move")["result"]["scene"]["document"]["camera"]
+    assert camera["family"] == "follow"
+    track = camera["framing"]
+    assert track["targetSlot"] == "guest" and track["anchor"] == anchor
+    assert track["track"] == "rest" and track["relativeToFacing"] is False
+    assert track["from"][2] > track["to"][2]
+    vertical = call(client, COMPOSE, {**data, "width": 360, "height": 1280}, "tall")["result"]
+    assert vertical["scene"]["document"]["camera"]["framing"]["to"][2] > track["to"][2]
+    assert post(client, COMPOSE, {**data, "focus": "unknown"}, "no").status_code == 422
+
+
 @pytest.mark.parametrize("setting", ["meadow", "alpine", "orchard"])
 def test_landscape_has_a_real_path_and_separate_trees_and_is_seeded(setting):
     data = production.landscape(setting, 17)

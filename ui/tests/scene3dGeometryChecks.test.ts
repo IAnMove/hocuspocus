@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { Box3, BoxGeometry, Group, Mesh } from 'three'
+import { staticGeometry } from '../src/features/scene3d/staticGeometry.ts'
 import { checkGeometry, geometrySampleTimes, restContacts, type GeometrySample, type GeometrySlotSample } from '../src/features/scene3d/geometryChecks.ts'
 
 const body = (patch: Partial<GeometrySlotSample> = {}): GeometrySlotSample => ({
@@ -7,6 +9,25 @@ const body = (patch: Partial<GeometrySlotSample> = {}): GeometrySlotSample => ({
 })
 const shot = (frames: ((t: number) => GeometrySlotSample[]), camera: [number, number, number] = [0, 1.6, 4], duration = 3) =>
   geometrySampleTimes(duration).map((t): GeometrySample => ({ t, camera, slots: frames(t) }))
+
+test('a ground and separate buildings leave the street open, but entering either building still warns', () => {
+  const root = new Group()
+  const floor = new Mesh(new BoxGeometry(50, .1, 50))
+  const left = new Mesh(new BoxGeometry(3, 5, 8))
+  left.position.set(-5, 2.5, 0)
+  const right = left.clone()
+  right.position.x = 5
+  root.add(floor, left, right)
+  root.updateMatrixWorld(true)
+  const parts = staticGeometry(root, new Box3().setFromObject(root, true))
+  assert.equal(parts?.length, 2)
+  const set = body({ id: 'set', character: false, min: [-25, -.05, -25], max: [25, 5, 25], parts })
+  assert.equal(checkGeometry(shot(() => [body(), set])).verdict, 'ok')
+  assert.equal(checkGeometry(shot(() => [set, body()], [-5, 2, 0])).verdict, 'fail')
+  const inside = body({ min: [4.5, 0, -.2], max: [5.5, 1.7, .2] })
+  assert.deepEqual(checkGeometry(shot(() => [set, inside])).warnings.map(item => item.code), ['intersects'])
+  assert.deepEqual(checkGeometry(shot(() => [inside, set])).warnings.map(item => item.code), ['intersects'])
+})
 
 test('a character standing on the floor in view is fine', () => {
   assert.deepEqual(checkGeometry(shot(() => [body()])), { verdict: 'ok', samples: 13, warnings: [] })

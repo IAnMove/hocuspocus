@@ -62,11 +62,13 @@ export interface World3DLibraryCard {
   format: 'portrait' | 'landscape'
 }
 
-async function templateCommand<T>(operation: string, input: Record<string, unknown>, fallback: string, signal?: AbortSignal): Promise<T> {
+export async function templateCommand<T>(
+  operation: string, input: Record<string, unknown>, fallback: string, signal?: AbortSignal, intent?: string,
+): Promise<T> {
   const response = await fetch(`${BASE}/api/v1/world3d/templates/commands`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ operation, version: 1, input }),
+    body: JSON.stringify({ operation, version: 1, input, ...(intent ? { intent_id: intent } : {}) }),
     signal,
   })
   const body = await readJson<{ result?: T }>(response, fallback)

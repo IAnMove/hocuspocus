@@ -47,6 +47,7 @@ import {
 } from './gpu.ts'
 import type { Scene3DClipCatalogEntry, Scene3DDocument, Scene3DSlot, Vec3 } from './types.ts'
 import type { ExportRenderQuality } from './exportQuality.ts'
+import { staticGeometry } from './staticGeometry'
 import type { GeometrySample } from './geometryChecks.ts'
 import { toModelPoint, toModelSpace } from './walkPath.ts'
 
@@ -105,6 +106,7 @@ function sampleWorldGeometry(world: GpuWorld, document: Scene3DDocument, seconds
       id: slot.id, character: gpu.animations.length > 0, ground: slot.grounded ? slot.position[1] : 0,
       onFloor: Boolean(slot.grounded) || (slot.position[1] >= -1 && slot.position[1] <= 0.25),
       min: box.min.toArray() as Vec3, max: box.max.toArray() as Vec3, visible: frustum.intersectsBox(box),
+      parts: gpu.animations.length ? undefined : staticGeometry(gpu.root, box),
     })
   }
   return { t: seconds, camera: world.camera.position.toArray() as Vec3, slots }

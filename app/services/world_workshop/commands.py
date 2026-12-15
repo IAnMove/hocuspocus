@@ -14,6 +14,7 @@ COMPOSE = "world3d.workshop.compose"
 MUTATIONS = {MAKE, COMPOSE}
 SETTINGS = ("meadow", "alpine", "orchard", "studio", "cafe", "observatory", "city")
 LIGHTS = ("day", "golden", "twilight")
+FRAMINGS = ("wide", "cast", "push", "follow", "portrait")
 KEY = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")]
 POINT = Annotated[list[Annotated[float, Field(ge=-100, le=100)]], Field(min_length=3, max_length=3)]
 Source = Literal["lowpoly64", "skell"]
@@ -58,7 +59,8 @@ class Composition(Query):
     duration: float = Field(default=5, ge=.5, le=120)
     width: int = Field(default=1280, ge=128, le=4096, multiple_of=2)
     height: int = Field(default=720, ge=128, le=4096, multiple_of=2)
-    framing: Literal["wide", "cast", "push"] = "wide"
+    framing: Literal[FRAMINGS] = "wide"
+    focus: KEY | None = Field(default=None, description="Target item id for follow or portrait. Defaults to the first actor.")
 
 
 _MODELS = {CATALOG: Search, MAKE: Make, COMPOSE: Composition}
@@ -110,12 +112,15 @@ def validate(name: str, data: dict) -> dict:
         ids = {item["id"] for item in values["items"]}
         if len(ids) != len(values["items"]) or "landscape" in ids:
             raise World3DSceneError("workshop_ids", "Give every object a unique id. The landscape id is reserved.")
+        if "focus" in values and (values["focus"] not in ids or values["framing"] not in ("follow", "portrait")):
+            raise World3DSceneError("workshop_focus", "Use a listed item id with follow or portrait framing")
     return values
 
 
 def execute(name: str, data: dict, workspace_dir, intent: str = "") -> dict:
     if name == CATALOG:
         sources = [data["source"]] if data.get("source") else catalog.SOURCES
-        return {**catalog.catalog(sources), "settings": list(SETTINGS), "lights": list(LIGHTS)}
+        return {**catalog.catalog(sources), "settings": list(SETTINGS),
+                "lights": list(LIGHTS), "framings": list(FRAMINGS)}
     from services.world_workshop.production import produce
     return produce(data, workspace_dir, intent, compose=name == COMPOSE)

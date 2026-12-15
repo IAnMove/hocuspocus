@@ -1,4 +1,5 @@
 import { MotionLabAudio } from './motionlab/previewAudio'
+import { WorldWorkshopPanel } from './WorldWorkshopPanel'
 import { PropLibraryPanel } from './PropLibraryPanel'
 import { Scene3DAddPicker } from './Scene3DAddPicker'
 import { Scene3DDeskInspector } from './Scene3DDeskInspector'
@@ -38,6 +39,7 @@ export function Scene3DDesk({ model, stage }: { model: Scene3DDeskModel; stage: 
         open={model.pickerOpen}
         initialCategory={model.pickerCategory}
         disabled={model.editingLocked}
+        workshop={<WorldWorkshopPanel key={model.workspace} model={model} />}
         props={<PropLibraryPanel workspace={model.workspace} disabled={model.editingLocked} onAdd={model.addProp} />}
         onPick={model.onPick}
         onClose={model.closePicker}

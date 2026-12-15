@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "app"
 COMMANDS = {"catalog": "world3d.workshop.catalog", "make": "world3d.workshop.make",
-            "compose": "world3d.workshop.compose", "inspect": "world3d.scene.inspect",
+            "compose": "world3d.workshop.compose", "inspect": "world3d.scene.inspect", "patch": "world3d.scene.patch",
             "preview": "world3d.scene.preview", "publish": "world3d.scene.publish"}
 SOURCES = ("lowpoly64", "skell")
 
@@ -79,7 +79,7 @@ def call(args) -> dict:
     if not isinstance(data, dict):
         raise ValueError("The input must be a JSON object")
     request = {"version": 1, "operation": COMMANDS[args.command], "input": {**data, "workspace": args.workspace}}
-    if args.command in {"make", "compose", "publish"}:
+    if args.command in {"make", "compose", "patch", "publish"}:
         request["intent_id"] = args.intent or f"workshop-{uuid.uuid4().hex}"
         print("intent_id", request["intent_id"], file=sys.stderr)
     endpoint = _address(args.url) + "/api/v1/world3d/templates/commands"
@@ -112,7 +112,7 @@ def main(argv=None):
         command.add_argument("--workspace", required=True)
         command.add_argument("--url", help="Studio URL. Defaults to this installation's running server.")
         command.add_argument("--input", metavar="FILE", help="JSON input object. Use - for stdin.")
-        if name in {"make", "compose", "publish"}:
+        if name in {"make", "compose", "patch", "publish"}:
             command.add_argument("--intent", help="Use the same id to replay a write")
     try:
         result = run(parser.parse_args(argv))
