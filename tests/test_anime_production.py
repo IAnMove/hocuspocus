@@ -58,6 +58,67 @@ def test_dubbing_only_retries_suspect_lines_and_reuses_identical_deliveries(tmp_
     assert actual == [media.filename(job) for job in plan(selected)["media"]]
 
 
+def test_strict_voice_check_requires_a_recognizer_before_writing(tmp_path):
+    from scripts.direct_anime import direct, parser
+
+    out = tmp_path / "una"
+    args = parser().parse_args(["--example", "anime-sky", "--out", str(out), "--strict-voices"])
+    with pytest.raises(ValueError, match="--check-voices"):
+        direct(args)
+    assert not out.exists()
+
+
+def test_strict_voice_check_preserves_spanish_sound_matching():
+    from scripts.anime.dubbing import _metrics
+
+    line = "Bajemos ya a desayunar."
+    heard = "¡Pájamos ya a desayunar!"
+    normal = _metrics(line, heard, 1.65, "es", [])
+    assert normal["wer"] == normal["threshold"] == .25 and not normal["review"]
+    strict = _metrics(line, heard, 1.65, "es", [], strict=True)
+    assert strict["threshold"] == 0 and strict["review"] and strict["retry"]
+    homophone = _metrics(line, "¡Vajemos ya a desayunar!", 1.65, "es", [], strict=True)
+    assert homophone["werRaw"] == .25 and not homophone["review"] and not homophone["retry"]
+    split = _metrics("Pídeselo por favor.", "Pídese lo por favor.", 1.5, "es", [], strict=True)
+    assert split["sameSounds"] and split["review"] and not split["retry"]
+
+
+def test_strict_voice_check_can_flag_a_supplied_recording_without_replacing_it(tmp_path, monkeypatch, capsys):
+    from scripts.anime import dubbing
+    from scripts.direct_anime import parser
+
+    spec = {"language": "es", "story": {"title": "Una", "lines": [{"who": "A", "text": "¿Qué dice la cría?"}]},
+            "workspace": "actor", "assets": {"takes": ["own.wav"]}}
+    args = parser().parse_args(["scene.json", "--out", str(tmp_path), "--check-voices", str(tmp_path),
+                                "--strict-voices"])
+    monkeypatch.setattr(dubbing, "_recognizer", lambda *a: lambda p: ("¿Qué viste la cría?", 1.65, None))
+    batches = []
+    chosen, result, checks = dubbing.review(spec, spec, batches, args)
+    assert checks[0]["review"] and len(checks[0]["attempts"]) == 1
+    assert "by ear on lines 1" in capsys.readouterr().err
+    assert chosen == result == spec and not batches
+
+
+def test_strict_voice_check_only_retries_the_affected_line(tmp_path, monkeypatch):
+    from scripts.anime import dubbing, media
+    from scripts.direct_anime import parser
+
+    rows = [{"who": "A", "text": "Bajemos ya a desayunar."}, {"who": "B", "text": "Espera un segundo."}]
+    spec = {"language": "es", "story": {"title": "Tejado", "lines": rows}}
+    ready = {**spec, "assets": {"takes": ["one.wav", "two.wav"]}}
+    args = parser().parse_args(["scene.json", "--out", str(tmp_path), "--voices", "cpu",
+                                "--check-voices", str(tmp_path), "--retakes", "2", "--strict-voices"])
+    heard = iter(["Pájamos ya a desayunar.", "Espera un segundo.", "Bajamos ya a desayunar.", "Vajemos ya a desayunar."])
+    monkeypatch.setattr(dubbing, "_recognizer", lambda *a: lambda p: (next(heard), 1.65, None))
+    monkeypatch.setattr(media, "_worker", lambda *a: None)
+    batches = []
+    chosen, result, checks = dubbing.review(spec, ready, batches, args)
+    assert [r["generated"] for r in batches] == [["voice-01"], ["voice-01"]]
+    assert [len(row["attempts"]) for row in checks] == [3, 1]
+    assert chosen["story"]["lines"][0]["take"] == 3 and not checks[0]["review"]
+    assert result["assets"]["takes"][1] == "two.wav" and "take" not in rows[0]
+
+
 def test_dubbing_keeps_an_earlier_take_on_ties_or_regression(tmp_path, monkeypatch):
     from scripts.anime import dubbing, media
     from scripts.direct_anime import parser

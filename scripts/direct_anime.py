@@ -52,6 +52,8 @@ def parser():
     gen.add_argument("--reuse", type=Path, help="Reuse matching takes and paintings from a previous production folder")
     gen.add_argument("--check-voices", type=Path, metavar="LOCAL_WHISPER",
                      help="Compare each recording with its line on CPU using a local faster-whisper folder or ckpts")
+    gen.add_argument("--strict-voices", action="store_true",
+                     help="Flag even one differing word after normalization with --check-voices")
     gen.add_argument("--retakes", type=int, choices=(0, 1, 2), default=0,
                      help="Extra Qwen recordings per flagged line. Keep the lowest word error rate")
     delivery = cli.add_argument_group("Create outputs in the render subfolder")
@@ -138,6 +140,8 @@ def captions(rows):
 
 def direct(args):
     folder = args.out
+    if args.strict_voices and not args.check_voices:
+        raise ValueError("--strict-voices requires --check-voices")
     if "cached" in (args.art, args.voices) and not args.reuse:
         raise ValueError("Use --reuse to choose an earlier production for cached media")
     if args.reuse and not (args.reuse / "media").is_dir():

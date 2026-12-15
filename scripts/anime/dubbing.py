@@ -62,11 +62,13 @@ def _timing(duration, span):
             "checkTiming": max(lead, tail) >= max(.9, .28 * duration)}
 
 
-def _metrics(text, heard, duration, language, names, span=None):
+def _metrics(text, heard, duration, language, names, span=None, *, strict=False):
     from services.speech_qa import PACE_RANGE, compare_transcript, words
     from services.speech_text_es import merge_names
 
     error, raw, threshold = compare_transcript(text, heard, language, names)
+    if strict:
+        threshold = 0.0
     expected = words(text, language)
     pace = len(expected) / max(.1, duration)
     pace_warning = len(expected) >= 5 and not PACE_RANGE[0] <= pace <= PACE_RANGE[1]
@@ -85,7 +87,7 @@ def _metrics(text, heard, duration, language, names, span=None):
             "review": mismatch or delivery, "retry": (mismatch and not boundaries) or delivery}
 
 
-def _measure(rows, indices, files, read, cache, source):
+def _measure(rows, indices, files, read, cache, source, *, strict):
     cast = [role["name"] for role in source["cast"].values()]
     result = {}
     for i in indices:
@@ -93,7 +95,7 @@ def _measure(rows, indices, files, read, cache, source):
         if name not in cache:
             cache[name] = read(name)
         heard, duration, span = cache[name]
-        metrics = _metrics(rows[i]["text"], heard, duration, source["language"], cast, span)
+        metrics = _metrics(rows[i]["text"], heard, duration, source["language"], cast, span, strict=strict)
         result[i] = {"take": rows[i].get("take", 1), "file": name, **metrics}
     return result
 
@@ -121,7 +123,7 @@ def review(spec, ready, report, args):
     files = list(ready["assets"]["takes"])
     cache = {}
     rows = work["story"]["lines"]
-    best = _measure(rows, range(len(rows)), files, read, cache, source)
+    best = _measure(rows, range(len(rows)), files, read, cache, source, strict=args.strict_voices)
     choices = [[item] for item in best.values()]
     for _ in range(args.retakes):
         indices = _next(work, best)
@@ -132,7 +134,7 @@ def review(spec, ready, report, args):
         report.append(batch)
         for i, key in zip(indices, keys):
             files[i] = recordings[key]
-        for i, item in _measure(rows, indices, files, read, cache, source).items():
+        for i, item in _measure(rows, indices, files, read, cache, source, strict=args.strict_voices).items():
             choices[i].append(item)
             if _rank(item) < _rank(best[i]):
                 best[i] = item
