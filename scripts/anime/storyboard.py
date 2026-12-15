@@ -30,6 +30,8 @@ Contesta solo JSON con estas seis claves. No pongas explicaciones.
 "none" si no hay. No inventes un evento."""
 
 SPANISH = """Escribe únicamente el diálogo de la escena, desde el comienzo de la historia hasta el remate exacto del encargo.
+Hablan dos personas de tú a tú. Transforma los apuntes en palabras dichas en primera y segunda persona. Al hablar
+de los dos, usa nosotros o nos. Cuenta solo lo que está en el encargo. Nunca describas las acciones de quien habla.
 Respeta los hechos, quién dice cada cosa y el orden. Español coloquial de España que dirías en voz alta. Réplicas
 breves de dos a doce palabras. No añadas un final distinto ni una frase más. Sin metáforas, nombres como
 vocativos, muletillas ni moraleja. Cuando vean la sorpresa, que se note en lo que dicen. Evita las repeticiones.
@@ -176,6 +178,7 @@ class _Brief:
     turns: list[str]
     required: dict[int, str]
     moment: dict | None
+    directions: dict[int, str]
 
     def dialogue_context(self, previous):
         context = {"A": self.names["A"], "B": self.names["B"], "brief": self.idea}
@@ -222,9 +225,10 @@ def _continue(client, previous, brief, folder):
         plan({**config, "story": story})
         return story
 
-    story = client.complete("acting", prompt, json.dumps(shot, ensure_ascii=False), check, temperature=.33)
+    request = readthrough.acting_request(shot, brief.directions)
+    story = client.complete("acting", prompt, json.dumps(request, ensure_ascii=False), check, temperature=.33)
     writer._save(folder / "dialogue.json", {"title": story["title"], "lines": rows})
-    return {**config, "story": story}
+    return {**config, "story": readthrough.apply_beats(story, brief.directions, BEATS)}
 
 
 def write(idea, config, api, model, folder, *, thinking="auto", mode="json", required=None, previous=None,
@@ -244,7 +248,8 @@ def write(idea, config, api, model, folder, *, thinking="auto", mode="json", req
     base = plan({**config, "story": {"title": "Cast", "lines": [{"who": "A", "text": "OK"}]}})
     names = {k: role["name"] for k, role in base["cast"].items()}
     client = writer._Client(api, model, folder, base["seed"], thinking, mode)
-    brief = _Brief(idea, names, turns, required or {}, _moment(reveal, turns))
+    spoken, directions = readthrough.separate(idea)
+    brief = _Brief(spoken, names, turns, required or {}, _moment(reveal, turns), directions)
     if resume:
         return _continue(client, resume, brief, folder)
     return _new_scene(client, base, config, brief, folder)
@@ -272,5 +277,6 @@ def _new_scene(client, base, config, brief, folder):
             obj = {**obj, "reveal": moment["line"]}
         return _direct(obj, setting, rows)
 
-    story = client.complete("acting", ACTING, json.dumps(shot, ensure_ascii=False), check, temperature=.33)
-    return {**config, "set": setting["set"], "story": story}
+    request = readthrough.acting_request(shot, brief.directions)
+    story = client.complete("acting", ACTING, json.dumps(request, ensure_ascii=False), check, temperature=.33)
+    return {**config, "set": setting["set"], "story": readthrough.apply_beats(story, brief.directions, BEATS)}

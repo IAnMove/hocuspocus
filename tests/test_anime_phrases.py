@@ -362,3 +362,28 @@ def test_a_copied_stage_direction_is_repaired_once_before_acting_and_voice_reque
     assert json.loads(history[2][-1]["content"])["revise"] == "voice-04"
     assert "stage direction" in history[3][-1]["content"]
     assert "Sonríe" not in history[4][-1]["content"]
+
+
+def test_bracketed_directing_notes_skip_writing_and_can_lock_a_beat(monkeypatch, tmp_path):
+    history = _mock(monkeypatch, [
+        {"title": "Una luz", "set": "coast", "weather": "still", "light": "night",
+         "arrival": "none", "event": "fireflies"},
+        {"lines": ["A: Qué raro.", "B: ¡Mira!", "A: ¿Seguirá despierta?", "B: Seguro que sí."]},
+        {"place": "A pier and lighthouse", "reveal": 2, "beats": ["joy", "wonder", "ask", "quiet"]},
+    ])
+    idea = ("De noche en el muelle.\r\nA: [sad] Qué raro.\r\nB: ¡Mira!\r\n"
+            "A: [con cariño] ¿Seguirá despierta?\r\nB: Seguro que sí.")
+    spec = _script(_args(tmp_path, ["--idea", idea, "--storyboard"]))
+    assert all("con cariño" not in messages[1]["content"] for messages in history[:2])
+    assert json.loads(history[2][1]["content"])["actingNotesByLine"] == {"1": "sad", "3": "con cariño"}
+    assert [row["beat"] for row in spec["story"]["lines"]] == ["sad", "wonder", "ask", "quiet"]
+    assert "con cariño" not in json.dumps(spec, ensure_ascii=False)
+
+
+def test_stage_brackets_do_not_strip_inline_words_or_unlabelled_text():
+    from scripts.anime.readthrough import separate
+
+    idea = "[Una escena]\n A: [sonríe] Me acuerdo [todavía].\nB: ¿Sí?"
+    assert separate(idea) == ("[Una escena]\n A: Me acuerdo [todavía].\nB: ¿Sí?", {1: "sonríe"})
+    with pytest.raises(ValueError, match="turn 2"):
+        separate("A: ¿Y él?\nB: [se ríe]")

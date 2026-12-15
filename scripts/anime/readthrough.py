@@ -11,7 +11,7 @@ from scripts.anime.phrases import contains
 # dialogue can be intentional. Never match a quoted line, a short phrase or unlabelled prose.
 _ACTION = re.compile(
     r"^(?:sonríe|suspira|asiente|se ríe|se encoge|le pide|pregunta si|pregunta por|responde que|"
-    r"recuerda que|saluda a|se despide|niega con|se gira|señala (?:el|la|al)|"
+    r"recuerda que|saluda a|se despide|niega con|se gira|señala (?:el|la|al)|le parece|descubre|se sorprende|"
     r"smiles|sighs|nods|laughs|shrugs|asks (?:if|about)|replies|recalls|turns (?:to|away)|points (?:to|at))\b"
 )
 
@@ -55,3 +55,35 @@ def revise(client, base, title, rows, brief):
                               check_text=_check_line(instruction, phrase))
         rows = revised["story"]["lines"]
     return rows
+
+
+def separate(idea):
+    """Keep [stage business] at the start of a labelled turn out of the dialogue prompt."""
+    notes = {}
+    turn = 0
+
+    def strip_note(match):
+        nonlocal turn
+        turn += 1
+        cue = re.fullmatch(r"\[([^\[\]]+)\][ \t]*(.*)", match[2])
+        if not cue:
+            return match[0]
+        if not cue[2].strip() or not cue[1].strip():
+            raise ValueError(f"Use [acting note] followed by spoken intent on turn {turn}")
+        notes[turn] = cue[1].strip()
+        return match[1] + cue[2]
+
+    return re.sub(r"(?m)^([ \t]*[AB]:[ \t]+)([^\r\n]*)", strip_note, idea), notes
+
+
+def acting_request(shot, directions):
+    if not directions:
+        return shot
+    return {**shot, "actingNotesByLine": directions}
+
+
+def apply_beats(story, directions, beats):
+    for line, note in directions.items():
+        if note in beats:
+            story["lines"][line - 1]["beat"] = note
+    return story
