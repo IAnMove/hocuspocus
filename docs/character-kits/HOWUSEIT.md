@@ -18,6 +18,33 @@ Face Rig cleanup is a different endpoint).
 
 ---
 
+## Load or create a profile
+
+Go to **Studios → Character Creator → Load character** and search by name, description or workspace.
+The results include kits with no reference pictures. Opening a result reads the original kit.
+**Save changes** writes to the workspace shown above the form. If the library changed elsewhere,
+reload before editing again. **New character** starts in the active workspace. All three kinds
+(real, inspired and fictional) use the same editor.
+
+* Select **Crop and resize**, frame the subject and adjust the output size. The crop is a new image.
+  Cropping a kit drawing adds a reference without replacing its pose. The first photo is primary.
+* **Record voice** needs microphone permission on HTTPS or localhost. Record 3–30 seconds,
+  stop and preview the take. You can also import audio. Leave the transcript blank for Whisper
+  when saving a new recording, then correct the words and save again.
+* **Describe from photos** sends up to eight references to the configured vision model in batches
+  of four. Crop group photos before sending. Review and edit the suggestion before applying it.
+  Personality is written separately by the author. **Voices, poses and 3D models** opens the
+  advanced editor for the saved kit.
+
+Clients can PATCH `/api/v1/character-kits/library/kits/{kit_id}/profile` with `workspace`,
+`baseRevision` from the library and the changed fields from `characters.create`. Use `lookNotes`
+for appearance and `personality` for behavior. Omit unchanged media, send `photos: []` to clear
+photos or `voice: null` to remove the primary voice. A stale revision yields HTTP 409.
+
+The default vision provider is the one configured for multimedia prompts. To use a dedicated
+OpenAI-compatible loopback service for these suggestions, set `HOCUS_CHARACTER_VISION_URL`,
+`HOCUS_CHARACTER_VISION_MODEL` and optionally `HOCUS_CHARACTER_VISION_KEY_FILE` on the server.
+
 ## Make a recurring character from photos
 
 In Series Lab open a character and choose **Configure in Character Creator**.

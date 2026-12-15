@@ -13,7 +13,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 
 from routers.character_references import _workspace_names
-from services.character_create import CharacterCreateError, CreateContext, create_character
+from services.character_create import CharacterCreateError, CreateContext, create_character, update_character
 
 
 def create_character_create_router(
@@ -32,6 +32,16 @@ def create_character_create_router(
                                 uploads_dir=uploads_dir(), transcribe=transcribe)
         try:
             return create_character(body, context)
+        except CharacterCreateError as exc:
+            raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+
+    @router.patch("/library/kits/{kit_id}/profile")
+    def update_character_route(kit_id: str, body: dict):
+        """Edit the original profile without replacing artwork, rigs or other languages."""
+        context = CreateContext(workspace_dir=workspace_dir, workspace_names=_workspace_names(list_workspaces),
+                                uploads_dir=uploads_dir(), transcribe=transcribe)
+        try:
+            return update_character(kit_id, body, context)
         except CharacterCreateError as exc:
             raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
 

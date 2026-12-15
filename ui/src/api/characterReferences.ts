@@ -1,3 +1,5 @@
+import { fetchCharacterKitLibrary } from './characters'
+import type { CharacterKit } from '../lib/characterKit'
 import type { ReferenceTags } from '../lib/characterReferenceTags'
 import type { ApiOutput } from './outputs'
 import { BASE } from './http'
@@ -38,6 +40,7 @@ export interface CharacterReference {
   pictures: CharacterReferencePicture[]
   voices: CharacterReferenceVoice[]
   lookNotes?: string
+  personality?: string
   personKind?: 'fictional' | 'real' | 'inspired'
 }
 
@@ -120,6 +123,7 @@ export interface CreateCharacterRequest {
   personKind?: 'fictional' | 'real' | 'inspired'
   style?: 'cutout' | 'children-illustration' | 'anime-2d'
   lookNotes?: string
+  personality?: string
   /** Picture URLs: uploads or `/api/v1/file/...?workspace=W`. */
   photos?: string[]
   photoTags?: ReferenceTags[]
@@ -128,18 +132,29 @@ export interface CreateCharacterRequest {
 }
 
 export interface CreateCharacterResult {
+  updated?: boolean
   created: boolean
   workspace: string
   revision: number
-  character: { id: string; name: string } & Record<string, unknown>
+  character: CharacterKit
   voice?: { audio: string; seconds: number; transcribed: boolean; transcript: string; language?: string } | null
   warnings: { code: string; message: string }[]
 }
 
 /** One person in one go: the same route the MCP tool `characters.create` and the Wizard use. */
 export async function createCharacter(body: CreateCharacterRequest, signal?: AbortSignal): Promise<CreateCharacterResult> {
-  const response = await fetch(`${BASE}/api/v1/character-kits/create`, {
-    method: 'POST',
+  return saveProfile('/create', 'POST', body, signal)
+}
+
+export function updateCharacterProfile(id: string, body: Omit<CreateCharacterRequest, 'voice'> & {
+  baseRevision: number; voice?: CreateCharacterRequest['voice'] | null
+}) {
+  return saveProfile(`/library/kits/${encodeURIComponent(id)}/profile`, 'PATCH', body)
+}
+
+async function saveProfile(path: string, method: 'POST' | 'PATCH', body: unknown, signal?: AbortSignal): Promise<CreateCharacterResult> {
+  const response = await fetch(`${BASE}/api/v1/character-kits${path}`, {
+    method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     signal,
@@ -149,4 +164,13 @@ export async function createCharacter(body: CreateCharacterRequest, signal?: Abo
     throw new Error(typeof error.detail === 'string' ? error.detail : `Could not create the character (${response.status})`)
   }
   return response.json() as Promise<CreateCharacterResult>
+}
+
+export type LoadedProfile = { workspace: string; kit: CharacterKit; revision: number }
+
+export async function readProfile(row: Pick<CharacterReference, 'workspace' | 'id' | 'identityId'>, signal?: AbortSignal) {
+  const library = await fetchCharacterKitLibrary(row.workspace, signal)
+  const kit = library.kits[row.id]
+  if (!kit || (row.identityId && row.identityId !== kit.identityId)) return
+  return { workspace: row.workspace, kit, revision: library.revision }
 }

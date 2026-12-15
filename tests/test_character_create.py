@@ -297,3 +297,66 @@ def test_identity_and_shot_choices_survive_renaming_and_photo_edits(space):
     for invalid in [{"kitId": "missing"}, {"kitRevision": 999}, {"kitRevision": True}, {"reference": {"view": "invalid"}}]:
         with pytest.raises(SeriesCommandError):
             choose(**invalid)
+
+
+def test_profile_edits_stay_in_original_workspace_and_do_not_replace_the_kit(space):
+    from routers.character_create import create_character_create_router
+    root, ctx, heard = space
+    app = FastAPI()
+    app.include_router(create_character_create_router(
+        workspace_dir=ctx.workspace_dir, list_workspaces=lambda: [{"name": "serie"}, {"name": "default"}],
+        uploads_dir=lambda: ctx.uploads_dir, transcribe=ctx.transcribe))
+    client = TestClient(app)
+    _tone(root / "uploads" / "talk.wav", 4)
+    _photo(root / "uploads" / "hat.png")
+    profile = {"workspace": "serie", "name": "Brisa", "personality": "Habla despacio", "personKind": "inspired",
+               "photos": ["/api/v1/uploads/hat.png"], "photoTags": [{"view": "front"}],
+               "voice": {"audio": "/api/v1/uploads/talk.wav"}, "lookNotes": "Gorro"}
+    original = create_character(profile, ctx)["character"]
+    other = create_character({"workspace": "serie", "name": "Luna"}, ctx)
+    url = "/api/v1/character-kits/library/kits/brisa/profile"
+    body = {"workspace": "serie", "baseRevision": other["revision"]}
+    assert client.patch(url, json=dict(body, name="lUnA")).status_code == 409
+    assert client.patch(url, json=dict(body, personality=5)).status_code == 400
+    assert client.patch(url, json=dict(body, baseRevision=True)).status_code == 409
+    response = client.patch(url, json=dict(body, name="Viento", lookNotes="Sombrero"))
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["updated"] and result["character"]["lookNotes"] == "Sombrero"
+    for field in ("id", "identityId", "personKind", "voice", "portraitTags", "portraitPhotos", "personality", "createdAt"):
+        assert result["character"][field] == original[field]
+    assert read_character_kit_library(ctx.workspace_dir("serie"))["activeId"] == other["character"]["id"]
+    assert client.patch(url, json=body).status_code == 409
+    body["baseRevision"] = result["revision"]
+    voice = {"audio": original["voice"]["referenceAudio"], "transcript": "Nueva frase"}
+    edited = client.patch(url, json=dict(body, voice=voice, personality="", photos=[])).json()
+    assert len(heard) == 1 and edited["character"]["voice"]["transcript"] == "Nueva frase"
+    assert not edited["character"].get("portraitTags")
+    assert "portraitPhotos" not in edited["character"] and "personality" not in edited["character"]
+    body["baseRevision"] = edited["revision"]
+    assert "voice" not in client.patch(url, json=dict(body, voice=None)).json()["character"]
+    assert not read_character_kit_library(ctx.workspace_dir("default"))["kits"]
+
+
+def test_scoped_character_vision_uses_local_images_and_no_text_only_fallback(space, monkeypatch):
+    from services.wangp_analysis import character_vision
+    from types import SimpleNamespace
+    root, _, _ = space
+    _photo(root / "uploads" / "face.png")
+    monkeypatch.setenv("HOCUS_CHARACTER_VISION_MODEL", "test-model")
+    monkeypatch.delenv("HOCUS_CHARACTER_VISION_KEY_FILE", raising=False)
+
+    def vision(**kwargs):
+        assert len(kwargs["image_paths"]) == 1 and Path(kwargs["image_paths"][0]).exists()
+        assert kwargs["model_id"] == "test-model"
+        return "Sombrero azul"
+
+    def run(media):
+        return character_vision(SimpleNamespace(generate_openai_compatible=vision), {"prompt": "Describe", "media": media},
+                                lambda source, workspace: str(root / "uploads" / "face.png"), "http://127.0.0.1:8088/v1")
+
+    picture = {"kind": "image", "source": "/api/v1/uploads/face.png"}
+    assert run([picture]) == {"text": "Sombrero azul", "media_evidence": [picture]}
+    for invalid in ([], [picture] * 5, [dict(picture, kind="video")], [dict(picture, source="https://invalid.example/photo")]):
+        with pytest.raises(ValueError):
+            run(invalid)

@@ -1,5 +1,9 @@
 {
   "crop": {
+    "dimensions": "{{width}} × {{height}} px",
+    "resize": "Crop and resize",
+    "resizeName": "Crop and resize {{name}}",
+    "scale": "Output size",
     "title": "Crop image",
     "editName": "Edit {{name}}",
     "hint": "Drag to select an area, or enter original pixel coordinates. Saving creates a new PNG copy and uses it as the input; the original is unchanged.",

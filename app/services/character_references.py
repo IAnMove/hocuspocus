@@ -234,6 +234,8 @@ def character_reference(kit: dict[str, Any], workspace: str, workspace_dir: str,
         "pictures": pictures,
         "voices": character_voices(kit, workspace),
     }
+    if kit.get("personality"):
+        entry["personality"] = kit["personality"]
     if kit.get("lookNotes"):
         entry["lookNotes"] = kit["lookNotes"]
     if kit.get("personKind"):
@@ -256,7 +258,7 @@ def _workspace_references(name: str, directory: str) -> list[dict[str, Any]]:
 def _matches(entry: dict[str, Any], query: str) -> bool:
     if not query:
         return True
-    haystack = " ".join((entry["name"], entry["id"], entry.get("lookNotes", ""))).casefold()
+    haystack = " ".join((entry["name"], entry["id"], entry.get("lookNotes", ""), entry.get("personality", ""), entry["workspace"])).casefold()
     return all(word in haystack for word in query.casefold().split())
 
 

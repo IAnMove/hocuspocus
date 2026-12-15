@@ -105,3 +105,63 @@ test('the Wizard capability resolves only local URLs and calls the same route', 
     assert.deepEqual(outcome.target, { kind: 'character_kit', id: 'juanita', title: 'Juanita' })
   } finally { globalThis.fetch = original }
 })
+
+test('load a kit from another workspace, review two batches of images and update only that profile', async () => {
+  const { render, screen, fireEvent, waitFor, cleanup } = await import('@testing-library/react')
+  const { CharacterPersonEntry } = await import('../src/features/characters/CharacterPersonEntry')
+  const original = globalThis.fetch
+  const kit = { id: 'hero', identityId: 'aa', name: 'Cora', personKind: 'fictional', lookNotes: 'Original',
+    personality: 'Patient', portraitPhotos: Array.from({ length: 8 }, (_, i) => '/api/v1/uploads/' + i + '.png') }
+  const requests: Record<string, unknown>[] = []
+  const patches: Record<string, unknown>[] = []
+  globalThis.fetch = async (url, init) => {
+    const target = new URL(String(url), 'http://localhost')
+    if (target.pathname.endsWith('/references')) {
+      assert.equal(target.searchParams.get('workspace'), '*')
+      assert.equal(target.searchParams.has('pictures_only'), false)
+      return Response.json({ total: 1, characters: [{ ...kit, workspace: 'series' }] })
+    }
+    if (target.pathname.endsWith('/library')) {
+      assert.equal(target.searchParams.get('workspace'), 'series')
+      return Response.json({ kits: { hero: kit }, revision: 6 })
+    }
+    const body = JSON.parse(String(init?.body))
+    if (target.pathname.endsWith('/llm/generate')) {
+      requests.push(body)
+      return Response.json({ text: requests.length === 1 ? 'Round glasses' : 'Round amber glasses' })
+    }
+    assert.equal(target.pathname, '/api/v1/character-kits/library/kits/hero/profile')
+    assert.equal(init?.method, 'PATCH')
+    patches.push(body)
+    return Response.json({ updated: true, workspace: 'series', revision: 7, character: { ...kit, ...body }, warnings: [] })
+  }
+  try {
+    render(<CharacterPersonEntry workspace="other" />)
+    const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+    click('Load character')
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Cora' } })
+    fireEvent.click(await screen.findByRole('button', { name: /Cora.*series/ }))
+    await screen.findByDisplayValue('Patient')
+    assert.equal(patches.length, 0)
+    click('Describe from photos')
+    const suggestion = await screen.findByDisplayValue('Round amber glasses')
+    assert.equal(requests.length, 2)
+    assert.deepEqual(requests.map(body => (body.media as unknown[]).length), [4, 4])
+    assert.match(String(requests[1].prompt), /Round glasses/)
+    assert.ok(screen.getByDisplayValue('Original'))
+    fireEvent.change(suggestion, { target: { value: 'Gold frames' } })
+    click('Use as physical description')
+    click('Save changes')
+    await waitFor(() => screen.getByText('Saved the profile for Cora.'))
+    assert.deepEqual(patches, [{ workspace: 'series', name: 'Cora', personKind: 'fictional', baseRevision: 6,
+      lookNotes: 'Gold frames', personality: 'Patient' }])
+  } finally { globalThis.fetch = original; cleanup() }
+})
+
+test('crop size is proportional, bounded on enlargement and leaves the original dimensions by default', async () => {
+  const { cropSize } = await import('../src/lib/imageCrop')
+  const crop = { x: 10, y: 30, width: 3000, height: 1500 }
+  assert.deepEqual(cropSize(crop), { width: 3000, height: 1500 })
+  assert.deepEqual(cropSize(crop, 50), { width: 1500, height: 750 })
+  assert.deepEqual(cropSize(crop, 200), { width: 4096, height: 2048 })
+})

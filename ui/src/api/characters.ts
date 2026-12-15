@@ -1,7 +1,7 @@
 import { BASE } from './http'
 
-export async function fetchCharacterKitLibrary(workspace: string): Promise<import('../lib/characterKit').CharacterKitLibrary> {
-  const response = await fetch(`${BASE}/api/v1/character-kits/library?workspace=${encodeURIComponent(workspace)}`)
+export async function fetchCharacterKitLibrary(workspace: string, signal?: AbortSignal): Promise<import('../lib/characterKit').CharacterKitLibrary> {
+  const response = await fetch(`${BASE}/api/v1/character-kits/library?workspace=${encodeURIComponent(workspace)}`, { signal })
   if (!response.ok) {
     const error = await response.json().catch(() => ({ detail: 'Could not load Character Kits' }))
     throw new Error(typeof error.detail === 'string' ? error.detail : 'Could not load Character Kits')

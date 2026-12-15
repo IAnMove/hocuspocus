@@ -2,10 +2,10 @@ import type { ReferenceTags } from '../../lib/characterReferenceTags'
 import type { CharacterKit, CharacterKitAsset } from '../../lib/characterKit'
 
 export const MAX_PHOTOS = 8
-export type PortraitDraft = { photos: string[]; tags?: Record<string, ReferenceTags>; description: string; drawing?: CharacterKitAsset }
+export type PortraitDraft = { photos: string[]; tags?: Record<string, ReferenceTags>; description: string; personality?: string; drawing?: CharacterKitAsset }
 
 export function portraitFrom(kit?: CharacterKit): PortraitDraft {
-  return { photos: kit?.portraitPhotos ?? [], description: kit?.lookNotes ?? '', ...(kit?.portraitTags ? { tags: kit.portraitTags } : {}) }
+  return { ...(kit?.personality ? { personality: kit.personality } : {}), photos: kit?.portraitPhotos ?? [], description: kit?.lookNotes ?? '', ...(kit?.portraitTags ? { tags: kit.portraitTags } : {}) }
 }
 
 export function changePortrait(value: PortraitDraft, changes: Partial<PortraitDraft>): PortraitDraft {
@@ -29,6 +29,10 @@ export function applyPortrait(kit: CharacterKit, value?: PortraitDraft): Charact
   const description = value.description.replace(/\s+/g, ' ').trim()
   if (description) next.lookNotes = description
   else delete next.lookNotes
+  if (value.personality !== undefined) {
+    if (value.personality.trim()) next.personality = value.personality.trim()
+    else delete next.personality
+  }
   if (value.photos.length) next.portraitPhotos = [...value.photos]
   else delete next.portraitPhotos
   if (value.tags || kit.portraitTags) {
