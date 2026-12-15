@@ -293,6 +293,8 @@ def _identity_fields(value: dict[str, Any]) -> dict[str, Any]:
         photos = _portrait_photos(value["portraitPhotos"])
         if photos:
             result["portraitPhotos"] = photos
+    if value.get("personality"):
+        result["personality"] = _text(value["personality"], "Character personality", 4000)
     if value.get("lookNotes"):
         result["lookNotes"] = _text(value["lookNotes"], "Character look notes", 4000)
     if "portraitTags" in value:

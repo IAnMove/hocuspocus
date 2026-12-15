@@ -105,12 +105,12 @@ def _style(request: dict[str, Any]) -> str:
     return style
 
 
-def _look_notes(request: dict[str, Any]) -> str:
-    if not isinstance(request.get("lookNotes", ""), str):
-        raise CharacterCreateError("lookNotes must be text")
-    notes = request.get("lookNotes", "").strip()
+def _notes(request: dict[str, Any], field: str = "lookNotes") -> str:
+    if not isinstance(request.get(field, ""), str):
+        raise CharacterCreateError(f"{field} must be text")
+    notes = request.get(field, "").strip()
     if len(notes) > 4000:
-        raise CharacterCreateError("lookNotes has at most 4000 characters")
+        raise CharacterCreateError(f"{field} has at most 4000 characters")
     return notes
 
 
@@ -317,11 +317,13 @@ def _kit(kit_id: str, name: str, request: dict[str, Any], photos: list[str], voi
     kit: dict[str, Any] = {"id": kit_id, "name": name, "style": _style(request), "poses": {}, "mouth": {}, "eyes": {},
                            "anchors": {}, "createdAt": now, "updatedAt": now,
                            "provenance": [{"method": "character-create", "at": now, "photos": len(photos), "voice": bool(voice)}]}
-    kind, notes = _person_kind(request), _look_notes(request)
+    kind, notes = _person_kind(request), _notes(request)
     if kind:
         kit["personKind"] = kind
     if notes:
         kit["lookNotes"] = notes
+    if personality := _notes(request, "personality"):
+        kit["personality"] = personality
     if photos:
         kit["portraitPhotos"] = photos
     if voice:
@@ -348,7 +350,8 @@ def create_character(request: dict[str, Any], ctx: CreateContext) -> dict[str, A
     # Refuse a bad field before any file work.
     _person_kind(request)
     _style(request)
-    _look_notes(request)
+    _notes(request)
+    _notes(request, "personality")
     if not isinstance(request.get("makeActive", True), bool):
         raise CharacterCreateError("makeActive must be boolean")
     photos, tags = _photos(request.get("photos", []), request.get("photoTags", []), ctx)
@@ -373,3 +376,57 @@ def create_character(request: dict[str, Any], ctx: CreateContext) -> dict[str, A
         return {"created": True, "workspace": workspace, "revision": saved["revision"], "character": saved["kits"][kit["id"]],
                 "voice": voice_report, "warnings": warnings}
     raise CharacterCreateError("The character library kept changing; try again", 409)
+
+
+def _edit_voice(kit: dict, value: Any, ctx: CreateContext) -> dict | None:
+    if value is None:
+        kit.pop("voice", None)
+        return None
+    old = kit.get("voice", {})
+    if isinstance(value, dict) and old.get("referenceAudio") and value.get("audio") == old["referenceAudio"]:
+        transcript = value.get("transcript", old.get("transcript"))
+        if not isinstance(transcript, str) or not transcript.strip() or len(transcript) > 4000:
+            raise CharacterCreateError("The reference voice needs a transcript of up to 4000 characters")
+        language = _voice_language(value.get("language", old.get("language")))
+        kit["voice"] = {**old, "transcript": transcript.strip(), "language": language or "auto"}
+        return None
+    voice, report, warnings = _voice(value, kit["name"], ctx)
+    if warnings or not voice:
+        raise CharacterCreateError("Could not transcribe the audio. Enter the transcript and save again.")
+    kit["voice"] = voice
+    return report
+
+
+def update_character(kit_id: str, request: dict[str, Any], ctx: CreateContext) -> dict[str, Any]:
+    """Apply only profile fields to an existing kit. Never retry a stale edit on a newer library."""
+    workspace = _workspace(request, ctx)
+    folder = ctx.workspace_dir(workspace)
+    library = read_character_kit_library(folder)
+    revision = request.get("baseRevision")
+    if type(revision) is not int or revision != library["revision"]:
+        raise CharacterCreateError("The library changed. Reload the character before saving.", 409)
+    if kit_id not in library["kits"]:
+        raise CharacterCreateError("Character not found", 404)
+    kit = dict(library["kits"][kit_id])
+    if "name" in request:
+        kit["name"] = _name(request)
+        if any(key != kit_id and same_name(other["name"]) == same_name(kit["name"])
+               for key, other in library["kits"].items()):
+            raise CharacterCreateError("Another character already has this name", 409)
+    for field in ("lookNotes", "personality"):
+        if field in request:
+            kit[field] = _notes(request, field)
+    if "personKind" in request:
+        kit["personKind"] = _person_kind(request)
+    if "photos" in request:
+        kit["portraitPhotos"], kit["portraitTags"] = _photos(request["photos"], request.get("photoTags", []), ctx)
+    report = _edit_voice(kit, request["voice"], ctx) if "voice" in request else None
+    kit["updatedAt"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        saved = patch_character_kit(folder, kit_id, kit, base_revision=revision, make_active=False)
+    except CharacterKitRevisionConflict as exc:
+        raise CharacterCreateError("The library changed. Reload the character before saving.", 409) from exc
+    except ValueError as exc:
+        raise CharacterCreateError(str(exc)) from exc
+    return {"created": False, "updated": True, "workspace": workspace, "revision": saved["revision"],
+            "character": saved["kits"][kit_id], "voice": report, "warnings": []}

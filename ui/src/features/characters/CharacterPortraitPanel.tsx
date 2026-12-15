@@ -1,3 +1,5 @@
+import { ImageCropButton } from '../../components/common/ImageCropButton'
+import { CharacterDescriptionFields } from './CharacterDescriptionFields'
 import { useEffect, useRef, useState } from 'react'
 import { controlReason } from '../../i18n/controlLabel'
 import { useUiTranslation } from '../../i18n'
@@ -70,10 +72,8 @@ export function CharacterPortraitPanel({ workspace, value, disabled, title, onCh
     <summary className="cursor-pointer font-semibold">{t('portrait.title')} · {photos.length}/{MAX_PHOTOS}</summary>
     <fieldset className="mt-3 space-y-3" disabled={disabled || busy} title={title ?? controlReason(busy, 'disabled.actionInProgress')}>
       <p className="text-text-muted">{t('portrait.privacy')}</p>
-      <label className="block">{t('portrait.description')}
-        <textarea value={description} rows={3} maxLength={4000} placeholder={t('portrait.example')}
-          onChange={event => edit({ description: event.target.value })} className="mt-1 w-full rounded border border-border bg-bg-primary p-2" />
-      </label>
+      <CharacterDescriptionFields key={photos.join('|')} workspace={workspace} photos={photos} description={description}
+        personality={value.personality} onChange={edit} />
       <label className="block">{t('portrait.add')}
         <input type="file" multiple accept="image/png,image/jpeg,image/webp" disabled={photos.length >= MAX_PHOTOS}
           title={photos.length >= MAX_PHOTOS ? t('portrait.formats') : undefined}
@@ -84,7 +84,12 @@ export function CharacterPortraitPanel({ workspace, value, disabled, title, onCh
           }} />
       </label>
       <div className="flex flex-wrap gap-3">{photos.map((source, i) => <div key={source} className="w-32 space-y-1">
-        <img src={source} alt={t('portrait.photo', { index: i + 1 })} className="aspect-square w-full rounded-lg object-cover" />
+        <img src={source} alt={t('portrait.photo', { index: i + 1 })} className="aspect-square w-full rounded-lg object-contain" />
+        <ImageCropButton resize item={{ name: t('portrait.photo', { index: i + 1 }), url: source }} onReplace={saved => {
+          const tags = { ...value.tags }
+          if (tags[source]) { tags[saved.url] = tags[source]; delete tags[source] }
+          edit({ photos: photos.map(url => url === source ? saved.url : url), tags })
+        }} />
         <ReferenceTagFields index={i + 1} tags={value.tags?.[source]}
           onChange={tags => edit({ tags: { ...value.tags, [source]: tags } })} />
         {i === 0 ? <p className="py-2 text-center text-cyan-200">{t('portrait.primary')}</p> :
