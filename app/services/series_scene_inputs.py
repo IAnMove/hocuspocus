@@ -29,6 +29,18 @@ def document_digest(document: dict) -> str:
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()[:16]
 
 
+def scene_source_document(config: dict, root: str) -> dict | None:
+    """Read a workspace source through the same validated loaders for inspection and rendering."""
+    from services.scene_documents import get_document
+    from services.world3d_template_catalog import user_template_document
+
+    if config.get("scene"):
+        return get_document("default", config["scene"], workspace_dir=lambda _: root)["document"]
+    if str(config.get("template") or "").startswith("user-"):
+        return user_template_document(config["template"], lambda _: root, "default")
+    return None
+
+
 def scene_source_digest(config: dict, root: str | None) -> str | None:
     """Fingerprint a saved scene or personal template; built-ins retain their existing identity.
 
@@ -37,16 +49,8 @@ def scene_source_digest(config: dict, root: str | None) -> str | None:
     """
     if root is None:
         return None
-    from services.scene_documents import get_document
-    from services.world3d_template_catalog import user_template_document
-
     try:
-        if config.get("scene"):
-            document = get_document("default", config["scene"], workspace_dir=lambda _: root)["document"]
-        elif str(config.get("template") or "").startswith("user-"):
-            document = user_template_document(config["template"], lambda _: root, "default")
-        else:
-            return None
-        return document_digest(document)
+        document = scene_source_document(config, root)
+        return document_digest(document) if document is not None else None
     except (OSError, ValueError):
         return "unavailable"

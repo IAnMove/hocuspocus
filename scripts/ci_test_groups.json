@@ -527,6 +527,7 @@
         "tests/test_series_native_render.py",
         "tests/test_series_line_trim.py",
         "tests/test_series_scene_inputs.py",
+        "tests/test_series_episode_preparation.py",
         "tests/test_series_video_produce.py",
         "tests/test_series_shot_plan.py",
         "tests/test_series_layers.py",
@@ -970,7 +971,22 @@
       "prefix": "app/services/series_scene_inputs.py",
       "paths": [
         "tests/test_series_scene_inputs.py",
+        "tests/test_series_native_render.py",
+        "tests/test_series_episode_preparation.py"
+      ]
+    },
+    {
+      "prefix": "app/services/series_episode_",
+      "paths": [
+        "tests/test_series_episode_preparation.py",
         "tests/test_series_native_render.py"
+      ]
+    },
+    {
+      "prefix": "app/routers/series_preparation.py",
+      "paths": [
+        "tests/test_series_episode_preparation.py",
+        "tests/test_series_commands.py"
       ]
     },
     {

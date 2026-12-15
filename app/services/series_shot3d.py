@@ -406,7 +406,7 @@ def _check_carriers(config: dict[str, Any], scene: dict, talking: set[str], erro
     """A speaking actor can still carry props if the scene keeps its prepared model."""
     media, known = _shot_media(config, scene.get("document"))
     cutouts = talking.difference(entry["objectId"] for entry in config.get("cast") or []
-                                 if entry["objectId"] in talking and _bound_face(scene, entry) is not None)
+                                 if entry["objectId"] in talking and bound_face(scene, entry) is not None)
     for entry in (item for item in config.get("objects") or [] if "hold" in item):
         carrier = entry["hold"]["carrier"]
         if carrier in cutouts:
@@ -504,7 +504,7 @@ def _direct(call: Callable, workspace: str, stem: str, scene_id: str, revision: 
         "workspace": workspace, "scene_id": scene_id, "base_revision": revision, "bindings": bindings}}), "set the directions of the cast", error)["scene"]["revision"]
 
 
-def _bound_face(scene: dict, entry: dict) -> dict | None:
+def bound_face(scene: dict, entry: dict) -> dict | None:
     """Keep a prepared character's body. Markers and directional sprites still use cutouts."""
     from services.series_directional import uses_direction
 
@@ -525,7 +525,7 @@ def _talk(call: Callable, workspace: str, stem: str, scene: dict, revision: int,
     payload = [{"start": line["start"], "cues": line.get("cues") or [], "audio": f"/api/v1/file/{quote(line['filename'])}?workspace={quote(workspace)}"}
                for line in spoken]
     scene_id = scene["sceneId"]
-    face = _bound_face(scene, entry)
+    face = bound_face(scene, entry)
     if face is not None and face.get("kitId") != kit_id:
         raise error("speaker_face_mismatch", f"{entry['objectId']}: the model's face does not match Character Kit {kit_id}. "
                     "Bind the cast member's face with world3d.scene.face or choose the matching kit.", 400)

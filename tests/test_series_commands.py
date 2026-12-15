@@ -282,6 +282,24 @@ def test_a_custom_animation_takes_twelve_poses_over_mcp_in_any_direction():
     assert make[0]["method"] == {"enum": ["poses", "video", "puppet"]} and "method video" in make[3] and "make_set stays pose by pose" in make[3]
 
 
+def test_mcp_previews_then_applies_only_the_selected_series_cameras(tmp_path):
+    from services.mcp_profiles import SERIES_TOOLS
+
+    handlers, calls, _, _ = harness(tmp_path, [{"revision": 7}, {"revision": 8}, {"jobId": "j"}])
+    target = {"workspace": "cast", "series_id": "show", "episode_id": "ep"}
+    options = {**target, "mixed": True, "locale": "es"}
+    assert {"series.episode.prepare", "series.episode.stage"} <= set(SERIES_TOOLS)
+    assert OPERATIONS["series.episode.prepare"][2] is False and OPERATIONS["series.episode.stage"][2] is True
+    assert call(handlers, "series.episode.prepare", options)["result"]["revision"] == 7
+    path = "http://127.0.0.1:9/api/v1/series/show/episodes/ep/preparation"
+    assert calls[0] == ("GET", f"{path}?workspace=cast&mixed=True&locale=es", None)
+    choices = {"s02": "stage-plato_tv/two_shot"}
+    call(handlers, "series.episode.stage", {**options, "base_revision": 7, "choices": choices})
+    assert calls[1] == ("POST", path, {"workspace": "cast", "mixed": True, "locale": "es", "baseRevision": 7, "choices": choices})
+    call(handlers, "series.episode.render_native", {**target, "shot_ids": ["s02"], "base_revision": 8})
+    assert calls[2][2] == {"workspace": "cast", "approve": False, "shotIds": ["s02"], "baseRevision": 8}
+
+
 def test_a_voice_band_is_set_over_mcp_through_the_same_route_as_the_wizard(tmp_path):
     from services.mcp_profiles import SERIES_TOOLS
     handlers, calls, _, _ = harness(tmp_path, [{"kits": {"gary": {"id": "gary"}}}])

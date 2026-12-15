@@ -35,7 +35,7 @@ REVIEW_CHANGE = {"type": "object", "additionalProperties": False, "required": ["
     "shot_id": ID, "plan": REVIEW_STATUS, "preview": REVIEW_STATUS, "attempt_id": ID, "note": REVIEW_NOTE,
     "remove_note_id": ID}}
 # Mutations that take an envelope intent_id: a retried call replays the first result instead of writing again.
-INTENT_OPERATIONS = frozenset({"series.episode.review.set", "series.shot.review.set", "characters.face.make"})
+INTENT_OPERATIONS = frozenset({"series.episode.review.set", "series.shot.review.set", "characters.face.make", "series.episode.stage"})
 LANGUAGE = {"type": "string", "enum": ["english", "spanish", "french", "german", "italian", "portuguese", "japanese", "korean", "chinese", "russian"]}
 
 # A shot by id ("e1s04") or by its number in the episode (5 = the fifth shot, the #5 Series Lab shows).
@@ -168,11 +168,32 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
         "eyes_small means some light sclera is there but not a pair the rig can use on its own; not_keyed means the "
         "background is still there (no transparent pixel) or nothing is left after the key.",
     ),
+    "series.episode.prepare": (
+        {"workspace": WORKSPACE, "series_id": ID, "episode_id": ID, "mixed": {"type": "boolean"},
+         "locale": {"type": "string", "enum": ["es", "en"]}, "language": LANGUAGE},
+        ["workspace", "series_id", "episode_id"], False,
+        "Read shot readiness before spending time on an episode. Shows cast, listeners, voice and art issues, "
+        "approvals, readyShotIds, changedShotIds and scene choices for unconfigured 3D shots. mixed true also "
+        "proposes 3D for simple 2D shots. No writes or generation. Show partial coverage and ask which shots to use. "
+        "Use series.episode.stage to save a choice, then check again. Never render an empty selection.",
+    ),
+    "series.episode.stage": (
+        {"workspace": WORKSPACE, "series_id": ID, "episode_id": ID, "base_revision": {"type": "integer", "minimum": 1},
+         "mixed": {"type": "boolean"}, "locale": {"type": "string", "enum": ["es", "en"]},
+         "choices": {"type": "object", "minProperties": 1, "maxProperties": 500,
+                     "additionalProperties": {"type": "string", "minLength": 1, "maxLength": 250}}},
+        ["workspace", "series_id", "episode_id", "base_revision", "choices"], True,
+        "Save only selected camera and scene suggestions from series.episode.prepare in one edit. Use its revision, "
+        "same mixed and locale, and choices mapping shot id to choice id. Enables the chosen production methods. "
+        "Rechecks eligibility and protects existing takes. Does not render or approve. Prepare again after saving.",
+    ),
     "series.episode.render_native": (
         {"workspace": WORKSPACE, "series_id": ID, "episode_id": ID, "shot_ids": {"type": "array", "items": ID, "maxItems": 500},
-         "approve": {"type": "boolean"}, "language": LANGUAGE, "only_changed": {"type": "boolean"}},
+         "approve": {"type": "boolean"}, "language": LANGUAGE, "only_changed": {"type": "boolean"},
+         "base_revision": {"type": "integer", "minimum": 1}},
         ["workspace", "series_id", "episode_id"], True,
-        "Render every 2D animation shot of an episode on the server, no browser needed: each line in the character's voice "
+        "Render 2D and configured 3D shots on the server. With base_revision supply nonempty shot_ids from "
+        "series.episode.prepare to reject stale or partial selections. Each line in the character's voice "
         "for the series language (checked with qa.speech, up to three takes), phonetic mouth cues, an editable Video 2D "
         "scene (framing from shot.framing or shot.layout2d, cast, sound, cards; the lines of the speakers in the shot play "
         "with the room of its location, soundDesign.roomByLocation, or its layout2d.voiceRoom, a narrator stays dry, a "
@@ -695,12 +716,28 @@ def _check_flat_rig(data: dict[str, Any], request: Callable[..., Any], **_extra:
     return request("POST", "/api/v1/character-kits/rig-check", body={"workspace": data["workspace"], "source": data["source"]})
 
 
+def _preparation_path(data: dict) -> str:
+    return f"/api/v1/series/{_quote(data['series_id'])}/episodes/{_quote(data['episode_id'])}/preparation"
+
+
+def _prepare_episode(data: dict, request: Callable) -> dict:
+    query = {key: data[key] for key in ("workspace", "mixed", "locale", "language") if key in data}
+    return request("GET", _preparation_path(data), query=query)
+
+
+def _stage_episode(data: dict, request: Callable) -> dict:
+    body = {key: data[key] for key in ("workspace", "mixed", "locale", "choices") if key in data}
+    return request("POST", _preparation_path(data), body={**body, "baseRevision": data["base_revision"]})
+
+
 def _render_native(data: dict[str, Any], request: Callable[..., Any], **_extra: Any) -> dict[str, Any]:
     body: dict[str, Any] = {"workspace": data["workspace"], "approve": bool(data.get("approve"))}
     if data.get("language"):
         body["language"] = data["language"]
     if data.get("shot_ids"):
         body["shotIds"] = data["shot_ids"]
+    if "base_revision" in data:
+        body["baseRevision"] = data["base_revision"]
     if data.get("only_changed"):
         body["changed"] = True
     path = f"/api/v1/series/{_quote(data['series_id'])}/episodes/{_quote(data['episode_id'])}/native-render"
@@ -993,6 +1030,8 @@ _RUNNERS: dict[str, Callable[..., Any]] = {
     "characters.rig.flat": _rig_flat_character,
     "characters.rig.flat.preview": _preview_flat_rig,
     "characters.rig.check": _check_flat_rig,
+    "series.episode.prepare": _prepare_episode,
+    "series.episode.stage": _stage_episode,
     "series.episode.render_native": _render_native,
     "series.episode.render_native.status": _native_job("status"),
     "series.episode.render_native.cancel": _native_job("cancel"),
