@@ -99,6 +99,20 @@ test('persistOpenMontage writes the editor order onto the open file', async () =
   assert.equal(ref.file, 'song.montage.json')
 })
 
+test('opening a montage in a second workspace scopes its thumbnail and preserves the editable source', async () => {
+  const opened = await editorFromMontage(
+    montage,
+    async () => ({ duration: 5, width: 1920, height: 1080, fps: 24, has_audio: false, pixel_format: 'yuv420p', has_alpha: false }),
+    async () => ({ duration: 171 }),
+    source => `thumb:${source}`,
+    source => playableUrl(source, 'film b'),
+  )
+  const [clip] = opened.clips
+  assert.equal(clip.source, 'shot.mp4')
+  assert.equal(clip.previewUrl, '/api/v1/file/shot.mp4?workspace=film%20b')
+  assert.equal(clip.thumbnailUrl, `thumb:${clip.previewUrl}`)
+})
+
 test('a bare montage source plays from the workspace; URLs and paths stay as they are', () => {
   assert.equal(playableUrl('ol-o01.mp4', 'orcos libres'), '/api/v1/file/ol-o01.mp4?workspace=orcos%20libres')
   assert.equal(playableUrl('/api/v1/file/a.mp4?workspace=w', 'w'), '/api/v1/file/a.mp4?workspace=w')

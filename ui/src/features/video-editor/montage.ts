@@ -96,14 +96,15 @@ export async function editorFromMontage(
   const extras: NonNullable<MontageRef['extras']> = {}
   for (const clip of montage.clips) {
     const facts = await probe(clip.source)
+    const previewUrl = playable(clip.source)
     const trimEnd = clip.trimEnd > clip.trimStart ? Math.min(clip.trimEnd, facts.duration || clip.trimEnd) : facts.duration
     clips.push({
       ...facts,
       id: clip.id,
       name: clip.name,
       source: clip.source,
-      previewUrl: playable(clip.source),
-      thumbnailUrl: thumbnail(clip.source),
+      previewUrl,
+      thumbnailUrl: thumbnail(previewUrl),
       trimStart: clip.trimStart,
       trimEnd,
       volume: clip.volume,
