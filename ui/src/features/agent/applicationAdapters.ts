@@ -48,6 +48,7 @@ import type { GenerationSubmissionContext } from '../studio/generationProvenance
 import { announceWizardNavigation } from '../../lib/navigationCategories'
 import { characterReplacementReady, openCharacterReplacement } from '../characterReplacement/openCharacterReplacement'
 import { executeProductionWorks } from './productionWorkCapabilities'
+import { executeSeriesPreparation } from './seriesPreparationCapabilities'
 import { executeSeriesLineVoice, executeSeriesShotEdit } from './seriesShotEditCapabilities'
 import { executeApplySeriesShotCard } from './seriesShotCardCapabilities'
 import { executeCheckSeriesLocationStage, executeSetSeriesLocationStage } from './seriesStageCapabilities'
@@ -211,6 +212,7 @@ export interface WizardApplicationAdapters {
   video2dTemplates: { command(action: import('./video2dTemplateCapabilities').AgentVideo2DTemplatesAction, workspace?: string): Promise<AdapterOutcome> }
   productionWorks: { command(action: import('./productionWorkCapabilities').AgentProductionWorksAction, workspace?: string): Promise<AdapterOutcome> }
   seriesShots: {
+    prepareEpisode(action: Parameters<typeof executeSeriesPreparation>[0], workspace?: string): Promise<AdapterOutcome>
     edit(action: import('./seriesShotEditCapabilities').AgentEditSeriesShotAction, workspace?: string): Promise<AdapterOutcome>
     rerender(action: import('./seriesShotEditCapabilities').AgentRerenderSeriesShotAction, workspace?: string): Promise<AdapterOutcome>
     voice(action: import('./seriesShotEditCapabilities').AgentRecordSeriesLineAction, workspace?: string): Promise<AdapterOutcome>
@@ -830,6 +832,7 @@ export function createDefaultApplicationAdapters(): WizardApplicationAdapters {
     },
   }
   adapters.seriesShots = {
+    prepareEpisode: executeSeriesPreparation,
     async edit(action, workspace) { return executeSeriesShotEdit(action, workspace) },
     async rerender(action, workspace) { return executeSeriesShotEdit(action, workspace) },
     async voice(action, workspace) { return executeSeriesLineVoice(action, workspace) },

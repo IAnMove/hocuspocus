@@ -1,7 +1,7 @@
 # Making an episode in HocusPocus Series Lab (guide for agents)
 
-Make a local episode with MCP, including cast, voices, lip-sync, effects, Video 2D/3D, export and subtitles.
-Use only ids and filenames from the series bible for characters, kits, poses, locations, music and sounds.
+Make a local episode with MCP, voices, lip-sync, Video 2D/3D, effects, export and subtitles.
+Use the series bible for all ids and filenames.
 
 Check kit animations, approved poses and missing sounds. For world3d.templates.plan and .suggest pass speakers and cast_size including listeners. Assign castSlots. Optional 2D advice: call series.shot.direct with duration, mood, cast back to front and timed lines. Check warnings. Only custom renderers apply the camera keys and gestures.
 
@@ -36,21 +36,12 @@ Try `scenes.anime.direct` with `{"story":"anime-sky","director":{},"full":true}`
      Animate that motion afterwards, as an H3 loop (`image_start` and `image_end` the same image) or a Video 3D scene;
    - 3D background: `world3d.templates.plan` or `world3d.templates.suggest` (below) → `world3d.scene.instantiate` → `series.location.plate3d` (a silent loop).
    After changing characters or locations, `series.canon.approve`.
-3. **Write the episode:** `series.episode.from_script` with the whole script (format below), every language in the
-   same lines. Send it with `check: true` first: it lists every unknown character, pose, location, file or effect. It assigns the ids, writes the shots and a language version for every other language.
-4. **Make it:** `series.episode.produce`: renders the original and every language version on the server (voices checked
-   with `qa.speech`, up to three takes per line; failed shots retried once), approves the takes and cuts each language
-   with subtitles burned in. Poll `series.episode.produce.status` every minute or two; `chapters` lists files.
-   Before the full render, make 10–13 key shots with `series.episode.render_native` and `shot_ids` (or `preview`
-   mode) and look at them first.
-5. **Look and fix:** `series.episode.get` lists each take's editable scene (`sceneFilename`): `scenes.video2d.preview`
-   it or open it with `scenes.document.get`. Fix one shot with `series.shot.update` (by id or its number, below), or
-   send the changed script again with `episode_id` (takes are kept by shot id), then `series.episode.produce`: it renders only the shots whose script, kits or
-   location changed since their approved take, and recuts. `rerender: true` renders every shot again; a 3D template
-   edited in place is not detected: render those shots with `series.episode.render_native` and `shot_ids`.
+3. Send all languages together in `series.episode.from_script`. Run `check: true` first to catch unknown cast, poses, locations, files and effects. Then save.
+4. Call `series.episode.prepare` (`mixed: true` for optional 2D→3D). Report gaps. Save only accepted shot id → choice id pairs in `series.episode.stage` with `base_revision` from the report and the same mixed/locale. Recheck. Pass a nonempty subset of `readyShotIds` as `shot_ids` to `series.episode.render_native` with `base_revision` and `only_changed: true`. Inspect 10–13 key shots for a long episode or use preview mode.
+5. `series.episode.produce` checks voices with `qa.speech` (up to three takes per line), retries failed shots once, approves takes and cuts each language with subtitles. Poll `series.episode.produce.status` every minute or two. See `chapters` for files.
+6. `series.episode.get` lists each editable `sceneFilename`. Inspect with `scenes.video2d.preview` or `scenes.document.get`. Use `series.shot.update` or resend the script with `episode_id` (takes stay by shot id). Produce again to render changes and recut. `rerender: true` redraws everything.
 
-The lower-level tools (`series.episode.create`/`update`, `series.episode.language_version.set`,
-`series.episode.render_native`, `series.assembly.start`) do these steps one by one.
+Individual steps include `series.episode.create`/`update`, `series.episode.language_version.set`, `series.episode.render_native` and `series.assembly.start`.
 
 ## The user's review (production modes)
 

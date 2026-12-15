@@ -37,7 +37,8 @@ The `/api/v1/series` resource (routes in `tests/fixtures/route_table.json`) incl
 - episode planning start/status/cancel/resume/apply, plan recovery/discard and shot duration preview;
 - deterministic episode/shot reference routing and **reference refresh** (`POST .../episodes/{episode_id}/references/refresh`);
 - H3 render start/status/cancel/resume/recovery/discard; attempt approve/reject and bulk approve;
-- **native render** (`POST .../episodes/{episode_id}/native-render`; jobs under `/series/native-render/jobs/{job_id}` with status/cancel/resume and `/series/native-render/recovery`): every 2D animation shot rendered on the server without a browser, with each line in the character's voice for the requested language (checked with speech QA), phonetic mouth cues, an editable Video 2D scene and a take appended to the shot;
+- **[prepare an episode](PREPARE_EPISODE.md)** (`GET` and `POST .../episodes/{episode_id}/preparation`) checks readiness and offers a choice of scenes. A separate write saves only choices from that revision.
+- **native render** (`POST .../episodes/{episode_id}/native-render`; jobs under `/series/native-render/jobs/{job_id}` with status/cancel/resume and `/series/native-render/recovery`): 2D animation and configured 3D shots rendered on the server, including explicit subsets checked against a preparation report, with each line in the character's voice for the requested language (checked with speech QA), phonetic mouth cues, an editable Video 2D scene and a take appended to the shot;
 - **language versions** (`PUT`/`DELETE .../episodes/{episode_id}/language-versions/{language}`, `POST .../language-versions/{language}/translate`): the same shots and line ids with their own text, cards, music, takes and cut;
 - assembly start/status/cancel/resume/recovery/discard (`/series/assembly/...`): the approved takes of one language cut into a chapter at -16 LUFS with SRT/VTT and an optional burned-in copy. A take's `startTimeSeconds` / `endTimeSeconds` is cut first (`services/series_take_range.py`: frame-accurate picture, the same times on the sound, source frame rate). Absent or `0`/`0` leaves the file; a backwards range or a start past the file is refused; an end past the file means to the end. A join of more than 16 clips is split into balanced blocks (`ASSEMBLY_BLOCK_CLIPS` in `mix_concat.py`) so ffmpeg does not keep a decoder for every shot; the blocks are joined with the same filter. ffmpeg children raise their OOM score so the kernel stops them before the server; an OOM kill fails the job with "Out of memory while assembling…";
 - **produce** (`POST .../episodes/{episode_id}/produce`; jobs under `/series/produce/jobs/{job_id}` with status/cancel/resume): render the original and every language version with automatic approval, retry failed shots once, then assemble each language;
@@ -86,7 +87,8 @@ The same operations are published as `series.*` tools on `/api/v1/mcp` and on th
 | `series.episode.create`, `series.episode.update`, `series.episode.get` | Create an episode that freezes the approved canon, save its editor fields at the series revision, and read it compactly. |
 | `series.episode.from_script` | Write a whole episode from a compact script: scenes, shots with framing, camera, cast, bilingual lines, cards, music, timed sfx and fx, props, timing and 3D dialogue shots; `check: true` only reports problems. The script written is kept as the episode's next script revision. |
 | `series.episode.script.get` | Read the scripts written into an episode, exactly as they were sent: every revision (who, when, shots, languages) and one in full. Series Lab's Episode tab views, downloads and rewrites from them. |
-| `series.episode.render_native` (+ `.status`, `.cancel`, `.resume`) | Render every 2D shot on the server, optionally approving takes or rendering a language version; resumable per shot stage. |
+| `series.episode.prepare`, `series.episode.stage` | Inspect coverage and compare camera choices. Save selected pairs of shot and choice IDs with the same revision, locale and mixed setting. |
+| `series.episode.render_native` (+ `.status`, `.cancel`, `.resume`) | Render 2D and prepared 3D shots. Pair `base_revision` with a nonempty `shot_ids` to guard the selection. Supports approval, language versions and per-shot resume. |
 | `series.episode.language_version.set`, `series.episode.translate` | Write a language version by hand (dialogue, cards, music per shot) or translate every line and card with the configured LLM for dubbing. Translated texts are marked `machineTranslated` until a person edits or checks them. |
 | `series.take.approve`, `series.asset.import` | Approve one completed take (optionally for one language version); import a workspace file as a reference image or as a finished take. |
 | `series.assembly.start`, `series.assembly.status` | Cut the approved takes of a language into a chapter with subtitles and read the job. |
@@ -137,6 +139,14 @@ when it is good. The finished job copies the render's `cleanliness` and `warning
 the episode renders on the server.
 
 ## Dialogue and effects in a rendered scene
+
+A saved Video 3D scene can keep an actor's body, animation and held props during
+dialogue. Assign the model a face with `world3d.scene.face` using the same
+Character Kit as the speaking role. In `scene3d.cast`, use the object's ID.
+The shot uses the selected pose or the one on the face. A different kit on
+the model is reported before publishing the scene. Empty template markers,
+image actors and directional sprites continue to use their cutouts. A
+previously approved take stays unchanged until you request a new take.
 
 Keep dialogue and effects separate until export. In Video 2D, use `audioTracks` with `kind: "speech"` for
 voice and `kind: "sfx"` for effects. The mixer combines file effects and the scene's generated effects,

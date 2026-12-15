@@ -16,7 +16,7 @@ export class SeriesRequestError extends Error {
   }
 }
 
-async function seriesResponse<T>(responsePromise: Response | Promise<Response>, fallback: string): Promise<T> {
+export async function seriesResponse<T>(responsePromise: Response | Promise<Response>, fallback: string): Promise<T> {
   const response = await responsePromise
   if (!response.ok) {
     const error = await response.json().catch(() => ({ detail: fallback }))
@@ -525,14 +525,14 @@ export type SeriesServerRenderJob = {
   waiting?: Array<{ shotId: string; reason: 'plan' | 'preview' }>
 }
 
-/** Voices, scene, headless export and take for every 2D shot of an episode, on the server. */
 /** `changed` renders only the shots that need it: out of date, and let through by the episode's staged review. */
 export async function startSeriesServerRender(workspace: string, seriesId: string, episodeId: string, approve: boolean,
-  language?: string, shotIds?: string[], changed = false): Promise<SeriesServerRenderJob> {
+  language?: string, shotIds?: string[], changed = false, baseRevision?: number): Promise<SeriesServerRenderJob> {
+  if (baseRevision !== undefined && !shotIds?.length) throw new Error('Empty render selection')
   return seriesResponse(fetch(`${BASE}/api/v1/series/${encodeURIComponent(seriesId)}/episodes/${encodeURIComponent(episodeId)}/native-render`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ workspace, approve, ...(language ? { language } : {}), ...(shotIds?.length ? { shotIds } : {}),
-      ...(changed ? { changed } : {}) }),
+      ...(changed ? { changed } : {}), ...(baseRevision === undefined ? {} : { baseRevision }) }),
   }), 'Could not start the server render')
 }
 

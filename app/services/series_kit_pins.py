@@ -81,7 +81,7 @@ def _pinned(kits: dict[str, Any], kit_id: str, revision: int, workspace_dir: str
     return read_kit_revision(workspace_dir, kit_id, revision) if workspace_dir else None
 
 
-def _people(shot: dict[str, Any]) -> list[str]:
+def shot_character_ids(shot: dict[str, Any]) -> list[str]:
     layout = shot.get("layout2d") if isinstance(shot.get("layout2d"), dict) else {}
     scene = shot.get("scene3d") if isinstance(shot.get("scene3d"), dict) else {}
     cast = [entry.get("characterId") for entry in [*(layout.get("cast") or []), *(scene.get("cast") or [])] if isinstance(entry, dict)]
@@ -94,7 +94,7 @@ def cast_kit_ids(series: dict[str, Any], episode: dict[str, Any]) -> list[str]:
     for shot in episode.get("shots") or []:
         if not isinstance(shot, dict):
             continue
-        for character_id in _people(shot):
+        for character_id in shot_character_ids(shot):
             ref = kit_ref(series, character_id) or {}
             kit_id = ref.get("id")
             if kit_id and kit_id not in found:
@@ -133,7 +133,7 @@ def _shots_of(series: dict, episode: dict, kit_ids: set[str]) -> dict[str, list[
         if not isinstance(shot, dict) or not shot.get("id"):
             continue
         matched = []
-        for character_id in _people(shot):
+        for character_id in shot_character_ids(shot):
             ref = kit_ref(series, character_id) or {}
             if ref.get("id") in kit_ids:
                 matched.append(character_id)

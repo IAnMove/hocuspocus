@@ -308,9 +308,18 @@ def _output_file(status: dict, suffixes: tuple[str, ...]) -> str | None:
     return os.path.basename(path) if isinstance(path, str) and path.lower().endswith(suffixes) else None
 
 
-def _renders(shot: dict[str, Any], episode: dict) -> bool:
+def renders_shot(shot: dict[str, Any], episode: dict) -> bool:
     """An animation to render, or a video take to promote or give foley."""
     return series_shot3d.wants_render(shot) or wants_video_foley(shot) or bool(video_promotion(episode, shot))
+
+
+def changed_shots(series: dict, episode: dict, kits: dict, root: str, original: bool) -> list[str]:
+    """The same incremental work list for an episode preview and a real render."""
+    shots = sorted((shot for shot in episode.get("shots") or [] if renders_shot(shot, episode)), key=lambda shot: shot.get("order", 0))
+    stale = stale_shot_ids(series, episode, kits, root)
+    stale.extend(shot["id"] for shot in shots if video_promotion(episode, shot) or pending_video_foley(series, episode, shot, root))
+    return actionable_shots(series, episode, shots, lambda shot: accepted_inputs(series, shot, kits, root, episode),
+                            stale, original=original)
 
 
 def _drawn(shots: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -394,9 +403,13 @@ class SeriesNativeRender:
         return language
 
     def start(self, workspace: str, series_id: str, episode_id: str, *, shot_ids: list[str] | None = None,
-              approve: bool = False, language: str | None = None, changed: bool = False) -> dict[str, Any]:
+              approve: bool = False, language: str | None = None, changed: bool = False,
+              base_revision: int | None = None) -> dict[str, Any]:
         """``changed`` renders only the shots that need it (``stale_shots``: no up-to-date approved take, and what the
         episode's review lets through), as ``produce`` does; ``shot_ids`` narrows them."""
+        selected = set(shot_ids or [])
+        if base_revision is not None and not selected:
+            raise NativeRenderError("empty_selection", "Select at least one shot from the preparation report", 400)
         explicit = bool(shot_ids) and not changed
         if changed:
             shot_ids = [shot_id for shot_id in self.stale_shots(workspace, series_id, episode_id, language)
@@ -404,6 +417,9 @@ class SeriesNativeRender:
             if not shot_ids:
                 raise NativeRenderError("up_to_date", "Every shot already has an up-to-date approved take", 409)
         raw_series, language, planned, review = self._preflight(workspace, series_id, episode_id, shot_ids, language, explicit)
+        if base_revision is not None:
+            if raw_series.get("revision") != base_revision or selected != {item["shot"]["id"] for item in planned}:
+                raise NativeRenderError("preparation_changed", "The series or render selection changed. Prepare it again.", 409)
         self._refuse_voice(workspace, episode_id)
         for job in self.jobs(workspace):
             if job.get("episodeId") == episode_id and job.get("language") == language and job.get("status") in ACTIVE:
@@ -424,7 +440,7 @@ class SeriesNativeRender:
         """The series, the language, the shots to render with their review pass, and the episode's review mode and
         the shots that wait for an approval (``series_review_gate``); refuses what would fail later."""
         raw_series, raw_episode = self._episode(workspace, series_id, episode_id)
-        wanted = {shot["id"] for shot in raw_episode.get("shots") or [] if _renders(shot, raw_episode) and (not shot_ids or shot["id"] in shot_ids)}
+        wanted = {shot["id"] for shot in raw_episode.get("shots") or [] if renders_shot(shot, raw_episode) and (not shot_ids or shot["id"] in shot_ids)}
         if not wanted:
             raise NativeRenderError("no_2d_shots", "The episode has no 2D shots (or 3D shots with scene3d) to render", 400)
         language = self._check_language(raw_series, raw_episode, language, wanted)
@@ -545,12 +561,7 @@ class SeriesNativeRender:
         original = (language or language_key(raw_series)) == language_key(raw_series)
         series, episode = self._episode(workspace, series_id, episode_id, language or language_key(raw_series))
         kits = self._kits(workspace, episode)
-        shots = sorted((shot for shot in episode.get("shots") or [] if _renders(shot, episode)), key=lambda shot: shot.get("order", 0))
-        root = self.deps.workspace_dir(workspace)
-        stale = stale_shot_ids(series, episode, kits, root)
-        stale.extend(shot["id"] for shot in shots if video_promotion(episode, shot) or pending_video_foley(series, episode, shot, root))
-        return actionable_shots(series, episode, shots, lambda shot: accepted_inputs(series, shot, kits, root, episode),
-                                stale, original=original)
+        return changed_shots(series, episode, kits, self.deps.workspace_dir(workspace), original)
 
     def review_blockers(self, workspace: str, series_id: str, episode_id: str, language: str | None = None) -> list[dict[str, Any]]:
         """Shots a staged review still holds the cut of ``language`` for (``series_review_gate.assembly_blockers``)."""

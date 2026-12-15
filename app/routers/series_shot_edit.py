@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from routers.series_produce import workspace_files
+from routers.series_preparation import create_preparation_router
 from routers.series_shot_card import create_series_shot_card_router
 from routers.series_stage import create_series_stage_router
 from services.series_look_room import warnings as look_room_warnings
@@ -210,6 +211,7 @@ def create_series_shot_edit_router(*, change_series: Callable[[str, str, Callabl
         return shot_view(series, episode, found, number)
 
     # The plate's perspective (series_stage) sits beside the shot edit it informs: it needs the same series and workspace access.
+    router.include_router(create_preparation_router(change_series, read_library, read_kits, workspace_dir))
     router.include_router(create_series_stage_router(SeriesStage(
         read_library=read_library, change_series=change_series, workspace_dir=workspace_dir), bind_loop))
     if services is not None:

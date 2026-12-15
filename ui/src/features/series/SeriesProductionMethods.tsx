@@ -15,7 +15,7 @@ export function SeriesProductionMethods({ series, update, onOpenReferences, epis
   const allowed = allowedSeriesMethods(series)
   const [chosenMethod, setChosenMethod] = useState<SeriesProductionMethod | ''>('')
   const method = chosenMethod && allowed.includes(chosenMethod) ? chosenMethod : ''
-  const pendingCount = episode?.shots.filter(shot => canBatchAssignSeriesShot(shot) && seriesShotMethod(series, shot) !== method).length || 0
+  const pendingCount = episode?.shots.filter(shot => canBatchAssignSeriesShot(shot, method) && seriesShotMethod(series, shot) !== method).length || 0
   return <SectionCard title={t('production.title')} description={t('production.description')}>
     <div className="grid gap-2 sm:grid-cols-2">{SERIES_PRODUCTION_METHODS.map(method => <label key={method} className="flex items-start gap-3 rounded-lg border border-border p-3">
       <input aria-label={t(`production.methods.${method}`)} type="checkbox" className="mt-1 accent-violet-500" checked={allowed.includes(method)} disabled={allowed.length === 1 && allowed.includes(method)}

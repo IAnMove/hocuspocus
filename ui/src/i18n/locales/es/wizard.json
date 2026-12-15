@@ -1,6 +1,12 @@
 {
   "paidMusicDisabled": "La música de pago de MiniMax está desactivada ({{model}}); usa un modelo local: {{local}}. La API de MiniMax solo se usa si la eliges en Story Lab y confirmas el coste.",
   "title": "Pregunta al mago",
+  "episodePreparation": {
+    "prepareTitle": "Revisar el episodio abierto y proponer encuadres",
+    "prepareDescription": "Lee el episodio guardado. Indica planos listos, fichas, poses, bocas o voces pendientes, estado de revisión y opciones 3D para planos sencillos en 2D o planos 3D sin configurar. No guarda ni genera vídeo.",
+    "stageTitle": "Guardar las composiciones elegidas para el episodio abierto",
+    "stageDescription": "Guarda solo las propuestas aceptadas de prepare_series_episode. Copia series_id, episode_id y base_revision. Asigna a cada plano el identificador de su opción. Después vuelve a comprobar el episodio. Guardar no inicia el render."
+  },
   "short": "Mago",
   "expand": "Ampliar Pregunta al mago",
   "backdrop": "Cerrar el fondo de Pregunta al mago",
@@ -294,6 +300,9 @@
     "videoclipReady": "Videoclip listo.",
     "workspaceReady": "Workspace listo.",
     "writingStory": "Escribiendo y guardando la nueva historia…",
+    "episodeCoverage": "Hay {{ready}} de {{total}} planos listos para una primera toma. Planos con propuestas de cámara o composición · {{suggested}}.",
+    "openSavedEpisode": "Abre el episodio en Series Lab y espera a que se guarden los cambios.",
+    "stagedEpisode": "He guardado la composición de {{count}} planos. Puedes revisarlos antes de generar el vídeo.",
     "shotLabel": "Plano {{number}} ({{id}})",
     "shotRerendering": "{{shot}}: renderizando de nuevo en el servidor ({{jobId}}).",
     "shotProducing": "{{shot}}: produciendo el episodio ({{jobId}}); se renderiza lo cambiado y se vuelve a montar.",
@@ -404,6 +413,8 @@
     "queueingSeriesShots": "Encolando los planos elegibles de Series Lab…",
     "queueingSfxPack": "Encolando el pack de SFX…",
     "queueingVideoEditorExport": "Encolando la exportación del Video Editor…",
+    "preparingEpisode": "Comprobando reparto, voces y encuadres…",
+    "stagingEpisode": "Guardando la selección de planos…",
     "recordingLineOnServer": "Grabando la línea en el servidor…",
     "regeneratingComicPanel": "Regenerando la viñeta del cómic…",
     "renderingShotOnServer": "Renderizando el plano en el servidor…",

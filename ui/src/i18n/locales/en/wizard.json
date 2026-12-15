@@ -1,6 +1,12 @@
 {
   "paidMusicDisabled": "Paid MiniMax music is disabled ({{model}}); use a local model: {{local}}. The MiniMax API runs only when you pick it in Story Lab and confirm the cost.",
   "title": "Ask to the Wizard",
+  "episodePreparation": {
+    "prepareTitle": "Check the open episode and suggest camera choices",
+    "prepareDescription": "Read the saved episode. Report ready shots, missing cast, poses, mouths or voices, review status and optional 3D choices for simple 2D and unconfigured 3D shots. Never saves or renders.",
+    "stageTitle": "Save selected setups for the open episode",
+    "stageDescription": "Save only the accepted choices from prepare_series_episode. Copy its series_id, episode_id and base_revision. Map shot ids to their exact choice ids. Check the episode again afterwards. This does not start a render."
+  },
   "short": "Wizard",
   "expand": "Expand Ask to the Wizard",
   "backdrop": "Close Wizard backdrop",
@@ -294,6 +300,9 @@
     "videoclipReady": "Music video is ready.",
     "workspaceReady": "Workspace is ready.",
     "writingStory": "Writing and saving the new story…",
+    "episodeCoverage": "{{ready}} of {{total}} shots are ready for a first take. Shots with camera or layout suggestions · {{suggested}}.",
+    "openSavedEpisode": "Open the episode in Series Lab and wait for your changes to save.",
+    "stagedEpisode": "Saved setups for {{count}} shots. You can check them before rendering.",
     "shotLabel": "Shot {{number}} ({{id}})",
     "shotRerendering": "{{shot}}: rendering again on the server ({{jobId}}).",
     "shotProducing": "{{shot}}: producing the episode ({{jobId}}); what changed is rendered and the episode is recut.",
@@ -404,6 +413,8 @@
     "queueingSeriesShots": "Queueing the eligible Series Lab shots…",
     "queueingSfxPack": "Queueing the SFX pack…",
     "queueingVideoEditorExport": "Queueing the Video Editor export…",
+    "preparingEpisode": "Checking cast, voices and framing…",
+    "stagingEpisode": "Saving the selected shots…",
     "recordingLineOnServer": "Recording the line on the server…",
     "regeneratingComicPanel": "Regenerating the comic panel…",
     "renderingShotOnServer": "Rendering the shot on the server…",

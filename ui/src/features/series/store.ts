@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { createEpisodePreparation } from './episodePreparation'
 import { contentLanguageForUi } from '../../lib/contentLanguage'
 import * as api from '../../api/client'
 import { emptySeriesLibrary, normalizeSeriesLibrary, normalizeSeriesProject } from './model'
@@ -11,7 +12,8 @@ export interface SeriesRemoteScope extends SeriesWriteScope { snapshot: SeriesPr
 
 const activeKey = (workspace: string): string => `maestro-series-lab-active:${workspace}`
 
-interface SeriesState {
+export interface SeriesState {
+  preparation: ReturnType<typeof createEpisodePreparation>
   workspace: string
   library: SeriesLibrary
   activeSeriesId: string
@@ -173,6 +175,7 @@ function adoptNewSeries(set: (partial: Partial<SeriesState>) => void, get: () =>
 }
 
 export const useSeriesStore = create<SeriesState>((set, get) => ({
+  preparation: createEpisodePreparation(get),
   workspace: initialWorkspace,
   library: emptySeriesLibrary(initialWorkspace),
   activeSeriesId: '',

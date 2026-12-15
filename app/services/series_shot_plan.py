@@ -529,17 +529,25 @@ def _shot_framing(layout: dict[str, Any], shot: dict[str, Any], card: dict[str, 
     return classify_framing(shot.get("framing", ""), 0 if card else len(entries))
 
 
+def speaking_mark(entries: list[dict], beat: dict) -> int | None:
+    """The copy that speaks, before unlinked entries are removed from the planned cast."""
+    index = beat.get("castIndex")
+    character = beat.get("characterId")
+    if type(index) is int and 0 <= index < len(entries) and entries[index]["characterId"] == character:
+        return index
+    return next((number for number, item in enumerate(entries) if item["characterId"] == character), None)
+
+
 def _speaker_index(series: dict[str, Any], shot: dict[str, Any], cast: list[dict[str, Any]], beat: dict[str, Any]) -> int | None:
     """The planned cast member who says ``beat``. ``castIndex`` counts in ``layout2d.cast``; the plan leaves out members
     without a kit, so it is moved to the planned cast. Without it the speaker is the first member who is that
     character, not the first copy of its kit (two characters can share one kit)."""
-    index = beat.get("castIndex")
-    if type(index) is int and cast:
+    if "castIndex" in beat and cast:
         entries = _cast_entries(shot)
-        if (0 <= index < len(entries) and entries[index]["characterId"] == beat.get("characterId")
-                and kit_ref(series, entries[index]["characterId"])):
+        index = speaking_mark(entries, beat)
+        if index is not None and kit_ref(series, entries[index]["characterId"]):
             return sum(1 for entry in entries[:index] if kit_ref(series, entry["characterId"]))
-    return next((number for number, item in enumerate(cast) if item["characterId"] == beat.get("characterId")), None)
+    return speaking_mark(cast, beat)
 
 
 def _copies(series: dict[str, Any], cast: list[dict[str, Any]], kit_id: str) -> list[int]:
