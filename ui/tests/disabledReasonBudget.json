@@ -173,7 +173,6 @@
   "src/features/series/SeriesReferenceGenerator.tsx": 4,
   "src/features/series/SeriesRenderActions.tsx": 4,
   "src/features/series/SeriesReviewPanel.tsx": 11,
-  "src/features/series/SeriesServerRender.tsx": 3,
   "src/features/series/SeriesSetupPanel.tsx": 9,
   "src/features/series/SeriesShotProduction.tsx": 1,
   "src/features/series/SeriesShotReferencePanel.tsx": 1,

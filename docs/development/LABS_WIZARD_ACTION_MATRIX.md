@@ -1367,6 +1367,11 @@ titles. `production.review` stays the vision QA tool. Coverage is in
 
 ## Series shots by instruction
 
+`series.episode.prepare` checks the open, saved episode and lists shot readiness,
+missing voice or art, and optional camera choices. `series.episode.stage` saves
+only confirmed combinations of shot and option IDs at the checked revision.
+Both use `seriesShots.prepareEpisode`. Neither starts a render.
+
 `series.shots.edit_by_instruction` edits one shot of the open (or named) episode by
 its number (`#N`, "the fifth shot" is 5) or id through `seriesShots.edit`,
 registered by `registerSeriesShotEditCapabilities` in

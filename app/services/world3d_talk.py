@@ -250,7 +250,7 @@ def _replace_tracks(document: dict, prefix: str, lines: list[dict], workspace: s
     return [track["id"] for track in added]
 
 
-def _nine_mouths(kit: dict) -> None:
+def require_model_mouths(kit: dict) -> None:
     missing = [state for state in ("closed", "small", "wide", "round", "pressed", "medium", "pucker", "bite", "tongue")
                if not _approved((kit.get("mouth") or {}).get(state))]
     if missing:
@@ -259,7 +259,7 @@ def _nine_mouths(kit: dict) -> None:
 
 def _apply_model_face(document: dict, slot: dict, kit: dict, lines: list[dict], *, workspace: str, pose: str, blink: bool) -> dict:
     """Same cues, blink and soundtrack as a cutout. The slot stays a model; the cap reads ``faceDecal.art``."""
-    _nine_mouths(kit)
+    require_model_mouths(kit)
     talk = talk_block(kit, lines, pose=pose, duration=float(document.get("duration") or 10), blink=blink)
     decal = slot["faceDecal"]
     art = dict(decal.get("art") or {})

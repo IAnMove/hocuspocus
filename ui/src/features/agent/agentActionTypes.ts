@@ -17,6 +17,8 @@ export const AGENT_ACTION_TYPES = [
   'room_sets',
   'video2d_templates',
   'production_works',
+  'prepare_series_episode',
+  'stage_series_episode',
   'edit_series_shot',
   'rerender_series_shot',
   'regenerate_series_line_voice',
