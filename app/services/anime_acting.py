@@ -5,6 +5,8 @@ import math
 import re
 import unicodedata
 
+from services import anime_pauses
+
 FPS = 24
 ARRIVAL = {"run": 1.5, "walk": 2.75}
 # gesture, expression, listener's expression and breath before the next sentence
@@ -91,7 +93,7 @@ def establishing(plan):
     return not _continue_shot(plan) and bool(plan["story"].get("place") or plan["assets"].get("background"))
 
 
-def timeline(plan, measured):
+def timeline(plan, measured, *, mark_pauses=False):
     story = plan["story"]
     lines = story["lines"]
     detail = story.get("detail") or _has_insert(plan)
@@ -106,6 +108,8 @@ def timeline(plan, measured):
         start = math.ceil(cursor * FPS - 1e-8) / FPS
         length = measured[i]["duration"] if measured else _estimate(line["text"])
         row = _row(line, i, start, length, insert, len(lines))
+        if mark_pauses or line.get("afterPause"):
+            row["gestureCue"] = anime_pauses.cue(row["text"], length, measured[i] if measured else None, FPS)
         result.append(row)
         gap = ACTING[row["beat"]][3] + (.4 if row["shot"] == "detail" else 0)
         cursor = row["end"] + line.get("pause", gap)
@@ -137,12 +141,27 @@ def _at(events, time, **beat):
     events.setdefault(point, {"time": point}).update(beat)
 
 
+def _wait_for_pause(events, row, look, action, expression, gaze):
+    # Meet the partner's eyes first. Lead the arm by four frames, then let the listener follow.
+    cue = row["start"] + row["gestureCue"]["offsetFrames"] / FPS
+    tail = row["end"] - cue
+    _at(events, row["start"] - .24, transition=.28, action="rest", expression="neutral",
+        lookX=look * .78, lookY=-.08)
+    _at(events, cue - 4 / FPS, transition=4 / FPS, expression=expression, lookX=gaze[0], lookY=gaze[1])
+    _at(events, cue, transition=min(.35, tail * .55), action=action)
+    if tail > 1.65 and action not in {"heart", "rest"}:
+        _at(events, row["end"] - .55, action="rest", transition=.45)
+
+
 def _speaker(events, row, look, span):
     action, expression, _, _ = ACTING[row["beat"]]
     action = row.get("gesture", action)
     lost = row["beat"] in {"sad", "fear"}
     start = row["start"]
     gaze = _gaze(look, row.get("look"))
+    if "offsetFrames" in row.get("gestureCue", {}):
+        _wait_for_pause(events, row, look, action, expression, gaze)
+        return
     _at(events, start - .24, transition=.28, action="rest", expression=expression,
         lookX=look * .28 if lost else gaze[0], lookY=.52 if lost else gaze[1])
     _at(events, start + min(.55, span * .22), transition=min(.46, span * .3),
@@ -160,7 +179,8 @@ def _listener(events, row, look, span):
     reaction = ACTING[row["beat"]][2]
     _at(events, row["start"] - .12, transition=.36, action="rest", lookX=look * .83,
         lookY=-.04, expression="neutral")
-    offset = min(span * .52, .69)
+    pause = row.get("gestureCue", {}).get("offsetFrames")
+    offset = min(span * .52, .69) if pause is None else (pause + 4) / FPS
     response = {"worried": "heart", "happy": "nod", "surprised": "rest", "neutral": "rest"}
     action = "listen" if row["beat"] == "ask" and span > 2.2 else response[reaction]
     x, y = _gaze(look, row.get("look") if row.get("look") in {"sky", "horizon"} else None)

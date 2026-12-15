@@ -62,7 +62,7 @@ def _air(plan):
     return layers
 
 
-def _voices(plan, workspace_dir):
+def measure_voices(plan, workspace_dir):
     takes = plan["assets"].get("takes")
     if not takes:
         return [], []
@@ -125,7 +125,7 @@ def _scenes(plan, measured, compile_cels):
 def direct(data, workspace_dir, compile_cels, compose_board):
     plan = anime_script.plan(data)
     validate_paintings(plan, workspace_dir)
-    measured, warnings = _voices(plan, workspace_dir)
+    measured, warnings = measure_voices(plan, workspace_dir)
     shaped = anime_edit.join(list(_scenes(plan, measured, compile_cels)))
     if "director" in plan:
         anime_board.apply(shaped, plan["director"], compose_board)

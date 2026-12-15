@@ -69,6 +69,7 @@ main:has(.editing){width:min(1480px,95%)}
 #cameraDesk label{display:block;color:var(--fog);font-size:.92em;margin:1.05em 0 .5em}
 #cameraDesk select{width:100%;margin-top:.33em;color:white;font-size:1.05em}
 #cameraDesk .row{gap:7px}
+#gesture{margin-bottom:.8em;width:100%;color:#a9e3dd}
 #cameraDesk button{font-size:.88em;padding:.5em;flex:1}
 #cameraDesk button:disabled{opacity:.55;cursor:default;border-color:var(--line)}
 #cameraDesk .hint,#changes{font-size:.9em;margin:1em 0;overflow-wrap:anywhere}
@@ -146,6 +147,7 @@ main:has(.editing){width:min(1480px,95%)}
     </select>
   </label>
   <p id="takeReview" class="hint"></p>
+  <button id="gesture" hidden></button>
   <div class="row"><button id="original" aria-pressed="false"></button>
     <button id="resetNotes" data-en="Reset all">Restaurar todo</button></div>
   <p id="changes" role="status"></p>

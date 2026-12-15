@@ -8,6 +8,7 @@ from pathlib import Path
 from services import anime_board, anime_script, video2d_compile
 
 from scripts.anime import phrases, recut, writer
+from scripts.anime.notes import decisions_from, validate_brief
 from scripts.anime.transport import LocalAPI
 from scripts.film_review.probe import local
 
@@ -21,13 +22,16 @@ Example format {"decisions":[{"line":2,"motion":"hold","reason":"Let the listene
 
 
 def add_options(cli):
-    group = cli.add_argument_group("Optional camera and foreground direction")
+    group = cli.add_argument_group("Optional acting, camera and foreground direction")
     group.add_argument("--director", choices=anime_board.STYLES, help="Stage and check every shot")
     group.add_argument("--scenery", choices=anime_board.SCENERY, help="Near-plane decoration, chosen per set by default")
     group.add_argument("--motion", nargs=2, action="append", metavar=("LINE", "MOVE"),
                        help="Choose hold, left, right, push or pull for a numbered line. Repeat for more lines")
     group.add_argument("--on-words", nargs=2, action="append", metavar=("WORDS", "MOVE"),
                        help="Find one line by a unique spoken phrase and direct its shot")
+    group.add_argument("--after-pause", action="append", metavar="WORDS",
+                       help="Find one line by its words. Wait for its longest speech pause before the gesture")
+    group.add_argument("--acting-brief", help="Direct one gesture, gaze and pause with --llm and --model. Lead with the actor name to lock it")
     group.add_argument("--edit-camera", action="store_true",
                        help="Include an offline camera editor in player.html. Implies --html and --director auto")
     group.add_argument("--camera-file", type=Path, metavar="NOTES",
@@ -37,18 +41,31 @@ def add_options(cli):
                        help="With --recut, restrict the camera writer to editable shots with optical review flags")
 
 
+def _line(words, rows, flag):
+    if not words.strip() or len(words) > 180:
+        raise ValueError(f"{flag} expects 1 to 180 characters")
+    found = [i for i, row in enumerate(rows, 1) if phrases.contains(row["text"], words)]
+    if len(found) != 1:
+        raise ValueError(f"{flag} must match exactly one line. Choose a longer phrase or mark the script.")
+    return found[0]
+
+
+def _after_pause(spec, phrases):
+    source = anime_script.expand(spec)
+    rows = list(source["story"]["lines"])
+    for words in phrases:
+        i = _line(words, rows, "--after-pause") - 1
+        rows[i] = {**rows[i], "afterPause": True}
+    return {**source, "story": {**source["story"], "lines": rows}}
+
+
 def _manual(args, rows):
     for line, motion in args.motion or ():
         if not re.fullmatch(r"[1-9]|1[0-9]|20", line) or int(line) > len(rows):
             raise ValueError("--motion needs a line number in the script")
         yield {"line": int(line), "motion": motion}
     for words, motion in args.on_words or ():
-        if not words.strip() or len(words) > 180:
-            raise ValueError("--on-words expects 1 to 180 characters")
-        found = [i for i, row in enumerate(rows, 1) if phrases.contains(row["text"], words)]
-        if len(found) != 1:
-            raise ValueError("--on-words must match exactly one line. Use --motion with a line number instead.")
-        yield {"line": found[0], "motion": motion}
+        yield {"line": _line(words, rows, "--on-words"), "motion": motion}
 
 
 def _camera_file(args):
@@ -70,20 +87,26 @@ def _camera_file(args):
 
 
 def preflight(args):
+    if (args.after_pause or args.acting_brief is not None) and (args.recut or args.camera_file):
+        raise ValueError("--after-pause and --acting-brief change the acting. Rehearse recorded.json without "
+                         "--recut or --camera-file.")
     if args.focus_review and not (args.recut and args.camera_brief):
         raise ValueError("--focus-review needs --recut and --camera-brief")
     if args.camera_file:
         return _camera_file(args)
-    if args.camera_brief is not None:
-        if not args.llm or not args.model or not 1 <= len(args.camera_brief.strip()) <= 800:
-            raise ValueError("--camera-brief requires --llm, --model and a short brief (up to 800 characters)")
-        LocalAPI(args.llm)  # Reject remote addresses before requesting any media.
+    validate_brief("--camera-brief", args.camera_brief, args)
+    validate_brief("--acting-brief", args.acting_brief, args)
 
 
 def configure(spec, args, camera=None):
     if camera is not None:
         return {**spec, "director": camera}
-    if not any((args.recut, args.director, args.scenery, args.motion, args.on_words, args.camera_brief, args.edit_camera)):
+    if (args.after_pause or args.acting_brief) and "revision" in spec.get("director", {}):
+        raise ValueError("To change acting, use a script without a locked camera revision or shot notes")
+    if args.after_pause:
+        spec = _after_pause(spec, args.after_pause)
+    elif not any((args.recut, args.director, args.scenery, args.motion, args.on_words,
+                  args.camera_brief, args.acting_brief, args.edit_camera)):
         return spec
     rows = anime_script.plan(spec)["story"]["lines"]
     notes = dict(spec.get("director", {}))
@@ -111,23 +134,9 @@ def shot_list(result):
 
 
 def _check(obj, allowed, *, optional=False):
-    decisions = obj.get("decisions")
-    if optional and obj == {"decisions": []}:
-        return []
-    if set(obj) != {"decisions"} or not isinstance(decisions, list) or not 1 <= len(decisions) <= 5:
-        raise ValueError("Return just a decisions array with 1 to 5 entries")
-    seen = set()
-    for row in decisions:
-        if not isinstance(row, dict) or set(row) != {"line", "motion", "reason"}:
-            raise ValueError("Each decision needs line, motion and reason only")
-        n, reason = row["line"], row["reason"]
-        if type(n) is not int or n not in allowed or n in seen:
-            raise ValueError(f"Choose each editable line at most once from {sorted(allowed)}")
-        if row["motion"] not in anime_board.MOTIONS:
-            raise ValueError(f"Choose motion from {anime_board.MOTIONS}")
-        if not isinstance(reason, str) or not 1 <= len(reason.strip()) <= len(reason) <= 120 or not reason.isprintable():
-            raise ValueError("Use a short reason on one line")
-        seen.add(n)
+    decisions = decisions_from(obj, allowed, ("motion",), optional=optional)
+    if any(row["motion"] not in anime_board.MOTIONS for row in decisions):
+        raise ValueError(f"Choose motion from {anime_board.MOTIONS}")
     return decisions
 
 

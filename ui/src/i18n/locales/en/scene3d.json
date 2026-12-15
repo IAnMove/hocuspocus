@@ -915,6 +915,13 @@
       "overscan": "Background enlarged to cover the shot.",
       "pickup": "After changing recordings or images, directions tied to dialogue will carry over. Other shot notes will be removed.",
       "save": "Download shot list",
+      "afterPause": "Wait for the pause",
+      "noPause": "No clear internal pause. The original timing is unchanged.",
+      "gesture": {
+        "voice": "Gesture after a speech pause",
+        "estimate": "Gesture estimated from punctuation"
+      },
+      "timingChanged": "The edit changed. Review the shot list before applying the camera again.",
       "export": "Download camera.json",
       "import": "Open camera.json",
       "invalid": "Choose a valid camera.json up to 16 KiB, with one note per shot.",

@@ -5,7 +5,7 @@ Use only ids and filenames from the series bible for characters, kits, poses, lo
 
 Check kit animations, approved poses and missing sounds. For world3d.templates.plan and .suggest pass speakers and cast_size including listeners. Assign castSlots. Optional 2D advice: call series.shot.direct with duration, mood, cast back to front and timed lines. Check warnings. Only custom renderers apply the camera keys and gestures.
 
-For drawn anime try `scenes.anime.direct` with `{"story":"anime-sky","full":true}`. Add `input.director={}` for a per-frame framing check. Read `result.director.shots`. Use `input.director.overrides=[{"line":2,"motion":"hold"}]` to keep the camera still for the second line. Choose hold, left, right, push or pull. To address a shot number directly, send the matching `director.revision`. Inspect `result.media` before generating. `scenes.catalog` kind `cels` has scripts and presets for `scenes.cels.compose`.
+For drawn anime try `scenes.anime.direct` with `{"story":"anime-sky","full":true}`. Add `input.director={}` for a per-frame framing check. Read `result.director.shots`. Use `input.director.overrides=[{"line":2,"motion":"hold"}]` to keep the camera still for the second line. Choose hold, left, right, push or pull. To address a shot number directly, send the matching `director.revision`. On a two-part line such as “No es un perro. Mira arriba.” use `"gesture":"point","look":"sky","afterPause":true` for the speaker to wait until speech resumes. Check `gestureCue.source` on the primary shot. Only `voice` uses a recorded pause. Inspect `result.media` before generating. `scenes.catalog` kind `cels` has scripts and presets for `scenes.cels.compose`.
 
 ## The shape of the work
 

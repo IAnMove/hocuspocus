@@ -915,6 +915,13 @@
       "overscan": "He ampliado el fondo para que cubra todo el plano.",
       "pickup": "Al cambiar las grabaciones o las imágenes se conservarán las indicaciones asociadas a frases. Se quitarán las de los planos sin frase.",
       "save": "Descargar ficha",
+      "afterPause": "Esperar a la pausa",
+      "noPause": "No hay una pausa interna clara. Se conserva el gesto habitual.",
+      "gesture": {
+        "voice": "Gesto tras la pausa de voz",
+        "estimate": "Gesto estimado por la puntuación"
+      },
+      "timingChanged": "Ha cambiado el montaje. Revisa los planos antes de volver a aplicar la cámara.",
       "export": "Descargar camera.json",
       "import": "Abrir camera.json",
       "invalid": "Usa un camera.json válido de hasta 16 KiB, con una sola indicación por plano.",

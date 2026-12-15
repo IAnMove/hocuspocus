@@ -91,7 +91,7 @@ test('a camera rehearsal uses the active workspace, stays compact and never open
   const before = globalThis.fetch
   const posted: Record<string, unknown>[] = []
   const director = { revision: 'a'.repeat(64), fps: 24, shots: [
-    { shot: 1, startFrame: 0, endFrame: 60, line: 1, lines: [1, 2], motion: 'hold' },
+    { shot: 1, startFrame: 0, endFrame: 60, line: 1, lines: [1, 2], motion: 'hold', gestureCue: { source: 'voice', frame: 38 } },
   ] }
   globalThis.fetch = (async (_url, init) => {
     posted.push(JSON.parse(String(init?.body)).input)
@@ -106,6 +106,7 @@ test('a camera rehearsal uses the active workspace, stays compact and never open
     const outcome = await capability.execute(action, { adapters: createDefaultApplicationAdapters(), workspace: 'home' })
     assert.deepEqual(posted, [{ story: 'anime-sky', workspace: 'home', full: false, director: {} }])
     assert.match(outcome.message, /#1 · Line 1 · 0–59 · Lock camera/)
+    assert.match(outcome.message, /Gesture after a speech pause 38/)
     assert.ok(outcome.message.includes(director.revision))
     assert.deepEqual(outcome.metadata, { status: 'completed', result: { director } })
   } finally { globalThis.fetch = before }

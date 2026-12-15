@@ -11,7 +11,7 @@ import { actorOffset } from '../src/lib/scene2d/cel/stride'
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' })
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, Event: dom.window.Event,
   localStorage: dom.window.localStorage, sessionStorage: dom.window.sessionStorage })
-const { readScript, recordDraft, rehearse, retakeDraft, takesFor } = await import('../src/features/scene2d/cel/animeDirector')
+const { readScript, recordDraft, rehearse, retakeDraft, takesFor, timeGesture } = await import('../src/features/scene2d/cel/animeDirector')
 const { actorScript, rememberScript } = await import('../src/features/scene2d/cel/lastScript')
 const original = globalThis.fetch
 test.afterEach(() => { globalThis.fetch = original; localStorage.clear() })
@@ -252,4 +252,47 @@ test('key lighting is optional and flight is deterministic, seekable and starts 
   assert.ok(b.alpha > .5)
   assert.deepEqual(flight(5, 2, 8, 12, 1800, .7), b)
   assert.notDeepEqual(flight(85, 2, 8, 12, 1800, .7), b)
+})
+
+
+test('retime one gesture on existing takes and anchor shot notes only after checking the new cut', async () => {
+  const signal = new AbortController().signal
+  const scene = celStarter(480, 270), frames = Math.round(scene.duration * 24)
+  const prior = 'a'.repeat(64), next = 'b'.repeat(64)
+  const overrides = [{ shot: 1, motion: 'hold' }]
+  const assets = { takes: ['voice.wav'] }
+  const input = { ...source, assets, director: { revision: prior, overrides } }
+  let calls = 0, angle = 'close'
+  globalThis.fetch = async (target, init) => {
+    calls++
+    assert.equal(target, '/api/v1/scenes/templates/commands')
+    const command = JSON.parse(String(init?.body))
+    assert.equal(command.operation, 'scenes.anime.direct')
+    assert.deepEqual(command.input.assets, assets)
+    const delayed = command.input.story.lines[0].afterPause
+    const revision = delayed ? next : prior
+    const notes = command.input.director
+    if (notes.overrides.length) {
+      assert.deepEqual(notes.overrides, overrides)
+      assert.equal(notes.revision, revision)
+    } else assert.equal(notes.revision, undefined)
+    const shot = { shot: 1, line: 1, lines: [1], startFrame: 0, endFrame: frames, angle,
+      review: { issues: [], checkedFrames: frames }, motion: 'hold',
+      ...(delayed && { gestureCue: { source: 'voice', frame: 24 } }) }
+    const director = { shots: [shot], revision, fps: 24, frames, style: 'auto', scenery: 'auto' }
+    return Response.json({ status: 'completed', result: { state: 'prepared', document: scene,
+      mode: 'recorded', warnings: [], cuts: [{ start: 0 }], media: [], director } })
+  }
+  const draft = await rehearse(input, 'moon', signal)
+  const timed = await timeGesture(draft, 1, 'moon', signal)
+  assert.deepEqual(timed.director?.shots[0].gestureCue, { source: 'voice', frame: 24 })
+  assert.deepEqual(timed.source.director, { revision: next, overrides })
+  assert.deepEqual(draft.source, input)
+  assert.equal(calls, 3)
+  const original = await timeGesture(timed, 1, 'moon', signal)
+  assert.deepEqual(original.source, input)
+  assert.equal(calls, 5)
+  angle = 'two'
+  await assert.rejects(timeGesture(draft, 1, 'moon', signal))
+  assert.equal(calls, 6)
 })

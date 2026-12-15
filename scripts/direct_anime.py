@@ -20,6 +20,7 @@ from scripts.anime import (
     dubbing,
     media,
     outline,
+    performance,
     phrases,
     pickup,
     recut,
@@ -186,6 +187,10 @@ def direct(args):
         dump(folder / "story.json", spec)
         dump(folder / "media.commands.json", anime_script.plan(spec)["media"])
     dump(folder / "recorded.json", ready)
+    if args.acting_brief:
+        spec, ready = performance.direct(spec, ready, args, dump)
+        dump(folder / "story.json", spec)
+        dump(folder / "recorded.json", ready)
     work = folder / "media"
     result, before, source = direction.compile_scene(ready, args, dump, previous)
     if previous:

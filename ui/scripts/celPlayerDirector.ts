@@ -81,7 +81,25 @@ function selection(active: Board, defaults: Defaults, i: number, comparing: bool
   byId('take').textContent = say('Plano ', 'Shot ') + take.shot + ' / ' + active.shots.length
 }
 
-export function cameraDesk(source: Source, say: Say, show: (drawing: AnimatorScene) => void, replay: () => void) {
+function gestureMark(board: Board, index: number, say: Say, jump: (n: number) => void) {
+  const cue = board.shots[index].gestureCue
+  const mark = button('gesture')
+  mark.hidden = !cue
+  if (!cue) return
+  mark.disabled = cue.source === 'noPause'
+  if (cue.source === 'noPause') {
+    mark.textContent = say('Sin pausa interna clara', 'No clear internal pause')
+    mark.onclick = null
+    return
+  }
+  const label = cue.source === 'voice' ? say('Gesto tras la pausa', 'Gesture after pause')
+    : say('Gesto estimado', 'Estimated gesture')
+  mark.textContent = label + ' · ' + (cue.frame + 1)
+  mark.onclick = () => jump(cue.frame)
+}
+
+export function cameraDesk(source: Source, say: Say, show: (drawing: AnimatorScene) => void,
+                           replay: () => void, jump: (n: number) => void) {
   const { board: base, scene, defaults } = source
   const original = directAnimation({ document: scene, board: base })
   let board = base, edited = original
@@ -94,6 +112,7 @@ export function cameraDesk(source: Source, say: Say, show: (drawing: AnimatorSce
     const review = (comparing ? original : edited).reviews[i]
     const text = changes(board, base, say)
     selection(active, defaults, i, comparing, say)
+    gestureMark(active, i, say, jump)
     byId('takeReview').textContent = summary(say, take.angle === 'detail', review)
     const initial = base.shots[i]
     button('undoShot').disabled = comparing || (take.reason !== 'note' && initial.reason !== 'note') || !changed(board, base, i)

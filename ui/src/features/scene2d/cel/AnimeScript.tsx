@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { AnimatorScene } from '../../../lib/scene2d/types'
 import { PALETTES } from '../../../lib/scene2d/cel/contract'
 import { actorScript } from './lastScript'
-import { animeExamples, readScript, recordDraft, rehearse, retakeDraft, type AnimeDraft } from './animeDirector'
+import { animeExamples, readScript, recordDraft, rehearse, retakeDraft, timeGesture, type AnimeDraft } from './animeDirector'
 import { button, field, highlight, useCelLabel } from './labels'
 import { AnimeReview } from './AnimeReview'
 
@@ -154,6 +154,7 @@ function ScriptEditor({ workspace, scene, onUpdate, onSelect, onSeek }: Props) {
     {progress && <p role="status">{progress} <button type="button" className={button} onClick={() => pending.current?.abort()}>{t('cancel')}</button></p>}
     {error && <p role="alert" className="break-words text-amber-300">{error}</p>}
     {preview && <fieldset className="min-w-0" disabled={!!progress} title={progress || undefined}><AnimeReview workspace={workspace} draft={preview} apply={() => apply(preview)} generate={run}
+      timing={line => void prepare(signal => timeGesture(preview, line, workspace, signal))}
       direct={notes => void prepare(signal => {
         const source = { ...preview.source }
         if (notes) source.director = notes

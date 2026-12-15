@@ -2,6 +2,15 @@ import { MOTIONS, PACES, SCENERY, type CameraNote, type DirectionNotes, type Mot
 import { appliesTo } from '../../../lib/scene2d/cel/cameraFile'
 import type { AnimeDraft } from './animeDirector'
 
+function validGesture(shot: ReviewedShot, total: number) {
+  const cue = shot.gestureCue
+  if (cue === undefined) return true
+  if (!cue || !shot.line) return false
+  if (cue.source === 'noPause') return !('frame' in cue)
+  return (cue.source === 'voice' || cue.source === 'estimate') &&
+    Number.isInteger(cue.frame) && cue.frame >= 0 && cue.frame < total
+}
+
 /** One framing review per actual cut, never a look-up by rounded seconds or dialogue index. */
 export function readBoard(board: ReviewedBoard | undefined, cuts: { start: number }[], duration: number) {
   if (!board) return
@@ -14,7 +23,7 @@ export function readBoard(board: ReviewedBoard | undefined, cuts: { start: numbe
     const end = Math.round((cuts[i + 1]?.start ?? duration) * fps)
     if (s.shot !== i + 1 || s.startFrame !== Math.round(cuts[i].start * fps) || s.endFrame !== end ||
         s.startFrame >= end || !MOTIONS.includes(s.motion) || !Array.isArray(s.lines) ||
-        !Array.isArray(s.review?.issues) || s.review.checkedFrames !== end - s.startFrame) {
+        !validGesture(s, frames) || !Array.isArray(s.review?.issues) || s.review.checkedFrames !== end - s.startFrame) {
       throw new Error('Invalid camera review')
     }
   })

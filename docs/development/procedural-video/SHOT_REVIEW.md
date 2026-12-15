@@ -74,6 +74,41 @@ app/env/bin/python scripts/direct_anime.py docs/development/procedural-video/pel
   --mp4 --quality final --html --review --out episodio
 ```
 
+## Dirigir el gesto desde la voz
+
+Prueba la cuarta frase de [Por los pelos](pelos.story.json). Dani dice «No es un perro. Mira arriba». Si señala antes de la pausa, adelanta la sorpresa. En Video 2D selecciona su plano, pulsa **Esperar a la pausa** y comprueba el dibujo del inicio del gesto. Pulsa de nuevo para volver a la interpretación anterior. La aplicación conserva los archivos de voz y el encuadre elegido. Si existen indicaciones por número de plano, comprueba los cortes antes de vincularlas al nuevo ensayo.
+
+Puedes dar la misma indicación sin modelo. Si ya tienes la salida `episodio` del ejemplo anterior, usa las grabaciones. Para ensayar en silencio, cambia el argumento por la ruta del guion y omite `--media-dir`.
+
+```sh
+app/env/bin/python scripts/direct_anime.py episodio/recorded.json --media-dir episodio/media \
+  --after-pause "Mira arriba" --score rail --edit-camera --out prueba-gesto
+```
+
+`--after-pause` busca la frase completa a partir de palabras que solo aparezcan en un turno. Se puede repetir. En JSON equivale a añadir `"afterPause":true` a la réplica. El gesto puede ser el que ya tenga la frase o el que elijas con `gesture`. Para probarlo en el reproductor, pulsa **Gesto tras la pausa** o **Gesto estimado** en el plano correspondiente.
+
+| `gestureCue.source` | Cómo se decide el instante |
+| --- | --- |
+| `voice` | Con una toma, se busca la pausa interna más larga entre signos de habla de la boca. Se piden al menos 200 ms de pausa, 240 ms antes y 460 ms después, sin contar el silencio exterior. |
+| `estimate` | Sin toma, se estima el punto de reanudación a partir de la puntuación que separa dos partes de la frase. Al grabar se comprueba de nuevo. |
+| `noPause` | La toma o el texto no dan una señal clara. Se respeta el gesto habitual. No se inventa un instante. |
+
+En `director.shots`, `gestureCue.frame` cuenta desde el inicio del episodio y empieza en 0. Marca el comienzo del movimiento de la mano. Los ojos se anticipan cuatro fotogramas y quien escucha empieza a reaccionar cuatro después si está presente. El brazo tarda varios dibujos en llegar a su pose final. El método reconoce silencios. No identifica qué palabra exacta está sonando.
+
+### Encargarle la actuación al modelo
+
+Con el [servidor local y su identificador](ANIME_DIRECTOR.md#pedir-diálogo-a-un-modelo-pequeño) puedes describir el cambio sin indicar el número de la frase ni escribir sus palabras. Para que decida también la pose, elimina el campo `gesture` de la cuarta frase en una copia de `recorded.json` y usa esa copia como entrada.
+
+```sh
+app/env/bin/python scripts/direct_anime.py episodio/recorded.json --media-dir episodio/media \
+  --llm "$BASE" --model "$MODELO" --acting-brief 'Dani debe corregir el malentendido del perro. Que espere a terminar la primera parte de la frase antes de señalar al cielo. Da una sola indicación, sin cambiar las palabras.' \
+  --edit-camera --score rail --out actuacion
+```
+
+Pide un cambio por vez, en hasta 800 caracteres. Si empiezas por el nombre del personaje tal como figura en el reparto, solo se podrán modificar sus intervenciones. Para dejar abierta la elección, empieza describiendo la acción. El modelo recibe los nombres, las frases, la intención, el plano, las marcas fijas y el tipo de pausa disponible. Solo puede indicar un gesto, una mirada y si espera en una única réplica. Si ninguna encaja, puede dejar la lista vacía. Las marcas explícitas del guion tienen prioridad. El motor calcula el instante y comprueba que las peticiones de voz e imagen sigan intactas. Revisa la decisión en `acting/decisions.json` y la actuación en `render/player.html`. Si falla la validación dos veces, quedan las tomas y el guion en `recorded.json` para repetir sin grabar.
+
+Se puede pedir `--camera-brief` en la misma orden. La cámara recibe la nueva actuación. Para cambiar el gesto usa un guion sin `director.revision` ni indicaciones por número de plano. Reserva `--recut` y `--camera-file` para volver a montar una interpretación ya aprobada. Las indicaciones por línea pueden mantenerse.
+
 ## Dar una segunda pasada con el MP4 anterior
 
 `--recut` lee una producción de `direct_anime.py` con `recorded.json`, `production.json`, `clip.maestro-scene.json`, el MP4 y los medios. Admite los archivos de render en `render/` o junto al guion. Vuelve a medir la película. Comprueba el reloj, las frases, las pistas, los cortes y, si ya había director, la revisión del montaje. Copia las grabaciones, la música y las ilustraciones. El proyecto original permanece intacto. Usa una carpeta de salida externa.

@@ -1,4 +1,5 @@
-import { forRetake, readBoard } from './cameraNotes'
+import i18n from '../../../i18n'
+import { cameraSettings, forRetake, readBoard } from './cameraNotes'
 import type { ReviewedBoard } from '../../../lib/scene2d/cel/storyboard'
 import { parseSceneFile } from '../../../lib/sceneFile'
 import examples from '../../../../../app/shared/anime_examples.json' with { type: 'json' }
@@ -71,6 +72,33 @@ export async function rehearse(source: Spec, workspace: string, signal: AbortSig
   const energy = result.warnings?.some((w: { code: string }) => w.code === 'using_audio_energy')
   const director = readBoard(result.director, result.cuts, document.duration)
   return { source, document, media: result.media, mode: result.mode, energy, cuts: result.cuts, director }
+}
+
+function sameCut(before: ReviewedBoard, after: ReviewedBoard) {
+  return before.shots.length === after.shots.length && before.shots.every((s, i) => {
+    const next = after.shots[i]
+    return s.line === next.line && s.stage === next.stage && s.angle === next.angle && s.view === next.view &&
+      s.startFrame === next.startFrame && s.endFrame === next.endFrame
+  })
+}
+
+/** Change only a performance cue. Explicit shot notes have to be anchored to the new drawing again. */
+export async function timeGesture(draft: AnimeDraft, line: number, workspace: string, signal: AbortSignal) {
+  const source = structuredClone(draft.source)
+  const { lines } = source.story as { lines: { afterPause?: boolean }[] }
+  const row = lines[line - 1]
+  if (row.afterPause) delete row.afterPause
+  else row.afterPause = true
+  const notes = cameraSettings(draft)
+  const overrides = notes.overrides?.filter(n => 'line' in n)
+  source.director = { ...notes, revision: undefined, overrides }
+  const next = await rehearse(source, workspace, signal)
+  if (overrides?.length === notes.overrides?.length) return next
+  if (!draft.director || !next.director || !sameCut(draft.director, next.director)) {
+    throw new Error(i18n.t('scene3d:cel.board.timingChanged'))
+  }
+  source.director = { ...notes, revision: next.director.revision }
+  return rehearse(source, workspace, signal)
 }
 
 function pause(signal: AbortSignal) {

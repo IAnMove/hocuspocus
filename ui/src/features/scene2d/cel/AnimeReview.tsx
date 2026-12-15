@@ -6,7 +6,7 @@ import { button, highlight, useCelLabel } from './labels'
 import { AnimeTakes, type TakesProps } from './AnimeTakes'
 
 type Review = TakesProps & {
-  apply: () => void; direct: (notes?: DirectionNotes) => void
+  apply: () => void; direct: (notes?: DirectionNotes) => void; timing: (line: number) => void
   generate: (art: boolean, speech: boolean) => void
 }
 
@@ -61,7 +61,7 @@ export function AnimeReview(props: Review) {
         <Framing small scene={document} seconds={(start + (cuts[i + 1]?.start ?? document.duration)) / 2} />
         {i + 1} · {start.toFixed(2)} {t('timeUnit')}
       </div>)}</div>}
-    <AnimeBoard draft={draft} direct={props.direct} download={save} />
+    <AnimeBoard draft={draft} direct={props.direct} timing={props.timing} download={save} />
     <Media draft={draft} generate={generate} />
     {mode === 'recorded' && <AnimeTakes {...props} />}
     <p className="text-amber-300">{t('applyScriptHint')}</p>

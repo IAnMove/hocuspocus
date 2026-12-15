@@ -103,6 +103,21 @@ en 1. También puedes usar `aurora`, `comet`, `whale`, `signal` o `fireflies`.
 Deja un hueco libre entre los ocho efectos. Conserva los planos que quieras
 fijar y usa `shot:"auto"` para que el motor elija los demás.
 
+Si un personaje explica primero y señala después, prueba **una** réplica con
+`afterPause`. Mantén las poses que ya hubiera fijado el usuario. En
+`video2d_templates` elige la operación `scenes.anime.direct` y pasa como entrada
+el siguiente ensayo.
+
+```json
+{"version":1,"input":{"director":{},"story":{"title":"Desde el andén","lines":[{"who":"A","text":"¿Es un perro?"},{"who":"B","text":"No es un perro. Mira arriba.","gesture":"point","look":"sky","afterPause":true}]}}}
+```
+
+Busca `gestureCue` en el plano de esa línea. `estimate` es un ensayo por
+puntuación. Con las tomas, comprueba si cambió a `voice`. Si devuelve
+`noPause`, se mantiene el gesto habitual. No prometas sincronización con una
+palabra exacta. Para [delegar la elección del gesto en terminal](../development/procedural-video/SHOT_REVIEW.md#encargarle-la-actuación-al-modelo)
+usa `--acting-brief`. En MCP y en el Wizard el agente escoge esos campos directamente.
+
 Revisa los planos de `result.cuts` y las frases de `result.timeline`.
 Sin tomas son duraciones aproximadas con subtítulos. `result.media`
 contiene propuestas, sin trabajos en cola. Solo si se ha pedido producir,

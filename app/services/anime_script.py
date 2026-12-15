@@ -21,6 +21,8 @@ SAMPLES = {row["id"]: row["script"] for row in ANIME_EXAMPLES["entries"]}
 BEATS = ["quiet", "ask", "wonder", "fear", "anger", "joy", "sad", "resolve"]
 ANGLES = ["auto", "wide", "two", "close", "push", "reaction", "profile", "detail", "back", "sky"]
 SPEAKERS = ["vivian", "ryan", "serena", "aiden", "ono_anna", "sohee", "uncle_fu", "dylan", "eric"]
+GESTURES = ["rest", "nod", "listen", "heart", "point", "reach", "wave", "brace"]
+GAZES = ["partner", "sky", "horizon", "down", "away"]
 LOOKS = ["pilot", "courier", "runner", "scholar"]
 DESCRIPTION = (
     "Direct a short anime from dialogue. Read-only rehearsal, no models, no saves. "
@@ -29,6 +31,8 @@ DESCRIPTION = (
     '{"who":"B","text":"Yes."}]}}. No timings. Optional place (empty set) and detail (a story object) '
     'guide Qwen Image. Optional story.moment={"kind":"aurora","line":2} stages the reveal and directs both '
     "actors. Use aurora, comet, whale, fireflies, signal or radio. Line numbers start at 1. "
+    'For a delayed gesture after the longest internal pause set afterPause:true on that line. '
+    "In rehearsal the timing is estimated from punctuation. "
     "Set eyelids on a spoken line from 0 (normal blinking) to 1 (eyes closed while speaking). "
     'To continue a scene, set story.opening="continue" and use when="scene" plus elapsed seconds on an effect. '
     "Full returns result.document, timeline and proposed generation.image / generation.speech "
@@ -57,9 +61,10 @@ def _words(size, *, spoken=False):
 _LINE = _object({"who": {"enum": ["A", "B"]}, "text": _words(180, spoken=True),
                  "take": {"type": "integer", "minimum": 1, "maximum": 1000},
                  "pause": {"type": "number", "minimum": .1, "maximum": 6},
-                 "look": {"enum": ["partner", "sky", "horizon", "down", "away"]},
+                 "look": {"enum": GAZES},
                  "eyelids": {"type": "number", "minimum": 0, "maximum": 1},
-                 "gesture": {"enum": ["rest", "nod", "listen", "heart", "point", "reach", "wave", "brace"]},
+                 "afterPause": {"type": "boolean"},
+                 "gesture": {"enum": GESTURES},
                  "beat": {"enum": BEATS}, "shot": {"enum": ANGLES}}, "who", "text")
 _PLATE = CEL_SCHEMA["oneOf"][1]["properties"]
 _MARK = {"type": "number", "minimum": 0, "maximum": 100}

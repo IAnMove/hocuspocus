@@ -210,7 +210,7 @@ function select(index: number) {
   clip = clips[index]
   if (WITH_DIRECTOR && clip.board && clip.defaults) {
     const { scene, board, defaults } = clip
-    desk = cameraDesk({ scene, board, defaults }, say, drawing => { clip = { ...clip, scene: drawing }; redraw() }, replay)
+    desk = cameraDesk({ scene, board, defaults }, say, drawing => { clip = { ...clip, scene: drawing }; redraw() }, replay, jump)
     clip = { ...clip, scene: desk.initial }
   }
   loadArt(clip)

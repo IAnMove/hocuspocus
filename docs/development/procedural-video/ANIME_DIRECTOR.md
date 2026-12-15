@@ -63,6 +63,8 @@ Abre `por-los-pelos/render/player.html`, selecciona el plano de la última frase
 
 [El guion](pelos.story.json) incluye una entrada en carrera, un plano de espaldas y una aparición en el cielo. Para pedir las indicaciones a un modelo pequeño usa [`--camera-brief` con el servidor local](SHOT_REVIEW.md#dar-una-segunda-pasada-con-el-mp4-anterior).
 
+Para que Dani espere al segundo tramo de su frase antes de señalar, añade `--after-pause "Mira arriba"`. También puedes [pedir al modelo que elija el momento y el gesto](SHOT_REVIEW.md#encargarle-la-actuación-al-modelo) con `--acting-brief`. La toma de voz se conserva.
+
 ### Pedir diálogo a un modelo pequeño
 
 El escritor acepta un servidor **local** con `chat/completions`. Arranca o selecciona en tu aplicación habitual un modelo con plantilla de chat. Indica el puerto y el identificador que publica el servidor. No necesitas usar el mismo equipo de cómputo para texto y para imagen. Termina primero el guion y deja la GPU disponible antes de solicitar pinturas.

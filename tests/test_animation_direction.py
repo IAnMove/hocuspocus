@@ -336,3 +336,189 @@ def test_offline_camera_is_opt_in_and_exports_only_framing_choices(tmp_path):
     with pytest.raises(ValueError, match="Stale"):
         direct(parser().parse_args([str(script), "--camera-file", str(path), "--out", str(tmp_path / "wrong")]))
     assert not (tmp_path / "wrong/render").exists()
+
+@pytest.mark.parametrize("shape", [{"value": "X"}, {"viseme": "rest"}])
+def test_gesture_waits_for_an_internal_pause_and_the_listener_follows_later(shape):
+    from services import anime_acting, anime_pauses
+
+    sound = {"value": "B"} if "value" in shape else {"viseme": "E"}
+    text = "No es un perro. Mira arriba."
+    cues = [{**kind, "start": a, "end": b} for a, b, kind in [
+        (0, .45, shape), (.45, 1, sound), (1, 1.24, shape), (1.24, 1.5, sound), (1.5, 1.9, shape),
+        (1.9, 2.95, sound), (2.95, 4, shape)]]
+    timing = anime_pauses.cue(text, 4, {"cues": cues}, 24)
+    assert timing == {"source": "voice", "offsetFrames": 46}
+    row = {"who": "B", "start": 2, "end": 6, "beat": "quiet", "gesture": "point", "look": "sky",
+           "gestureCue": timing}
+    speaker = anime_acting.performance("B", [row], [])
+    listener = anime_acting.performance("A", [row], [])
+    look = next(b for b in speaker if b.get("lookY") == -.9)
+    point = next(b for b in speaker if b.get("action") == "point")
+    follow = next(b for b in listener if b.get("lookY") == -.9)
+    assert [round(b["time"] * 24) for b in (look, point, follow)] == [90, 94, 98]
+    assert anime_pauses.on_board({**row, "start": 5}, 24) == {"gestureCue": {"source": "voice", "frame": 166}}
+
+
+def test_punctuation_estimates_only_a_silent_rehearsal_and_a_missing_pause_keeps_the_old_performance():
+    from services import anime_acting, anime_pauses
+
+    text = "No es un perro. Mira arriba."
+    assert anime_pauses.cue(text, 3.5, None, 24)["source"] == "estimate"
+    assert anime_pauses.cue("空を見て。ほら！", 4, None, 24)["source"] == "estimate"
+    assert anime_pauses.cue("¿Me oyes?", 2, None, 24) == {"source": "noPause"}
+    voice = {"cues": [{"value": "X", "start": 0, "end": .8}, {"value": "H", "start": .8, "end": 2.2},
+                      {"value": "X", "start": 2.2, "end": 2.34}, {"value": "B", "start": 2.34, "end": 3.5}]}
+    timing = anime_pauses.cue(text, 3.5, voice, 24)
+    assert timing == {"source": "noPause"}
+    row = {"start": 1, "end": 4.5, "who": "A", "beat": "quiet", "gesture": "point", "look": "sky"}
+    for actor in ("A", "B"):
+        assert anime_acting.performance(actor, [row], []) == anime_acting.performance(actor, [{**row, "gestureCue": timing}], [])
+
+
+@requires_node
+def test_gesture_mark_tracks_the_right_location_and_does_not_change_the_cut(tmp_path):
+    story = deepcopy(SCRIPT)
+    story["lines"][2].update(text="No es un perro. Mira arriba.", gesture="point", look="sky")
+    story["changes"] = [{"line": 3, "set": "coast"}]
+    original = _run(story=story, director={})
+    args = parser().parse_args(["--example", "anime-sky", "--out", str(tmp_path), "--after-pause", "Mira arriba"])
+    data = direction.configure({"story": story}, args)
+    assert "afterPause" not in story["lines"][2]
+    edited = _run(**data)
+    assert original["cuts"] == edited["cuts"]
+    assert original["director"]["revision"] != edited["director"]["revision"]
+    line = edited["timeline"][2]
+    mark = next(s for s in anime_board.compact(edited["director"])["shots"] if s.get("line") == 3)
+    assert mark["gestureCue"] == {"source": "estimate",
+                                  "frame": round(line["start"] * 24) + line["gestureCue"]["offsetFrames"]}
+    actor = next(l for l in edited["document"]["layers"] if l["id"] == "s2-A")
+    point = next(b for b in actor["cel"]["beats"] if b.get("action") == "point")
+    assert round(point["time"] * 24) == mark["gestureCue"]["frame"]
+    with pytest.raises(ValueError, match="after-pause"):
+        direct(parser().parse_args(["--recut", "previous", "--out", str(tmp_path), "--after-pause", "Mira arriba"]))
+
+
+ACT = {"line": 2, "gesture": "point", "look": "sky", "afterPause": True, "reason": "Que lo descubra al final."}
+LOCAL = ["--llm", "http://127.0.0.1:8080/v1", "--model", "local"]
+
+
+@pytest.mark.parametrize("change", [
+    {"line": True}, {"line": 1.0}, {"line": 0}, {"line": 3}, {"gesture": "teleport"}, {"gesture": []},
+    {"look": 2}, {"look": "away"}, {"afterPause": "true"}, {"afterPause": 1}, {"afterPause": False},
+    {"text": "No."}, {"shot": "two"}, {"file": "speech.wav"}, {"reason": "a\nb"}, {"reason": ""},
+])
+def test_acting_has_no_authority_over_fixed_poses_files_or_text(change):
+    from scripts.anime import performance
+
+    options = {2: {"pause": "voice", "fixed": {"look": "sky", "afterPause": True}}}
+    with pytest.raises(ValueError):
+        performance._check({"decisions": [{**ACT, **change}]}, options)
+
+
+def test_one_acting_note_at_a_time_and_only_real_or_estimated_gaps():
+    from scripts.anime import performance
+
+    second = {**ACT, "line": 1, "afterPause": False}
+    options = {1: {"pause": "noPause", "fixed": {}}, 2: {"pause": "estimate", "fixed": {"look": "sky"}}}
+    with pytest.raises(ValueError, match="one acting"):
+        performance._check({"decisions": [second, ACT]}, options)
+    with pytest.raises(ValueError, match="no pause"):
+        performance._check({"decisions": [{**ACT, "line": 1}]}, options)
+    assert performance._check({"decisions": []}, options) == []
+    assert performance._check({"decisions": [ACT]}, options) == [ACT]
+    story = deepcopy(SCRIPT)
+    story["lines"][1]["look"] = "sky"
+    revised = performance._apply({"story": story}, [{**ACT, "look": "keep"}])
+    assert revised["story"]["lines"][1] == {**story["lines"][1], "afterPause": True, "gesture": "point"}
+    assert "afterPause" not in story["lines"][1]
+
+
+@pytest.mark.parametrize("extra", [
+    ["--acting-brief", "a"], [*LOCAL, "--acting-brief", " "], [*LOCAL, "--acting-brief", "x" * 801],
+    ["--llm", "http://example.org", "--model", "x", "--acting-brief", "a"],
+    [*LOCAL, "--acting-brief", "a", "--camera-file", "never.json"],
+])
+def test_acting_brief_rejected_before_production(tmp_path, extra):
+    out = tmp_path / "empty"
+    with pytest.raises(ValueError):
+        direct(parser().parse_args(["--example", "anime-sky", "--out", str(out), *extra]))
+    assert not out.exists()
+
+
+def test_no_stale_camera_shots_on_a_new_performance(tmp_path):
+    args = parser().parse_args(["--example", "anime-sky", "--out", str(tmp_path), "--acting-brief", "Espera.", *LOCAL])
+    data = {"story": SCRIPT, "director": {"revision": "a" * 64, "overrides": [{"shot": 1, "motion": "hold"}]}}
+    with pytest.raises(ValueError, match="camera revision"):
+        direction.configure(data, args)
+
+
+@requires_node
+def test_acting_brief_retries_then_emits_the_delayed_performance(monkeypatch, tmp_path):
+    from scripts.anime.transport import LocalAPI
+
+    story = deepcopy(SCRIPT)
+    story["lines"][1].update(text="No es un perro. Mira arriba.")
+    story["lines"][2]["gesture"] = "heart"
+    path, out = tmp_path / "input.json", tmp_path / "movie"
+    original = {"story": story, "workspace": "private-cast", "cast": {"A": {"name": "Nora"}, "B": {"name": "Dani"}}}
+    path.write_text(json.dumps(original), encoding="utf-8")
+    calls = []
+
+    def reply(_self, _path, params):
+        content = params["messages"][1]["content"]
+        assert all(term not in content for term in ("private-cast", "generation.", "filename", "voice.wav", "offsetFrames"))
+        if not calls:
+            lines = json.loads(content)["lines"]
+            assert json.loads(content)["allowedLines"] == [2, 4]
+            assert lines[1]["actor"] == "Dani" and lines[1]["pause"] == "estimate" and lines[1]["fixed"] == {}
+            assert lines[2]["fixed"] == {"gesture": "heart"}
+        calls.append(params)
+        data = {"decisions": [ACT if len(calls) == 2 else {**ACT, "line": 3, "afterPause": False}]}
+        return {"choices": [{"message": {"content": json.dumps(data)}}]}
+
+    monkeypatch.setattr(LocalAPI, "post", reply)
+    log = direct(parser().parse_args([str(path), "--out", str(out), *LOCAL, "--acting-brief", "Dani espera y señala."]))
+    assert len(calls) == 2
+    assert json.loads((out / "acting/decisions.json").read_bytes())["decisions"] == [ACT]
+    assert json.loads((out / "media.commands.json").read_bytes()) == anime_script.plan(original)["media"]
+    expected = deepcopy(story)
+    expected["lines"][1].update(afterPause=True, look="sky", gesture="point")
+    for name in ("recorded.json", "story.json"):
+        assert json.loads((out / name).read_bytes())["story"] == expected
+    assert log["timeline"][1]["gestureCue"]["source"] == "estimate"
+    assert log["timeline"][1]["gesture"] == "point"
+    assert log["director"]["shots"]
+
+
+def test_leading_name_anchors_acting_to_the_speaker_and_handles_accents():
+    from scripts.anime.performance import _eligible
+
+    cast = {"A": {"name": "Lía"}, "B": {"name": "Lía Sol"}}
+    choices = {1: {"actor": "Lía"}, 2: {"actor": "Lía Sol"}, 3: {"actor": "Lía"}}
+    assert list(_eligible(" li\u0301a SOL, saluda a Lía", cast, choices)) == [2]
+    assert list(_eligible("Lía espera a Lía Sol", cast, choices)) == [1, 3]
+    assert _eligible("Mientras habla Lía", cast, choices) == choices
+    assert _eligible("Líada", cast, choices) == choices
+    with pytest.raises(ValueError, match="no dialogue"):
+        _eligible("Lía Sol escucha", cast, {1: choices[1]})
+    with pytest.raises(ValueError, match="single cast"):
+        _eligible("Lía espera", {**cast, "B": {"name": "LÍA"}}, choices)
+
+
+def test_wrong_speaker_rejected_and_previous_media_can_still_be_used(monkeypatch, tmp_path):
+    from scripts.anime.transport import LocalAPI
+
+    script, out, calls = tmp_path / "input.json", tmp_path / "production", []
+    script.write_text(json.dumps(SCRIPT), encoding="utf-8")
+
+    def reply(_self, _path, params):
+        calls.append(params)
+        return {"choices": [{"message": {"content": json.dumps({"decisions": [ACT]})}}]}
+
+    monkeypatch.setattr(LocalAPI, "post", reply)
+    args = parser().parse_args([str(script), "--out", str(out), "--acting-brief", "Lía saluda a Nico.", *LOCAL])
+    with pytest.raises(ValueError, match="Invalid acting"):
+        direct(args)
+    assert len(calls) == 2
+    assert json.loads((out / "recorded.json").read_bytes())["story"] == SCRIPT
+    assert not (out / "render").exists()

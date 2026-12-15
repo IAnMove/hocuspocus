@@ -10,9 +10,20 @@ import { CompareActions, CompareFraming } from './CompareFraming'
 import { button, field, highlight, useCelLabel } from './labels'
 
 type BoardProps = {
+  timing: (line: number) => void
   draft: AnimeDraft; direct: (notes?: DirectionNotes) => void; download: (data: object, filename: string) => void
 }
 type Selection = { board: ReviewedBoard; shot: ReviewedShot }
+
+function Gesture({ shot, jump }: { shot: ReviewedShot; jump: (frame: number) => void }) {
+  const t = useCelLabel()
+  const cue = shot.gestureCue
+  if (!cue) return null
+  if (cue.source === 'noPause') return <p className="text-amber-300">{t('board.noPause')}</p>
+  const label = t('board.gesture.' + cue.source) + ' · ' + cue.frame
+  if (cue.frame < shot.startFrame || cue.frame >= shot.endFrame) return <p>{label}</p>
+  return <button type="button" className={button} onClick={() => jump(cue.frame)}>{label}</button>
+}
 
 function ShotMonitor({ draft, board, shot, pinned }: Selection & { draft: AnimeDraft; pinned?: AnimeDraft }) {
   const t = useCelLabel()
@@ -44,6 +55,7 @@ function ShotMonitor({ draft, board, shot, pinned }: Selection & { draft: AnimeD
         <Framing scene={draft.document} seconds={at / fps} small />
         {t('board.sample' + i)}
       </button>)}</div>
+    <Gesture shot={shot} jump={jump} />
     <CheckForeground scene={draft.document} shot={shot} seek={jump} />
     {review.issues.map(issue => <button type="button" key={issue.code + issue.frame} className="my-1 block text-left text-amber-300"
       onClick={() => jump(issue.frame)}>{t('board.' + issue.code)} · {issue.frame}–{issue.endFrame - 1}</button>)}
@@ -119,9 +131,9 @@ function Notes({ board, direct, download }: Pick<BoardProps, 'direct' | 'downloa
   </div>
 }
 
-function Board({ draft, direct, download, board }: BoardProps & { board: ReviewedBoard }) {
+function Board({ draft, direct, download, board, timing, focus }: BoardProps & { board: ReviewedBoard; focus?: number }) {
   const t = useCelLabel()
-  const [index, select] = useState(0)
+  const [index, select] = useState(() => focus ? Math.max(0, board.shots.findIndex(s => s.line === focus)) : 0)
   const [pinned, pin] = useState<AnimeDraft>()
   const shot = board.shots[index]
   const crossing = shot.lines.filter(n => n !== shot.line)
@@ -139,6 +151,8 @@ function Board({ draft, direct, download, board }: BoardProps & { board: Reviewe
     {crossing.map(n => <p key={n} className="break-words">{t('board.heard')} · {lineLabel(draft, n)}</p>)}
     <ShotMonitor key={shot.shot} draft={draft} shot={shot} board={board} pinned={pinned} />
     <CompareActions draft={draft} pinned={pinned} pin={pin} direct={direct} />
+    {shot.line && <button type="button" className={shot.gestureCue ? highlight : button} aria-pressed={!!shot.gestureCue}
+      onClick={() => timing(shot.line!)}>{t('board.afterPause')}</button>}
     <Choices draft={draft} direct={direct} shot={shot} board={board} />
     <Readout shot={shot} />
     {board.shots.some(s => s.reason === 'note' && !s.line) && <p className="text-amber-300">{t('board.pickup')}</p>}
@@ -149,7 +163,9 @@ function Board({ draft, direct, download, board }: BoardProps & { board: Reviewe
 export function AnimeBoard(props: BoardProps) {
   const t = useCelLabel()
   const board = props.draft.director
-  if (board) return <Board {...props} key={board.revision} board={board} />
+  const [focus, select] = useState<number>()
+  if (board) return <Board {...props} key={board.revision} board={board} focus={focus}
+    timing={line => { select(line); props.timing(line) }} />
   return <div className="space-y-1">
     <button type="button" className={highlight + ' flex items-center gap-2'} onClick={() => props.direct({})}>
       <Film size={14} /> {t('board.title')}

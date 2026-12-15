@@ -133,7 +133,7 @@ def _camera_board(board: dict) -> dict:
     """The offline editor computes the reviews again. Omit transcripts, provenance and layer sources."""
     public = _pick(board, ("fps", "frames", "revision", "style", "scenery", "crossingLines"))
     fields = ("shot", "startFrame", "endFrame", "line", "lines", "stage", "set", "actors",
-              "beat", "view", "angle", "motion", "reason")
+              "beat", "view", "angle", "motion", "reason", "gestureCue")
     public["shots"] = [_pick(shot, fields) for shot in board["shots"]]
     return public
 

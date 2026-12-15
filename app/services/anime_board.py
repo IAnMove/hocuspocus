@@ -7,6 +7,7 @@ by a writer's camera note.
 """
 from __future__ import annotations
 
+from services import anime_pauses
 from services.anime_acting import FPS
 from services.cel_composition import prepared
 
@@ -63,6 +64,10 @@ def _intent(cut, row, shot, style):
         if cut["start"] and cut.get("move") == "two":
             return "pull", "ending"
         return ("left" if shot % 2 else "right"), "arrival"
+    return _dialogue_intent(cut, row, style)
+
+
+def _dialogue_intent(cut, row, style):
     if row["who"] != cut.get("target", row["who"]).rsplit("-", 1)[-1]:
         return "hold", "listen"
     if row["shot"] == "push" or row["beat"] in ("resolve", "fear", "anger", "sad"):
@@ -78,19 +83,28 @@ def _in_frame(row, start, end):
     return row["end"] * FPS > start + 1e-6 and row["start"] * FPS < end - 1e-6
 
 
+def _view(cut):
+    angle = "detail" if cut.get("insert") else "sky" if cut.get("sky") else cut["move"]
+    actors = [cut[k] for k in ("target", "partner") if k in cut and (k == "target" or angle == "two")]
+    return {"angle": angle, "view": cut["view"], "set": cut["set"], "stage": cut["stage"], "actors": actors}
+
+
+def _line_mark(rows, line):
+    if not line:
+        return {}
+    row = rows[line - 1]
+    return {"line": line, "beat": row["beat"], **anime_pauses.on_board(row, FPS)}
+
+
 def _pictures(rows, cuts, duration):
     points = [round(c["start"] * FPS) for c in cuts] + [round(duration * FPS)]
     for i, cut in enumerate(cuts):
         a, b = points[i:i + 2]
         if a >= b or (not i and a != 0):
             raise ValueError("The camera needs contiguous shots on whole frames")
-        line = cut.get("line")
-        angle = "detail" if cut.get("insert") else "sky" if cut.get("sky") else cut["move"]
-        actors = [cut[k] for k in ("target", "partner") if k in cut and (k == "target" or angle == "two")]
-        yield {"shot": i + 1, "startFrame": a, "endFrame": b, "angle": angle, "view": cut["view"],
-               "set": cut["set"], "stage": cut["stage"], "actors": actors,
+        yield {"shot": i + 1, "startFrame": a, "endFrame": b, **_view(cut),
                "lines": [j + 1 for j, r in enumerate(rows) if _in_frame(r, a, b)],
-               **({"line": line, "beat": rows[line - 1]["beat"]} if line else {})}
+               **_line_mark(rows, cut.get("line"))}
 
 
 def _revision(result, shots):
@@ -149,7 +163,7 @@ def compact(board):
     """No transcript, generation commands, file names or drawing data in the short response."""
     rows = []
     for shot in board["shots"]:
-        row = {k: shot[k] for k in ("shot", "startFrame", "endFrame", "line", "lines", "angle", "motion") if k in shot}
+        row = {k: shot[k] for k in ("shot", "startFrame", "endFrame", "line", "lines", "angle", "motion", "gestureCue") if k in shot}
         review = shot["review"]
         if review["issues"]:
             row["issues"] = review["issues"]

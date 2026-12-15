@@ -41,6 +41,15 @@ function cardsOf(result: Record<string, unknown>): Card[] {
   return entry && typeof entry === 'object' && !Array.isArray(entry) ? [entry as Card] : []
 }
 
+function gestureMessage(value: unknown) {
+  const cue = value as { source?: string; frame?: number } | undefined
+  if (cue?.source === 'noPause') return ' · ' + i18n.t('scene3d:cel.board.noPause')
+  if ((cue?.source === 'voice' || cue?.source === 'estimate') && Number.isInteger(cue.frame)) {
+    return ' · ' + i18n.t(`scene3d:cel.board.gesture.${cue.source}` as const) + ' ' + cue.frame
+  }
+  return ''
+}
+
 function boardMessage(value: unknown) {
   const board = value as { shots?: Card[]; revision?: string; fps?: number } | undefined
   if (!board || !Array.isArray(board.shots) || !board.shots.length) return
@@ -49,7 +58,7 @@ function boardMessage(value: unknown) {
     const known = MOTIONS.find(key => key === s.motion)
     const motion = known ? i18n.t(`scene3d:cel.board.move.${known}` as const) : '—'
     const warning = Array.isArray(s.issues) && s.issues.length ? ' ⚠' : ''
-    return '#' + s.shot + number + ' · ' + s.startFrame + '–' + (Number(s.endFrame) - 1) + ' · ' + motion + warning
+    return '#' + s.shot + number + ' · ' + s.startFrame + '–' + (Number(s.endFrame) - 1) + ' · ' + motion + warning + gestureMessage(s.gestureCue)
   })
   if (board.revision && /^[a-f0-9]{64}$/.test(board.revision)) lines.push('revision ' + board.revision)
   return i18n.t('scene3d:cel.board.shotList') + ' · ' + board.fps + ' fps\n' + lines.join('\n')
