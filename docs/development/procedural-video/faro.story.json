@@ -1,0 +1,106 @@
+{
+  "language": "es",
+  "seed": 907,
+  "set": "coast",
+  "cast": {
+    "A": {
+      "name": "Vera",
+      "voice": "vivian",
+      "look": "pilot",
+      "design": {
+        "hair": "bob",
+        "hairColor": "#202238",
+        "skin": "#e8ad85",
+        "eyes": "#436f70",
+        "costume": "hoodie",
+        "jacket": "#376080",
+        "accent": "#f2b060"
+      }
+    },
+    "B": {
+      "name": "Leo",
+      "voice": "ryan",
+      "look": "courier",
+      "design": {
+        "hair": "crop",
+        "hairColor": "#563539",
+        "skin": "#d9966a",
+        "eyes": "#583444",
+        "costume": "courier",
+        "jacket": "#975439",
+        "accent": "#f6d69d"
+      }
+    }
+  },
+  "story": {
+    "title": "Luz del faro",
+    "light": "night",
+    "weather": "still",
+    "place": "A coastal cliff at night, illuminated by a distant lighthouse, warm golden light reflecting on the still sea",
+    "lines": [
+      {
+        "who": "A",
+        "text": "¿Te acuerdas de la ventana de la abuela?",
+        "beat": "ask"
+      },
+      {
+        "who": "B",
+        "text": "Nos dejaba una luz encendida hasta que llegáramos.",
+        "beat": "quiet"
+      },
+      {
+        "who": "A",
+        "text": "Nunca había visto esa ventana a oscuras.",
+        "beat": "quiet",
+        "take": 2
+      },
+      {
+        "who": "B",
+        "text": "Espera. Mira hacia allí.",
+        "beat": "quiet",
+        "take": 2,
+        "gesture": "reach",
+        "look": "horizon",
+        "afterPause": true
+      },
+      {
+        "who": "A",
+        "text": "¡Son luciérnagas!",
+        "beat": "wonder"
+      },
+      {
+        "who": "B",
+        "text": "Nos enseñan el camino de vuelta.",
+        "beat": "quiet"
+      },
+      {
+        "who": "A",
+        "text": "¿Seguirá despierta?",
+        "beat": "sad"
+      },
+      {
+        "who": "B",
+        "text": "Ya estamos en casa, abuela",
+        "beat": "joy"
+      }
+    ],
+    "moment": {
+      "kind": "fireflies",
+      "line": 5
+    }
+  },
+  "director": {
+    "style": "calm",
+    "overrides": [
+      {
+        "line": 5,
+        "motion": "hold"
+      },
+      {
+        "line": 8,
+        "motion": "push"
+      }
+    ]
+  },
+  "reflectedLight": true
+}

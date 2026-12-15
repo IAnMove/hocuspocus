@@ -16,6 +16,7 @@
         "glasses": {"type": "boolean"},
         "exposure": {"enum": [1, 2, 3]},
         "lighting": {"enum": ["dawn", "dusk", "night"]},
+        "reflectedLight": {"type": "boolean"},
         "skin": {
           "type": "string",
           "pattern": "^#[a-fA-F0-9]{6}$"

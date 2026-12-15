@@ -6,6 +6,7 @@ import { paintKineticTexts, paintSceneLyrics, type TextInkTrap } from '../kineti
 import { paintSceneFinish } from './finish'
 import { coverDrawState } from './cover'
 import { drawCelLayer } from './cel/paint'
+import { reflectedSources } from './cel/reflections'
 import { beatEnvelope, sheetCrop } from './motion'
 import { paintSeamOccluder } from '../seamOccluder'
 import type { SceneEvaluator } from './evaluate'
@@ -121,11 +122,12 @@ export function paintSceneFrame(canvas: HTMLCanvasElement, current: AnimatorScen
   const context = canvas.getContext('2d')
   if (!context) return false
   context.fillStyle = '#0b1020'; context.fillRect(0, 0, canvas.width, canvas.height)
-  current.layers
+  const stack = current.layers
     .filter((layer): layer is VisualAnimatorLayer => layer.visible && isVisualLayer(layer))
     .flatMap(layer => renderedLayerStates(layer, sceneProgress).map((state, instanceIndex) => ({ layer, state, instanceIndex })))
     .sort((a, b) => a.state.z - b.state.z)
-    .forEach(({ layer, state, instanceIndex }) => {
+  const lights = reflectedSources(canvas, stack, sceneSeconds)
+  stack.forEach(({ layer, state, instanceIndex }) => {
     const effects = normalizedEffects(layer.effects)
     const media = layerMedia(layer, instanceIndex, lookup)
     const draw = drawState(canvas, layer, state, media, sceneSeconds)
@@ -138,7 +140,7 @@ export function paintSceneFrame(canvas: HTMLCanvasElement, current: AnimatorScen
     applyStripFlip(context, draw)
     if (clipsToLayer(layer, effects.mask)) applyLayerMask(context, effects, width, height)
     if (layer.type === 'cel') {
-      drawCelLayer(context, current, layer, sceneSeconds, width, height, effects)
+      drawCelLayer(context, current, layer, sceneSeconds, width, height, effects, lights)
     } else if (layer.type === 'effect') {
       drawAtmosphere(context, normalizedAtmosphere(layer.atmosphere), sceneSeconds, width, height, effectAnchor(current, layer, evaluator, sceneProgress))
     } else if (layer.type === 'model3d') {

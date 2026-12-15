@@ -131,6 +131,8 @@ incluye varias localizaciones, edición de una sola toma y el recorrido del Wiza
 
 ### Revisar y corregir una toma
 
+Para que una luz dibujada siga a los personajes, activa `input.reflectedLight: true` en `scenes.anime.direct` y elige `fireflies`, `comet`, `signal` o `aurora` en `input.story.moment.kind`. En el [guion del faro](../development/procedural-video/faro.story.json), el reflejo aparece cuando Vera descubre las luciérnagas. Conserva la opción al completar las tomas de voz. Comprueba la cara antes y después de la aparición de la luz.
+
 En `scenes.anime.direct`, añade `input.director` para activar la dirección por planos. Una primera llamada compacta basta para decidir qué frase dirigir.
 
 Si recibes un `camera.json` del [reproductor editable](../development/procedural-video/SHOT_REVIEW.md#dirigir-desde-otro-equipo) o de Studio, comprueba que `revision` coincide con la de este montaje. Usa el objeto completo como valor de `input.director`. Contiene solo `style`, `scenery`, `revision` y `overrides`. El resto de `input` se conserva. Si la revisión cambia, pide una ficha nueva y revisa las indicaciones antes de aplicarlas. La ficha de diagnóstico `director.json` sirve para consultar el resultado.

@@ -1,5 +1,5 @@
 import { fxRandom as noise } from '../../../features/sceneFx/types'
-import { clamp, smooth, TAU, wrap } from './acting'
+import { TAU, wrap } from './acting'
 import { type Plate } from './contract'
 import { type Ctx, glow, line, oval, path, rect } from './ink'
 import { flare, harbor, sky } from './sky'
@@ -16,18 +16,16 @@ import { shadow, echo } from './atmosphere'
 import { chime } from './chime'
 import { reeds, straps, wisteria } from './scenery'
 import { carriage } from './carriage'
-import { lighthouse, answeringLight } from './lighthouse'
+import { lighthouse } from './lighthouse'
+import { cometHead, signalLamp } from './reflections'
 
 type Painter = (c: Ctx, plate: Plate, t: number, width: number) => void
 
 const comet: Painter = (c, p, t, w) => {
-  const age = wrap(t / (p.period ?? 7))
-  const color = p.color ?? '#abf7ff'
-  const dir = (p.wind ?? 1) < 0 ? -1 : 1
-  const x = w * (.62 - 1.24 * age) * dir, y = 55 + 258 * age + 59 * age * age
+  const { age, x, y, dir, color, strength } = cometHead(p, t, w)
   c.save()
   c.translate(x, y); c.scale(dir, 1)
-  c.globalAlpha *= smooth(age * 8) * smooth((1 - age) * 7) * clamp(p.intensity ?? 1)
+  c.globalAlpha *= strength
   c.rotate(-Math.atan2(258 + 118 * age, w * 1.24))
   const tail = c.createLinearGradient(0, 0, 508, 0)
   tail.addColorStop(0, color); tail.addColorStop(.24, color + '93'); tail.addColorStop(1, color + '00')
@@ -117,12 +115,10 @@ const streaks: Painter = (c, p, t, w) => {
 }
 /** Three soft glints followed by a sustained answering light. */
 const signal: Painter = (c, p, t) => {
-  const age = wrap(t / (p.period ?? 6)) * 6
-  const amount = answeringLight(age)
-  const color = p.color ?? '#ffe58c'
+  const { amount, color, strength } = signalLamp(p, t)
   c.save()
   c.translate(0, 500)
-  c.globalAlpha *= amount * clamp(p.intensity ?? 1)
+  c.globalAlpha *= strength
   glow(c, 0, 0, 135, color, .68)
   glow(c, 0, 0, 45, color, .91)
   flare(c, 0, 0, 18 + amount * 12, '#ffffff')

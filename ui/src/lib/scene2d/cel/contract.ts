@@ -14,7 +14,7 @@ export type Beat = { time: number; action?: Action; view?: typeof VIEWS[number];
 export type Voice = { trackId: string; filename: string; driver: typeof DRIVERS[number]; cues: MouthCue[] }
 type Common = { seed?: number; wind?: number; reducedMotion?: boolean }
 export type Actor = Common & Partial<Record<typeof SWATCHES[number], string>> & {
-  kind: 'actor'; lighting?: typeof PALETTES[number]; inPlace?: boolean; anchorTime?: number; seated?: boolean
+  kind: 'actor'; lighting?: typeof PALETTES[number]; reflectedLight?: boolean; inPlace?: boolean; anchorTime?: number; seated?: boolean
   hair?: typeof HAIR[number]; costume?: typeof COSTUMES[number]; glasses?: boolean
   facing?: 'left' | 'right'; exposure?: 1 | 2 | 3; beats?: Beat[]; cues?: MouthCue[]; speech?: Voice[]
 }
@@ -86,8 +86,9 @@ function checkVoices(value: unknown) {
 }
 const common = ['kind', 'seed', 'wind', 'reducedMotion']
 function checkActor(item: Actor) {
-  record(item, [...common, ...SWATCHES, 'lighting', 'inPlace', 'anchorTime', 'seated', 'hair', 'costume', 'glasses', 'facing', 'exposure', 'beats', 'cues', 'speech'])
+  record(item, [...common, ...SWATCHES, 'lighting', 'reflectedLight', 'inPlace', 'anchorTime', 'seated', 'hair', 'costume', 'glasses', 'facing', 'exposure', 'beats', 'cues', 'speech'])
   choose(item.lighting, PALETTES)
+  choose(item.reflectedLight, [true, false])
   choose(item.inPlace, [true, false])
   number(item.anchorTime, 0, 600)
   choose(item.seated, [true, false])

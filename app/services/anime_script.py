@@ -33,6 +33,7 @@ DESCRIPTION = (
     "actors. Use aurora, comet, whale, fireflies, signal or radio. Line numbers start at 1. "
     'For a delayed gesture after the longest internal pause set afterPause:true on that line. '
     "In rehearsal the timing is estimated from punctuation. "
+    "Set input.reflectedLight=true to light faces and clothes with fireflies, comet, aurora or signal. "
     "Set eyelids on a spoken line from 0 (normal blinking) to 1 (eyes closed while speaking). "
     'To continue a scene, set story.opening="continue" and use when="scene" plus elapsed seconds on an effect. '
     "Full returns result.document, timeline and proposed generation.image / generation.speech "
@@ -111,6 +112,7 @@ _FILE = {"type": "string", "minLength": 1, "maxLength": 240,
          "pattern": r"^[^/\\:%?#\x00-\x1f]+[.][a-zA-Z0-9]+(?![\s\S])"}
 PROPERTIES = {
     "director": anime_board.DIRECTOR,
+    "reflectedLight": {"type": "boolean"},
     "story": {"oneOf": [STORY, {"type": "string", "enum": list(SAMPLES)}]},
     "workspace": {"type": "string", "pattern": r"^[A-Za-z0-9][A-Za-z0-9_-]{0,119}(?![\s\S])"},
     "cast": _object({"A": _ROLE, "B": _ROLE}),

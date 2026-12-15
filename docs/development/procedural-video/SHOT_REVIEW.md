@@ -74,6 +74,34 @@ app/env/bin/python scripts/direct_anime.py docs/development/procedural-video/pel
   --mp4 --quality final --html --review --out episodio
 ```
 
+## Iluminar a los personajes con la escena
+
+En [Luz del faro](faro.story.json), Vera y Leo vuelven a casa por el muelle. Cuando Leo dice «Espera. Mira hacia allí», el brazo empieza a moverse tras la pausa. El plano de las luciérnagas se queda quieto. Al despedirse, la cámara se acerca.
+
+```sh
+app/env/bin/python scripts/direct_anime.py docs/development/procedural-video/faro.story.json \
+  --edit-camera --sheet --out faro
+```
+
+Abre `faro/render/player.html` y mira los planos 6 a 9. Para comparar, cambia `"reflectedLight": true` a `false` en una copia del guion y repite la orden con otra salida. En Video 2D activa **Reflejar la luz en los personajes** al escribir el diálogo por líneas. Si pegas JSON, la opción va en la raíz del guion. En MCP y en el Wizard usa `input.reflectedLight`.
+
+El motor calcula la luz de las luciérnagas (`fireflies`), la estela del cometa (`comet`), la aurora (`aurora`) o la señal del faro (`signal`) con la posición de cada efecto en ese fotograma. Solo cambia el dibujo de los personajes. Las imágenes de fondo que ya traen luces pintadas no producen ese reflejo. Los proyectos anteriores siguen con la opción desactivada.
+
+Para conservar las voces de una producción y añadir el reflejo, usa `recorded.json` con `--reflected-light` y la misma partitura. El cambio modifica el dibujo y requiere un nuevo ensayo. `--recut` y `--camera-file` conservan el dibujo original.
+
+```sh
+app/env/bin/python scripts/direct_anime.py episodio/recorded.json \
+  --reflected-light --score glass --edit-camera --out con-luz
+```
+
+El guion del faro ya trae dos movimientos elegidos. Para pedirle a un modelo que haga su propia propuesta, quita `director.overrides` de una copia y añade `--llm URL --model MODELO --camera-limit 2` y esta indicación a la primera orden.
+
+```sh
+--camera-brief "En la exclamación «¡Son luciérnagas!» mantén la cámara quieta (hold). Al decir «Ya estamos en casa, abuela» acércate (push). Solo esas dos frases."
+```
+
+Con Qwen3 de 4B, las citas y los nombres de movimiento ayudaron a elegir las frases 5 y 8. En pruebas con indicaciones más abiertas el modelo eligió otras frases. Comprueba `camera/decisions.json`. Si quieres fijar la cámara exactamente, usa `--on-words "luciérnagas" hold --on-words "Ya estamos en casa" push`.
+
 ## Dirigir el gesto desde la voz
 
 Prueba la cuarta frase de [Por los pelos](pelos.story.json). Dani dice «No es un perro. Mira arriba». Si señala antes de la pausa, adelanta la sorpresa. En Video 2D selecciona su plano, pulsa **Esperar a la pausa** y comprueba el dibujo del inicio del gesto. Pulsa de nuevo para volver a la interpretación anterior. La aplicación conserva los archivos de voz y el encuadre elegido. Si existen indicaciones por número de plano, comprueba los cortes antes de vincularlas al nuevo ensayo.
@@ -130,6 +158,7 @@ app/env/bin/python scripts/direct_anime.py --recut episodio \
 El escritor recibe texto de diálogo, indicaciones y medidas resumidas del montaje. Las palabras de los personajes se tratan como diálogo. El proceso de cámara no envía fotografías, vídeos, nombres de archivo ni comandos de generación al escritor. El pensamiento de algunos modelos puede agotar el límite de respuesta. Prueba `--thinking off` si tu servidor admite ese ajuste.
 
 * `director.json` contiene la ficha de planos. `recorded.json` conserva las notas aplicadas y los nombres de los medios.
+* Con `--camera-limit 2` puedes aceptar como máximo dos indicaciones del modelo en esa pasada. El límite va de 1 a 5 y requiere `--camera-brief`. Si el modelo propone más, recibe un intento de corrección. Ninguna propuesta parcial se aplica si vuelve a exceder el límite. Las notas manuales quedan fuera de ese cómputo.
 * `camera/decisions.json` guarda las propuestas aceptadas y sus motivos. `camera/writer.json` recoge los intentos y el uso de tokens que informa el servidor cuando hay llamadas.
 * `before-review.json` contiene las observaciones del MP4 anterior. `camera-comparison.json` pone las medidas anteriores al lado de las nuevas, que quedan vacías si no se ha pedido `--review`.
 * `review/index.html` muestra inicio, centro y final de cada plano del MP4. `review/report.json` conserva el informe para el agente. `entry` en la comparación puede ser `opening`, `exact`, `near` a un fotograma, `unconfirmed` o `continuous` cuando el director ha enlazado dos frases sobre la misma vista. `continuous` describe una decisión de la cámara. `detection.localPeaks` recoge saltos aislados de luminancia como pista adicional independiente del detector principal. Un corte sutil puede pasar inadvertido. La detección visual no mueve los cortes de la cámara.

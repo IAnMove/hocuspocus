@@ -21,6 +21,7 @@ function setup(values: FormData, scene: AnimatorScene) {
     language: values.get('language'), cast: { A: role('A'), B: role('B') }, set: values.get('set'),
     format: scene.width === scene.height ? 'square' : scene.width > scene.height ? 'landscape' : 'portrait',
     seed: Number(values.get('seed')),
+    ...(values.has('reflectedLight') && { reflectedLight: true }),
   }
 }
 
@@ -54,6 +55,9 @@ function Moment({ script }: { script: string }) {
         {lines.map((line, i) => <option key={i} value={i + 1}>{i + 1} · {line.slice(0, 50)}</option>)}
       </select></label>
       <p>{t('momentHint')}</p>
+      {['comet', 'aurora', 'signal', 'fireflies'].includes(kind) && <label className="flex items-start gap-1">
+        <input type="checkbox" name="reflectedLight" />{t('reflectedLight')}
+      </label>}
     </>}
   </>
 }

@@ -31,6 +31,8 @@ def _cast(plan, timeline_rows, cuts, speaking):
                "wind": .12 if plan["story"]["weather"] == "still" else .65, "inPlace": True,
                "lighting": plan["story"]["light"], "exposure": 2,
                **actor.get("design", {}), "beats": performance(who, timeline_rows, cuts, entrance)}
+        if plan.get("reflectedLight"):
+            cel["reflectedLight"] = True
         if entrance:
             cel.update(inPlace=False, anchorTime=ARRIVAL[entrance])
         if not speaking:

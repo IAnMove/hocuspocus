@@ -616,6 +616,7 @@
     "studio": "Drawn anime",
     "moment": "Visual reveal",
     "noMoment": "None",
+    "reflectedLight": "Reflect the light on the cast",
     "momentLine": "Line that reveals it",
     "momentHint": "The edit sets the actors’ gaze, camera angle and reaction. Choose night to see the northern lights clearly.",
     "scriptExamples": "Example scripts",

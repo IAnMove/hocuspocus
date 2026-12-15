@@ -522,3 +522,72 @@ def test_wrong_speaker_rejected_and_previous_media_can_still_be_used(monkeypatch
     assert len(calls) == 2
     assert json.loads((out / "recorded.json").read_bytes())["story"] == SCRIPT
     assert not (out / "render").exists()
+
+
+@requires_node
+def test_reflected_light_keeps_media_edit_and_clocks_but_invalidates_old_camera_notes():
+    story = deepcopy(SCRIPT)
+    story["changes"] = [{"line": 3, "set": "coast"}]
+    story["effects"] = [{"kind": "signal", "line": 1, "when": "scene"}]
+    original = _run(story=story, director={})
+    lit = _run(story=story, director={}, reflectedLight=True)
+    validated_document(lit["document"])
+    assert original["director"]["revision"] != lit["director"]["revision"]
+    for field in ("media", "timeline", "cuts"):
+        assert lit[field] == original[field]
+    actors = set()
+    for layer in lit["document"]["layers"]:
+        cel = layer.get("cel", {})
+        if cel.get("kind") == "actor":
+            assert cel["reflectedLight"] is True
+            actors.add(layer["id"])
+        else:
+            assert "reflectedLight" not in cel
+    assert {"A", "B", "s2-A", "s2-B"} <= actors
+    assert "reflectedLight" not in json.dumps(original["document"])
+    assert "reflectedLight" not in json.dumps(_run(story=story, reflectedLight=False)["document"])
+
+
+def test_reflected_light_is_explicit_and_never_edited_during_a_locked_recut(tmp_path):
+    opts = ["--reflected-light", "--out", str(tmp_path / "new")]
+    args = parser().parse_args(["--example", "anime-sky", *opts])
+    before = {"story": "anime-sky"}
+    after = direction.configure(before, args)
+    assert after["reflectedLight"] is True and "reflectedLight" not in before
+    with pytest.raises(ValueError):
+        anime_script.plan({**before, "reflectedLight": 1})
+    with pytest.raises(ValueError, match="reflected-light"):
+        direct(parser().parse_args(["--recut", "prev", *opts]))
+    assert not args.out.exists()
+
+
+def test_camera_budget_rejects_all_extra_edits_and_retries_with_the_original_prompt(monkeypatch, tmp_path):
+    from scripts.anime.transport import LocalAPI
+
+    history = []
+    first = {"line": 1, "motion": "hold", "reason": "Que se vea la luz."}
+    second = {"line": 2, "motion": "left", "reason": "Enseñar el faro."}
+
+    def reply(_self, _path, params):
+        history.append(params["messages"])
+        obj = {"decisions": [first, second] if len(history) == 1 else [first]}
+        return {"choices": [{"message": {"content": json.dumps(obj)}}]}
+
+    monkeypatch.setattr(LocalAPI, "post", reply)
+    args = parser().parse_args(["--example", "anime-sky", "--out", str(tmp_path),
+                                "--camera-brief", "Deja quieta la luz.", "--camera-limit", "1", *LOCAL])
+    data = {"director": {"shots": [{"shot": n, "line": n, "reason": "auto",
+                                     "motion": "push", "angle": "two", "view": "front", "lines": [n]}
+                                   for n in (1, 2)]},
+            "timeline": [{"who": l["who"], "text": l["text"], "beat": "quiet"} for l in SCRIPT["lines"][:2]]}
+    choice = direction.advise(data, args, {"language": "es", "seed": 41}, None)
+    assert choice == [first]
+    assert len(history) == 2 and "Máximo 1" in history[0][0]["content"]
+    assert history[1][-1]["content"].startswith(history[0][-1]["content"])
+    assert "at most 1" in history[1][-1]["content"]
+
+
+def test_camera_limit_only_applies_to_the_model(tmp_path):
+    args = parser().parse_args(["--example", "anime-sky", "--out", str(tmp_path), "--camera-limit", "2"])
+    with pytest.raises(ValueError, match="camera-limit"):
+        direction.preflight(args)

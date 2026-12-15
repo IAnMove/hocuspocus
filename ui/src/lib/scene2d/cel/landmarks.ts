@@ -26,13 +26,22 @@ function rotate(p: V, degrees: number) {
   return { x: p.x * c - p.y * s, y: p.x * s + p.y * c }
 }
 
+function onBody(f: Acting, base: V, mark: V) {
+  const head = rotate(mark, f.pose[1])
+  return rotate({ x: head.x + base.x, y: head.y + base.y - spine }, f.pose[0])
+}
+
+export function headCenter(f: Acting) {
+  const body = onBody(f, neck(f), { x: 0, y: -55 })
+  return { x: body.x * f.side, y: body.y + stride(f).hip }
+}
+
 /** Forward kinematics of paintActor, including its mirror, hip lift and layer rotation.
  * Pass world coordinates to plan a lens or rendered coordinates to check a frame. */
 export function headMarks(f: Acting, state: LayerState, aspect: number) {
   const base = neck(f), { hip } = stride(f), unit = state.scale / 10
   return marks(f).map(mark => {
-    const head = rotate(mark, f.pose[1])
-    const body = rotate({ x: head.x + base.x, y: head.y + base.y - spine }, f.pose[0])
+    const body = onBody(f, base, mark)
     const local = rotate({ x: body.x * f.side, y: body.y + hip - 500 }, state.rotation)
     const x = state.x + unit * local.x / aspect, y = state.y + unit * local.y
     const radius = unit * mark.radius
