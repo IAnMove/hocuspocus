@@ -5,7 +5,7 @@ import { transferCopy } from '../project-transfer/copy'
 import type { Scene3DDocument } from './types'
 
 const TransferDialog = lazy(async () => {
-  const { ProjectTransferDialog } = await import('../project-transfer/index')
+  const { ProjectTransferDialog } = await import('../project-transfer/projectTransfer')
   return { default: ProjectTransferDialog }
 })
 
