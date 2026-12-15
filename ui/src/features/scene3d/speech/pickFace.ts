@@ -1,4 +1,5 @@
 import { Mesh, MeshStandardMaterial, Raycaster, Vector2, Vector3, type Camera, type Intersection, type Object3D } from 'three'
+import { restMeshBounds } from '../modelBounds'
 import { faceMeshes, manualFace } from './calibration'
 import type { FacePlacement } from './types'
 import { restFaceHit } from './faceCoordinates'
@@ -12,8 +13,7 @@ export function placementAtHit(root: Object3D, hit: Intersection, previous?: Fac
   if (!rest) return undefined
   const meshIndex = faceMeshes(root).indexOf(mesh)
   if (meshIndex < 0) return undefined
-  mesh.geometry.computeBoundingBox()
-  const bounds = mesh.geometry.boundingBox!.clone(), extent = bounds.getSize(new Vector3()).length()
+  const bounds = restMeshBounds(mesh), extent = bounds.getSize(new Vector3()).length()
   const fits = previous && bounds.expandByScalar(extent * .1).containsPoint(new Vector3().fromArray(previous.center)) && Math.max(...previous.size) <= extent
   const initial = fits && previous.meshIndex === meshIndex ? previous : manualFace(mesh)
   if (!initial) return undefined

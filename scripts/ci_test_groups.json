@@ -600,6 +600,7 @@
         "tests/test_wangp_submission.py",
         "tests/test_wizard_workflow_executor.py",
         "tests/test_workspace_command_failures.py",
+        "tests/test_world_workshop_models.py",
         "tests/test_world3d_export.py",
         "tests/test_scene_export_leftovers.py",
         "tests/test_world3d_media_cache.py",
@@ -1562,6 +1563,12 @@
         "tests/test_mcp_error_messages.py",
         "tests/test_world3d_template_traits.py",
         "tests/test_template_semantic.py"
+      ]
+    },
+    {
+      "prefix": "app/services/world_workshop/",
+      "paths": [
+        "tests/test_world_workshop_models.py"
       ]
     },
     {

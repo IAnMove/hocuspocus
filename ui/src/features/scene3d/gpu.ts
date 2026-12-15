@@ -1,3 +1,4 @@
+import { loadedModelBounds } from './modelBounds'
 import { RoomSetRuntime } from './roomSetRuntime'
 import { applyN64Look, withN64Look } from './n64Look'
 import { ToonLook, resolveToon, type ToonTarget } from './toonLook'
@@ -319,7 +320,7 @@ export function placeholderMesh(slot: Scene3DSlot) {
 }
 
 export function fitGltf(root: Object3D, slot: Scene3DSlot) {
-  const box = new Box3().setFromObject(root)
+  const box = loadedModelBounds(root)
   const size = new Vector3()
   box.getSize(size)
   const baseScale = 1.7 / Math.max(size.y, 0.001)
