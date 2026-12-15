@@ -2,27 +2,30 @@ import { controlReason } from '../../i18n/controlLabel'
 import { useCallback, useEffect, useState } from 'react'
 import { useUiTranslation } from '../../i18n'
 import {
-  controlSeriesServerRender, fetchSeriesServerRender, fetchSeriesServerRenders, startSeriesServerRender, type SeriesServerRenderJob,
+  controlSeriesServerRender, fetchSeriesServerRender, fetchSeriesServerRenders, type SeriesServerRenderJob,
 } from '../../api/series'
 import { useSeriesStore } from './store'
-import { primaryButton, secondaryButton } from './styles'
+import { secondaryButton } from './styles'
+import { EpisodePreparation } from './EpisodePreparation'
+import type { OpenSeriesReference } from './shotReferences'
 import type { SeriesEpisode, SeriesProject } from './types'
 
 const LIVE = new Set(['queued', 'running', 'cancelling'])
 
-/** Render every 2D shot on the server: no tab has to stay open, and a stopped job resumes. */
-export function SeriesServerRender({ workspace, series, episode, language }: { workspace: string; series: SeriesProject; episode: SeriesEpisode
+/** Review the native render scope, start the chosen shots and reconnect to a running job. */
+export function SeriesServerRender({ workspace, series, episode, language, onOpenReferences }: {
+  workspace: string; series: SeriesProject; episode: SeriesEpisode; onOpenReferences?: OpenSeriesReference
   /** A language version; omitted renders the original. */
   language?: string }) {
   const { t } = useUiTranslation('seriesLab')
   const [job, setJob] = useState<SeriesServerRenderJob>()
-  const [approve, setApprove] = useState(false), [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  const [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const reload = useSeriesStore(state => state.reload)
 
   useEffect(() => {
     let alive = true
     fetchSeriesServerRenders(workspace).then(jobs => {
-      const latest = jobs.filter(item => item.seriesId === series.id && item.episodeId === episode.id && (!language || item.language === language))
+      const latest = jobs.filter(item => item.seriesId === series.id && item.episodeId === episode.id && (language ? item.language === language : item.original !== false))
         .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0]
       if (alive && latest) setJob(latest)
     }).catch(() => {})
@@ -48,13 +51,10 @@ export function SeriesServerRender({ workspace, series, episode, language }: { w
   const live = Boolean(job && LIVE.has(job.status))
   const done = job ? job.items.filter(item => item.status === 'done').length : 0
   return <div className="space-y-2 rounded-lg border border-border p-3" data-testid="series-server-render">
-    <p className="text-xs text-text-secondary">{t('serverRender.hint')}</p>
-    <label className="flex items-center gap-2 text-xs"><input aria-label={t('serverRender.approve')} type="checkbox" checked={approve} disabled={live || busy}
-      onChange={event => setApprove(event.target.checked)} />{t('serverRender.approve')}</label>
+    <EpisodePreparation workspace={workspace} series={series} episodeId={episode.id} language={language} locked={live || busy}
+      started={next => { setError(''); setJob(next) }} open={onOpenReferences} />
     <div className="flex flex-wrap gap-2">
-      <button className={primaryButton} disabled={live || busy} onClick={() => void act(() => startSeriesServerRender(workspace, series.id, episode.id, approve, language))}>
-        {t('serverRender.start')}</button>
-      {live && <button className={secondaryButton} disabled={busy || job?.status === 'cancelling'}
+      {live && <button className={secondaryButton} disabled={busy || job?.status === 'cancelling'} title={controlReason(busy || job?.status === 'cancelling', 'disabled.actionInProgress')}
         onClick={() => void act(() => controlSeriesServerRender(workspace, job!.jobId, 'cancel'))}>{t('serverRender.stop')}</button>}
       {job && ['failed', 'cancelled', 'interrupted'].includes(job.status) && <button className={secondaryButton} disabled={busy} title={controlReason(busy, 'disabled.actionInProgress')}
         onClick={() => void act(() => controlSeriesServerRender(workspace, job.jobId, 'resume'))}>{t('serverRender.resume')}</button>}

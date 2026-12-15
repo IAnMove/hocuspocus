@@ -347,7 +347,7 @@ export function SeriesReviewPanel({
   ]
   return <div className="space-y-4 pb-10">
     <SeriesSavedAssembly workspace={workspace} series={series} episode={episode} />
-    <SeriesNativeDrafts workspace={workspace} series={series} episode={episode} />
+    <SeriesNativeDrafts workspace={workspace} series={series} episode={episode} onOpenReferences={onOpenReferences} />
     <SeriesLanguageVersions workspace={workspace} series={series} episode={episode} />
     <SeriesProduceJobs workspace={workspace} series={series} episode={episode} />
     {error && <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">{error}</div>}

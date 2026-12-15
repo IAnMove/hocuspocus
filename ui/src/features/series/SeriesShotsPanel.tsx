@@ -117,7 +117,7 @@ export function SeriesShotsPanel({
     finally { setAcknowledgingLipSync(false) }
   }
   return <div className="space-y-4 pb-10">
-    <SeriesNativeDrafts workspace={workspace} series={series} episode={episode} />
+    <SeriesNativeDrafts workspace={workspace} series={series} episode={episode} onOpenReferences={onOpenReferences} />
     {error && <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">{error}</div>}
     <SeriesEpisodeProgress series={series} episode={episode} onOpenReferences={onOpenReferences} onReviewShot={onReviewShot}
       onOpenShot={id => document.getElementById(`series-shot-${id}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })} />
