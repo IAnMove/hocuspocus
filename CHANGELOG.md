@@ -40,6 +40,8 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 **Share references in scene recipes.** A model can take named image views via `imageAssets`. Multiple shots or local mesh engines can share one image. The editor keeps completed sources after a failure, isolates the active workspace and image settings, and avoids a hang when an automatic camera name is already in use. See the [examples and testing guide](docs/development/PROCEDURAL_ASSETS.md).
 
+**Experimental character swap guide.** The [Swap character guide](docs/generation/SWAP_CHARACTER.md) describes the external MiniMax H3 Ref2VA workflow by Alissonerdx. It includes settings, references and a proposal for using a recorded performance to guide a 2D character. Native Studio integration and local generation tests remain pending.
+
 **Fixed: a quiet voice no longer loses the last syllable of its lines in a Series render.** The silence trim of each spoken line used a fixed −42 dBFS threshold, so a take from a quiet reference voice (peak near −16 dBFS) had its soft ending cut with the silence ("unanimously" came out as "unanimous") and a retake gave the same cut. The threshold now follows the take's own peak (40 dB under it, never above −42 dBFS and never below −70 dBFS); a voice near full scale is trimmed exactly as before.
 
 **Added character profiles from photos.** In Character Creator, keep up to eight local photos, appearance notes and voices together. Draw a 2D pose or review a 3D design before creating its GLB with Hunyuan3D. See [the character workflow](docs/character-kits/HOWUSEIT.md#make-a-recurring-character-from-photos).
