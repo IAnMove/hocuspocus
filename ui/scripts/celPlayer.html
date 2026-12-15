@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-##HASH##'; style-src 'unsafe-inline'; media-src data:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HocusPocus</title>
+<style>
+/*##FACES##*/
+*{box-sizing:border-box}
+:root{color-scheme:dark;--honey:#ffdb91;--fog:#bfc7db;--line:#36425e;--panel:#172039;accent-color:var(--honey)}
+body{margin:0;background:radial-gradient(ellipse at 86% 0,#232d53,transparent 58%),#0b1120;color:#f5f4ed;font:15px/1.5 system-ui,sans-serif;min-height:100vh}
+main{width:min(1100px,94%);margin:auto;padding:2vh 0 4em}
+header,.row,.tools,.toggles,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{margin-bottom:1vh;color:var(--fog);font-size:.83em}
+header b{font-size:1.28em;color:var(--honey)}
+#language,.end{margin-left:auto}
+h1{font:500 clamp(1.7rem,3.8vw,3rem)/1.1 Georgia,serif;margin:0 0 .4em;overflow-wrap:anywhere}
+button,select,.toggles label{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.47em .87em;cursor:pointer;min-height:40px}
+button:hover,select:hover,.toggles label:hover{border-color:var(--honey)}
+:focus-visible{outline:2px solid var(--honey);outline-offset:3px}
+#pick{flex:1;min-width:0;max-width:100%;margin-bottom:1em;font-size:1.14em}
+.stage{background:#080b13;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.picture{position:relative;display:grid;place-items:center;cursor:pointer}
+canvas{display:block;width:100%;height:auto;max-height:68vh;object-fit:contain}
+#caption{position:absolute;bottom:5%;max-width:93%;margin:0 auto;text-align:center;background:#050918e8;color:white;border-radius:6px;white-space:pre-line;font-size:clamp(.97rem,2.1vw,1.55rem);line-height:1.35;padding:.22em .55em;overflow-wrap:anywhere;pointer-events:none}
+#caption:empty,#error:empty{display:none}
+#error{color:var(--honey);margin:0 .9rem}
+.stage:fullscreen{display:flex;flex-direction:column;justify-content:center;overflow:auto}
+.stage:fullscreen canvas{max-height:calc(100dvh - 135px)}
+#bar{margin:.5em .9rem .9rem}
+#seek{display:block;width:100%;cursor:pointer;margin:0 0 5px;height:24px}
+#clock,#frame,.facts{font-variant-numeric:tabular-nums}
+#frame,footer,.facts,.hint{color:var(--fog);font-size:.9em}
+#play,button[aria-pressed=true]{background:var(--honey);color:#141932;border-color:var(--honey);font-weight:600}
+#play{min-width:112px}
+#cuts{display:flex;align-items:center;gap:6px;overflow:auto;padding:8px 3px 12px;scrollbar-color:#556383 transparent;scrollbar-width:thin}
+#cuts button{flex:none;padding:.25em .6em;font-size:.9em}
+#cuts button[aria-current=true]{border-color:var(--honey);color:var(--honey);background:#292c39}
+details{border-top:1px solid var(--line);padding:.8rem 0}
+summary{cursor:pointer;color:var(--honey)}
+.toggles{margin:1em 0;gap:6px}
+.toggles label{display:flex;gap:.45em;align-items:center}
+.toggles input{margin:0}
+.facts{white-space:pre-line;overflow-wrap:anywhere;line-height:1.75}
+footer{margin-top:1em}
+footer details{width:100%;opacity:.8}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:680px){
+  main{padding-top:.7rem;width:95%}
+  button,select,.toggles label{padding:.37em .55em;min-height:38px}
+  .tools,.row{gap:6px}
+  #play{min-width:96px}
+  #frame{display:block}
+  #bar{margin:.25em .5em .5em}
+  #clock{font-size:.88em}
+  .end{margin-left:0}
+  .tools{width:100%;justify-content:space-between}
+  header{gap:.5em;font-size:.72em}
+  #pick{font-size:1rem}
+  .stage:fullscreen canvas{max-height:calc(100dvh - 150px)}
+}
+</style>
+</head>
+<body>
+<main>
+<header><b>✦ HocusPocus</b> <span data-en="Live drawing">Dibujo en directo</span><button id="language">EN</button></header>
+<h1 id="title"></h1>
+<div class="row"><select id="pick" hidden></select></div>
+<section class="stage" id="stage">
+  <div class="picture"><canvas id="canvas"></canvas><div id="caption"></div></div>
+  <div id="bar">
+    <input id="seek" type="range" min="0" max="0" step="1" value="0">
+    <div class="row">
+      <button id="play"></button><button id="prev">−1</button><button id="next">+1</button>
+      <span><span id="clock"></span> <span id="frame"></span></span>
+      <div class="end tools">
+        <select id="speed"><option value=".25">¼×</option><option value=".5">½×</option><option selected value="1">1×</option><option value="1.5">1.5×</option></select>
+        <button id="sound" hidden></button><button id="cc" hidden>CC</button><button id="full">⛶</button>
+      </div>
+    </div>
+  </div>
+  <p id="error" role="alert"></p>
+</section>
+<nav id="cuts"></nav>
+<details id="study">
+  <summary data-en="Explore the layers and performance">Explorar las capas y la actuación</summary>
+  <div class="toggles" id="layers"></div>
+  <label class="row"><span data-en="Longest side limit">Límite del lado mayor</span>
+    <select id="quality"><option value="640">640 px</option><option value="960">960 px</option><option selected value="1280">1280 px</option><option value="1920">1920 px</option></select>
+  </label>
+  <div class="facts" id="facts"></div>
+  <p class="hint" data-en="Space to play or pause. Use the left and right arrows to step one frame at a time. Layer switches leave the soundtrack alone.">Espacio para reproducir o pausar. Usa las flechas para avanzar o retroceder un fotograma. Los interruptores de capas mantienen el sonido.</p>
+</details>
+<footer><details><summary data-en="Player credits and license">Créditos y licencia del reproductor</summary><pre>##NOTICE##</pre></details></footer>
+</main>
+<script type="application/json" id="clips">##CLIPS##</script>
+<script>##PLAYER##</script>
+</body>
+</html>

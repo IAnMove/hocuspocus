@@ -1,4 +1,5 @@
 import { sceneFxFields } from '../features/sceneFx/types'
+import { celFields } from './scene2d/cel/contract'
 import { kineticTextFields, lyricFields } from './kineticText'
 import { canonicalSceneFps } from './sceneFps.ts'
 import type { Scene, SceneLayer } from '../types'
@@ -6,7 +7,7 @@ import { parseSceneGenerationPolicy, sceneGenerationPolicyFields } from './scene
 
 const LOCAL_OBJECT_URL = /^blob:/i
 const SCENE_LAYER_TYPES = new Set<SceneLayer['type']>([
-  'model3d', 'image', 'video', 'overlay', 'effect', 'camera',
+  'model3d', 'image', 'video', 'overlay', 'effect', 'camera', 'cel',
 ])
 
 function finiteOr(value: unknown, fallback: number): number {
@@ -49,6 +50,7 @@ export const parseSceneFile = (text: string): Scene => {
     if (typeof type !== 'string' || !SCENE_LAYER_TYPES.has(type as SceneLayer['type'])) {
       throw new Error(`Unsupported scene layer type: ${String(type ?? 'missing')}`)
     }
+    celFields(layer)
   })
   const width = finiteOr(candidate.width, 1280)
   const height = finiteOr(candidate.height, 720)

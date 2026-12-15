@@ -1,5 +1,6 @@
 /** Structured output contract for the scene planner. */
 import { SCENE_FX_SCHEMA } from '../../features/sceneFx/types'
+import celSchema from '../../../../app/shared/cel_schema.json' with { type: 'json' }
 import { CHARACTER_MOUTH_STATES, MOUTH_MAPPING_SCHEMA } from '../characterMouthStates'
 import { CUTOUT_LIP_SYNC_SCHEMA } from '../cutoutPhonetic'
 import { KINETIC_TEXT_SCHEMA, TEXT_TEMPLATES } from '../kineticText'
@@ -57,7 +58,13 @@ const recipeLayerSchema = {
   properties: {
     id: { type: 'string', minLength: 1, maxLength: 80 },
     name: { type: 'string', maxLength: 120 },
-    type: { enum: ['camera', 'image', 'video', 'model3d', 'overlay', 'effect'] },
+    type: { enum: ['camera', 'image', 'video', 'model3d', 'overlay', 'effect', 'cel'] },
+    cel: celSchema,
+    focus: {
+      type: 'object', additionalProperties: false, required: ['x', 'y'],
+      properties: { x: { type: 'number', minimum: 0, maximum: 100 }, y: { type: 'number', minimum: 0, maximum: 100 } },
+    },
+    parallaxZoom: { type: 'boolean' },
     asset: { type: 'string', maxLength: 120 },
     source: { type: 'string', maxLength: 1000 },
     fill: { type: 'boolean' },
@@ -244,6 +251,10 @@ export const SCENE_RECIPE_JSON_SCHEMA: Record<string, unknown> = {
       type: 'object',
       properties: {
         sfx: SCENE_FX_SCHEMA,
+        audioMix: {
+          type: 'object', additionalProperties: false,
+          properties: { duckDb: { type: 'number', minimum: 0, maximum: 30 } },
+        },
         texts: KINETIC_TEXT_SCHEMA,
         lyrics: { type: 'object', additionalProperties: true },
         width: { type: 'integer', minimum: 256, maximum: 3840 },

@@ -1,0 +1,216 @@
+{
+  "workspace": "agosto",
+  "seed": 158,
+  "language": "es",
+  "set": "platform",
+  "cast": {
+    "A": {
+      "name": "Inés",
+      "voice": "vivian",
+      "look": "runner",
+      "design": {
+        "skin": "#fac79f",
+        "hair": "pony",
+        "hairColor": "#442035",
+        "eyes": "#37898b",
+        "costume": "hoodie",
+        "jacket": "#ca515b",
+        "accent": "#f7ab46"
+      }
+    },
+    "B": {
+      "name": "Álex",
+      "voice": "aiden",
+      "look": "courier",
+      "design": {
+        "skin": "#daa588",
+        "hair": "tousled",
+        "hairColor": "#221f36",
+        "eyes": "#986043",
+        "glasses": true,
+        "jacket": "#125966",
+        "accent": "#d0dc76",
+        "costume": "pilot"
+      }
+    }
+  },
+  "outline": {
+    "title": "La primera de agosto",
+    "context": "España. Inés (A) y su hermano mayor Álex (B) llevan un año sin verse. Él ha vuelto de Berlín para ver las estrellas fugaces juntos, como hacían de niños. Inés y Álex se hablan de tú. Son hermanos muy unidos, de Madrid.",
+    "light": "night",
+    "weather": "still",
+    "changes": [
+      {
+        "line": 5,
+        "set": "carriage",
+        "light": "night"
+      },
+      {
+        "line": 9,
+        "set": "coast",
+        "light": "night",
+        "entrance": {
+          "A": "walk",
+          "B": "walk"
+        }
+      }
+    ],
+    "ending": "back",
+    "lines": [
+      {
+        "who": "A",
+        "text": "Inés pregunta a Álex con sorpresa si no estaba aún en Alemania.",
+        "beat": "wonder",
+        "shot": "two",
+        "gesture": "reach",
+        "include": "Berlín"
+      },
+      {
+        "who": "B",
+        "text": "Recordar a Inés la promesa que le hiciste de ver juntos las estrellas fugaces, esta noche.",
+        "beat": "joy",
+        "shot": "close",
+        "gesture": "nod",
+        "include": "te prometí"
+      },
+      {
+        "who": "A",
+        "text": "Te quejas de que hay tanta luz en la ciudad que tú no ves ninguna estrella.",
+        "beat": "sad",
+        "shot": "profile",
+        "look": "sky",
+        "include": "no veo"
+      },
+      {
+        "who": "B",
+        "text": "Álex apremia a Inés para coger el último tren a la costa.",
+        "beat": "resolve",
+        "shot": "two",
+        "gesture": "point",
+        "look": "horizon",
+        "include": "último tren"
+      },
+      {
+        "who": "A",
+        "text": "Inés pregunta si se acuerda de la regla de papá.",
+        "beat": "ask",
+        "shot": "two",
+        "include": "te acuerdas"
+      },
+      {
+        "who": "B",
+        "text": "Explicar la regla de ver estrellas fugaces. El que ve la primera estrella puede pedir un deseo.",
+        "beat": "quiet",
+        "shot": "profile",
+        "include": "primera estrella"
+      },
+      {
+        "who": "A",
+        "text": "Inés bromea, si cuentas tu deseo no se cumple.",
+        "beat": "joy",
+        "shot": "close",
+        "gesture": "point",
+        "include": "no se cumple"
+      },
+      {
+        "who": "B",
+        "text": "Álex le dice a Inés que este año el deseo le toca a ella.",
+        "beat": "joy",
+        "shot": "two",
+        "include": "te toca a ti"
+      },
+      {
+        "who": "A",
+        "text": "Inés ve una estrella fugaz y anima a Álex a pedir un deseo ahora. Usa un imperativo.",
+        "beat": "wonder",
+        "shot": "back",
+        "look": "sky",
+        "gesture": "point",
+        "pause": 0.82,
+        "include": "pide un deseo"
+      },
+      {
+        "who": "B",
+        "text": "Álex le recuerda extrañado que le tocaba a ella, no a él.",
+        "beat": "ask",
+        "shot": "profile",
+        "include": "te tocaba a ti"
+      },
+      {
+        "who": "A",
+        "text": "Inés explica que anoche ya pidió su deseo.",
+        "beat": "quiet",
+        "shot": "push",
+        "look": "down",
+        "pause": 0.82,
+        "include": "anoche"
+      },
+      {
+        "who": "B",
+        "text": "Álex le pregunta a su hermana qué deseo pidió anoche.",
+        "beat": "ask",
+        "shot": "close",
+        "pause": 0.7,
+        "include": "qué pediste"
+      },
+      {
+        "who": "A",
+        "text": "Inés responde que pidió que Álex volviera a casa. Se lo dice directamente a él.",
+        "beat": "sad",
+        "shot": "push",
+        "gesture": "heart",
+        "pause": 1.04,
+        "include": "volvieras a casa"
+      },
+      {
+        "who": "B",
+        "text": "Recordar a Inés la regla de papá. Ella te ha contado el deseo y ahora ya no se cumple.",
+        "beat": "joy",
+        "shot": "reaction",
+        "include": "ya no se cumple"
+      },
+      {
+        "who": "A",
+        "text": "Sonríes. Refutas a tu hermano. Tu deseo ya se ha cumplido porque él ha vuelto.",
+        "beat": "joy",
+        "shot": "close",
+        "gesture": "nod",
+        "pause": 4.7,
+        "include": "ya estás aquí"
+      }
+    ],
+    "effects": [
+      {
+        "line": 9,
+        "kind": "comet",
+        "period": 3.55,
+        "duration": 3.55,
+        "offset": -0.18,
+        "y": 45
+      },
+      {
+        "line": 15,
+        "when": "end",
+        "kind": "comet",
+        "offset": 0.65,
+        "period": 3.7,
+        "duration": 3.7,
+        "y": 40,
+        "color": "#ffdd9c"
+      },
+      {
+        "line": 15,
+        "when": "end",
+        "kind": "comet",
+        "offset": 1.19,
+        "period": 3.15,
+        "duration": 3.15,
+        "y": 54,
+        "intensity": 0.65
+      }
+    ],
+    "entrance": {
+      "A": "run"
+    }
+  }
+}

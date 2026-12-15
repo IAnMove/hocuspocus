@@ -1,11 +1,11 @@
 # Making an episode in HocusPocus Series Lab (guide for agents)
 
-How an agent with only these MCP tools makes an episode of a 2D cutout animated series, all of it locally (images,
-voices, lip-sync, Video 2D/3D, export, assembly): cast, voices in each language, effects and a cut with subtitles.
-The bible sent with this guide lists the series' real characters, kits, poses, locations, music and sounds: use only
-those ids and file names, never invent one.
+Make a local episode with MCP, including cast, voices, lip-sync, effects, Video 2D/3D, export and subtitles.
+Use only ids and filenames from the series bible for characters, kits, poses, locations, music and sounds.
 
 Check kit animations, approved poses and missing sounds. For world3d.templates.plan and .suggest pass speakers and cast_size including listeners. Assign castSlots. Optional 2D advice: call series.shot.direct with duration, mood, cast back to front and timed lines. Check warnings. Only custom renderers apply the camera keys and gestures.
+
+For drawn anime try `scenes.anime.direct` with `{"story":"anime-sky","full":true}`. Inspect `result.media` before generating. `scenes.catalog` kind `cels` has scripts and presets for `scenes.cels.compose`.
 
 ## The shape of the work
 

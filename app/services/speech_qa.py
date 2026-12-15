@@ -154,7 +154,7 @@ def _warnings(result: dict[str, Any], pitch_range: list[float] | None) -> list[s
     return found
 
 
-def _compared(text: str, transcript: str, code: str, names: list[str] | None) -> tuple[float, float, float]:
+def compare_transcript(text: str, transcript: str, code: str, names: list[str] | None) -> tuple[float, float, float]:
     """``(wer, wer_raw, wer_threshold)``. Spanish compares sounds and proper names."""
     raw = word_error_rate(text, transcript, code or "en")
     spanish = code == "es"
@@ -178,7 +178,7 @@ def measure_speech(path: str, text: str, language: str = "", *, pitch_range: lis
     lead, trail = _edges(audio, rate)
     transcript = transcribe(audio, code)
     spoken = max(0.1, duration - lead - trail)
-    wer, raw, threshold = _compared(text, transcript, code, names)
+    wer, raw, threshold = compare_transcript(text, transcript, code, names)
     centroid, high_ratio = brightness(audio, rate)
     result = {
         "transcript": transcript, "wer": round(wer, 3), "wer_raw": round(raw, 3),

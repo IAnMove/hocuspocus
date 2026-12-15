@@ -4,7 +4,8 @@ import { paintSceneFx, type FxLayerPoint } from './paint'
 import { useFxPreview } from './useFxPreview'
 import type { SceneFx } from './types'
 
-export function SceneFxOverlay({ cues, seconds, width, height, playing = false, speed = 1, duration, getSource, layerPoint }: {
+export function SceneFxOverlay({ cues, seconds, width, height, playing = false, speed = 1, duration, getSource, layerPoint, gain = 1 }: {
+  gain?: number
   cues?: SceneFx[]; seconds: number; width: number; height: number; playing?: boolean; speed?: number; duration: number
   getSource?: () => CanvasImageSource | null
   /** Places beams that start on a layer (a rifle on a cutout), as the export does. */
@@ -12,8 +13,9 @@ export function SceneFxOverlay({ cues, seconds, width, height, playing = false, 
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const getSourceRef = useRef(getSource)
-  const { blocked } = useFxPreview(cues, duration, speed, playing, seconds)
+  const { blocked, setGain } = useFxPreview(cues, duration, speed, playing, seconds)
   const { t } = useUiTranslation('sceneFx')
+  useEffect(() => { setGain(gain) }, [gain, setGain])
   useEffect(() => { getSourceRef.current = getSource }, [getSource])
   useEffect(() => {
     const ctx = ref.current?.getContext('2d')

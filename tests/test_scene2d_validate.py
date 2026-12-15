@@ -345,3 +345,41 @@ def test_reserved_zone_and_sampled_contrast(tmp_path):
     assert contrast_ratio((255, 255, 255), (255, 255, 255)) < 3
     assert contrast_ratio((255, 255, 255), (0, 0, 0)) > 3
     assert "text_low_contrast" not in _codes(clear["warnings"])
+
+
+def test_anime_cels_are_editable_and_need_no_images_for_server_export(tmp_path):
+    from services.scene2d_export import media_refs, validated_document
+    from services.video2d_catalogs import query_catalog
+
+    hero = _layer(type="cel", source="", cel={"kind": "actor", "beats": [
+        {"time": 0, "action": "point", "expression": "happy", "lookX": 0.6}]})
+    doc = _document(layers=[hero])
+    receipt = _validate(doc, tmp_path)
+    assert not receipt["errors"] and not receipt["warnings"]
+    assert media_refs(validated_document(doc), WORKSPACE) == []
+    starter = query_catalog({"kind": "cels", "id": "cel-platform"})["result"]["entry"]["document"]
+    assert not _validate(starter, tmp_path)["errors"]
+    assert media_refs(validated_document(starter), WORKSPACE) == []
+    assert [layer["cel"]["kind"] for layer in starter["layers"] if layer["type"] == "cel"].count("actor") == 2
+
+
+def test_reject_unsafe_or_ambiguous_cels_before_preview_and_render(tmp_path):
+    from services.scene2d_export import validated_document
+    from fastapi import HTTPException
+
+    cue = {"start": 0, "end": 1, "viseme": "A"}
+    for patch in (
+        {}, {"cel": {"kind": "custom", "script": "no"}},
+        {"cel": {"kind": "actor", "beats": [{"time": 0, "action": "unknown"}]}},
+        {"cel": {"kind": "actor", "beats": [{"time": 1}, {"time": 1}]}},
+        {"cel": {"kind": "actor", "beats": [{"time": 1, "lookY": 2}]}},
+        {"cel": {"kind": "actor", "cues": [cue, cue]}},
+        {"cel": {"kind": "actor", "cues": [{**cue, "viseme": "Q"}]}},
+        {"cel": {"kind": "actor", "cues": [{**cue, "start": 2}]}},
+        {"cel": {"kind": "sky"}, "sequence": {"kind": "frames", "sources": ["/examples/a.png"]}},
+        {"cel": {"kind": "sky"}, "source": "not-a-file.png"},
+    ):
+        doc = _document(layers=[{**_layer(type="cel", source=""), **patch}])
+        assert _validate(doc, tmp_path)["errors"], patch
+        with pytest.raises(HTTPException):
+            validated_document(doc)

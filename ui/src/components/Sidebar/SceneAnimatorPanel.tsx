@@ -20,6 +20,12 @@ import { ExportReviewPanel } from '../../features/render/ExportReviewPanel.tsx'
 import { reviewFromArtifact, type ExportReviewInput } from '../../features/render/exportReview.ts'
 import { renderOnServer } from '../../features/render/serverSceneExport.ts'
 import { KineticTextOverlay } from '../common/KineticTextOverlay'
+import { CelStudio } from '../../features/scene2d/cel/CelStudio'
+import { ImageLayerPreview } from '../../features/scene2d/ImageLayerPreview'
+import { exportedPicture, loadSequenceImages, type SequenceImages } from '../../features/scene2d/sequenceMedia'
+import { CelPreview } from '../../features/scene2d/cel/CelPreview'
+import { CelAudio } from '../../features/scene2d/cel/CelAudio'
+import { audioPreview } from '../../features/scene2d/cel/previewSound'
 import { LiveRhythmStore, SceneFinalPreview, SceneFinishControls, SceneMotionControls } from '../../features/scene2d/boostControls'
 import { beatEnvelope } from '../../lib/scene2d/motion'
 import { parseKineticTexts } from '../../lib/kineticText'
@@ -77,8 +83,8 @@ import { canonicalSceneFps } from '../../lib/sceneFps.ts'
 import { createSceneEvaluator, type SceneEvaluator } from '../../lib/scene2d/evaluate'
 import { layerPicturePoint, paintScene2D } from '../../lib/scene2d/paint'
 import { videosSettled } from '../../lib/scene2d/videoSettle'
-import { assignZ, breakDependencyCycles, dependencyWouldCycleIn, normalizeScene2DLayers, normalizeZ } from '../../lib/scene2d/normalize'
-import { ATMOSPHERE_KINDS, ATMOSPHERE_OPACITY, ATMOSPHERE_PRESETS, DEFAULT_EFFECTS, drawAtmosphere, effectFilter, finiteNumber, hasCanvasFilterEffects, isVisualLayer, normalizedAtmosphere, normalizedEffects, normalizedStrip, stripFlipCss } from '../../lib/scene2d/layerStyle'
+import { assignZ, breakDependencyCycles, dependencyWouldCycleIn, layerMediaMissing, normalizeScene2DLayers, normalizeZ } from '../../lib/scene2d/normalize'
+import { ATMOSPHERE_KINDS, ATMOSPHERE_OPACITY, ATMOSPHERE_PRESETS, DEFAULT_EFFECTS, clipsToLayer, drawAtmosphere, effectFilter, finiteNumber, hasCanvasFilterEffects, isVisualLayer, normalizedAtmosphere, normalizedEffects, normalizedStrip, stripFlipCss } from '../../lib/scene2d/layerStyle'
 import type { AnimatorLayer, AnimatorLayerType, AnimatorScene, Atmosphere, LayerEffects, LayerStrip, Point, VisualAnimatorLayer, VisualLayerType } from '../../lib/scene2d/types'
 import { SceneTimeline } from './SceneTimeline'
 import { CylinderPanoramaComparison } from './CylinderPanoramaComparison'
@@ -928,18 +934,18 @@ export function SceneAnimatorPanel() {
     return { ...current, layers: assignZ([layer, ...layers.filter(item => item.id !== id)]) }
   })
   const resetSceneMedia = () => syncSceneMedia(0)
-  const animate = (done?: () => void) => {
-    const started = performance.now()
-    resetSceneMedia(); setPlaying(true)
+  const animate = (from = 0) => {
+    const started = performance.now() - from * 1000
+    syncSceneMedia(from); setPlaying(true)
     const frame = (now: number) => {
-      const elapsed = Math.min(scene.duration, (now - started) / 1000)
+      const elapsed = Math.max(from, Math.min(scene.duration, (now - started) / 1000))
       const finished = elapsed >= scene.duration
       // Preview follows the display refresh rate. The selected 30/60 FPS is an
       // export cadence, not a reason to quantize interactive playback.
       const next = finished ? 1 : elapsed / scene.duration
       syncSceneMedia(next * scene.duration); setProgress(next)
       if (!finished) animationRef.current = requestAnimationFrame(frame)
-      else { setPlaying(false); Object.values(videoRefs.current).forEach(video => video?.pause()); done?.() }
+      else { setPlaying(false); Object.values(videoRefs.current).forEach(video => video?.pause()) }
     }
     animationRef.current = requestAnimationFrame(frame)
   }
@@ -960,12 +966,13 @@ export function SceneAnimatorPanel() {
     sceneRef.current = next
     setScene(next)
   }
-  const play = () => {
+  const playFrom = (from: number) => {
     prepareFacePlayback()
     if (animationRef.current) cancelAnimationFrame(animationRef.current)
-    setProgress(0)
-    animate()
+    setProgress(from / scene.duration)
+    animate(from)
   }
+  const play = () => playFrom(0)
   const appendPresetAtPlayhead = (layer: AnimatorLayer, preset: Pick<Preset, 'start' | 'end' | 'duration' | 'curve'> | CameraPreset) => {
     const sceneTime = Math.round(progress * scene.duration * fps) / fps
     const timing = getSceneLayerTiming(layer)
@@ -1446,11 +1453,12 @@ export function SceneAnimatorPanel() {
     // Rebind when history changes so keyboard state and buttons stay aligned.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [historyRevision])
-  const paintScene = (canvas: HTMLCanvasElement, progress: number, exportModelCanvases?: Map<string, HTMLCanvasElement[]>) => paintScene2D(
+  const paintScene = (canvas: HTMLCanvasElement, progress: number, exportModelCanvases?: Map<string, HTMLCanvasElement[]>, sequences?: SequenceImages) => paintScene2D(
     canvas, sceneRef.current, progress, createSceneEvaluator(sceneRef.current),
     (layer, instanceIndex) => layer.type === 'model3d'
       ? exportModelCanvases?.get(layer.id)?.[instanceIndex] ?? modelViewerCanvas(findLayerElements(canvasRef.current, layer.id)[instanceIndex] ?? null)
-      : findLayerElement(canvasRef.current, layer.id) as HTMLVideoElement | HTMLImageElement | null,
+      : exportedPicture(sequences, layer.sequence, progress * sceneRef.current.duration)
+        ?? findLayerElement(canvasRef.current, layer.id) as HTMLVideoElement | HTMLImageElement | null,
   )
   const sceneSecondsNow = progress * scene.duration
   const retroLive = (scene.sfx ?? []).some(cue => needsFrameSource(cue.kind) && sceneSecondsNow >= cue.start && sceneSecondsNow < cue.end)
@@ -1464,7 +1472,7 @@ export function SceneAnimatorPanel() {
   })
   // Compatibility fallback for browsers without WebCodecs. Chromium uses the
   // deterministic MP4 path below so slow WebGL frames never change timing.
-  const recordCompatibilityWebm = (): Promise<Blob> => new Promise((resolve, reject) => {
+  const recordCompatibilityWebm = (sequences: SequenceImages): Promise<Blob> => new Promise((resolve, reject) => {
     if (recording) { reject(new Error('A recording is already in progress.')); return }
     if (playing) { const error = new Error(t('animator.waitPreview')); setMessage(error.message); reject(error); return }
     prepareFacePlayback()
@@ -1533,7 +1541,7 @@ export function SceneAnimatorPanel() {
     resetSceneMedia(); setRecording(true); setProgress(0); setMessage(null)
     recordingAnimationRef.current = requestAnimationFrame(() => {
       try {
-        paintScene(canvas, 0)
+        paintScene(canvas, 0, undefined, sequences)
         mediaRecorder.start(250)
       } catch (error) { fail(error); return }
       const started = performance.now(); let syncedFrame = 0
@@ -1542,11 +1550,11 @@ export function SceneAnimatorPanel() {
         finishing = true
         try {
           const readyProgress = Math.min(1, syncedFrame / currentFps / current.duration)
-          setProgress(readyProgress); paintScene(canvas, readyProgress)
+          setProgress(readyProgress); paintScene(canvas, readyProgress, undefined, sequences)
           syncSceneMedia(current.duration)
           recordingAnimationRef.current = requestAnimationFrame(() => {
             try {
-              setProgress(1); paintScene(canvas, 1)
+              setProgress(1); paintScene(canvas, 1, undefined, sequences)
               if (mediaRecorder.state !== 'inactive') mediaRecorder.stop(); else clearCapture()
             } catch (error) { fail(error) }
           })
@@ -1559,7 +1567,7 @@ export function SceneAnimatorPanel() {
           const desiredFrame = Math.floor(elapsed * currentFps)
           if (desiredFrame !== syncedFrame) {
             const readyProgress = Math.min(1, syncedFrame / currentFps / current.duration)
-            setProgress(readyProgress); paintScene(canvas, readyProgress)
+            setProgress(readyProgress); paintScene(canvas, readyProgress, undefined, sequences)
             syncedFrame = desiredFrame
             syncSceneMedia(Math.min(current.duration, desiredFrame / currentFps))
           }
@@ -1669,9 +1677,10 @@ export function SceneAnimatorPanel() {
     if (recording) throw new Error('A recording is already in progress.')
     if (playing) throw new Error(t('animator.waitPreview'))
     prepareFacePlayback()
+    const sequences = await loadSequenceImages(sceneRef.current.layers)
     if (!('VideoEncoder' in window) || typeof VideoEncoder.isConfigSupported !== 'function') {
       setMessage(t('animator.webcodecsFallback'))
-      return recordCompatibilityWebm()
+      return recordCompatibilityWebm(sequences)
     }
     const current = sceneRef.current
     const fps: SceneFrameRate = canonicalSceneFps(current.fps)
@@ -1722,7 +1731,7 @@ export function SceneAnimatorPanel() {
         syncSceneMedia(seconds)
         await videosSettled(sceneVideoElements())
         await exportStage.renderFrame(progress)
-        if (!paintScene(canvas, progress, exportStage.canvases)) throw new Error('Could not paint export frame.')
+        if (!paintScene(canvas, progress, exportStage.canvases, sequences)) throw new Error('Could not paint export frame.')
         const frame = new VideoFrame(canvas, { timestamp: index * frameDurationUs, duration: frameDurationUs })
         encoder.encode(frame, { keyFrame: index % Math.max(1, fps * 2) === 0 })
         frame.close()
@@ -2621,19 +2630,21 @@ export function SceneAnimatorPanel() {
     if (!layer.visible) return null
     const edgeMove = (event: ReactPointerEvent<HTMLElement>) => { if (layer.type !== 'model3d') return startGesture(event, layer, 'move'); const box = event.currentTarget.getBoundingClientRect(); const edge = (event.clientX - box.left) / box.width < .18 || (event.clientX - box.left) / box.width > .82 || (event.clientY - box.top) / box.height < .18 || (event.clientY - box.top) / box.height > .82; startGesture(event, layer, edge ? 'move' : 'orbit') }
     return states.map((state, index) => {
-      const common: CSSProperties = { left: `${state.x}%`, top: `${state.y}%`, width: `${(layer.type === 'model3d' ? 52 : 100) * state.scale}%`, height: `${(layer.type === 'model3d' ? 75 : 100) * state.scale}%`, opacity: state.opacity, zIndex: state.z, transform: `translate(-50%, -50%) rotate(${state.rotation}deg)${stripFlipCss(state)}`, mixBlendMode: effects.blendMode }
+      const common: CSSProperties = { pointerEvents: layer.type === 'cel' ? 'none' : undefined, left: `${state.x}%`, top: `${state.y}%`, width: `${(layer.type === 'model3d' ? 52 : 100) * state.scale}%`, height: `${(layer.type === 'model3d' ? 75 : 100) * state.scale}%`, opacity: state.opacity, zIndex: state.z, transform: `translate(-50%, -50%) rotate(${state.rotation}deg)${stripFlipCss(state)}`, mixBlendMode: effects.blendMode }
       const layerShortSide = Math.min(previewWidth * (layer.type === 'model3d' ? .52 : 1) * state.scale, previewHeight * (layer.type === 'model3d' ? .75 : 1) * state.scale)
-      const maskStyle: CSSProperties = { overflow: 'hidden', borderRadius: effects.mask === 'ellipse' ? '50%' : effects.mask === 'rounded' ? `${layerShortSide * effects.maskRadius / 100}px` : undefined }
+      const maskStyle: CSSProperties = { overflow: clipsToLayer(layer, effects.mask) ? 'hidden' : 'visible', borderRadius: effects.mask === 'ellipse' ? '50%' : effects.mask === 'rounded' ? `${layerShortSide * effects.maskRadius / 100}px` : undefined }
       const isPrimary = index === 0
       if (layer.missingAsset) return isPrimary ? <button key={`${layer.id}-missing`} onClick={() => setSelectedId(layer.id)} className={`absolute flex items-center justify-center border border-dashed border-red-400/70 bg-red-500/10 text-[10px] text-red-300 ${selection ? 'ring-2 ring-accent-blue ring-inset' : ''}`} style={common}>{t('animator.missingAsset')}</button> : null
       const atmosphere = layer.type === 'effect' ? normalizedAtmosphere(layer.atmosphere) : null
-      const media = atmosphere
+      const media = layer.type === 'cel'
+        ? <CelPreview scene={scene} layer={layer} seconds={progress * scene.duration} width={previewWidth} scale={state.scale} />
+        : atmosphere
         ? <AtmospherePreview atmosphere={atmosphere} seconds={progress * scene.duration} width={previewWidth} height={previewHeight} layerId={layer.id} />
         : layer.type === 'model3d'
         ? <model-viewer data-layer-id={layer.id} src={layer.source} orientation={`0deg ${state.modelYaw ?? 0}deg 0deg`} camera-orbit={`${layer.transform.rotationY ?? 0}deg ${layer.transform.rotationX ?? 75}deg auto`} interaction-prompt="none" animation-name={layer.animation.clip || undefined} animation-crossfade-duration="0" onLoad={() => syncSceneMedia(progressRef.current * sceneRef.current.duration)} shadow-intensity="1" exposure="1" loading="eager" className="scene-animator-model pointer-events-none h-full w-full" />
         : layer.type === 'video'
           ? <video data-layer-id={layer.id} ref={isPrimary ? element => { videoRefs.current[layer.id] = element } : undefined} src={layer.source} muted playsInline preload="auto" onLoadedMetadata={() => syncSceneMedia(progressRef.current * sceneRef.current.duration)} className={`h-full w-full ${layer.fill ? 'object-cover' : 'object-contain'}`} />
-          : <img data-layer-id={layer.id} src={layer.source} alt={layer.name} draggable={false} className={`h-full w-full select-none ${layer.fill ? 'object-cover' : 'object-contain'}`} />
+          : <ImageLayerPreview layer={layer} seconds={progress * scene.duration} />
       return <div key={`${layer.id}-${index}`} style={common} onPointerDown={layer.type === 'effect' ? undefined : edgeMove} onPointerMove={layer.type === 'effect' ? undefined : moveGesture} onPointerUp={layer.type === 'effect' ? undefined : endGesture} onPointerCancel={layer.type === 'effect' ? undefined : endGesture} className={`absolute touch-none ${layer.type === 'effect' ? 'pointer-events-none' : 'cursor-grab active:cursor-grabbing'} ${selection && isPrimary ? 'ring-2 ring-accent-blue ring-inset' : ''}`}><div className="h-full w-full" style={maskStyle}><div className="h-full w-full" style={effectStyle}>{media}</div></div>{selection && isPrimary && layer.type !== 'effect' && <button aria-label={t('animator.resizeLayer')} onPointerDown={event => startGesture(event, layer, 'resize')} onPointerMove={moveGesture} onPointerUp={endGesture} className="absolute -bottom-1.5 -right-1.5 h-3.5 w-3.5 cursor-nwse-resize rounded-sm border border-white bg-accent-blue shadow" />}</div>
     }).concat(seamCoverStates(layer).map((state, index) => {
       const kind = normalizedStrip(layer.strip).seamOccluder.kind
@@ -2654,7 +2665,8 @@ export function SceneAnimatorPanel() {
 
   // Playback, recording or publishing: controls that change the scene wait.
   const busy = playing || recording || publishing
-  return <div className="flex min-h-[620px] flex-col overflow-hidden rounded-xl border border-border bg-bg-tertiary xl:flex-row">
+  const celAudio = audioPreview(scene, progress * scene.duration, playing)
+  return <div className="flex min-h-[620px] flex-col overflow-clip rounded-xl border border-border bg-bg-tertiary xl:flex-row">
     <section className="flex min-w-0 flex-1 flex-col p-3 md:p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-1.5 text-xs font-medium"><Film size={15} className="text-accent-blue" /><input value={scene.name} onChange={event => updateScene(current => ({ ...current, name: event.target.value }))} aria-label={t('animator.sceneNameAria')} className="w-44 rounded border border-transparent bg-transparent px-1 py-0.5 text-xs font-medium hover:border-border focus:border-accent-blue focus:outline-none" /><span className="text-[10px] font-normal text-text-muted">{scene.width}×{scene.height}</span></div><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setLibraryOpen(true)} disabled={busy} title={controlReason(busy, 'disabled.actionInProgress')} className="rounded border border-border bg-bg-primary px-2.5 py-1.5 text-[10px] flex items-center gap-1 disabled:opacity-50"><FolderOpen size={12} /> {t('animator.openScene')}</button><button type="button" onClick={() => void persistScene()} disabled={saving || emptyScene || busy} title={firstControlReason([[saving, 'disabled.waitForSave'], [emptyScene, 'disabled.emptyScene'], [busy, 'disabled.actionInProgress']])} className="rounded border border-accent-blue/40 bg-accent-blue/10 px-2.5 py-1.5 text-[10px] text-accent-blue flex items-center gap-1 disabled:opacity-50">{saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}{saving ? t('animator.saving') : t('animator.saveScene')}</button><button onClick={play} disabled={emptyScene || busy} title={firstControlReason([[emptyScene, 'disabled.emptyScene'], [busy, 'disabled.actionInProgress']])} className="min-h-12 min-w-36 rounded-lg bg-cyan-300 px-5 py-3 text-sm font-bold text-slate-950 shadow-lg flex items-center justify-center gap-2 hover:bg-cyan-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-200 disabled:opacity-50"><Play size={22} fill="currentColor" /> {t('animator.preview')}</button><button onClick={record} disabled={recording || playing || publishing} title={firstControlReason([[recording, 'disabled.stopRecording'], [playing, 'disabled.stopPlayback'], [publishing, 'disabled.publishing']])} className="rounded bg-cta px-2.5 py-1.5 text-[10px] text-white flex items-center gap-1 disabled:opacity-50">{recording || publishing ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}{recording ? t('animator.recording') : publishing ? t('animator.savingMp4') : t('animator.exportMp4')}</button></div></div>
       <RenderQualityPicker width={scene.width} height={scene.height} fps={scene.fps || 30} duration={scene.duration} disabled={busy} title={controlReason(busy, 'disabled.actionInProgress')} capabilitiesUrl="/api/v1/scenes/video2d/export/capabilities" onChange={choice => { renderChoiceRef.current = choice }} />
@@ -2668,7 +2680,7 @@ export function SceneAnimatorPanel() {
         <label className="ml-auto flex items-center gap-1 text-[8px] text-text-muted">{t('animator.safeArea')}<select aria-label={t('animator.safeArea')} value={composition.safeArea} onChange={event => updateScene(current => ({ ...current, composition: { ...composition, safeArea: event.target.value as NonNullable<Scene['composition']>['safeArea'] } }))} className="rounded border border-border bg-bg-primary px-1 py-1 text-[9px]"><option value="none">{t('animator.safeOff')}</option><option value="action">{t('animator.safeAction')}</option><option value="title">{t('animator.safeTitle')}</option><option value="vertical">{t('animator.safeVertical')}</option><option value="all">{t('animator.safeAll')}</option></select></label>
         {selected && isVisualLayer(selected) && <><button type="button" disabled={selected.locked} onClick={() => translateLayer(selected.id, 50, selected.transform.y, false)} title={t('animator.centerH')} aria-label={t('animator.centerH')} className="rounded border border-border p-1 text-text-muted disabled:opacity-30"><AlignHorizontalJustifyCenter size={11} /></button><button type="button" disabled={selected.locked} onClick={() => translateLayer(selected.id, selected.transform.x, 50, false)} title={t('animator.centerV')} aria-label={t('animator.centerV')} className="rounded border border-border p-1 text-text-muted disabled:opacity-30"><AlignVerticalJustifyCenter size={11} /></button></>}
       </div>
-      {selected && isVisualLayer(selected) && selected.type !== 'model3d' && selected.type !== 'effect' && <button onClick={() => updateLayer(selected.id, layer => ({ ...layer, fill: !layer.fill, transform: { ...layer.transform, x: 50, y: 50, scale: 1 }, animation: mapSceneAnimationPoints(layer, point => ({ ...point, x: 50, y: 50, scale: 1 })) }))} className={`mb-3 rounded border px-2 py-1 text-[10px] ${selected.fill ? 'border-accent-blue bg-accent-blue/15 text-accent-blue' : 'border-border bg-bg-primary text-text-secondary'}`}>{selected.fill ? t('animator.fillEnabled') : t('animator.fillScreen')}</button>}
+      {selected && isVisualLayer(selected) && selected.type !== 'model3d' && selected.type !== 'effect' && selected.type !== 'cel' && <button onClick={() => updateLayer(selected.id, layer => ({ ...layer, fill: !layer.fill, transform: { ...layer.transform, x: 50, y: 50, scale: 1 }, animation: mapSceneAnimationPoints(layer, point => ({ ...point, x: 50, y: 50, scale: 1 })) }))} className={`mb-3 rounded border px-2 py-1 text-[10px] ${selected.fill ? 'border-accent-blue bg-accent-blue/15 text-accent-blue' : 'border-border bg-bg-primary text-text-secondary'}`}>{selected.fill ? t('animator.fillEnabled') : t('animator.fillScreen')}</button>}
       {selected && isVisualLayer(selected) && selected.type !== 'model3d' && selected.type !== 'effect' && <button onClick={() => { sendToBack(selected.id); applyParallaxPreset(selected.id, 'background') }} className="mb-3 ml-1 rounded border border-border bg-bg-primary px-2 py-1 text-[10px] text-text-secondary">{t('animator.useAsBackground')}</button>}
       <div className="flex w-full justify-center">
       <div ref={canvasRef} className="relative isolate w-full overflow-hidden rounded-lg border border-border bg-[#0b1020]" style={{ aspectRatio: `${scene.width} / ${scene.height}`, maxWidth: `${68 * scene.width / scene.height}vh` }}>
@@ -2678,7 +2690,7 @@ export function SceneAnimatorPanel() {
         {(composition.safeArea === 'title' || composition.safeArea === 'all') && <div className="pointer-events-none absolute inset-[10%] z-[992] border border-dashed border-amber-300/80"><span className="absolute right-1 top-1 rounded bg-black/55 px-1 text-[7px] text-amber-200">{t('animator.titleSafeBadge')}</span></div>}
         {(composition.safeArea === 'vertical' || composition.safeArea === 'all') && <div className="pointer-events-none absolute inset-y-0 left-1/2 z-[993] -translate-x-1/2 border-x border-dashed border-fuchsia-300/90 bg-fuchsia-400/[.03]" style={{ width: `${verticalSafeWidth}%` }}><span className="absolute left-1 top-1 rounded bg-black/55 px-1 text-[7px] text-fuchsia-200">{t('animator.verticalBadge')}</span></div>}
         {retroLive && <canvas ref={retroCanvasRef} data-testid="scene-retro-look" className="pointer-events-none absolute inset-0 z-[896] h-full w-full" aria-hidden="true" />}
-        {!retroLive && <SceneFxOverlay cues={scene.sfx} seconds={progress * scene.duration} width={scene.width} height={scene.height} duration={scene.duration} playing={playing} layerPoint={previewLayerPoint(scene, evaluator, canvasRef, progress)} />}
+        {!retroLive && <SceneFxOverlay gain={celAudio.fx} cues={scene.sfx} seconds={progress * scene.duration} width={scene.width} height={scene.height} duration={scene.duration} playing={playing} layerPoint={previewLayerPoint(scene, evaluator, canvasRef, progress)} />}
         {!retroLive && <KineticTextOverlay cues={scene.texts} lyrics={scene.lyrics} seconds={progress * scene.duration} width={scene.width} height={scene.height} envelope={beatEnvelope(scene.rhythm, progress * scene.duration)} />}
         {activeCamera && <div className="pointer-events-none absolute left-2 top-2 z-[997] flex items-center gap-1 rounded bg-black/55 px-1.5 py-1 text-[8px] text-cyan-200"><Camera size={10} /> {activeCamera.name}</div>}
         {orbitPivot && <div className="pointer-events-none absolute z-[998] h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border border-cyan-300 bg-cyan-400/20 shadow-[0_0_8px_rgba(103,232,249,.9)]" style={{ left: `${orbitPivot.x}%`, top: `${orbitPivot.y}%` }}><span className="absolute left-1/2 top-[-5px] h-6 w-px -translate-x-1/2 bg-cyan-300/80" /><span className="absolute left-[-5px] top-1/2 h-px w-6 -translate-y-1/2 bg-cyan-300/80" /></div>}
@@ -2687,11 +2699,16 @@ export function SceneAnimatorPanel() {
       </div>
       </div>
       <p className="mt-2 text-[9px] text-text-muted">{t('animator.canvasHelp')}</p>
+      <CelAudio {...celAudio} scene={scene} seconds={progress * scene.duration} workspace={workspace || 'default'} />
+      <CelStudio scene={scene} selected={selected} seconds={progress * scene.duration} busy={busy} makeId={uid} workspace={workspace || 'default'}
+        playing={playing} onPlay={playFrom}
+        onUpdate={updateScene} onSelect={id => { setSelectedId(id); setSelectedKeyframeId(null); setSelectedEventId(null) }}
+        onSeek={time => seekAnimatorReview(time, scene.duration, recording, animationRef.current, setPlaying, syncSceneMedia, setProgress)} />
       <SceneFxControls cues={scene.sfx} duration={scene.duration} disabled={busy} title={controlReason(busy, 'disabled.actionInProgress')} onChange={sfx => updateScene(current => ({ ...current, sfx }))} onShowcase={collection => updateScene(current => withFxShowcase(current, collection))} />
       <KineticTextControls cues={scene.texts} lyrics={scene.lyrics} duration={scene.duration} width={scene.width} height={scene.height} disabled={busy} title={controlReason(busy, 'disabled.actionInProgress')} onChange={texts => updateScene(current => ({ ...current, texts }))} onLyricsChange={lyrics => updateScene(current => ({ ...current, lyrics }))} />
       <SceneFinishControls finish={scene.finish} playing={playing} recording={recording} publishing={publishing} onChange={finish => updateScene(current => ({ ...current, finish }))} />
       <SceneFinalPreview scene={scene} seconds={progress * scene.duration} />
-      <SceneMotionControls layer={selected} playing={playing} recording={recording} publishing={publishing} onPath={path => { if (selected) updateLayer(selected.id, layer => ({ ...layer, animation: { ...layer.animation, path } })) }} onSequence={sequence => { if (selected) updateLayer(selected.id, layer => ({ ...layer, sequence })) }} />
+      <SceneMotionControls layer={selected} playing={playing} recording={recording} publishing={publishing} onPath={path => { if (selected) updateLayer(selected.id, layer => ({ ...layer, animation: { ...layer.animation, path } })) }} onSequence={sequence => { if (selected) updateLayer(selected.id, layer => ({ ...layer, sequence, missingAsset: layerMediaMissing(layer, sequence) })) }} />
       <SceneTimeline
         layers={scene.layers}
         duration={scene.duration}

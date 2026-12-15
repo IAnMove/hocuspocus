@@ -25,9 +25,10 @@ import subprocess
 import threading
 import time
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlsplit
 
 from fastapi import HTTPException
 
@@ -67,6 +68,22 @@ class PreviewError(ValueError):
 class _DistHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(DIST), **kwargs)
+
+    def send_head(self):
+        prefix = "/api/v1/file/"
+        path = urlsplit(self.path).path
+        if not path.startswith(prefix):
+            return super().send_head()
+        # Offline only. Bind the exact stills in this one episode, never the surrounding folder.
+        file = self.server.stills.get(unquote(path[len(prefix):]))
+        if file is None or file.is_symlink() or not file.is_file():
+            return self.send_error(404)
+        handle = file.open("rb")
+        self.send_response(200)
+        self.send_header("Content-Type", self.guess_type(str(file)))
+        self.send_header("Content-Length", str(os.fstat(handle.fileno()).st_size))
+        self.end_headers()
+        return handle
 
     def log_message(self, format, *args):
         return
@@ -227,7 +244,7 @@ def _needs_app_origin(document: dict) -> bool:
 
 def _assert_preview_media(document: dict) -> None:
     for layer in document.get("layers") or []:
-        if layer.get("type") in {"effect", "camera"} or layer.get("visible") is False:
+        if layer.get("type") in {"effect", "camera", "cel"} or layer.get("visible") is False:
             continue
         urls = _layer_urls(layer)
         if not urls:
@@ -250,8 +267,9 @@ def painter_block_reason() -> str | None:
     return None
 
 
-def _serve_dist() -> tuple[_DistServer, str]:
+def _serve_dist(stills=None) -> tuple[_DistServer, str]:
     server = _DistServer(("127.0.0.1", 0), _DistHandler)
+    server.stills = dict(stills or {})
     threading.Thread(target=server.serve_forever, name="scene2d-preview", daemon=True).start()
     host, port = server.server_address[:2]
     return server, f"http://{host}:{port}"
@@ -260,6 +278,16 @@ def _serve_dist() -> tuple[_DistServer, str]:
 def _stop_server(server: _DistServer) -> None:
     server.shutdown()
     server.server_close()
+
+
+@contextmanager
+def local_render_origin(stills=None):
+    """Serve the built UI and any validated stills on an ephemeral loopback port."""
+    server, base = _serve_dist(stills)
+    try:
+        yield base
+    finally:
+        _stop_server(server)
 
 
 def _kill_group(proc: subprocess.Popen) -> None:
@@ -312,14 +340,11 @@ def _serve_and_paint(document: dict, times: list[float], size: tuple[int, int, i
     origin = preview_origin()
     if origin:
         return _run_node(_paint_payload(document, times, size, origin), deadline - time.monotonic())
-    server, base = _serve_dist()
-    try:
+    with local_render_origin() as base:
         return _run_node(_paint_payload(document, times, size, base), deadline - time.monotonic())
-    finally:
-        _stop_server(server)
 
 
-def _paint_on_lane(document: dict, times: list[float], size: tuple[int, int, int]) -> bytes:
+def _paint_on_lane(document: dict, times: list[float], size: tuple[int, int, int], *, stills=None) -> bytes:
     deadline = time.monotonic() + PAINT_TIMEOUT
 
     def cancelled() -> bool:
@@ -333,18 +358,23 @@ def _paint_on_lane(document: dict, times: list[float], size: tuple[int, int, int
             description="Video 2D contact sheet",
             cancelled=cancelled,
         ):
+            if stills is not None:
+                with local_render_origin(stills) as base:
+                    return _run_node(_paint_payload(document, times, size, base), deadline - time.monotonic())
             return _serve_and_paint(document, times, size, deadline)
     except ResourceAcquireCancelled as error:
         raise PreviewError("preview_timeout", "Contact sheet timed out") from error
 
 
-def paint_contact_sheet(document: dict, times: list[float], size: tuple[int, int, int]) -> bytes:
+def paint_contact_sheet(document: dict, times: list[float], size: tuple[int, int, int], *, stills=None) -> bytes:
     _assert_preview_media(document)
-    if _needs_app_origin(document) and not preview_origin():
+    if stills is None and _needs_app_origin(document) and not preview_origin():
         raise PreviewError("preview_painter_unavailable", "Workspace media preview needs the running app origin")
     reason = painter_block_reason()
     if reason:
         raise PreviewError("preview_painter_unavailable", reason)
+    if stills is not None:
+        return _paint_on_lane(document, times, size, stills=stills)
     return _paint_on_lane(document, times, size)
 
 

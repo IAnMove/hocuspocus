@@ -16,7 +16,7 @@ import type { SceneRecipeLayer } from './sceneRecipe/layers'
 import { bindRecipeLayers, parseRecipeGrade, parseRecipeShots, type SceneRecipeShot } from './sceneRecipe/shots'
 import { compileLayers, fileUrl } from './sceneRecipe/compileLayers'
 import {
-  compileRecipeAudio, compileRecipeDialogue, parseDialogueBeats, parseRecipeAudio, validateAudioScopes,
+  compileRecipeAudio, compileRecipeDialogue, parseDialogueBeats, parseRecipeAudio, recipeMix, validateAudioScopes,
   type SceneRecipeAudio, type SceneRecipeDialogueBeat,
 } from './sceneRecipe/audio'
 
@@ -43,6 +43,7 @@ export interface SceneRecipe {
   shots?: SceneRecipeShot[]
   textTemplates?: Array<{ id: string; values?: Record<string, string> }>
   scene: {
+    audioMix?: Scene['audioMix']
     sfx?: import('../features/sceneFx/types').SceneFx[]
     texts?: KineticText[]
     lyrics?: SceneLyrics
@@ -208,6 +209,7 @@ export function parseSceneRecipe(value: unknown): SceneRecipe {
     ...(parseRecipeTextTemplates(raw.textTemplates) ?? {}),
     scene: {
       ...sceneFxFields(sceneRaw.sfx),
+      ...recipeMix(sceneRaw.audioMix),
       ...kineticTextFields(sceneRaw.texts),
       ...lyricFields(sceneRaw.lyrics),
       width: Math.round(boundedNumber(sceneRaw.width, 1280, 256, 3840)),
@@ -328,6 +330,7 @@ export function compileRecipeShot(
     return {
       ...scene,
       ...sceneFxFields(recipe.scene.sfx),
+      ...recipeMix(recipe.scene.audioMix),
       ...recipeLettering(recipe, scene.duration),
       ...recipeFinishPatch(recipe.scene.finish),
       ...sceneGenerationPolicyFields(recipe.generationPolicy),
@@ -403,6 +406,7 @@ export function compileSceneRecipe(
     version: 1,
     name: recipe.name,
     ...sceneFxFields(recipe.scene.sfx),
+    ...recipeMix(recipe.scene.audioMix),
     ...recipeLettering(recipe, duration),
     ...recipeFinishPatch(recipe.scene.finish),
     ...sceneGenerationPolicyFields(recipe.generationPolicy),

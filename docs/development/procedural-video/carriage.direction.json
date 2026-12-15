@@ -1,0 +1,39 @@
+{
+  "name": "La luz del último tren",
+  "width": 1280,
+  "height": 720,
+  "duration": 12,
+  "fps": 24,
+  "overShoulder": true,
+  "layers": [
+    { "preset": "cel-sky", "cel": { "palette": "night" } },
+    { "preset": "cel-harbor", "cel": { "palette": "night" } },
+    { "preset": "cel-lighthouse", "id": "luz", "scale": 0.68, "y": 40, "cel": { "palette": "night" } },
+    { "preset": "cel-carriage", "cel": { "palette": "night" } },
+    { "preset": "cel-pilot", "id": "lia", "cel": { "seated": true, "wind": 0.08, "beats": [
+      { "time": 0, "view": "profile", "action": "rest", "expression": "sleepy", "lookX": 0.6 },
+      { "time": 1.65, "action": "nod", "expression": "surprised", "lookY": -0.5 },
+      { "time": 2, "view": "front", "action": "listen", "lookX": 0.8, "lookY": 0.1 },
+      { "time": 5.2, "action": "rest", "expression": "worried" },
+      { "time": 8.5, "view": "profile", "action": "heart", "expression": "happy" },
+      { "time": 10.1, "action": "reach", "lookY": 0.7 }
+    ] } },
+    { "preset": "cel-courier", "id": "nico", "cel": { "seated": true, "wind": 0, "beats": [
+      { "time": 0, "view": "profile", "action": "rest", "lookX": -0.7 },
+      { "time": 0.8, "action": "point", "lookY": -0.6 },
+      { "time": 2.4, "action": "rest", "lookY": 0 },
+      { "time": 4.25, "view": "front", "action": "nod", "expression": "happy" },
+      { "time": 8.5, "view": "profile", "action": "rest" },
+      { "time": 10.4, "action": "nod", "lookY": 0.3 }
+    ] } },
+    { "preset": "cel-light", "parallax": 0, "cel": { "intensity": 0.46, "period": 5 } }
+  ],
+  "shots": [
+    { "start": 0, "move": "wide" },
+    { "start": 2, "move": "push", "target": "lia", "partner": "nico" },
+    { "start": 4.25, "move": "close", "target": "nico", "partner": "lia" },
+    { "start": 5.875, "move": "push", "target": "luz" },
+    { "start": 8.5, "move": "two", "target": "lia", "partner": "nico" },
+    { "start": 10.5, "move": "wide" }
+  ]
+}

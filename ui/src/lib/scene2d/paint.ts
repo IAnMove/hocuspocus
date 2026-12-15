@@ -5,10 +5,11 @@ import { paintSceneFx, type FxLayerPoint } from '../../features/sceneFx/paint'
 import { paintKineticTexts, paintSceneLyrics, type TextInkTrap } from '../kineticText'
 import { paintSceneFinish } from './finish'
 import { coverDrawState } from './cover'
+import { drawCelLayer } from './cel/paint'
 import { beatEnvelope, sheetCrop } from './motion'
 import { paintSeamOccluder } from '../seamOccluder'
 import type { SceneEvaluator } from './evaluate'
-import { applyLayerMask, drawAtmosphere, effectFilter, isVisualLayer, normalizedAtmosphere, normalizedEffects, normalizedStrip } from './layerStyle'
+import { applyLayerMask, clipsToLayer, drawAtmosphere, effectFilter, isVisualLayer, normalizedAtmosphere, normalizedEffects, normalizedStrip } from './layerStyle'
 import type { AnimatorScene, LayerState, VisualAnimatorLayer } from './types'
 
 export type SceneMedia = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement | ImageBitmap
@@ -66,7 +67,7 @@ function sourceFrame(layer: VisualAnimatorLayer, media: SceneMedia, seconds: num
 }
 
 function layerMedia(layer: VisualAnimatorLayer, instanceIndex: number, lookup: SceneMediaLookup): SceneMedia | null {
-  return layer.type === 'effect' ? null : lookup(layer, instanceIndex)
+  return layer.type === 'effect' || layer.type === 'cel' ? null : lookup(layer, instanceIndex)
 }
 
 function drawState(canvas: { width: number; height: number }, layer: VisualAnimatorLayer, state: LayerState, media: SceneMedia | null, seconds: number): LayerState {
@@ -109,6 +110,11 @@ function textInk(finish: AnimatorScene['finish']): TextInkTrap | undefined {
 
 /** Paint one frame at scene progress [0, 1]. Returns false without a 2D context. */
 export function paintScene2D(canvas: HTMLCanvasElement, current: AnimatorScene, progress: number, evaluator: SceneEvaluator, lookup: SceneMediaLookup): boolean {
+  return paintSceneFrame(canvas, current, progress, evaluator, lookup, paintSceneFx)
+}
+
+/** A portable cel scene with no screen cues can omit the WebGL effect renderer entirely. */
+export function paintSceneFrame(canvas: HTMLCanvasElement, current: AnimatorScene, progress: number, evaluator: SceneEvaluator, lookup: SceneMediaLookup, screenFx?: typeof paintSceneFx): boolean {
   const { renderedLayerStates, seamCoverStates } = evaluator
   const sceneProgress = Math.max(0, Math.min(1, progress))
   const sceneSeconds = sceneProgress * current.duration
@@ -130,8 +136,10 @@ export function paintScene2D(canvas: HTMLCanvasElement, current: AnimatorScene, 
     const height = canvas.height * (layer.type === 'model3d' ? .75 : 1) * draw.scale
     context.translate(canvas.width * draw.x / 100, canvas.height * draw.y / 100); context.rotate(draw.rotation * Math.PI / 180)
     applyStripFlip(context, draw)
-    applyLayerMask(context, effects, width, height)
-    if (layer.type === 'effect') {
+    if (clipsToLayer(layer, effects.mask)) applyLayerMask(context, effects, width, height)
+    if (layer.type === 'cel') {
+      drawCelLayer(context, current, layer, sceneSeconds, width, height, effects)
+    } else if (layer.type === 'effect') {
       drawAtmosphere(context, normalizedAtmosphere(layer.atmosphere), sceneSeconds, width, height, effectAnchor(current, layer, evaluator, sceneProgress))
     } else if (layer.type === 'model3d') {
       if (media) context.drawImage(media, -width / 2, -height / 2, width, height)
@@ -151,7 +159,7 @@ export function paintScene2D(canvas: HTMLCanvasElement, current: AnimatorScene, 
         context.restore()
       })
     })
-  paintSceneFx(context, canvas.width, canvas.height, sceneSeconds, current.sfx, undefined,
+  screenFx?.(context, canvas.width, canvas.height, sceneSeconds, current.sfx, undefined,
     layerPicturePoint(canvas, current, evaluator, lookup, sceneProgress, sceneSeconds))
   const envelope = beatEnvelope(current.rhythm, sceneSeconds)
   if (!current.finish?.applyToTexts) paintSceneFinish(context, canvas.width, canvas.height, sceneSeconds, current.finish, envelope, current.layers, current.duration)

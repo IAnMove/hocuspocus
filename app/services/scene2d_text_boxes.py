@@ -13,7 +13,7 @@ from typing import Any
 
 _CAP = 0.72
 _ADVANCE = {"sans": 0.5, "mono": 0.6, "display": 0.55, "condensed": 0.4, "serif": 0.48, "hand": 0.5, "marker": 0.52}
-_VISUAL = frozenset({"image", "video", "overlay", "model3d", "effect"})
+_VISUAL = frozenset({"image", "video", "overlay", "model3d", "effect", "cel"})
 _TEXT_COLOR = "#ffe3a0"
 _LYRIC_COLOR = "#f4efe6"
 _CONTRAST_MIN = 3.0

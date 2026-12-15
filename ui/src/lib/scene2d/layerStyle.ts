@@ -180,6 +180,11 @@ export const effectFilter = (effects: LayerEffects, pixelUnit: number) => {
   return filters.join(' ')
 }
 export const hasCanvasFilterEffects = (effects: LayerEffects) => effects.blur > 0 || effects.glow > 0 || effects.shadow > 0 || effects.brightness !== 1 || effects.contrast !== 1 || effects.saturation !== 1 || effects.hue !== 0
+/** A travelling whale needs room for its flukes and wake beyond the local box.
+ * Real masks still crop the swimmer, including in the CSS preview. */
+export const clipsToLayer = (layer: SceneLayer, mask: SceneMask) =>
+  mask !== 'none' || layer.type !== 'cel' || layer.cel?.kind !== 'whale'
+
 export const applyLayerMask = (context: CanvasRenderingContext2D, effects: LayerEffects, width: number, height: number) => {
   context.beginPath()
   if (effects.mask === 'none') context.rect(-width / 2, -height / 2, width, height)

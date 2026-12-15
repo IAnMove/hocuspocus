@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "operation": "scenes.cels.compose",
+  "input": {
+    "name": "Salto de azotea",
+    "width": 1920, "height": 1080, "fps": 24, "duration": 12,
+    "full": true,
+    "layers": [
+      {"preset":"cel-sky","cel":{"palette":"dawn","wind":1.1}},
+      {"preset":"cel-comet","showFrom":7,"cel":{"period":8}},
+      {"preset":"cel-harbor","cel":{"palette":"dawn","intensity":0.55}},
+      {"preset":"cel-roof","id":"start","hideAt":1.75},
+      {"preset":"cel-roof","id":"track","showFrom":1.75,"hideAt":4.5,"cel":{"wind":0.73,"period":2}},
+      {"preset":"cel-roof","id":"a","x":-6,"showFrom":4.5},
+      {"preset":"cel-roof","id":"b","x":103.7,"showFrom":4.5},
+      {"preset":"cel-scholar","id":"teo","x":82,"showFrom":4.5,"cel":{"exposure":2,"beats":[
+         {"time":0,"expression":"neutral","lookX":-0.8},
+         {"time":4.58,"action":"brace","expression":"worried","lookX":-1,"lookY":-0.32},
+         {"time":5.83,"action":"reach","expression":"surprised","lookY":0.25,"transition":0.35},
+         {"time":6.71,"action":"wave","expression":"happy","lookY":0.18,"transition":0.48},
+         {"time":8.21,"action":"rest","expression":"happy","transition":0.58},
+         {"time":9.58,"action":"point","lookY":-0.76,"transition":0.48},
+         {"time":11.42,"action":"rest","lookX":-0.67,"lookY":-0.46,"transition":0.5}
+      ]}},
+      {"preset":"cel-runner","id":"runner","x":39.25,"hideAt":4.5,"cel":{"inPlace":true,"exposure":1,"beats":[
+        {"time":0,"action":"rest","expression":"worried","lookX":0.61,"lookY":0.55},
+        {"time":0.37,"action":"nod","expression":"neutral","lookX":0.94,"lookY":-0.25,"transition":0.18},
+        {"time":1.38,"action":"brace","expression":"angry","lookX":0.92,"lookY":-0.04,"transition":0.29},
+        {"time":1.75,"action":"run","expression":"angry","lookX":0.93,"lookY":-0.08,"transition":0.28}
+      ]}},
+      {"preset":"cel-runner","id":"noa","x":39.25,"showFrom":4.5,"cel":{"exposure":1,"beats":[
+        {"time":0,"action":"rest","expression":"angry","lookX":0.9,"lookY":-0.15},
+        {"time":4.5,"action":"jump","lookX":1,"lookY":-0.24,"transition":0.06},
+        {"time":5.08,"lookY":0.37,"expression":"surprised","transition":0.21},
+        {"time":5.81,"action":"rest","lookY":-0.45,"expression":"neutral","transition":0.33},
+        {"time":7.33,"action":"wave","lookY":-0.23,"expression":"happy","transition":0.45},
+        {"time":8.71,"action":"heart","lookY":-0.11,"expression":"happy","transition":0.55},
+        {"time":9.83,"action":"rest","expression":"surprised","lookX":0.35,"lookY":-0.92,"transition":0.35},
+        {"time":10.75,"action":"reach","expression":"happy","lookX":0.33,"lookY":-0.65,"transition":0.53}
+      ]}},
+      {"preset":"cel-speed","parallax":0,"showFrom":1.75,"hideAt":4.5,"cel":{"intensity":0.58,"period":0.78,"wind":-1}},
+      {"preset":"cel-rays","parallax":0,"showFrom":4.75,"hideAt":5.5,"cel":{"intensity":0.39,"period":1.21}},
+      {"preset":"cel-petals","parallax":0,"cel":{"intensity":0.62,"wind":1.83,"period":4}},
+      {"preset":"cel-light","showFrom":5.75,"hideAt":8.55,"cel":{"intensity":0.83,"period":2.8}}
+    ],
+    "shots": [
+      {"move":"push","start":0,"target":"runner"},
+      {"move":"follow","start":1.75,"target":"runner"},
+      {"move":"medium","start":3.3,"target":"runner"},
+      {"move":"wide","start":4.5},
+      {"move":"close","start":5.95,"target":"teo"},
+      {"move":"close","start":7.25,"target":"noa"},
+      {"move":"two","start":9.25,"target":"noa","partner":"teo"}
+    ]
+  }
+}

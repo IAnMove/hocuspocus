@@ -5,6 +5,16 @@ import { parseCutoutLipSync, planPhoneticCutoutDialogue } from '../cutoutPhoneti
 import type { SceneRecipe, SceneRecipeShot } from '../sceneRecipe'
 import { asString, boundedNumber, resolvedFile } from './inputs'
 
+/** Missing means the exporter's speech-safe effects default. Explicit zero disables ducking. */
+export function recipeMix(value: unknown): Pick<Scene, 'audioMix'> {
+  if (value === undefined) return {}
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid scene audio mix.')
+  const { duckDb } = value as NonNullable<Scene['audioMix']>
+  if (duckDb === undefined) return {}
+  if (!Number.isFinite(duckDb) || duckDb < 0 || duckDb > 30) throw new Error('duckDb must be between 0 and 30.')
+  return { audioMix: { duckDb } }
+}
+
 /** Audio lives outside the visual layer inventory and is mixed on the shot timeline. */
 export interface SceneRecipeAudio {
   id: string

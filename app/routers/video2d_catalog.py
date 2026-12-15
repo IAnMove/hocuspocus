@@ -1,7 +1,7 @@
-"""HTTP read of the aggregated Video 2D catalog. No GPU, save or export.
+"""Read Video 2D cards or compose editable drawings. No GPU, save or export.
 
-``POST /api/v1/scenes/templates/commands`` takes ``{operation, version: 1, input}`` for ``scenes.catalog`` and
-``scenes.templates.suggest``, so the Wizard reads the 2D cards through the same handlers the MCP tools run.
+``POST /api/v1/scenes/templates/commands`` accepts ``{operation, version: 1, input}`` for the
+allowlisted, read-only operations below. The Wizard uses the same handlers as MCP.
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException
 
 from services.video2d_catalogs import CatalogError, query_catalog
 
-TEMPLATE_COMMANDS = ("scenes.templates.suggest", "scenes.catalog")
+TEMPLATE_COMMANDS = ("scenes.templates.suggest", "scenes.catalog", "scenes.cels.compose", "scenes.anime.direct")
 
 
 def create_video2d_catalog_router() -> APIRouter:

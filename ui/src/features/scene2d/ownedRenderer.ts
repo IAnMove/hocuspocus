@@ -7,7 +7,7 @@ import { createSceneEvaluator } from '../../lib/scene2d/evaluate'
 import { isVisualLayer } from '../../lib/scene2d/layerStyle'
 import { normalizeScene2D } from '../../lib/scene2d/normalize'
 import { ensureTextFonts } from '../../lib/kineticText'
-import { sequenceFrame } from '../../lib/scene2d/motion'
+import { exportedPicture, loadSceneImage, loadSequenceImages, type SequenceImages } from './sequenceMedia'
 import { mixFxAudio } from '../sceneFx/mix'
 import { sceneAudioWavDataUrl } from '../sceneFx/audioExport'
 import { paintScene2D, type SceneMedia } from '../../lib/scene2d/paint'
@@ -26,17 +26,7 @@ let scene: AnimatorScene | null = null
 let fps = 30
 let plan: QualityPlan = { width: 0, height: 0 }
 const media = new Map<string, HTMLImageElement | HTMLVideoElement>()
-const sequenceImages = new Map<string, HTMLImageElement>()
-
-function loadImage(source: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const image = new Image()
-    image.crossOrigin = 'anonymous'
-    image.onload = () => resolve(image)
-    image.onerror = () => reject(new Error(`Scene image could not load: ${source.slice(0, 200)}`))
-    image.src = source
-  })
-}
+let sequenceImages: SequenceImages = new Map()
 
 function loadVideo(source: string): Promise<HTMLVideoElement> {
   return new Promise((resolve, reject) => {
@@ -76,7 +66,7 @@ function hasSequence(layer: AnimatorLayer) {
 
 function assertRenderable(layer: AnimatorLayer) {
   if (layer.type === 'model3d') throw new Error('Headless Video 2D export does not support 3D model layers yet; render them in Video 3D.')
-  if (layer.visible && isVisualLayer(layer) && layer.type !== 'effect' && !layer.source.trim() && !hasSequence(layer)) throw new Error(`Layer ${layer.name} has no media source.`)
+  if (layer.visible && isVisualLayer(layer) && layer.type !== 'effect' && layer.type !== 'cel' && !layer.source.trim() && !hasSequence(layer)) throw new Error(`Layer ${layer.name} has no media source.`)
 }
 
 /** Picture time. A hold repeats one frame; without motionStep the clock is the one the caller asked for. */
@@ -102,18 +92,10 @@ function shiftOutput(seconds: number) {
 async function paintAt(seconds: number, target: HTMLCanvasElement) {
   if (!scene) throw new Error('Load a Video 2D snapshot first')
   const time = pictureSeconds(seconds)
-  for (const layer of scene.layers) {
-    if (layer.sequence?.kind === 'frames') {
-      const image = sequenceImages.get(`${layer.id}:${sequenceFrame(layer.sequence, time)}`)
-      if (image) media.set(layer.id, image)
-    } else if (layer.sequence?.kind === 'sheet') {
-      const image = sequenceImages.get(`${layer.id}:sheet`)
-      if (image) media.set(layer.id, image)
-    }
-  }
   await syncVideos(scene, time)
   const progress = sceneProgressFromSeconds(time, scene.duration)
-  const painted = paintScene2D(target, scene, progress, createSceneEvaluator(scene), layer => (media.get(layer.id) as SceneMedia | undefined) ?? null)
+  const painted = paintScene2D(target, scene, progress, createSceneEvaluator(scene), layer =>
+    exportedPicture(sequenceImages, layer.sequence, time) ?? (media.get(layer.id) as SceneMedia | undefined) ?? null)
   if (!painted) throw new Error('Could not paint the Video 2D frame')
 }
 
@@ -189,15 +171,10 @@ window.__scene2dExport = {
     releaseScratch()
     media.clear()
     await Promise.all(next.layers.filter(layer => layer.visible && (layer.type === 'image' || layer.type === 'overlay' || layer.type === 'video') && layer.source.trim()).map(async layer => {
-      media.set(layer.id, layer.type === 'video' ? await loadVideo(layer.source) : await loadImage(layer.source))
+      media.set(layer.id, layer.type === 'video' ? await loadVideo(layer.source) : await loadSceneImage(layer.source))
     }))
-    await ensureTextFonts(next.texts)
-    sequenceImages.clear()
-    await Promise.all(next.layers.flatMap(layer => {
-      if (layer.sequence?.kind === 'frames') return layer.sequence.sources.map(async (source, index) => { sequenceImages.set(`${layer.id}:${index}`, await loadImage(source)) })
-      if (layer.sequence?.kind === 'sheet') return [loadImage(layer.sequence.source).then(image => { sequenceImages.set(`${layer.id}:sheet`, image) })]
-      return []
-    }))
+    await ensureTextFonts(next.lyrics ? [...(next.texts ?? []), next.lyrics.style] : next.texts)
+    sequenceImages = await loadSequenceImages(next.layers)
     scene = { ...next, width: size.width, height: size.height }
   },
   async frame(seconds) {
@@ -215,6 +192,7 @@ window.__scene2dExport = {
   dispose() {
     media.forEach(element => { if (element instanceof HTMLVideoElement) element.removeAttribute('src') })
     media.clear()
+    sequenceImages.clear()
     releaseScratch()
     scene = null
   },

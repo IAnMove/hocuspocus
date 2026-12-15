@@ -437,6 +437,30 @@ def test_default_mix_protects_speech_from_both_fx_sources_and_respects_opt_out(t
     assert 0.08 < sum(series[1:]) / series[0] < 0.11, "a Series shot keeps its authored 10 dB target"
 
 
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg and ffprobe required")
+def test_audio_only_matches_native_mp4_with_two_short_voices_and_a_longer_effect(tmp_path):
+    from services.audio_mix import mix_audio_only, mix_audio_tracks
+
+    video, fx = tmp_path / "silent.mp4", tmp_path / "fx.wav"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=64x36:d=3:r=24",
+                    "-pix_fmt", "yuv420p", str(video)], check=True)
+    _tone(tmp_path / "line.wav", 330, duration=.55)
+    _tone(fx, 550, duration=3)
+    tracks = [{"filename": "line.wav", "kind": "speech", "startTime": start} for start in (.32, 1.83)]
+    movie = mix_audio_tracks(video, tracks, tmp_path, 3, extras=[fx])
+    track = mix_audio_only(tmp_path / "player.m4a", tracks, tmp_path, 3, extras=[fx])
+
+    def digest(path):
+        return subprocess.check_output(["ffmpeg", "-v", "error", "-i", str(path), "-map", "0:a", "-c", "copy",
+                                        "-f", "hash", "-hash", "sha256", "-"])
+
+    assert digest(track) == digest(movie)
+    streams = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,duration",
+                                       "-of", "json", str(track)])
+    sound, = json.loads(streams)["streams"]
+    assert sound["codec_type"] == "audio" and float(sound["duration"]) == pytest.approx(3, abs=.03)
+
+
 def test_scene_documents_save_2d_and_3d_revisions(tmp_path):
     workspace_dir = _workspace_dir(tmp_path)
     saved = save_document(WORKSPACE, _document(), name="Intro shot", preview=None, workspace_dir=workspace_dir)

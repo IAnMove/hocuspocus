@@ -92,14 +92,39 @@ def mix_audio_tracks(video: Path, tracks: list[dict], workspace_root: Path, dura
 
     Effects dip automatically. An explicit ``duck`` (dB) sets the depth for all background tracks.
     """
+    return _mix(video.with_name("mixed.mp4"), tracks, workspace_root, duration, extras, duck, video=video) or video
+
+
+def mix_audio_only(target: Path, tracks: list[dict], workspace_root: Path, duration: float,
+                   extras: list[Path] | None = None, duck: float | None = None) -> Path | None:
+    """Make a scene soundtrack. Choose .wav for lossless intercuts, or .m4a for the live player."""
+    return _mix(target, tracks, workspace_root, duration, extras, duck)
+
+
+def _ducked_effects(parts: list[str], effects: list[str], labels: list[str], gain_index: int, duration: float) -> None:
+    parts.append(f"[{gain_index}:a]aresample=48000,pan=stereo|c0=c0|c1=c0[gain]")
+    parts.append(f"{''.join(effects)}amix=inputs={len(effects)}:normalize=0[effects]")
+    parts.append("[effects][gain]amultiply[ducked]")
+    # When a short first voice ends before the effects bus, FFmpeg 8.1 can stall on the last AAC
+    # packets. Keep amix's first input clocked through the trim point, with two frames of silence.
+    parts.append(f"{labels[0]}apad=whole_len={round(duration * 48000) + 2048}[clocked]")
+    labels[0] = "[clocked]"
+    labels.append("[ducked]")
+
+
+def _mix(mixed: Path, tracks: list[dict], workspace_root: Path, duration: float, extras: list[Path] | None,
+         duck: float | None, *, video: Path | None = None) -> Path | None:
     usable = [(extra, 0.0, 1.0, "sfx") for extra in extras or [] if extra.is_file()] + _usable_tracks(tracks, workspace_root, duration)
     if not usable:
-        return video
+        return None
     envelope = _bed_envelope(usable, duck)
     control = effect_control(usable, duration, duck)
-    command = ["ffmpeg", "-v", "error", "-y", "-i", str(video)]
+    command = ["ffmpeg", "-v", "error", "-y"]
+    first = int(video is not None)
+    if video is not None:
+        command += ["-i", str(video)]
     parts, labels, effects = [], [], []
-    for index, (source, start, volume, kind) in enumerate(usable, start=1):
+    for index, (source, start, volume, kind) in enumerate(usable, start=first):
         command += ["-i", str(source)]
         ducked = f",volume='{envelope}':eval=frame" if envelope and kind in ("music", "audio") else ""
         parts.append(f"{track_filter(index, start, volume)}{ducked}[a{index}]")
@@ -107,19 +132,19 @@ def mix_audio_tracks(video: Path, tracks: list[dict], workspace_root: Path, dura
         group.append(f"[a{index}]")
     if control:
         command += ["-f", "f32le", "-ar", "1000", "-ac", "1", "-i", "pipe:0"]
-        parts.append(f"[{len(usable) + 1}:a]aresample=48000,pan=stereo|c0=c0|c1=c0[gain]")
-        parts.append(f"{''.join(effects)}amix=inputs={len(effects)}:normalize=0[effects]")
-        parts.append("[effects][gain]amultiply[ducked]")
-        labels.append("[ducked]")
+        _ducked_effects(parts, effects, labels, len(usable) + first, duration)
     parts.append(f"{''.join(labels)}amix=inputs={len(labels)}:normalize=0,{AUDIO_FILTER_TAIL},apad,atrim=0:{duration:.4f}[mix]")
-    mixed = video.with_name("mixed.mp4")
-    command += ["-filter_complex", ";".join(parts), "-map", "0:v:0", "-map", "[mix]", "-c:v", "copy",
-                "-c:a", "aac", "-b:a", "192k", "-t", f"{duration:.4f}", "-movflags", "+faststart", str(mixed)]
+    command += ["-filter_complex", ";".join(parts)]
+    command += ["-map", "0:v:0", "-map", "[mix]", "-c:v", "copy"] if video is not None else ["-map", "[mix]", "-vn"]
+    if video is None and mixed.suffix == ".wav":
+        command += ["-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", str(mixed)]
+    else:
+        command += ["-c:a", "aac", "-b:a", "192k", "-t", f"{duration:.4f}", "-movflags", "+faststart", str(mixed)]
     result = subprocess.run(command, input=control, capture_output=True, timeout=1800, check=False)
     if result.returncode != 0 or not mixed.is_file():
         raise RuntimeError("Audio track mix failed: " + result.stderr.decode(errors="replace").strip()[-800:])
     return mixed
 
 
-__all__ = ["AUDIO_FILTER_TAIL", "LIMIT", "audio_seconds", "duck_db", "duck_expression", "mix_audio_tracks", "mux_wav_audio",
-           "track_source"]
+__all__ = ["AUDIO_FILTER_TAIL", "LIMIT", "audio_seconds", "duck_db", "duck_expression", "mix_audio_only",
+           "mix_audio_tracks", "mux_wav_audio", "track_source"]

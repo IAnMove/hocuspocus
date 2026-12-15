@@ -86,7 +86,7 @@ def compact_scene(document: Any, warnings: Any = None, *, errors: Any = None, sa
 
 
 def compact_compile(name: str, shaped: dict) -> dict[str, Any]:
-    if name == "scenes.template.compile":
+    if name in ("scenes.template.compile", "scenes.cels.compose"):
         return compact_scene(shaped.get("document"), shaped.get("warnings"))
     if name == "scenes.text.template":
         texts = shaped.get("texts") if isinstance(shaped.get("texts"), list) else []

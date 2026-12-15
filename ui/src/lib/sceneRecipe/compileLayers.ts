@@ -30,7 +30,7 @@ export function fileUrl(source: string, fileUrlFor: FileUrl): string {
 }
 
 function layerSource(layer: SceneRecipeLayer, resolved: Record<string, string>, fileUrlFor: FileUrl) {
-  if (layer.type === 'camera') return ''
+  if (layer.type === 'camera' || layer.type === 'cel') return ''
   if (layer.type === 'effect') return `maestro-effect:${layer.atmosphere || 'fog'}`
   const source = layer.source || (layer.asset ? resolvedFile(resolved, layer.asset) : undefined)
   if (!source) throw new Error(`Layer ${layer.id} has no source. Generate or attach asset "${layer.asset || layer.id}".`)
@@ -117,6 +117,9 @@ function layerDetails(layer: SceneRecipeLayer, index: number, depths: Map<string
     z: layer.z ?? (camera ? 1000 : index * 10),
     locked: layer.locked,
     fill: layer.fill === true || layer.type === 'effect',
+    ...(layer.type === 'cel' ? { cel: structuredClone(layer.cel) } : {}),
+    ...(layer.focus ? { focus: { ...layer.focus } } : {}),
+    ...(layer.parallaxZoom ? { parallaxZoom: true } : {}),
     seamlessHorizontal: layer.seamlessHorizontal,
     faceBinding: layer.faceBinding ? { ...layer.faceBinding } : undefined,
     relationship: layer.relationship ? { ...layer.relationship } : undefined,

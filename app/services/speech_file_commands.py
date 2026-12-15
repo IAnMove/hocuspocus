@@ -76,12 +76,17 @@ def _window_wav(source, start, duration):
     return output.getvalue()
 
 
-def analyze_window(window, source, root, prefix="mouth-cues"):
-    duration = min(window.duration, _probe_duration(source) - window.start)
+def analyze_source(window, source, *, whole_clip=False, analyzer=None):
+    """Measure mouth cues without writing a file to the workspace."""
+    available = _probe_duration(source) - window.start
+    if whole_clip and available > window.duration:
+        raise SpeechAnalysisError("Use a voice clip up to 90 seconds or supply measured cues.")
+    duration = min(window.duration, available)
     if duration <= 0:
         raise SpeechAnalysisError("The analysis window begins after the audio ends.")
-    result = analyze_voice(_window_wav(source, window.start, duration), dialogue=window.dialogue,
-                           language=window.language, engine=window.engine, isolate_vocals=window.isolate_vocals)
+    recognize = analyzer or analyze_voice
+    result = recognize(_window_wav(source, window.start, duration), dialogue=window.dialogue,
+                       language=window.language, engine=window.engine, isolate_vocals=window.isolate_vocals)
     # Global source-clock cues can be shared by all shots with speech.offset=t0.
     for key in ("mouthCues", "phonemes"):
         for cue in result.get(key, []):
@@ -90,6 +95,11 @@ def analyze_window(window, source, root, prefix="mouth-cues"):
                     cue[time] = round(cue[time] + window.start, 5)
     result.update(source=window.file, start=window.start, duration=duration,
                   dialogue=window.dialogue, language=window.language)
+    return result
+
+
+def analyze_window(window, source, root, prefix="mouth-cues"):
+    result = analyze_source(window, source)
     identity = hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()[:24]
     filename = f"{prefix}-{identity}.json"
     (root / filename).write_text(json.dumps(result), encoding="utf-8")

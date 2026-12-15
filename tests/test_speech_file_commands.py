@@ -92,3 +92,14 @@ def test_registered_under_the_existing_audio_boundary(tmp_path):
     from services.song_analysis import command_catalog, command_handlers
     assert any(tool["name"] == commands.OPERATION for tool in command_catalog())
     assert commands.OPERATION in command_handlers(lambda _: tmp_path)
+
+
+def test_cel_analysis_has_no_workspace_sidecar_and_refuses_a_truncated_line(tmp_path, monkeypatch):
+    original = voice_file(tmp_path)
+    window, source, _ = commands.freeze_window(envelope(duration=1), lambda _: tmp_path)
+    with pytest.raises(commands.SpeechAnalysisError, match="90 seconds"):
+        commands.analyze_source(window, source, whole_clip=True)
+    window, source, _ = commands.freeze_window(envelope(duration=90), lambda _: tmp_path)
+    monkeypatch.setattr(commands, "analyze_voice", lambda _data, **_kw: {"mouthCues": [], "recognizer": "phonetic"})
+    result = commands.analyze_source(window, source, whole_clip=True)
+    assert result["duration"] == 2 and list(tmp_path.iterdir()) == [original]

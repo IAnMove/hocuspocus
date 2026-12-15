@@ -11,6 +11,7 @@ import { buildTextTemplate, TEXT_TEMPLATES } from '../src/lib/kineticText/templa
 import { importLrc, importPlainLyrics, importSrt, importTimingBundle, parseSceneLyrics, type SceneLyrics } from '../src/lib/kineticText/lyrics.ts'
 import type { KineticText } from '../src/lib/kineticText/types.ts'
 import type { Scene } from '../src/types/index.ts'
+import { composeCels, type Direction } from '../src/lib/scene2d/cel/compose.ts'
 
 const Y_MIN = 12
 const Y_MAX = 80
@@ -197,11 +198,20 @@ function compileLyrics(input: Record<string, unknown>) {
   return { lyrics }
 }
 
+function compileCels(input: Record<string, unknown>) {
+  try {
+    return { document: composeCels(input as Direction), warnings: [] }
+  } catch (error) {
+    throw new CodedError('invalid_cel', error instanceof Error ? error.message : 'Check layers, shots and dialogue.')
+  }
+}
+
 function dispatch(payload: unknown) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new CodedError('compile_bad_envelope', 'payload')
   const body = payload as { operation?: unknown; input?: unknown }
   if (!body.input || typeof body.input !== 'object' || Array.isArray(body.input)) throw new CodedError('compile_bad_envelope', 'input')
   const input = body.input as Record<string, unknown>
+  if (body.operation === 'scenes.cels.compose') return compileCels(input)
   if (body.operation === 'scenes.template.compile') return compileTemplate(input)
   if (body.operation === 'scenes.text.template') return compileText(input)
   if (body.operation === 'scenes.lyrics.import') return compileLyrics(input)

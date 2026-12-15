@@ -1,4 +1,11 @@
-import { readFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { readFile, writeFile } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
+import JSZip from 'jszip'
+import { speechTestWav } from '../helpers/speechAssets'
+import { cels, celStarter } from '../../src/lib/scene2d/cel/studio'
+import type { Scene } from '../../src/types'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { closeApp } from '../helpers/gotoApp'
 import { installApiRoutes, type ApiRouteSession } from '../helpers/apiRoutes'
@@ -464,4 +471,535 @@ test('migrates legacy decisions without overwriting them or approving the new mu
   } finally {
     await closeApp(page, session)
   }
+})
+
+test('a small whale can swim past the edge of its layer in the editor', async ({ page }) => {
+  const session = await prepareReviewPage(page)
+  const state = reviewRouteState()
+  await installReviewRoutes(page, state)
+  const scene = celStarter(1280, 720)
+  const calf = structuredClone(cels.find(layer => layer.cel?.kind === 'whale')!)
+  for (const pose of [calf.transform, calf.animation.start, calf.animation.end]) pose.scale = .45
+  calf.cel = { kind: 'whale', shift: 4, period: 16 }
+  scene.layers = [calf]
+  await page.addInitScript(({ key, doc }) => sessionStorage.setItem(key, doc),
+    { key: PENDING_SCENE_KEY, doc: JSON.stringify(scene) })
+  try {
+    await page.goto('/scene-template-review?editor=1')
+    const canvas = page.locator('canvas[data-layer-id="cel-whale"]').first()
+    await expect(canvas).toBeVisible()
+    const result = await canvas.evaluate(element => {
+      const el = element as HTMLCanvasElement
+      const box = el.getBoundingClientRect()
+      const mask = el.parentElement!.parentElement!
+      const edge = mask.getBoundingClientRect().right
+      const x = Math.ceil((edge - box.left) / box.width * el.width) + 1
+      const pixels = el.getContext('2d')!.getImageData(x, 0, Math.max(1, el.width - x), el.height).data
+      return { overflow: getComputedStyle(mask).overflow, paint: pixels.filter((v, i) => i % 4 === 3 && v > 150).length }
+    })
+    expect(result.overflow).toBe('visible')
+    expect(result.paint).toBeGreaterThan(50)
+  } finally {
+    await closeApp(page, session)
+  }
+})
+
+test('directs a cel, binds local voice, saves editable camera cuts and reopens without image assets', async ({ page }) => {
+  const session = await prepareReviewPage(page)
+  const state = reviewRouteState()
+  await installReviewRoutes(page, state)
+  const scene = celStarter(1280, 720)
+  scene.audioTracks = [{ id: 'line', name: 'Voice', kind: 'speech', filename: 'line.wav', startTime: 0, volume: 1 }]
+  await page.addInitScript(({ key, doc }) => sessionStorage.setItem(key, doc),
+    { key: PENDING_SCENE_KEY, doc: JSON.stringify(scene) })
+  await page.route('**/api/v1/file/line.wav*', route => route.fulfill({ contentType: 'audio/wav', body: speechTestWav(1) }))
+  await page.route('**/api/v1/character-kits/speech/analyze*', route => route.fulfill({ json: {
+    recognizer: 'phonetic', duration: 1, mouthCues: [{ start: 0, end: .31, value: 'D' }, { start: .31, end: 1, value: 'X' }],
+  } }))
+  try {
+    await page.goto('/scene-template-review?editor=1')
+    const panel = page.getByTestId('cel-studio')
+    await panel.getByRole('button', { name: /Drawn anime/ }).click()
+    await panel.getByRole('button', { name: scene.layers.find(layer => layer.id === 'cel-pilot')!.name, exact: true }).click()
+    const canvas = page.locator('canvas[data-layer-id="cel-pilot"]').first()
+    await expect(canvas).toBeVisible()
+    const monitor = panel.getByRole('slider', { name: 'Frame', exact: true })
+    await panel.getByRole('button', { name: 'Next frame' }).click()
+    await expect(monitor).toHaveValue('1')
+    await panel.getByRole('button', { name: 'Face detail' }).click()
+    await expect(panel.getByRole('button', { name: 'Face detail' })).toHaveAttribute('aria-pressed', 'true')
+    await panel.getByRole('button', { name: 'Play from here' }).click()
+    await expect.poll(async () => Number(await monitor.inputValue())).toBeGreaterThan(2)
+    await panel.getByRole('button', { name: 'Pause here' }).click()
+    await monitor.press('Home')
+    await expect(monitor).toHaveValue('0')
+    await panel.getByRole('button', { name: 'Show shot' }).click()
+    const before = await canvas.evaluate(el => (el as HTMLCanvasElement).toDataURL())
+    const lids = panel.getByRole('slider', { name: 'Eyelid closure', exact: true })
+    await expect(lids).toHaveValue('0')
+    await lids.press('End')
+    await expect(lids).toHaveValue('1')
+    await expect.poll(() => canvas.evaluate(el => (el as HTMLCanvasElement).toDataURL())).not.toBe(before)
+    await panel.getByLabel('Action', { exact: true }).selectOption('heart')
+    await panel.getByRole('button', { name: 'Analyse phonemes' }).click()
+    await expect(panel.getByLabel('Mouth', { exact: true })).toHaveValue('A')
+    await panel.getByLabel('Mouth', { exact: true }).selectOption('O')
+    expect(await canvas.evaluate(el => (el as HTMLCanvasElement).toDataURL())).not.toBe(before)
+    await panel.getByText('Hair, outfit and colours', { exact: true }).click()
+    const [download] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: 'Save design' }).click()])
+    const design = await readFile(await download.path())
+    expect(download.suggestedFilename()).toMatch(/\.cel\.json$/)
+    expect(design.toString()).not.toContain('line.wav')
+    await panel.getByLabel('Haircut', { exact: true }).selectOption('pony')
+    await panel.locator('input[type=file]').setInputFiles({ name: 'hero.cel.json', mimeType: 'application/json', buffer: design })
+    await expect(panel.getByLabel('Haircut', { exact: true })).toHaveValue('bob')
+    await expect(panel.getByLabel('Mouth', { exact: true })).toHaveValue('O')
+    await panel.getByText('Plan camera and cuts', { exact: true }).click()
+    await panel.getByRole('button', { name: /Suggest cuts from dialogue/ }).click()
+    await panel.getByLabel('Camera subject').selectOption('cel-pilot')
+    await panel.getByRole('button', { name: /Set shot/ }).click()
+    await panel.getByRole('button', { name: 'Create editable camera' }).click()
+    await page.getByRole('button', { name: 'Save scene', exact: true }).first().click()
+    await expect.poll(() => state.postedPayloads.length).toBe(1)
+    const saved = state.postedPayloads[0].scene as Scene
+    expect(saved.layers.filter(l => l.type === 'camera').map(l => l.visible)).toEqual([false, true])
+    expect(saved.layers.find(l => l.visible && l.type === 'camera')?.animation.keyframes?.length).toBeGreaterThan(2)
+    const speaker = saved.layers.find(layer => layer.id === 'cel-pilot')!
+    expect(speaker.source).toBe('')
+    expect(speaker.cel).toMatchObject({ kind: 'actor', speech: [{ trackId: 'line', filename: 'line.wav' }] })
+    if (speaker.cel?.kind !== 'actor') throw new Error('Missing actor')
+    expect(speaker.cel.beats?.[0]).toMatchObject({ action: 'heart', eyelids: 1 })
+    expect(speaker.cel.speech?.[0].cues[0]).toMatchObject({ viseme: 'O', manual: true })
+    await page.getByLabel('Scene name', { exact: true }).fill('Not saved')
+    await page.getByRole('button', { name: 'Open scene', exact: true }).first().click()
+    await confirmLibraryScene(page.getByRole('dialog', { name: 'Open 3D Video scene' }), 'review')
+    await expect(page.getByLabel('Scene name', { exact: true })).toHaveValue(scene.name)
+    await expect.poll(async () => (await readAutosave(page))?.layers).toEqual(saved.layers)
+    expect(state.recordingRequests).toEqual([])
+  } finally { await closeApp(page, session) }
+})
+
+test('owned renderer seeks to the same cel frame out of order without requesting image or video assets', async ({ page }) => {
+  const scene = celStarter(512, 288)
+  await page.goto('/scene2d-render.html')
+  await page.waitForFunction(() => !!window.__scene2dExport)
+  const requests: string[] = []
+  page.on('request', request => {
+    if (['image', 'media'].includes(request.resourceType()) || request.url().includes('/api/v1/file/')) requests.push(request.url())
+  })
+  const result = await page.evaluate(async doc => {
+    const renderer = window.__scene2dExport
+    try {
+      await renderer.load(doc, { width: doc.width, height: doc.height, fps: doc.fps })
+      const start = await renderer.frame(.25), close = await renderer.frame(3.125)
+      const reverse = await renderer.frame(5.5), replay = await renderer.frame(3.125)
+      return { equal: close === replay, changed: start !== close && reverse !== close, length: close.length }
+    } finally { renderer.dispose() }
+  }, scene)
+  expect(result.equal).toBe(true)
+  expect(result.changed).toBe(true)
+  expect(result.length).toBeGreaterThan(10000)
+  expect(requests).toEqual([])
+})
+
+test('portable cel player draws the native frame offline and can remove and restore the camera', async ({ page }, info) => {
+  const scene = celStarter(512, 288)
+  await page.goto('/scene2d-render.html')
+  await page.waitForFunction(() => !!window.__scene2dExport)
+  const reference = await page.evaluate(async doc => {
+    const renderer = window.__scene2dExport
+    try {
+      await renderer.load(doc, { width: doc.width, height: doc.height, fps: doc.fps })
+      return await renderer.frame(75 / doc.fps!)
+    } finally { renderer.dispose() }
+  }, scene)
+
+  const script = execFileSync(process.execPath, ['scripts/buildCelPlayer.mjs'], { encoding: 'utf8' })
+  const shell = await readFile('scripts/celPlayer.html', 'utf8')
+  const digest = createHash('sha256').update(script).digest('base64')
+  const aurora = { ...scene, layers: cels.filter(layer => ['sky', 'aurora'].includes(layer.cel?.kind ?? '')) }
+  const calf = structuredClone(cels.find(layer => layer.cel?.kind === 'whale')!)
+  for (const pose of [calf.transform, calf.animation.start, calf.animation.end]) pose.scale = .45
+  const masked = { ...calf, effects: { mask: 'ellipse' as const } }
+  const clips = [scene, celStarter(420, 700), aurora, { ...scene, layers: [calf] }, { ...scene, layers: [masked] }]
+    .map(scene => ({ scene, audio: '' }))
+  const player = shell.replace('##HASH##', digest).replace('##CLIPS##', () => JSON.stringify(clips)).replace('##PLAYER##', () => script)
+  const file = info.outputPath('player.html')
+  await writeFile(file, player)
+  const requests: string[] = []
+  await page.context().setOffline(true)
+  await page.goto(pathToFileURL(file).href)
+  page.on('request', request => requests.push(request.url()))
+  const canvas = page.locator('#canvas')
+  const snapshot = () => canvas.evaluate(el => (el as HTMLCanvasElement).toDataURL('image/png'))
+  await page.locator('#seek').fill('75')
+  expect(await snapshot() === reference).toBe(true)
+  await page.locator('#study summary').click()
+  await page.getByLabel('Camera', { exact: true }).uncheck()
+  expect(await snapshot() === reference).toBe(false)
+  await page.getByLabel('Camera', { exact: true }).check()
+  expect(await snapshot() === reference).toBe(true)
+  await page.locator('#pick').selectOption('1')
+  await expect(canvas).toHaveAttribute('height', '700')
+  await page.locator('#seek').fill('32')
+  await page.getByLabel('Longest side limit').selectOption('640')
+  await expect(canvas).toHaveAttribute('width', '384')
+  await expect(canvas).toHaveAttribute('height', '640')
+  await expect(page.locator('#facts')).toContainText('384 × 640')
+  await page.locator('#quality').selectOption('1920')
+  await expect(canvas).toHaveAttribute('height', '700')
+  await expect(page.locator('#seek')).toHaveValue('32')
+  await page.locator('#play').click()
+  await expect.poll(async () => Number(await page.locator('#seek').inputValue())).toBeGreaterThan(32)
+  await page.locator('#pick').selectOption('2')
+  await page.locator('#seek').fill('96')
+  const night = await snapshot()
+  await page.getByLabel('Effects', { exact: true }).uncheck()
+  const sky = await snapshot()
+  expect(sky === night).toBe(false)
+  await page.getByLabel('Set', { exact: true }).uncheck()
+  expect(await snapshot() === sky).toBe(false)
+  await page.getByLabel('Set', { exact: true }).check()
+  await page.getByLabel('Effects', { exact: true }).check()
+  expect(await snapshot() === night).toBe(true)
+  // At t = 4 the calf straddles the right edge of its own 45% box (x = 371).
+  // Only an explicit mask should cut the tail off in the middle of the sky.
+  const tailPixels = async (option: string) => {
+    await page.locator('#pick').selectOption(option)
+    await page.locator('#seek').fill(String(scene.fps! * 4))
+    return canvas.evaluate(el => {
+      const c = (el as HTMLCanvasElement).getContext('2d')!
+      const pixels = c.getImageData(377, 79, 58, 68).data
+      return pixels.filter((v, i) => i % 4 === 2 && v > 100).length
+    })
+  }
+  expect(await tailPixels('3')).toBeGreaterThan(100)
+  expect(await tailPixels('4')).toBe(0)
+  await expect(page.locator('video, img')).toHaveCount(0)
+  expect(requests).toEqual([])
+})
+
+test('rehearses an anime script, invalidates a stale preview and requires a separate production choice', async ({ page }) => {
+  const session = await prepareReviewPage(page)
+  const state = reviewRouteState()
+  await installReviewRoutes(page, state)
+  const document = celStarter(1280, 720)
+  document.name = 'Last train'
+  const requests: { operation: string; input: { story: { lines: unknown[] }; workspace: string } }[] = []
+  let generation = 0
+  await page.route('**/api/v1/scenes/templates/commands', route => {
+    const body = route.request().postDataJSON()
+    requests.push(body)
+    const media = [{
+      key: 'background2', command: { version: 2, operation: 'generation.image', intent_id: 'anime-' + 'e'.repeat(32),
+        input: { workspace: body.input.workspace, params: { model_type: 'qwen_image_21_turbo', prompt: 'A pier at dusk',
+          seed: 33, resolution: '1536x864', num_inference_steps: 8, guidance_scale: 1 } } },
+    }]
+    return route.fulfill({ json: { status: 'completed', result: {
+      state: 'prepared', mode: 'rehearsal', cuts: [{ start: 0 }, { start: 3 }], media, document,
+    } } })
+  })
+  await page.route('**/api/v1/generation/commands*', route => { generation++; return route.abort() })
+  try {
+    await page.goto('/scene-template-review?editor=1')
+    const panel = page.getByTestId('cel-studio')
+    await panel.getByRole('button', { name: /Drawn anime/ }).click()
+    await panel.getByText('From script to anime', { exact: true }).click()
+    const script = panel.getByLabel('Dialogue or JSON script')
+    const rehearse = panel.getByRole('button', { name: 'Rehearse without generating media' })
+    await panel.getByText('Example scripts', { exact: true }).click()
+    await panel.getByRole('button', { name: 'La primera de agosto' }).click()
+    expect(JSON.parse(await script.inputValue()).story.lines).toHaveLength(15)
+    await panel.getByRole('button', { name: 'El mar de arriba' }).click()
+    expect(JSON.parse(await script.inputValue()).story.effects[0].kind).toBe('whale')
+    expect(requests).toEqual([])
+    await script.fill('A: Wait.\nB: I am here.')
+    await panel.locator('summary').filter({ hasText: /Cast, .*paintings/i }).click()
+    await panel.getByLabel('Visual reveal').selectOption('aurora')
+    await panel.getByLabel('Line that reveals it').selectOption('2')
+    await rehearse.click()
+    await expect(panel.getByText(/Silent rehearsal/)).toBeVisible()
+    expect(requests[0]).toMatchObject({ operation: 'scenes.anime.direct', input: { full: true, story: {
+      lines: [{ who: 'A', text: 'Wait.' }, { who: 'B', text: 'I am here.' }],
+      moment: { kind: 'aurora', line: 2 },
+    } } })
+    await script.fill('A: Wait.\nB: Here.')
+    await expect(panel.getByText(/Silent rehearsal/)).toBeHidden()
+    await rehearse.click()
+    await panel.locator('summary').filter({ hasText: /1 \+ 0/ }).click()
+    const produce = panel.getByRole('button', { name: 'Generate selected media in Studio' })
+    await expect(produce).toBeDisabled()
+    await panel.getByRole('checkbox', { name: /Paintings/ }).check()
+    await expect(produce).toBeEnabled()
+    expect(generation).toBe(0)
+    expect(state.postedPayloads).toEqual([])
+    await panel.getByRole('button', { name: 'Apply dialogue to scene' }).click()
+    await expect(panel.getByText(/Silent rehearsal/)).toBeHidden()
+    await page.getByRole('button', { name: 'Save scene', exact: true }).first().click()
+    await expect.poll(() => state.postedPayloads.length).toBe(1)
+    expect((state.postedPayloads[0].scene as Scene).layers.some(l => l.cel?.kind === 'actor')).toBe(true)
+    expect(generation).toBe(0)
+    expect(requests).toHaveLength(2)
+  } finally { await closeApp(page, session) }
+})
+
+test('auditions a recorded anime script, checks the words, replaces a single line and can restore it', async ({ page }) => {
+  const session = await prepareReviewPage(page)
+  const state = reviewRouteState()
+  await installReviewRoutes(page, state)
+  const document = celStarter(1280, 720)
+  const id = 'anime-' + 'e'.repeat(32)
+  const text = 'Where are you?'
+  const story = { title: 'Moon', lines: [{ who: 'A', text: 'Ready.' }, { who: 'B', text }] }
+  const requests: string[][] = []
+  let generation = 0, workspace = ''
+  await page.route('**/api/v1/scenes/templates/commands', route => {
+    const body = route.request().postDataJSON().input
+    workspace = body.workspace
+    const takes = body.assets.takes
+    if (takes) requests.push(takes)
+    const media = takes ? [] : [{
+      key: 'voice-02', command: { version: 2, operation: 'generation.speech', intent_id: id,
+        input: { workspace, params: { model_type: 'qwen3_tts_customvoice', model_mode: 'ryan', prompt: text,
+          alt_prompt: 'Quiet', duration_seconds: 25, seed: 34, temperature: .72, audio_prompt_type: '', resolution: '1280x720',
+          num_inference_steps: 0, guidance_scale: 1, generation_mode: 'audio', video_length: 0, image_mode: 0, _audio_sub_mode: 'speech' } } },
+    }]
+    return route.fulfill({ json: { status: 'completed', result: {
+      state: 'prepared', mode: takes ? 'recorded' : 'rehearsal', cuts: [{ start: 0 }], media, document,
+    } } })
+  })
+  await page.route('**/api/v1/qa/speech', route => {
+    expect(route.request().postDataJSON()).toEqual({ file: 'b.wav', text, workspace, language: 'en', names: ['Lou'] })
+    return route.fulfill({ json: { result: { transcript: 'When are you?', wer: .333, wordsPerSecond: 2.8, warnings: ['words'] } } })
+  })
+  await page.route('**/api/v1/generation/commands**', route => {
+    const receipt = { version: 1, commandVersion: 2, fingerprintVersion: 2, contentFingerprint: 'd'.repeat(64),
+      commandId: id, operation: 'generation.speech', status: 'queued', taskIds: ['task-1'], entities: [],
+      artifacts: [], pipelineIds: [], result: { task_id: 'task-1', job_id: 'job-1', workspace, status: 'queued' } }
+    if (route.request().method() === 'POST') {
+      generation++
+      expect(route.request().postDataJSON().input.params.prompt).toBe(text)
+      return route.fulfill({ json: { receipt, replayed: false } })
+    }
+    return route.fulfill({ json: { receipt, path: 'b2.wav', task: { id: 'task-1', status: 'completed' } } })
+  })
+  try {
+    await page.goto('/scene-template-review?editor=1')
+    const panel = page.getByTestId('cel-studio')
+    await panel.getByRole('button', { name: /Drawn anime/ }).click()
+    await panel.getByText('From script to anime', { exact: true }).click()
+    const input = { story, language: 'en', cast: { B: { name: 'Lou' } }, assets: { takes: ['a.wav', 'b.wav'] } }
+    await panel.getByLabel('Dialogue or JSON script').fill(JSON.stringify(input))
+    await panel.getByRole('button', { name: 'Rehearse without generating media' }).click()
+    await panel.getByText(/Listen to the takes/).click()
+    await panel.getByLabel('Choose a line').selectOption('1')
+    const selected = panel.getByLabel('Selected take', { exact: true })
+    await expect(selected).toHaveAttribute('src', /\/b\.wav\?workspace=/)
+    await panel.getByRole('button', { name: /Check the words/ }).click()
+    await expect(panel.getByText(/Whisper · When are you/)).toBeVisible()
+    expect(generation).toBe(0)
+    await panel.getByRole('button', { name: /Record another take/ }).click()
+    await expect(selected).toHaveAttribute('src', /\/b2\.wav\?workspace=/)
+    await panel.getByRole('button', { name: 'Restore previous take' }).click()
+    await expect(selected).toHaveAttribute('src', /\/b\.wav\?workspace=/)
+    expect(generation).toBe(1)
+    expect(requests).toEqual([['a.wav', 'b.wav'], ['a.wav', 'b2.wav']])
+    expect(state.postedPayloads).toEqual([])
+  } finally { await closeApp(page, session) }
+})
+
+test('stages attached voice takes in the chosen order only after reviewing the cuts', async ({ page }) => {
+  const session = await prepareReviewPage(page)
+  const state = reviewRouteState()
+  await installReviewRoutes(page, state)
+  const scene = celStarter(1280, 720)
+  scene.audioTracks = [
+    { id: 'one', name: 'Wait', kind: 'speech', filename: 'one.wav', startTime: 0, volume: .7 },
+    { id: 'two', name: 'Look', kind: 'speech', filename: 'two.wav', startTime: 0, volume: 1 },
+  ]
+  const actor = scene.layers.find(layer => layer.id === 'cel-pilot')!.cel
+  if (actor?.kind !== 'actor') throw new Error('Missing lead.')
+  actor.hair = 'pony'
+  actor.speech = [{ trackId: 'one', filename: 'one.wav', driver: 'manual', cues: [{ start: .1, end: .2, viseme: 'F', manual: true }] }]
+  await page.addInitScript(({ key, doc }) => sessionStorage.setItem(key, doc),
+    { key: PENDING_SCENE_KEY, doc: JSON.stringify(scene) })
+  let analyses = 0
+  await page.route(/\/api\/v1\/file\/(one|two)\.wav/, route => route.fulfill({ contentType: 'audio/wav', body: speechTestWav(2) }))
+  await page.route('**/api/v1/character-kits/speech/analyze*', route => {
+    analyses++
+    return route.fulfill({ json: { recognizer: 'phonetic', duration: 2, mouthCues: [{ start: 0, end: 1.7, value: 'D' }] } })
+  })
+  try {
+    await page.goto('/scene-template-review?editor=1')
+    const panel = page.getByTestId('cel-studio')
+    await panel.getByRole('button', { name: /Drawn anime/ }).click()
+    await panel.getByText('Stage a dialogue', { exact: true }).click()
+    await panel.getByRole('combobox', { name: 'Setting', exact: true }).selectOption('carriage')
+    await expect(panel.getByLabel('Speaker for line 1')).toHaveValue('a')
+    await panel.getByRole('button', { name: 'Move line down 1' }).click()
+    await expect(panel.getByLabel('Speaker for line 1')).toHaveValue('b')
+    await panel.getByRole('button', { name: 'Rehearse with phonemes' }).click()
+    const preview = panel.getByRole('group', { name: 'Dialogue preview' })
+    await expect(preview).toBeVisible()
+    expect(analyses).toBe(1)
+    await expect(page.locator('canvas[data-layer-id="cast-a"]')).toHaveCount(0)
+    await panel.getByLabel('Speaker for line 1').selectOption('keep')
+    await expect(preview).toBeHidden()
+    await panel.getByLabel('Speaker for line 1').selectOption('b')
+    await panel.getByRole('button', { name: 'Rehearse by loudness' }).click()
+    await preview.getByRole('button', { name: 'Apply dialogue to scene' }).click()
+    await expect(page.locator('canvas[data-layer-id="cast-a"]').first()).toBeVisible()
+    await page.getByRole('button', { name: 'Save scene', exact: true }).first().click()
+    await expect.poll(() => state.postedPayloads.length).toBe(1)
+    const saved = state.postedPayloads[0].scene as Scene
+    expect(saved.audioTracks![0].startTime).toBeGreaterThan(saved.audioTracks![1].startTime + 2)
+    expect(saved.layers.find(l => l.id === 'cast-a')?.cel).toMatchObject({
+      hair: 'pony', seated: true, speech: [{ trackId: 'one', cues: [{ viseme: 'F', manual: true }] }],
+    })
+    expect(saved.layers.some(l => l.cel?.kind === 'carriage')).toBe(true)
+    expect(saved.layers.some(l => l.cel?.kind === 'actor' && l.cel.beats?.some(b => b.view === 'profile'))).toBe(true)
+    expect(saved.layers.find(l => l.id === 'cast-b')?.cel).toMatchObject({ speech: [{ trackId: 'two', driver: 'energy' }] })
+    expect(saved.layers.some(l => l.id.startsWith('cel-shoulder'))).toBe(true)
+    expect(analyses).toBe(1)
+    expect(state.recordingRequests).toEqual([])
+  } finally { await closeApp(page, session) }
+})
+
+test('voice inspector follows only the selected actor and can pin a take while scrubbing', async ({ page }) => {
+  const session = await prepareReviewPage(page)
+  const state = reviewRouteState()
+  await installReviewRoutes(page, state)
+  const scene = celStarter(1280, 720)
+  const [other, last, first] = ['other', 'last', 'first'].map((id, i) => ({
+    id, name: id, filename: id + '.wav', startTime: i === 1 ? 5 : 0, volume: 1, kind: 'speech' as const,
+  }))
+  scene.audioTracks = [other, last, first]
+  const lead = scene.layers.find(layer => layer.id === 'cel-pilot')!
+  if (lead.cel?.kind !== 'actor') throw Error('Missing lead.')
+  lead.cel.speech = [last, first].map(take => ({
+    trackId: take.id, filename: take.filename, driver: 'manual',
+    cues: [{ start: 0, end: 3, viseme: take === first ? 'A' : 'O', manual: true }],
+  }))
+  await page.addInitScript(({ key, doc }) => sessionStorage.setItem(key, doc),
+    { key: PENDING_SCENE_KEY, doc: JSON.stringify(scene) })
+  try {
+    await page.goto('/scene-template-review?editor=1')
+    const panel = page.getByTestId('cel-studio')
+    await panel.getByRole('button', { name: /Drawn anime/ }).click()
+    await panel.getByRole('button', { name: lead.name, exact: true }).click()
+    const frame = panel.getByRole('slider', { name: 'Frame', exact: true })
+    const voice = panel.getByRole('combobox', { name: 'Voice track' })
+    const mouth = panel.getByRole('combobox', { name: 'Mouth', exact: true })
+    await expect(voice).toHaveValue('first')
+    await expect(mouth).toHaveValue('A')
+    await frame.press('End')
+    await expect(voice).toHaveValue('last')
+    await expect(mouth).toHaveValue('O')
+    await voice.selectOption('first')
+    await frame.press('ArrowLeft')
+    await expect(voice).toHaveValue('first')
+    await panel.getByRole('button', { name: 'Follow voice at playhead' }).click()
+    await expect(voice).toHaveValue('last')
+    await expect(mouth).toHaveValue('O')
+    expect(state.recordingRequests).toEqual([])
+  } finally { await closeApp(page, session) }
+})
+
+test('scrubs sprite sheets and frame lists without losing the sheet on blur or reopen', async ({ page }) => {
+  const session = await prepareReviewPage(page)
+  const state = reviewRouteState()
+  await installReviewRoutes(page, state)
+  const position = { x: 50, y: 50, scale: 1 }
+  const image = { ...position, opacity: 1 }
+  const still = { type: 'image' as const, visible: true, source: '', transform: image,
+    animation: { start: position, end: position, duration: 2, curve: 'linear' as const } }
+  const sheet = { kind: 'sheet', columns: 2, rows: 1, count: 2, fps: 2, loop: 'once', mirror: true,
+    source: '/api/v1/file/poses.svg?workspace=demo', start: .25 } as const
+  const sources = ['blue', 'green'].map(name => '/api/v1/file/' + name + '.svg?workspace=demo')
+  const scene = { version: 1, width: 640, height: 360, fps: 24, duration: 2, name: 'Poses', layers: [
+    { ...still, id: 'hero', name: 'Sheet', z: 0, sequence: sheet },
+    { ...still, id: 'waves', name: 'Frames', z: 10, sequence: { kind: 'frames', sources, fps: 2, loop: 'pingpong' } },
+  ] }
+  await page.addInitScript(({ key, doc }) => sessionStorage.setItem(key, doc),
+    { key: PENDING_SCENE_KEY, doc: JSON.stringify(scene) })
+  await page.route('**/api/v1/file/*.svg*', route => route.fulfill({ contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32"><path fill="red" d="M0 0h16v32H0Z"/><path fill="blue" d="M32 0h32v32H32Z"/></svg>' }))
+  try {
+    await page.goto('/scene-template-review?editor=1')
+    const tile = page.locator('canvas[data-sheet-id="hero"]').first()
+    await expect(tile).toBeVisible()
+    const sample = () => tile.evaluate(node => {
+      const canvas = node as HTMLCanvasElement
+      const ctx = canvas.getContext('2d')!
+      return [4, 28].map(x => Array.from(ctx.getImageData(x, 12, 1, 1).data))
+    })
+    const start = [[0, 0, 0, 0], [255, 0, 0, 255]]
+    const blue = [0, 0, 255, 255]
+    await expect.poll(sample).toEqual(start)
+    const field = page.getByLabel('Frame sources, one URL per line')
+    await field.focus()
+    await field.blur()
+    const playhead = page.getByRole('slider', { name: 'Scene playhead' })
+    const frame = page.locator('img[data-layer-id="waves"]').first()
+    await playhead.fill('0.625')
+    await expect(frame).toHaveAttribute('src', sources[1])
+    await expect.poll(sample).toEqual(start)
+    await playhead.fill('1.125')
+    await expect(frame).toHaveAttribute('src', sources[0])
+    await expect.poll(sample).toEqual([blue, blue])
+    await playhead.press('Home')
+    await expect.poll(sample).toEqual(start)
+    await page.getByRole('button', { name: 'Save scene', exact: true }).first().click()
+    await expect.poll(() => state.postedPayloads.length).toBe(1)
+    const saved = state.postedPayloads[0].scene as Scene
+    expect(saved.layers.map(l => l.sequence)).toEqual(scene.layers.map(l => l.sequence))
+    await page.getByRole('button', { name: 'Open scene', exact: true }).first().click()
+    await confirmLibraryScene(page.getByRole('dialog', { name: 'Open 3D Video scene' }), 'review')
+    await expect.poll(sample).toEqual(start)
+    await expect.poll(async () => (await readAutosave(page))?.layers).toEqual(saved.layers)
+  } finally { await closeApp(page, session) }
+})
+
+test('saves an acting sheet and a transparent pose without packaging the attached speech', async ({ page }) => {
+  const session = await prepareReviewPage(page)
+  const state = reviewRouteState()
+  await installReviewRoutes(page, state)
+  const scene = celStarter(1280, 720)
+  const lead = scene.layers.find(layer => layer.id === 'cel-pilot')!
+  if (lead.cel?.kind !== 'actor') throw Error('Missing actor')
+  scene.audioTracks = [{ id: 'line', name: 'Private dialogue', kind: 'speech', filename: 'private.wav', startTime: .5, volume: 1 }]
+  lead.cel.speech = [{ trackId: 'line', filename: 'private.wav', driver: 'manual', cues: [
+    { start: 0, end: .1, viseme: 'O' }, { start: .1, end: .3, viseme: 'M' },
+  ] }]
+  await page.addInitScript(({ key, doc }) => sessionStorage.setItem(key, doc),
+    { key: PENDING_SCENE_KEY, doc: JSON.stringify(scene) })
+  try {
+    await page.goto('/scene-template-review?editor=1')
+    const panel = page.getByTestId('cel-studio')
+    await panel.getByRole('button', { name: /Drawn anime/ }).click()
+    await panel.getByRole('button', { name: lead.name, exact: true }).click()
+    await panel.getByRole('slider', { name: 'Frame', exact: true }).fill('12')
+    await panel.getByText('Reuse this movement', { exact: true }).click()
+    await panel.getByRole('slider', { name: 'Drawings from playhead' }).fill('8')
+    const [download] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: 'Save pose PNG' }).click()])
+    const still = await readFile(await download.path())
+    expect([still.readUInt32BE(16), still.readUInt32BE(20), still[25]]).toEqual([1344, 1920, 6])
+    const [pack] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: /Video 2D sequence/ }).click()])
+    const zip = await JSZip.loadAsync(await readFile(await pack.path()))
+    expect(Object.keys(zip.files)).toHaveLength(6)
+    const sheet = await zip.file(/-sheet\.png$/)[0].async('nodebuffer')
+    expect([sheet.readUInt32BE(16), sheet.readUInt32BE(20), sheet[25]]).toEqual([4032, 1920, 6])
+    const index = JSON.parse(await zip.file('atlas.json')!.async('string'))
+    expect(index.frames.map((f: { mouth: string }) => f.mouth)).toEqual(['O', 'O', 'O', 'M', 'M', 'M', 'M', 'M'])
+    expect(index.frames[6]).toMatchObject({ x: 0, y: 960 })
+    const doc = JSON.parse(await zip.file(/\.maestro-scene\.json$/)[0].async('string'))
+    expect(doc.layers[0].sequence).toMatchObject({ kind: 'sheet', count: 8, columns: 6, rows: 2, fps: 24 })
+    for (const url of [doc.layers[0].sequence.source, doc.layers[0].source]) {
+      expect(zip.file(new URL(url, page.url()).pathname.split('/').pop()!)).toBeTruthy()
+    }
+    const metadata = await Promise.all(zip.file(/\.(json|txt)$/).map(entry => entry.async('string')))
+    expect(metadata.join('\n')).not.toMatch(/private\.wav|Private dialogue|audioTracks|speech/)
+    expect(state.postedPayloads).toEqual([])
+    expect(state.recordingRequests).toEqual([])
+  } finally { await closeApp(page, session) }
 })
