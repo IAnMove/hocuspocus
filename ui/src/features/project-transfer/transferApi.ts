@@ -19,6 +19,7 @@ export async function fetchPackageFormat(): Promise<{ kind: string; template_kin
 export async function exportScenePackage(input: {
   workspace: string
   documents: unknown[]
+  previews?: string[]
   title?: string
 }): Promise<Blob> {
   const response = await fetch(`${BASE}/api/v1/scene-packages/export`, {
@@ -37,7 +38,10 @@ export async function preflightScenePackage(file: File): Promise<PreflightReport
     body: file,
   })
   if (!response.ok) throw new Error(await readError(response))
-  return response.json() as Promise<PreflightReport>
+  const { can_import, unknown_fields, ...rest } = await response.json() as Omit<PreflightReport, 'canImport' | 'unknownFields'> & {
+    can_import: boolean; unknown_fields: string[]
+  }
+  return { ...rest, canImport: can_import, unknownFields: unknown_fields ?? [] }
 }
 
 export async function importScenePackage(input: {

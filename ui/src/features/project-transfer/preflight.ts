@@ -157,11 +157,18 @@ async function inspectAssets(zip: JSZip, entries: unknown[], issues: PackageIssu
   for (const entry of entries) assets.push(await inspectOneAsset(zip, entry, issues))
 }
 
+function currentWarnings(raw: unknown, unknownFields: string[]) {
+  if (!Array.isArray(raw)) return []
+  const stale = 'Unknown fields are preserved and listed; the editor did not drop them.'
+  return raw.map(String).filter(message => unknownFields.length || message !== stale)
+}
+
 export async function preflightBytes(data: Uint8Array, filename = 'package.zip'): Promise<PreflightReport> {
   if (data.byteLength > MAX_ZIP_BYTES) return failed('too_large', 'zip')
   const rejected = rejectJsonPayload(data, filename)
   if (rejected) return rejected
-  const zip = await JSZip.loadAsync(data)
+  const zip = await JSZip.loadAsync(data).catch(() => null)
+  if (!zip) return failed('not_zip', filename)
   const issues: PackageIssue[] = []
   scanZipMembers(zip, issues)
   const manifestEntry = zip.file(MANIFEST_NAME)
@@ -194,7 +201,7 @@ export async function preflightBytes(data: Uint8Array, filename = 'package.zip')
     unknownFields,
     assets,
     documents,
-    warnings: Array.isArray(manifest.warnings) ? manifest.warnings.map(String) : [],
+    warnings: currentWarnings(manifest.warnings, unknownFields),
   }
 }
 

@@ -45,9 +45,6 @@ CORE_SERVER_ONLY = {
 NOT_MOUNTED_IN_MAIN = {
     **CORE_SERVER_ONLY,
     "procedural_3d_assets:create_procedural_3d_assets_router": f"{PENDING} No server mounts it.",
-    "scene_packages:create_scene_packages_router": (
-        f"{PENDING} Only the core server mounts it; the UI project transfer that calls it is unreachable."
-    ),
     "user_diagnostics:create_user_diagnostics_router": (
         f"{PENDING} Only the core server mounts it; the UI diagnostics panel is unreachable."
     ),

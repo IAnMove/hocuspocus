@@ -11,12 +11,13 @@ from services.asset_manifest import (
     sidecar_path,
     write_asset_manifest,
 )
+from services.scene_documents import _placeholder_preview
 from services.scene_library import save_world3d
+from services.scene_package_previews import portable_preview
 
 from services.scene_packages import (
     HASH_PREFIX,
     PACKAGE_KIND,
-    STUB_PREVIEW,
     AssetReader,
     ScenePackageError,
     _SHA256,
@@ -286,14 +287,19 @@ def import_package(
                 published_by_filename[original_name] = published
             reused += int(was_reused)
             created += int(not was_reused)
+        placeholder = _placeholder_preview()
         published_scenes = []
         locate = _locate_published(published_by_hash, published_by_filename)
-        for document in packed["documents"]:
+        for document, entry in zip(packed["documents"], packed["manifest"]["documents"]):
+            thumbnail = preview or portable_preview(entry.get("preview")) or placeholder
             rewritten = rewrite_document_refs(document, locate)
             body = unwrap_document(rewritten)
+            production = body.get("production")
+            if isinstance(production, dict):
+                production["workspace"] = workspace
             saved = save_world3d(
                 {"workspace": workspace, "document": body, "name": _imported_name(rewritten, body),
-                 "preview": preview or STUB_PREVIEW},
+                 "preview": thumbnail},
                 workspace_dir,
             )
             written.append(root / saved["name"])

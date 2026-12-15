@@ -1,5 +1,7 @@
 {
   "title": "Transfer project",
+  "loading": "Opening project transfer…",
+  "oneShot": "1 shot",
   "exportTab": "Export package",
   "importTab": "Import package",
   "exportHelp": "Download a zip with the shots and only the GLB, audio and images they use. Shared files are stored once.",
@@ -24,7 +26,8 @@
   "externalRejected": "Unauthorized external or transient media link.",
   "traversalRejected": "Rejected a path that leaves the package.",
   "tooLarge": "Package zip exceeds the size limit.",
-  "imported": "Imported {{count}} shots.",
+  "imported": "Imported {{count}} shots. Close this window and choose Open to edit them.",
+  "importedOne": "Imported one shot. Close this window and choose Open to edit it.",
   "close": "Close",
   "assetsUsed": "{{count}} unique media files"
 }

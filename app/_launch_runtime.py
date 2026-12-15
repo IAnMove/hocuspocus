@@ -2880,6 +2880,13 @@ api.include_router(create_writing_guide_router(
     ensure_llm_loaded=_ensure_llm_loaded, writing_override=_comic_writing_llm,
 ))
 
+from routers.scene_packages import create_scene_packages_router
+api.include_router(create_scene_packages_router(
+    workspace_dir=_workspace_dir,
+    uploads_dir=lambda: os.path.join(os.getcwd(), "uploads"),
+    list_workspaces=_list_workspaces,
+))
+
 # Optional production renderer: pass a callable that drives the existing
 # Video 3D exportFlow through a process-owned headless browser. Closing a
 # user tab must not join or kill that worker.

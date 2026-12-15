@@ -70,6 +70,7 @@ test('document controls show only the section the desk asked for', async () => {
   try {
     const files = render(<Scene3DDocumentControls {...props} section="files" />)
     assert.ok(screen.getByRole('button', { name: 'Save shot JSON' }))
+    assert.ok(screen.getByRole('button', { name: 'Transfer project' }))
     assert.equal(screen.queryByRole('button', { name: 'Save scene to gallery' }), null)
     files.unmount()
     const library = render(<Scene3DDocumentControls {...props} section="library" />)

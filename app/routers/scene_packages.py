@@ -10,8 +10,11 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
+from starlette.concurrency import run_in_threadpool
 
 from services.scene_packages import (
+    MAX_DOCUMENT_BYTES,
+    MAX_DOCUMENTS,
     MAX_EXPORT_BODY,
     MAX_ZIP_BYTES,
     ScenePackageError,
@@ -84,12 +87,16 @@ def _known_workspace(name: str, list_workspaces: WorkspaceList) -> str:
 
 
 def _load_named_documents(names: list[Any], folder: Path) -> list[Any]:
+    if len(names) > MAX_DOCUMENTS:
+        raise ScenePackageError("Too many documents in one package")
     loaded = []
     for name in names:
         filename = Path(str(name or "")).name
         path = folder / filename
-        if not path.is_file():
+        if not path.is_file() or path.suffix != ".json" or path.is_symlink():
             raise ScenePackageError(f"Scene not found: {filename}")
+        if path.stat().st_size > MAX_DOCUMENT_BYTES:
+            raise ScenePackageTooLarge("Scene document exceeds 2 MB")
         loaded.append(json.loads(path.read_text(encoding="utf-8")))
     return loaded
 
@@ -132,6 +139,25 @@ def _export_zip_response(archive: bytes, title: Any) -> Response:
     )
 
 
+def _named_preview(folder: Path, name: str) -> bytes | None:
+    if not name.endswith(".world3d.scene.json"):
+        return None
+    path = folder / (Path(name).stem + ".preview.png")
+    if path.is_file() and not path.is_symlink() and path.stat().st_size <= 8 * 1024 * 1024:
+        return path.read_bytes()
+    return None
+
+
+def _export_previews(body: Mapping[str, Any], workspace: str, workspace_dir: WorkspaceDir) -> list:
+    previews = body.get("previews")
+    if isinstance(previews, list):
+        return previews
+    if body.get("documents"):
+        return []
+    folder = Path(workspace_dir(workspace))
+    return [_named_preview(folder, str(name)) for name in body.get("names", [])]
+
+
 async def _handle_export(
     request: Request,
     workspace_dir: WorkspaceDir,
@@ -141,9 +167,11 @@ async def _handle_export(
     body = _read_export_body(await _read_limited_json(request))
     try:
         workspace = _known_workspace(str(body.get("workspace") or ""), list_workspaces)
-        documents = _export_documents(body, workspace, workspace_dir)
-        archive = write_package_zip(
-            documents, reader, title=str(body.get("title") or ""), workspace=workspace,
+        documents = await run_in_threadpool(_export_documents, body, workspace, workspace_dir)
+        previews = await run_in_threadpool(_export_previews, body, workspace, workspace_dir)
+        archive = await run_in_threadpool(
+            write_package_zip, documents, reader, title=str(body.get("title") or ""), workspace=workspace,
+            previews=previews,
         )
     except (ScenePackageError, OSError, json.JSONDecodeError, ValueError) as error:
         _raise(error)
@@ -154,7 +182,7 @@ async def _handle_export(
 async def _handle_preflight(request: Request) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="scene-package-") as tmp:
         try:
-            return preflight_package(await _spool_request(request, Path(tmp)))
+            return await run_in_threadpool(preflight_package, await _spool_request(request, Path(tmp)))
         except (ScenePackageError, ScenePackageTooLarge, OSError, ValueError) as error:
             _raise(error)
             raise
@@ -172,8 +200,8 @@ async def _handle_import(
     with tempfile.TemporaryDirectory(prefix="scene-package-") as tmp:
         try:
             stored = await _spool_request(request, Path(tmp))
-            return import_package(
-                stored,
+            return await run_in_threadpool(
+                import_package, stored,
                 workspace=_known_workspace(workspace, list_workspaces),
                 workspace_dir=workspace_dir,
                 reader=reader,

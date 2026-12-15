@@ -9,8 +9,22 @@ import { preflightFile, type PackedAsset, type PreflightReport } from './preflig
 import { canImport, pickerToReassign, repairAssets, type ReassignEntry } from './reassign.ts'
 import { downloadBlob, exportScenePackage, importScenePackage, preflightScenePackage } from './transferApi.ts'
 
+function shotCount(copy: TransferCopy, count: number) {
+  return count === 1 ? copy.oneShot : interpolate(copy.shots, { count })
+}
+
 function packageFilename(title: string) {
   return `${(title || 'scene-package').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-|-$/g, '') || 'scene-package'}.scene-package.zip`
+}
+
+function currentPreview(capture?: () => string | undefined) {
+  try {
+    const png = capture?.()
+    return png && png.length <= 2 * 1024 * 1024 ? [png] : undefined
+  } catch {
+    // A canvas that cannot be sampled should still allow the shot to travel.
+    return undefined
+  }
 }
 
 function messageOf(caught: unknown, fallback: string) {
@@ -91,11 +105,11 @@ function ExportPane({
   return (
     <div className="space-y-3">
       <p>{copy.exportHelp}</p>
-      <p>{interpolate(copy.shots, { count: documents.length })} · {interpolate(copy.assetsUsed, { count: uses })}</p>
+      <p>{shotCount(copy, documents.length)} · {interpolate(copy.assetsUsed, { count: uses })}</p>
       <label className="block">{copy.packageName}
         <input aria-label={copy.packageName} className="mt-1 min-h-10 w-full rounded-lg border border-border bg-bg-secondary px-3" value={title} maxLength={120} onChange={event => onTitle(event.target.value)} />
       </label>
-      <button type="button" className="min-h-10 rounded-lg border border-border px-3" disabled={busy || documents.length === 0} onClick={onExport}>
+      <button type="button" className="min-h-10 rounded-lg border border-border px-3" disabled={busy || documents.length === 0} title={busy ? copy.exporting : copy.exportHelp} onClick={onExport}>
         {busy ? copy.exporting : copy.exportAction}
       </button>
     </div>
@@ -117,10 +131,11 @@ function ImportReport({
 }) {
   return (
     <div className="space-y-2">
+      <p className="break-words font-medium">{report.title} · {shotCount(copy, report.documents.length)}</p>
       <ImportStatus ready={ready} hasRepairs={repairs.length > 0} copy={copy} />
       <UnknownFieldList fields={report.unknownFields} label={copy.unknownFields} />
       <RepairFields repairs={repairs} copy={copy} catalogItems={catalogItems} workspace={workspace} onChoose={onChoose} />
-      <button type="button" className="min-h-10 rounded-lg border border-border px-3" disabled={busy || !ready} onClick={onImport}>
+      <button type="button" className="min-h-10 rounded-lg border border-border px-3" disabled={busy || !ready} title={busy ? copy.importing : copy.importHelp} onClick={onImport}>
         {busy ? copy.importing : copy.importAction}
       </button>
     </div>
@@ -163,6 +178,7 @@ export function ProjectTransferDialog({
   onClose,
   workspace,
   documents,
+  preview,
   catalogItems = [],
   onImported,
 }: {
@@ -170,6 +186,7 @@ export function ProjectTransferDialog({
   onClose: () => void
   workspace: string
   documents: unknown[]
+  preview?: () => string | undefined
   catalogItems?: ApiOutput[]
   onImported?: (scenes: Array<{ name: string }>) => void
 }) {
@@ -189,7 +206,8 @@ export function ProjectTransferDialog({
   const runExport = async () => {
     setBusy(true); setError(''); setNote('')
     try {
-      downloadBlob(await exportScenePackage({ workspace, documents, title }), packageFilename(title))
+      const previews = currentPreview(preview)
+      downloadBlob(await exportScenePackage({ workspace, documents, title, previews }), packageFilename(title))
     } catch (caught) {
       setError(messageOf(caught, copy.blocked))
     } finally { setBusy(false) }
@@ -197,7 +215,7 @@ export function ProjectTransferDialog({
 
   const inspect = async (next: File | undefined) => {
     if (!next) return
-    setBusy(true); setError(''); setNote(''); setFile(next); setReassign({})
+    setBusy(true); setError(''); setNote(''); setFile(next); setReport(null); setReassign({})
     try {
       const inspected = await inspectPackageFile(next)
       setReport(inspected)
@@ -213,7 +231,7 @@ export function ProjectTransferDialog({
     setBusy(true); setError(''); setNote('')
     try {
       const result = await importScenePackage({ workspace, file, reassign: Object.values(reassign) })
-      setNote(interpolate(copy.imported, { count: result.scenes.length }))
+      setNote(result.scenes.length === 1 ? copy.importedOne : interpolate(copy.imported, { count: result.scenes.length }))
       onImported?.(result.scenes)
       setFile(null); setReport(null); setReassign({})
     } catch (caught) {

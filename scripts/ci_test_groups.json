@@ -1831,6 +1831,20 @@
       ]
     },
     {
+      "prefix": "app/services/scene_package",
+      "paths": [
+        "tests/test_scene_packages.py",
+        "tests/test_core_runtime.py"
+      ]
+    },
+    {
+      "prefix": "app/routers/scene_packages.py",
+      "paths": [
+        "tests/test_scene_packages.py",
+        "tests/test_router_wiring.py"
+      ]
+    },
+    {
       "prefix": "app/services/scene_documents.py",
       "paths": [
         "tests/test_scene2d_export.py",

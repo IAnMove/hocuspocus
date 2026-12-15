@@ -61,6 +61,28 @@ test('two shots sharing GLB and audio produce one unique media key each', () => 
   assert.equal(classifyUrl('/api/v1/file/hero.glb?workspace=film'), 'gallery')
 })
 
+test('3D workshop lighting and grading files appear in a package while built-in presets stay local', () => {
+  const film = {
+    ...shot('Valley'),
+    screenBackdrop: { color: '#77b6ea', sfx: [] },
+    lighting: { environment: { source: 'hdri', asset: '/api/v1/file/valley.exr?workspace=film' } },
+    look: { toneMapping: 'aces', exposure: -.3, lut: { asset: '/api/v1/uploads/dusk.cube', strength: .8 } },
+  }
+  assert.deepEqual(collectUnknownFields(film), [])
+  assert.deepEqual(collectAssetUses(film).filter(use => ['lut', 'hdri'].includes(use.kind))
+    .map(use => [use.kind, use.filename]), [['hdri', 'valley.exr'], ['lut', 'dusk.cube']])
+  film.lighting.environment.asset = '/api/v1/library/files/sky.hdr'
+  film.look.lut.asset = '/luts/night.cube'
+  assert.deepEqual(documentIssues(film, 1), [])
+  film.look.lut.asset = 'https://example.org/dusk.cube'
+  assert.equal(documentIssues(film, 1)[0].code, 'external_link')
+})
+
+test('a failed preflight with nothing to repair cannot be imported', async () => {
+  const report = await preflightBytes(new Uint8Array([0, 1, 2]))
+  assert.equal(canImport(report, []), false)
+})
+
 test('template wrapper is not a package and unknown fields plus cinema are surfaced', () => {
   const wrapper = { kind: TEMPLATE_KIND, version: 1, id: 'user-1', title: 'Cafe', document: shot('Cafe') }
   assert.equal(isTemplateWrapper(wrapper), true)
