@@ -249,6 +249,18 @@ def test_language_readiness_uses_translation_and_the_version_voice(tmp_path):
     assert app.report(language="english")["counts"] == {"ready": 5}
 
 
+def test_do_not_suggest_rendering_a_face_decal_as_a_whole_3d_actor(tmp_path):
+    app = Studio(tmp_path)
+    kit = app.kits["kit-host"]
+    kit["name"] = "Una cara"
+    assert app.stage(app.report()).status_code == 200
+    assert "s04" in app.report()["readyShotIds"]
+    kit["provenance"] = [{"method": "blob-face", "traits": {}}]
+    report = app.report()
+    assert "s04" not in report["readyShotIds"]
+    assert report["shots"][3]["cast"][0]["issues"] == ["face_without_body"]
+
+
 def test_only_the_speaking_copy_needs_mouths(tmp_path):
     app = Studio(tmp_path)
     shot = app.episode["shots"][1]

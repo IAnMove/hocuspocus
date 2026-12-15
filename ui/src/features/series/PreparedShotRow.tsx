@@ -43,6 +43,20 @@ function Alternative({ choice, selected, workspace, pick }: {
 const informative = new Set(['card', 'room_pending', 'room_limit', 'no_slots', 'copy', 'composed'])
 const tone = { ready: 'bg-emerald-500/10 text-emerald-300', blocked: 'bg-amber-500/10 text-amber-200' }
 
+function ShotStatus({ row }: { row: PreparedShot }) {
+  const { t } = useUiTranslation('seriesLab')
+  return <>
+    <strong className="tabular-nums text-text-primary">{t('preparation.shot', { order: row.order })}</strong>
+    <span className="text-text-secondary">{t(`production.methods.${row.method}`)}</span>
+    <span className={`${chip} ${row.status in tone ? tone[row.status as keyof typeof tone] : 'bg-bg-tertiary text-text-secondary'}`}>
+      {t(`preparation.status.${row.status}`)}
+    </span>
+    {row.wait && <span className="text-text-secondary">{t(`preparation.wait.${row.wait}`)}</span>}
+    {row.changed && row.status === 'approved' && <span className="text-amber-200">{t('preparation.outdated')}</span>}
+    {row.reason && informative.has(row.reason) && <span className="text-text-secondary">{t(`preparation.reason.${row.reason}`, { defaultValue: row.reason })}</span>}
+  </>
+}
+
 export function PreparedShotRow({ row, workspace, selected, pick, open }: {
   row: PreparedShot; workspace: string; selected?: string; pick: (id?: string) => void; open?: OpenSeriesReference
 }) {
@@ -53,14 +67,7 @@ export function PreparedShotRow({ row, workspace, selected, pick, open }: {
   const warn = row.warnings?.includes('place')
   return <li className="space-y-1.5 px-3 py-2.5 text-xs" data-testid={`prepared-shot-${row.id}`}>
     <div className="flex flex-wrap items-center gap-2">
-      <strong className="tabular-nums text-text-primary">{t('preparation.shot', { order: row.order })}</strong>
-      <span className="text-text-secondary">{t(`production.methods.${row.method}`)}</span>
-      <span className={`${chip} ${row.status in tone ? tone[row.status as keyof typeof tone] : 'bg-bg-tertiary text-text-secondary'}`}>
-        {t(`preparation.status.${row.status}`)}
-      </span>
-      {row.wait && <span className="text-text-secondary">{t(`preparation.wait.${row.wait}`)}</span>}
-      {row.changed && row.status === 'approved' && <span className="text-amber-200">{t('preparation.outdated')}</span>}
-      {row.reason && informative.has(row.reason) && <span className="text-text-secondary">{t(`preparation.reason.${row.reason}`, { defaultValue: row.reason })}</span>}
+      <ShotStatus row={row} />
       {available && <button type="button" className="ml-auto inline-flex items-center gap-1 rounded px-1 py-1 font-medium text-violet-200 hover:bg-violet-500/10"
         aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         {choice ? choice.title || t('preparation.restoreCard') : t('preparation.compare', { count: row.choices?.length })}

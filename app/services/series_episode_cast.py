@@ -83,10 +83,19 @@ def _marks(config: dict, scene: dict) -> list[dict]:
     return entries
 
 
+def _face_only(kit: dict) -> bool:
+    # Only the face generator can identify a decal. Do not infer this from an actor's name.
+    origin = kit.get("provenance")
+    return (isinstance(origin, list) and len(origin) == 1 and isinstance(origin[0], dict)
+            and origin[0].get("method") == "blob-face")
+
+
 def _art(kit: dict, role: dict, entry: dict, face: dict | None) -> None:
     speaking = role["role"] == "speaker"
     if not speaking and entry.get("placed"):
         return
+    if face is None and entry.get("objectId") and _face_only(kit):
+        role["issues"].append("face_without_body")
     pose = entry.get("poseId") or (face or {}).get("pose") or "base"
     role["pose"] = pose
     _pose_notes(role, speaking, pose_facts(kit, pose), face is not None)

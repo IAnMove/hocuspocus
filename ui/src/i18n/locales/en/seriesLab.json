@@ -775,6 +775,7 @@
       "unknown_template": "Choose an available template.",
       "missing_mark": "Check the cast positions in the scene.",
       "no_voice": "Assign a voice for this language.",
+      "face_without_body": "This kit contains only a face. Link it to a 3D model or use a full-body cutout.",
       "missing_kit": "Link a Character Kit.",
       "kit_revision_missing": "Update the pinned Character Kit revision.",
       "pose_not_ready": "Approve the pose artwork.",

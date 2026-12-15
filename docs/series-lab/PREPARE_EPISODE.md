@@ -10,7 +10,7 @@ Prueba primero un plano corto. Así puedes revisar el encuadre, el reparto y el 
 4. Pulsa **Guardar selección**. Se habilitan los métodos de producción necesarios y se mantiene la composición 2D. Puedes usar **Deshacer cambios** mientras la serie siga en esa revisión. Una edición desde otra ventana obliga a comprobarla de nuevo.
 5. Corrige las referencias que falten y pulsa **Volver a comprobar**. Prueba un plano listo, revisa su toma y decide si quieres continuar con los demás. Guardar un encuadre no aprueba ninguna toma.
 
-Las propuestas respetan las tarjetas, los planos diseñados a mano, las tomas existentes y el trabajo en curso. Los planos sencillos de las plantillas 2D pueden recibir una opción 3D. Una silueta de referencia solo muestra dónde irá el personaje. Si usas un recorte, revisa que incluya el cuerpo que quieres ver. Para conservar un modelo al hablar, vincula su cara a la misma ficha que usa el plano.
+Las propuestas respetan las tarjetas, los planos diseñados a mano, las tomas existentes y el trabajo en curso. Los planos sencillos de las plantillas 2D pueden recibir una opción 3D. Una silueta de referencia solo muestra dónde irá el personaje. Si usas un recorte, revisa que incluya el cuerpo que quieres ver. Las caras generadas para colocarse sobre un modelo se señalan si falta el cuerpo en 3D. Para conservar un modelo al hablar, vincula su cara a la misma ficha que usa el plano.
 
 ## Pregunta al mago
 

@@ -73,14 +73,20 @@ def _extras(value: dict[str, Any]) -> dict[str, Any]:
         kept = stored_backdrop(value.get("backdrop"))
         if kept is not None:
             extras["backdrop"] = kept
+    extras.update(_room_extras(value))
+    extras.update(_look(value))
+    return extras
+
+
+def _room_extras(value: dict[str, Any]) -> dict[str, Any]:
     from services.series_set_items import hidden_items
-    extras.update(hidden_items(value))
+
+    extras = dict(hidden_items(value))
     extras.update({key: value[key] for key in ("roomCamera", "roomSet", "roomFingerprint") if key in value})
     if isinstance(value.get("roomBox"), dict):
         extras["roomBox"] = value["roomBox"]
-    if _camera_move(value.get("camera")):
-        extras["camera"] = _camera_move(value["camera"])
-    extras.update(_look(value))
+    if camera := _camera_move(value.get("camera")):
+        extras["camera"] = camera
     return extras
 
 

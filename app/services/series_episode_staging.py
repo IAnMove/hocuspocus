@@ -87,12 +87,17 @@ def _blocking(shot: dict, layout: dict) -> str:
     return "stage" if visible_cast(shot) else "no_cast"
 
 
+def _assign_roles(shot: dict, cast: list[str], slots: list[str]) -> list[dict]:
+    marks = {entry.get("characterId"): entry for entry in (shot.get("layout2d") or {}).get("cast") or []}
+    return [{"characterId": cid, "objectId": slot, "poseId": marks.get(cid, {}).get("poseId")}
+            for cid, slot in zip(cast, slots)]
+
+
 def _choice(shot: dict, card: dict) -> dict | None:
     cast, slots = visible_cast(shot), card.get("castSlots") or []
     if len(cast) > len(slots) or len(set(slots)) != len(slots):
         return None
-    marks = {entry.get("characterId"): entry for entry in (shot.get("layout2d") or {}).get("cast") or []}
-    roles = [{"characterId": cid, "objectId": slot, "poseId": marks.get(cid, {}).get("poseId")} for cid, slot in zip(cast, slots)]
+    roles = _assign_roles(shot, cast, slots)
     unused = slots[len(cast):]
     scene = normalize_scene3d({**card["scene3d"], "cast": roles, "trimCast": bool(unused)})
     if not scene or len(scene["cast"]) != len(cast):

@@ -775,6 +775,7 @@
       "unknown_template": "Elige una plantilla disponible.",
       "missing_mark": "Revisa las posiciones del reparto en la escena.",
       "no_voice": "Asigna una voz para este idioma.",
+      "face_without_body": "Esta ficha solo contiene la cara. Vincúlala a un modelo 3D o usa un recorte de cuerpo entero.",
       "missing_kit": "Vincula una ficha de personaje.",
       "kit_revision_missing": "Actualiza la versión fijada de la ficha.",
       "pose_not_ready": "Aprueba el dibujo de la pose.",
