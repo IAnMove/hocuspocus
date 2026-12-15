@@ -172,7 +172,7 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
         {"workspace": WORKSPACE, "series_id": ID, "episode_id": ID, "mixed": {"type": "boolean"},
          "locale": {"type": "string", "enum": ["es", "en"]}, "language": LANGUAGE},
         ["workspace", "series_id", "episode_id"], False,
-        "Read shot readiness before spending time on an episode. Shows cast, listeners, voice and art issues, "
+        "Read shot readiness before spending time on an episode. Shows cast, voice and art issues, "
         "approvals, readyShotIds, changedShotIds and scene choices for unconfigured 3D shots. mixed true also "
         "proposes 3D for simple 2D shots. No writes or generation. Show partial coverage and ask which shots to use. "
         "Use series.episode.stage to save a choice, then check again. Never render an empty selection.",
@@ -722,7 +722,8 @@ def _preparation_path(data: dict) -> str:
 
 def _prepare_episode(data: dict, request: Callable) -> dict:
     query = {key: data[key] for key in ("workspace", "mixed", "locale", "language") if key in data}
-    return request("GET", _preparation_path(data), query=query)
+    from services.series_episode_preparation import agent_report
+    return agent_report(request("GET", _preparation_path(data), query=query))
 
 
 def _stage_episode(data: dict, request: Callable) -> dict:

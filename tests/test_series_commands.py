@@ -285,12 +285,14 @@ def test_a_custom_animation_takes_twelve_poses_over_mcp_in_any_direction():
 def test_mcp_previews_then_applies_only_the_selected_series_cameras(tmp_path):
     from services.mcp_profiles import SERIES_TOOLS
 
-    handlers, calls, _, _ = harness(tmp_path, [{"revision": 7}, {"revision": 8}, {"jobId": "j"}])
+    row = {"id": "s02", "choices": [{"id": "stage-plato_tv/two_shot", "patch": {"scene3d": {}}}]}
+    handlers, calls, _, _ = harness(tmp_path, [{"revision": 7, "shots": [row]}, {"revision": 8}, {"jobId": "j"}])
     target = {"workspace": "cast", "series_id": "show", "episode_id": "ep"}
     options = {**target, "mixed": True, "locale": "es"}
     assert {"series.episode.prepare", "series.episode.stage"} <= set(SERIES_TOOLS)
     assert OPERATIONS["series.episode.prepare"][2] is False and OPERATIONS["series.episode.stage"][2] is True
-    assert call(handlers, "series.episode.prepare", options)["result"]["revision"] == 7
+    report = call(handlers, "series.episode.prepare", options)["result"]
+    assert report == {"revision": 7, "shots": [{"id": "s02", "choices": [{"id": "stage-plato_tv/two_shot"}]}]}
     path = "http://127.0.0.1:9/api/v1/series/show/episodes/ep/preparation"
     assert calls[0] == ("GET", f"{path}?workspace=cast&mixed=True&locale=es", None)
     choices = {"s02": "stage-plato_tv/two_shot"}

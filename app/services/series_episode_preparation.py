@@ -99,6 +99,18 @@ def _scope(rows: list[dict]) -> dict:
             "suggested": sum(bool(row.get("choices")) for row in rows)}
 
 
+def agent_report(report: dict) -> dict:
+    """MCP selects by ID. Leave full 3D patches and duplicate mark assignments to the editor."""
+    rows = []
+    for shot in report.get("shots", []):
+        row = {key: value for key, value in shot.items() if key != "choices" and value != []}
+        if shot.get("choices"):
+            row["choices"] = [{key: value for key, value in choice.items() if key != "patch"}
+                              for choice in shot["choices"]]
+        rows.append(row)
+    return {**report, "shots": rows}
+
+
 def prepare_episode(series: dict, episode: dict, kits: dict, root: str, *, mixed: bool = False,
                     locale: str = "en", language: str | None = None) -> dict:
     """Inspect one immutable library snapshot. A suggestion never makes a shot ready until a caller saves it."""
