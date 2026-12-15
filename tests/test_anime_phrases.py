@@ -326,3 +326,39 @@ def test_continue_rejects_conflicting_inputs_and_malformed_prior_before_any_call
     with pytest.raises(ValueError, match="path"):
         _script(_args(tmp_path, ["--idea", "Here", "--storyboard", "--continue-from", str(src)]))
     assert history == []
+
+
+@pytest.mark.parametrize(("line", "note", "required", "copied"), [
+    ("Sonríe y saluda a la abuela. Ya estamos en casa.", "Sonríe y saluda a la abuela. Cierre.", "Ya estamos", True),
+    ("ShruGs at his sister. I'm back!", "Shrugs at his sister. Greets her.", "", True),
+    ("¡Mira al cielo!", "¡Mira al cielo!", "", False),
+    ("Se gira hacia la puerta.", "«Se gira hacia la puerta.»", "", False),
+    ("Se gira hacia la puerta.", "Se gira hacia la puerta.", "Se gira hacia la puerta", False),
+    ("Sonríe y saluda a la abuela.", "Sonríe cuando la saluda.", "", False),
+    ("Siempre nos dejaba una luz.", "Siempre nos dejaba una luz.", "", False),
+])
+def test_read_through_only_flags_whole_copied_actions(line, note, required, copied):
+    from scripts.anime.readthrough import _copied
+
+    assert _copied(line, note, required) is copied
+
+
+def test_a_copied_stage_direction_is_repaired_once_before_acting_and_voice_requests(monkeypatch, tmp_path):
+    dialogue = ["A: ¿Te acuerdas?", "B: Dejaba una luz.", "A: ¿Llamamos al timbre?",
+                "B: Sonríe y saluda a la abuela. Ya estamos en casa."]
+    history = _mock(monkeypatch, [
+        {"title": "Una luz", "set": "coast", "weather": "still", "light": "night",
+         "arrival": "none", "event": "fireflies"},
+        {"lines": dialogue},
+        {"text": "Ya estamos en casa. Sonríe y saluda a la abuela."},
+        {"text": "Abuela, ya estamos en casa."},
+        {"place": "A pier and lighthouse", "reveal": 3, "beats": ["ask", "quiet", "wonder", "joy"]},
+    ])
+    idea = ("De noche en el muelle.\nA: Pregunta por la ventana.\nB: Recuerda la luz.\nA: Pregunta por el timbre.\n"
+            "B: Sonríe y saluda a la abuela. Cierre.")
+    spec = _script(_args(tmp_path, ["--idea", idea, "--storyboard", "--must-say", "4", "Ya estamos en casa"]))
+    assert [row["text"] for row in spec["story"]["lines"]] == [
+        *[line[3:] for line in dialogue[:3]], "Abuela, ya estamos en casa."]
+    assert json.loads(history[2][-1]["content"])["revise"] == "voice-04"
+    assert "stage direction" in history[3][-1]["content"]
+    assert "Sonríe" not in history[4][-1]["content"]

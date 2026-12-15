@@ -1,13 +1,13 @@
 """An opt-in, single-location short from a paragraph. Keep each decision small for local writers."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 import json
+from dataclasses import dataclass
 
-from scripts.anime import continuity, pickup, writer
-from scripts.anime.phrases import contains
 from services.anime_moment import KINDS
 from services.anime_script import BEATS, plan
+
+from scripts.anime import continuity, readthrough, writer
 
 STAGE = """Identify only what is in the brief, in JSON. Give the film a short title in the requested language.
 Choose one exact value per field:
@@ -201,15 +201,7 @@ def _spoken(client, base, setting, brief, previous=None):
         return rows
 
     rows = client.complete("dialogue", prompt, json.dumps(context, ensure_ascii=False), check, temperature=.5)
-    for n, phrase in sorted(brief.required.items()):
-        if contains(rows[n - 1]["text"], phrase):
-            continue
-        spec = {"language": language, "cast": base["cast"], "story": {"title": setting["title"], "lines": rows}}
-        note = ("Reformula la frase para incluir las palabras obligatorias. Sé breve." if language == "es"
-                else "Keep it short and include the required words.")
-        edited = pickup.edit(client, spec, f"voice-{n:02}", note, brief.required)
-        rows = edited["story"]["lines"]
-    return rows
+    return readthrough.revise(client, base, setting["title"], rows, brief)
 
 
 def _continue(client, previous, brief, folder):
