@@ -1,7 +1,6 @@
 """Portable Video3D packages: hashed media, preflight repair, zip-slip guards."""
 from __future__ import annotations
 
-import base64
 import hashlib
 import io
 import json
@@ -22,7 +21,9 @@ from services.asset_manifest import (
     sidecar_path,
     write_asset_manifest,
 )
+from services.media_kinds import MANIFEST_KIND_BY_EXTENSION
 from services.scene_commands import DocumentInput
+from services.scene_package_previews import manifest_bytes
 from services.scene_library import save_world3d
 
 PACKAGE_KIND = "hocuspocus.scene-package"
@@ -50,7 +51,7 @@ _SAFE_SEGMENT = re.compile(r"^[A-Za-z0-9._-]+$")
 ALLOWED_MEDIA_EXT = frozenset({
     ".glb", ".gltf", ".png", ".jpg", ".jpeg", ".webp", ".gif",
     ".wav", ".mp3", ".ogg", ".flac", ".m4a", ".aac",
-    ".mp4", ".webm", ".mov",
+    ".mp4", ".webm", ".mov", *MANIFEST_KIND_BY_EXTENSION,
 })
 CINEMA_MEMBER_HINTS = frozenset({
     "cinema.js", "cinema.ts", "cinema.mjs", "tools/cinema.js",
@@ -63,6 +64,7 @@ KNOWN_DOCUMENT_KEYS = frozenset({
     "templateId", "camera", "light", "slots", "soundtrack", "production",
     "clipNumber", "sfx", "worldSfx", "texts", "playbackSpeed",
     "environment", "dressing", "workshopScreen", "pixelWorld", "renderLook", "toon",
+    "screenBackdrop", "lighting", "look",
 })
 KNOWN_WRAPPER_KEYS = frozenset({
     "kind", "version", "id", "title", "description", "includeAssets",
@@ -76,8 +78,7 @@ KNOWN_SLOT_KEYS = frozenset({
 })
 CINEMA_FIELD_NAMES = ("cinema", "cinemaExtension", "cinemaRuntime")
 
-STUB_PNG = b"\x89PNG\r\n\x1a\npreview"
-STUB_PREVIEW = "data:image/png;base64," + base64.b64encode(STUB_PNG).decode("ascii")
+UNKNOWN_FIELDS_WARNING = "Unknown fields are preserved and listed; the editor did not drop them."
 
 class ScenePackageError(ValueError):
     status = 422
@@ -377,6 +378,17 @@ def _uses_from_world_sfx(cues: Any, doc_id: str, uses: list[dict[str, Any]]) -> 
         _add_use(uses, ref, doc_id=doc_id, role=f"worldSfx[{index}]", kind=_world_media_kind(url), url=url)
 
 
+def _grading_assets(body: Mapping[str, Any]):
+    """Lighting and colour use plain URLs. Installed library keys and built-in LUTs stay application-relative."""
+    for block, field, kind in (("lighting", "environment", "hdri"), ("look", "lut", "lut")):
+        group = body.get(block)
+        item = group.get(field) if isinstance(group, Mapping) else None
+        url = item.get("asset") if isinstance(item, dict) else None
+        if not isinstance(url, str) or not url.strip() or url.startswith(("/api/v1/library/files/", "/luts/")):
+            continue
+        yield item, f"{block}.{field}.asset", kind
+
+
 def iter_asset_uses(document: Mapping[str, Any], *, doc_id: str = "") -> list[dict[str, Any]]:
     uses: list[dict[str, Any]] = []
     body = unwrap_document(document)
@@ -388,6 +400,8 @@ def iter_asset_uses(document: Mapping[str, Any], *, doc_id: str = "") -> list[di
         if isinstance(track, Mapping):
             _add_use(uses, track.get("audio"), doc_id=doc_id, role=f"soundtrack[{index}]", kind="audio")
     _uses_from_world_sfx(body.get("worldSfx"), doc_id, uses)
+    for item, role, kind in _grading_assets(body):
+        _add_use(uses, item["asset"], doc_id=doc_id, role=role, kind=kind)
     return uses
 
 
@@ -484,6 +498,10 @@ def rewrite_document_refs(
     _rewrite_list(body.get("slots"), locator, _rewrite_slot)
     _rewrite_list(body.get("soundtrack"), locator, _rewrite_track)
     _rewrite_list(body.get("worldSfx"), locator, _rewrite_world_cue)
+    for item, _, _ in _grading_assets(body):
+        updated = locator({"url": item["asset"]})
+        if updated is not None:
+            item["asset"] = updated["url"]
     return packed
 
 
@@ -653,6 +671,8 @@ def _register_packed_asset(
     if current is None:
         if len(assets_by_hash) >= MAX_ASSETS:
             raise ScenePackageError("Too many unique assets in one package")
+        if len(data) > MAX_MEMBER_BYTES or sum(map(len, files.values())) + len(data) > MAX_UNCOMPRESSED_BYTES:
+            raise ScenePackageTooLarge("Scene assets exceed the package size limits")
         files[member] = data
         assets_by_hash[digest] = {
             "sha256": digest,
@@ -743,6 +763,7 @@ def build_package(
     *,
     title: str = "",
     workspace: str = "",
+    previews: list | None = None,
 ) -> tuple[dict[str, Any], dict[str, bytes]]:
     shots = list(documents)
     if not shots:
@@ -761,7 +782,7 @@ def build_package(
         if warning:
             warnings.append(warning)
     if unknown:
-        warnings.append("Unknown fields are preserved and listed; the editor did not drop them.")
+        warnings.append(UNKNOWN_FIELDS_WARNING)
     manifest = {
         "kind": PACKAGE_KIND,
         "schema": PACKAGE_SCHEMA,
@@ -773,7 +794,11 @@ def build_package(
         "unknown_fields": unknown,
         "warnings": warnings,
     }
-    files[MANIFEST_NAME] = json.dumps(manifest, ensure_ascii=False, indent=2).encode()
+    files[MANIFEST_NAME] = manifest_bytes(manifest, previews, MAX_DOCUMENT_BYTES)
+    if len(files[MANIFEST_NAME]) > MAX_DOCUMENT_BYTES:
+        raise ScenePackageTooLarge("Package manifest exceeds 2 MB")
+    if sum(map(len, files.values())) > MAX_UNCOMPRESSED_BYTES:
+        raise ScenePackageTooLarge("Scene package exceeds the uncompressed size limit")
     return manifest, files
 
 
@@ -783,8 +808,9 @@ def write_package_zip(
     *,
     title: str = "",
     workspace: str = "",
+    previews: list | None = None,
 ) -> bytes:
-    manifest, files = build_package(documents, reader, title=title, workspace=workspace)
+    manifest, files = build_package(documents, reader, title=title, workspace=workspace, previews=previews)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for name, data in files.items():
@@ -938,6 +964,14 @@ def _asset_issues(assets: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
     return issues
 
 
+def _current_warnings(manifest: Mapping[str, Any], unknown: list[str]) -> list[str]:
+    # The writing editor may have been older than the reader. Keep unrelated warnings.
+    warnings = manifest.get("warnings")
+    if not isinstance(warnings, list):
+        return []
+    return [warning for warning in warnings if unknown or warning != UNKNOWN_FIELDS_WARNING]
+
+
 def preflight_package(path: Path) -> dict[str, Any]:
     _reject_bare_json(path, path.read_bytes()[:32])
     packed = read_package(path)
@@ -961,8 +995,8 @@ def preflight_package(path: Path) -> dict[str, Any]:
         "title": packed["manifest"].get("title") or "",
         "documents": [{"id": entry.get("id"), "role": entry.get("role"), "name": entry.get("name")} for entry in summaries],
         "assets": packed["assets"],
-        "unknown_fields": unknown or packed["manifest"].get("unknown_fields") or [],
-        "warnings": packed["manifest"].get("warnings") or [],
+        "unknown_fields": unknown,
+        "warnings": _current_warnings(packed["manifest"], unknown),
         "issues": issues,
         "extra_members": packed["extra_members"],
         "size_bytes": path.stat().st_size,
@@ -1004,6 +1038,8 @@ def make_workspace_reader(
             except (OSError, ValueError):
                 continue
             if candidate.is_file() and not candidate.is_symlink():
+                if candidate.stat().st_size > MAX_MEMBER_BYTES:
+                    raise ScenePackageTooLarge("File exceeds the package member size limit")
                 return candidate.read_bytes()
         return None
     return reader

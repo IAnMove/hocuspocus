@@ -21,12 +21,13 @@ const KNOWN_DOCUMENT_KEYS = new Set([
   'version', 'units', 'up', 'width', 'height', 'fps', 'duration', 'templateId',
   'camera', 'light', 'slots', 'soundtrack', 'production', 'clipNumber', 'sfx',
   'worldSfx', 'texts', 'playbackSpeed', 'environment', 'dressing', 'workshopScreen',
+  'pixelWorld', 'renderLook', 'toon', 'screenBackdrop', 'lighting', 'look',
 ])
 const KNOWN_WRAPPER_KEYS = new Set([
   'kind', 'version', 'id', 'title', 'description', 'includeAssets', 'createdAt', 'document',
 ])
 const KNOWN_SLOT_KEYS = new Set([
-  'id', 'slot', 'position', 'rotationY', 'scale', 'sourceUrl', 'sourceRef', 'speech',
+  'id', 'slot', 'position', 'rotationX', 'rotationY', 'rotationZ', 'scale', 'sourceUrl', 'sourceRef', 'speech',
   'media', 'screen', 'surface', 'appearance', 'textureRepeat', 'performance', 'grounded',
   'clip', 'clipPlayback', 'motion', 'loop', 'character',
 ])
@@ -211,6 +212,15 @@ function collectSlotUses(slot: unknown, index: number, docId: string, uses: Asse
   })
 }
 
+function collectGradingAssets(body: Record<string, unknown>, docId: string, uses: AssetUse[]) {
+  for (const [block, field, kind] of [['lighting', 'environment', 'hdri'], ['look', 'lut', 'lut']] as const) {
+    const group = body[block] as Record<string, { asset?: unknown }> | undefined
+    const asset = group?.[field]?.asset
+    if (typeof asset !== 'string' || !asset.trim() || asset.startsWith('/api/v1/library/files/') || asset.startsWith('/luts/')) continue
+    pushUse(uses, asset, docId, `${block}.${field}.asset`, kind)
+  }
+}
+
 export function collectAssetUses(document: unknown, docId = 'shot'): AssetUse[] {
   const uses: AssetUse[] = []
   const body = unwrapDocument(document)
@@ -223,6 +233,7 @@ export function collectAssetUses(document: unknown, docId = 'shot'): AssetUse[] 
     }
   })
   collectWorldSfxUses(body, docId, uses)
+  collectGradingAssets(body, docId, uses)
   return uses
 }
 

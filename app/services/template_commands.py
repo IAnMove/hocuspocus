@@ -3,8 +3,10 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
+from services.scene_packages import make_workspace_reader
+from services.template_community import CommunityIndex
 from services.template_format import LICENSES, TemplateError
-from services.template_library import TemplateLibrary
+from services.template_library import TemplateLibrary, resolve_template_library_root
 
 WORKSPACE = {"type": "string", "minLength": 1, "maxLength": 120}
 TEMPLATE_ID = {"type": "string", "pattern": r"^[a-z0-9][a-z0-9-]{0,39}/[a-z0-9][a-z0-9-]{0,63}$"}
@@ -94,6 +96,18 @@ class TemplateCommands:
     def __init__(self, library: TemplateLibrary, community: Any = None) -> None:
         self.library = library
         self.community = community
+
+    @classmethod
+    def for_studio(
+        cls, app_dir: str, workspace_dir: Callable[[str], str], uploads_dir: Callable[[], str],
+    ) -> TemplateCommands:
+        """Share one durable library and the scene package reader across Studio's template tools."""
+        library = TemplateLibrary(
+            resolve_template_library_root(app_dir),
+            workspace_dir=workspace_dir,
+            reader=make_workspace_reader(workspace_dir, uploads_dir),
+        )
+        return cls(library, CommunityIndex(library))
 
     def _community(self) -> Any:
         if self.community is None:

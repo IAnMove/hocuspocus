@@ -143,10 +143,13 @@ def _village(stage: Terrain):
 def _flora(stage: Terrain):
     rand = stage.random.uniform
     for side in (-1, 1):
+        label = "Left grove" if side < 0 else "Right grove"
+        # Separate bounds leave the space between the trees free for a camera or a moving prop.
         for i in range(8):
             _tree(stage, side * rand(4.4, 11), rand(-7.3, -1.75), rand(2.2, 5.2))
+            stage.finish_part(f"{label} {i + 1}")
         _tree(stage, side * 4.65, .55, rand(3.3, 4.8))
-        stage.finish_part("Left grove" if side < 0 else "Right grove")
+        stage.finish_part(label)
     if stage.setting == "alpine":
         return
     for _ in range(158):

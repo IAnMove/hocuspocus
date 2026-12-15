@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from routers.scene_packages import create_scene_packages_router
 from services.scene_library import save_world3d
+from services.scene_links import needs_preview
 from services.scene_packages import (
     MAX_ZIP_BYTES,
     PACKAGE_KIND,
@@ -392,6 +393,128 @@ def test_reject_external_links_oversized_zip_unknown_cinema_and_template(tmp_pat
         pkg.MAX_ZIP_BYTES = original
 
 
+@pytest.mark.parametrize("sky", ["valley.hdr", "valley.exr"])
+def test_workshop_package_carries_its_lighting_grade_and_backdrop(tmp_path: Path, sky: str):
+    client, roots = _client(tmp_path)
+    refs = _seed_film(roots["film"])
+    (roots["film"] / sky).write_bytes(b"valley-reflections")
+    (roots["film"] / "sunset.cube").write_bytes(b"LUT_3D_SIZE 2")
+    (roots["lab"] / sky).write_bytes(b"an existing sky")
+    lighting = {"environment": {"source": "hdri", "asset": f"/api/v1/file/{sky}?workspace=film", "intensity": .5}}
+    look = {"toneMapping": "aces", "exposure": -.3, "lut": {"asset": "/api/v1/file/sunset.cube?workspace=film", "strength": .8}}
+    backdrop = {"color": "#77b6ea", "sfx": []}
+    shot = _shot(title="The mill", glb=refs["glb"], voice=refs["voice"], screen=refs["screen"],
+                 environment=refs["env"], extra={"lighting": lighting, "look": look, "screenBackdrop": backdrop})
+    exported = client.post("/api/v1/scene-packages/export", json={"workspace": "film", "documents": [shot, shot]})
+    assert exported.status_code == 200, exported.text[:180]
+    report = _post_zip(client, "/api/v1/scene-packages/preflight", exported.content).json()
+    assert report["can_import"] and not report["unknown_fields"] and not report["issues"]
+    assert {row["kind"] for row in report["assets"]} >= {"hdri", "lut"}
+    assert len(report["assets"]) == 6
+    imported = _post_zip(client, "/api/v1/scene-packages/import", exported.content, workspace="lab")
+    assert imported.status_code == 200, imported.text
+    assert (roots["lab"] / sky).read_bytes() == b"an existing sky"
+    saved = list(roots["lab"].glob("*.world3d.scene.json"))
+    assert len(saved) == 2
+    for path in saved:
+        assert needs_preview(roots["lab"], path.name)
+        doc = json.loads(path.read_text())
+        assert doc["production"] == {**shot["production"], "workspace": "lab"}
+        assert doc["screenBackdrop"] == backdrop
+        environment = doc["lighting"]["environment"]
+        assert environment["intensity"] == .5
+        assert environment["asset"].endswith("?workspace=lab")
+        assert (roots["lab"] / Path(environment["asset"].split("?")[0]).name).read_bytes() == b"valley-reflections"
+        assert doc["look"]["lut"] == {"asset": "/api/v1/file/sunset.cube?workspace=lab", "strength": .8}
+
+
+def test_project_transfer_includes_safe_per_shot_previews(tmp_path: Path):
+    import base64
+
+    from PIL import Image, PngImagePlugin
+
+    client, roots = _client(tmp_path)
+    refs = _seed_film(roots["film"])
+    shot = _shot(title="Shot", glb=refs["glb"], voice=refs["voice"], screen=refs["screen"], environment=refs["env"])
+    image = io.BytesIO()
+    metadata = PngImagePlugin.PngInfo()
+    metadata.add_text("author", "not part of the picture")
+    Image.new("RGB", (640, 360), "green").save(image, format="PNG", pnginfo=metadata)
+    url = "data:image/png;base64," + base64.b64encode(image.getvalue()).decode("ascii")
+    exported = client.post("/api/v1/scene-packages/export", json={
+        "workspace": "film", "documents": [shot, shot, shot], "previews": [url, _preview(), "https://example.org/a.png"],
+    })
+    assert exported.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(exported.content)) as archive:
+        summaries = json.loads(archive.read("package.json"))["documents"]
+    assert summaries[0]["preview"].startswith("data:image/png;base64,")
+    assert all("preview" not in entry for entry in summaries[1:])
+    imported = _post_zip(client, "/api/v1/scene-packages/import", exported.content, workspace="lab").json()
+    first, second, third = imported["scenes"]
+    assert not needs_preview(roots["lab"], first["name"])
+    assert all(needs_preview(roots["lab"], entry["name"]) for entry in (second, third))
+    preview_path = roots["lab"] / first["name"].replace(".json", ".preview.png")
+    with Image.open(preview_path) as saved:
+        assert saved.size == (240, 135) and "author" not in saved.info
+        assert saved.convert("RGB").getpixel((10, 10)) == (0, 128, 0)
+    # Named exports use the gallery previews, leaving the neutral one replaceable by the next render.
+    again = client.post("/api/v1/scene-packages/export", json={
+        "workspace": "lab", "names": [second["name"], first["name"]],
+    })
+    assert again.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(again.content)) as archive:
+        blank, pictured = json.loads(archive.read("package.json"))["documents"]
+    assert "preview" not in blank and pictured["preview"].startswith("data:image/png;base64,")
+
+
+def test_exports_respect_the_importers_size_limits(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from services import scene_packages
+
+    client, roots = _client(tmp_path)
+    refs = _seed_film(roots["film"])
+    shot = _shot(title="Size", glb=refs["glb"], voice=refs["voice"], screen=refs["screen"], environment=refs["env"])
+    monkeypatch.setattr(scene_packages, "MAX_MEMBER_BYTES", 8)
+    body = {"workspace": "film", "documents": [shot]}
+    assert client.post("/api/v1/scene-packages/export", json=body).status_code == 413
+    monkeypatch.setattr(scene_packages, "MAX_MEMBER_BYTES", 2048)
+    monkeypatch.setattr(scene_packages, "MAX_UNCOMPRESSED_BYTES", 4096)
+    body["documents"] = [shot] * 2
+    assert client.post("/api/v1/scene-packages/export", json=body).status_code == 413
+
+
+def test_preflight_rechecks_old_unknown_fields_and_keeps_other_warnings(tmp_path: Path):
+    client, roots = _client(tmp_path)
+    refs = _seed_film(roots["film"])
+    shot = _shot(title="Day", glb=refs["glb"], voice=refs["voice"], screen=refs["screen"],
+                 environment=refs["env"], extra={"look": {"toneMapping": "aces", "exposure": .1}})
+    data = write_package_zip([shot], make_workspace_reader(lambda ws: str(roots[ws])), workspace="film")
+    updated = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(data)) as original, zipfile.ZipFile(updated, "w") as archive:
+        manifest = json.loads(original.read("package.json"))
+        manifest["unknown_fields"] = ["documents[1].look"]
+        manifest["warnings"] = ["Unknown fields are preserved and listed; the editor did not drop them.", "Other warning"]
+        for name in original.namelist():
+            archive.writestr(name, json.dumps(manifest) if name == "package.json" else original.read(name))
+    report = _post_zip(client, "/api/v1/scene-packages/preflight", updated.getvalue()).json()
+    assert report["unknown_fields"] == [] and report["warnings"] == ["Other warning"]
+
+
+def test_package_rejects_external_grading_media_and_keeps_builtin_presets(tmp_path: Path):
+    client, roots = _client(tmp_path)
+    refs = _seed_film(roots["film"])
+    shot = _shot(title="Night", glb=refs["glb"], voice=refs["voice"], screen=refs["screen"], environment=refs["env"])
+    shot["look"] = {"toneMapping": "aces", "lut": {"asset": "https://example.org/night.cube", "strength": 1}}
+    response = client.post("/api/v1/scene-packages/export", json={"workspace": "film", "documents": [shot]})
+    assert response.status_code == 422
+    shot["look"]["lut"]["asset"] = "/luts/night.cube"
+    exported = client.post("/api/v1/scene-packages/export", json={"workspace": "film", "documents": [shot]})
+    assert exported.status_code == 200
+    restored = _post_zip(client, "/api/v1/scene-packages/import", exported.content, workspace="lab")
+    assert restored.status_code == 200
+    doc = json.loads(next(roots["lab"].glob("*.world3d.scene.json")).read_text())
+    assert doc["look"] == shot["look"]
+
+
 def test_unknown_fields_are_listed_and_kept(tmp_path: Path):
     client, roots = _client(tmp_path)
     refs = _seed_film(roots["film"])
@@ -431,6 +554,7 @@ def test_wrapper_is_accepted_inside_a_package_but_not_as_the_package(tmp_path: P
     assert imported.status_code == 200, imported.text
     document = json.loads(next(roots["lab"].glob("*.world3d.scene.json")).read_text())
     assert document["texts"][0]["text"] == "Wrap"
+    assert document["production"] == {**inner["production"], "workspace": "lab"}
     assert document.get("kind") != TEMPLATE_KIND
 
 

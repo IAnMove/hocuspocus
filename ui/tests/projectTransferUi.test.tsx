@@ -44,7 +44,7 @@ test('export tab lists used assets and import tab shows preflight repair picker'
     }
     if (url.includes('/scene-packages/preflight')) {
       return Response.json({
-        ok: false, canImport: false, title: 'Pair', unknownFields: ['customRendererFlag'], warnings: [],
+        ok: false, can_import: false, title: 'Pair', unknown_fields: ['customRendererFlag'], warnings: [],
         documents: [{ id: 'shot-1', role: 'shot', name: 'One' }],
         assets: [{ sha256: 'abc', filename: 'hero.glb', path: 'media/abc.glb', status: 'tampered' }],
         issues: [{ code: 'tampered_asset', message: 'hero.glb', repair: true, path: 'media/abc.glb' }],

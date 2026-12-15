@@ -5443,13 +5443,53 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/scene-packages/format",
+      "endpoint": "package_format",
+      "status_code": null,
+      "response_model": null,
+      "include_in_schema": null,
+      "source": "app/routers/scene_packages.py",
+      "ordinal": 544
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/scene-packages/export",
+      "endpoint": "export_package",
+      "status_code": null,
+      "response_model": null,
+      "include_in_schema": null,
+      "source": "app/routers/scene_packages.py",
+      "ordinal": 545
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/scene-packages/preflight",
+      "endpoint": "preflight",
+      "status_code": null,
+      "response_model": null,
+      "include_in_schema": null,
+      "source": "app/routers/scene_packages.py",
+      "ordinal": 546
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/scene-packages/import",
+      "endpoint": "import_scene_package",
+      "status_code": null,
+      "response_model": null,
+      "include_in_schema": null,
+      "source": "app/routers/scene_packages.py",
+      "ordinal": 547
+    },
+    {
+      "method": "GET",
       "path": "/",
       "endpoint": "index",
       "status_code": null,
       "response_model": null,
       "include_in_schema": null,
       "source": "app/_launch_runtime.py",
-      "ordinal": 544
+      "ordinal": 548
     }
   ]
 }

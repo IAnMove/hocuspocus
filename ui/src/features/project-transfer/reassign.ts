@@ -34,6 +34,8 @@ export function blockingIssue(report: PreflightReport): string | undefined {
 
 export function canImport(report: PreflightReport, reassigned: Iterable<string>): boolean {
   if (blockingIssue(report)) return false
+  const repairs = repairAssets(report)
+  if (!repairs.length) return report.ok && report.canImport
   const done = new Set(reassigned)
-  return repairAssets(report).every(asset => done.has(asset.sha256))
+  return repairs.every(asset => done.has(asset.sha256))
 }

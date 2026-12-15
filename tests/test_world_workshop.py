@@ -125,7 +125,12 @@ def test_landscape_has_a_real_path_and_separate_trees_and_is_seeded(setting):
     assert data == production.landscape(setting, 17)
     assert data != production.landscape(setting, 18)
     body, _, _ = unpack(data.data)
-    assert {"Path", "Left grove", "Right grove", "Village"} <= {node["name"] for node in body["nodes"]}
+    names = [node["name"] for node in body["nodes"]]
+    assert {"Path", "Left grove", "Right grove", "Village"} <= set(names)
+    # A single box across the whole grove occupied the clearing between the trees.
+    for side in ("Left", "Right"):
+        trees = [node for node in body["nodes"] if node["name"].startswith(f"{side} grove")]
+        assert len({node["mesh"] for node in trees}) == 9
 
 
 @pytest.mark.parametrize("data", [

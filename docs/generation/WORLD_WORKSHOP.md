@@ -136,6 +136,56 @@ echo '{"source":"lowpoly64","design":{"name":"Hola","program":"sign=box(2,1.15,.
   python scripts/world_workshop.py make --workspace default --intent cartel-01 --input -
 ```
 
+## Llevar un plano a otro equipo
+
+En **Vídeo 3D**, pulsa **Transferir proyecto** junto a **Guardar**. También está en
+el apartado **Avanzado** del inspector. La pantalla ofrece dos opciones.
+
+- **Exportar paquete** guarda el plano que tienes abierto con sus modelos, cámaras,
+  imágenes, audios y la miniatura del fotograma actual si se puede leer. Puedes
+  cerrar el programa y abrir el ZIP en otra instalación de HocusPocus.
+- **Importar paquete** comprueba el ZIP antes de añadir los planos al espacio
+  elegido. Una vez importado, cierra la ventana y pulsa **Abrir** para escoger un
+  plano. El plano que estabas editando se conserva hasta que elijas reemplazarlo.
+
+Los modelos exportados ya contienen la acción. Para verlos y montar el plano en
+otro equipo basta HocusPocus. Para crear otras acciones del mismo personaje habrá
+que conectar Skell allí. Los HDRI y las tablas de color del espacio de trabajo se
+incluyen. Los recursos de la biblioteca instalada y los ajustes de color integrados
+conservan sus referencias y deben estar disponibles en el destino.
+
+### Transferir varios planos desde un agente o la terminal
+
+El servidor expone los mismos comandos HTTP tanto en Pinokio como en el modo
+ligero. El ZIP admite hasta 32 planos, 256 MB comprimidos, 512 MB descomprimidos y
+128 MB por archivo. Para exportar varios planos utiliza los nombres devueltos en
+`scene.file` por `world3d.scene.publish`. La interfaz exporta el plano abierto.
+
+| Petición | Contenido | Resultado |
+| --- | --- | --- |
+| `GET /api/v1/scene-packages/format` | Sin cuerpo | Formato, versión y límites. |
+| `POST /api/v1/scene-packages/export` | JSON con `workspace` y `names` en orden de montaje o `documents`. Admite `title` y `previews` opcionales. | ZIP portable. |
+| `POST /api/v1/scene-packages/preflight` | Bytes del ZIP como `application/zip` | `can_import`, `issues`, `documents`, `assets` y `unknown_fields`. |
+| `POST /api/v1/scene-packages/import?workspace=destino` | Los mismos bytes del ZIP | `scenes`, `assets_created` y `assets_reused`. |
+
+Usa la URL real de tu instancia en `HOCUS_URL`. El ejemplo supone que tienes dos
+respuestas de publicación guardadas y que el espacio `destino` ya existe. Si la
+instancia pide autenticación, incluye su cabecera habitual en cada petición.
+Comprueba el informe antes de importar. Una segunda importación crea otros planos.
+
+```sh
+jq -s '{workspace:"default", title:"El molino", names:map(.result.scene.file)}' plano1.json plano2.json |
+  curl -fsS -H 'Content-Type: application/json' --data-binary @- \
+    "$HOCUS_URL/api/v1/scene-packages/export" -o molino.scene-package.zip
+
+curl -fsS -H 'Content-Type: application/zip' --data-binary @molino.scene-package.zip \
+  "$HOCUS_URL/api/v1/scene-packages/preflight" -o informe.json
+
+jq -e '.can_import and (.documents | length == 2)' informe.json &&
+  curl -fsS -H 'Content-Type: application/zip' --data-binary @molino.scene-package.zip \
+    "$HOCUS_URL/api/v1/scene-packages/import?workspace=destino"
+```
+
 ## Reglas para repetir un rodaje
 
 - Los identificadores empiezan por una letra ASCII y admiten letras ASCII, números,

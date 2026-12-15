@@ -54,3 +54,40 @@ test('the 3D workshop opens on demand, supports one provider, and stages one und
   expect(requests).toEqual(['world3d.workshop.catalog', 'world3d.workshop.compose'])
   await closeApp(page, session)
 })
+
+test('transfer adds packaged shots to the workspace and keeps the open cut', async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const session = await gotoApp(page)
+  const requests: string[] = []
+  await page.route('**/api/v1/scene-packages/**', async route => {
+    const url = new URL(route.request().url())
+    requests.push(url.pathname.split('/').pop()!)
+    if (url.pathname.endsWith('/preflight')) {
+      return route.fulfill({ json: {
+        ok: true, can_import: true, title: 'The orchard', unknown_fields: [], issues: [], warnings: [],
+        assets: [], documents: [{ id: 'one', name: 'Spring' }, { id: 'two', name: 'Snow' }],
+      } })
+    }
+    expect(url.searchParams.get('workspace')).toBeTruthy()
+    return route.fulfill({ json: { ok: true, scenes: [{ name: 'Spring' }, { name: 'Snow' }] } })
+  })
+  await page.getByRole('tab', { name: 'Video 3D', exact: true }).click()
+  await page.getByRole('button', { name: 'Close Ask to the Wizard' }).click()
+  await page.getByRole('button', { name: 'Expand editor', exact: true }).click()
+  await expect.poll(() => currentDuration(page)).toBeGreaterThan(0)
+  const before = await currentDuration(page)
+  await page.getByTestId('world3d-transfer').click()
+  const dialog = page.getByRole('dialog', { name: 'Transfer project' })
+  await dialog.getByRole('button', { name: 'Import package' }).click()
+  await dialog.getByLabel('Choose scene package zip').setInputFiles({
+    name: 'orchard.scene-package.zip', mimeType: 'application/zip', buffer: Buffer.from('mock package'),
+  })
+  await expect(dialog.getByText('The orchard · 2 shots')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Import into this workspace' }).click()
+  await expect(dialog.getByText(/Imported 2 shots/)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect.poll(() => currentDuration(page)).toBe(before)
+  expect(requests).toEqual(['preflight', 'import'])
+  await closeApp(page, session)
+})
