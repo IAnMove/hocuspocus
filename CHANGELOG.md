@@ -6,6 +6,8 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 ## [Unreleased]
 
+**Build editable shots with local 3D tools.** The [3D world workshop](docs/generation/WORLD_WORKSHOP.md) brings LowPoly64 objects and Skell characters into Video 3D, the Wizard, MCP and a terminal client. Stage a shot with a seeded landscape, camera movement, lighting and animated models, or add one GLB to an existing shot. The tools are optional. Morph animation now keeps its original scale, and geometry checks distinguish a street from the buildings around it.
+
 **Prepare an episode before rendering.** [Compare camera angles and check who can speak](docs/series-lab/PREPARE_EPISODE.md) in Series Lab, the Wizard, MCP or a terminal. Save selected shots together and render a small test before a full episode. Solo shots leave spare actor marks out of the picture.
 
 **Series Lab keeps an actor on screen during dialogue.** A model with a matching Character Kit face now keeps its body, movement and held props when its lines are added. [Using a prepared scene](docs/series-lab/IMPLEMENTATION.md#dialogue-and-effects-in-a-rendered-scene).

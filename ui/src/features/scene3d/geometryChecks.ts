@@ -6,6 +6,7 @@ This module only reads them, so it runs anywhere and is the same in the browser 
 */
 import type { Scene3DSlot, Vec3 } from './types'
 
+export type GeometryPart = { min: Vec3; max: Vec3 }
 export type GeometrySlotSample = {
   id: string
   /** Animated models; static models are props. */
@@ -15,6 +16,8 @@ export type GeometrySlotSample = {
   onFloor: boolean
   min: Vec3
   max: Vec3
+  /** Solid parts of a static model, excluding ground. A single box can include large empty spaces. */
+  parts?: GeometryPart[]
   /** Any part of the box is inside the camera frustum. */
   visible: boolean
 }
@@ -71,7 +74,7 @@ export function checkGeometry(samples: readonly GeometrySample[], rests: Record<
     for (const slot of sample.slots) {
       checkGround(slot, sample.t, flag)
       if (slot.character && !slot.visible) flag('out_of_frame', slot.id, sample.t, 'the character is outside the camera view')
-      if (inside(sample.camera, slot, 0.05)) flag('camera_inside', slot.id, sample.t, 'the camera is inside this model')
+      if (containsCamera(sample.camera, slot)) flag('camera_inside', slot.id, sample.t, 'the camera is inside this model')
     }
     checkOverlaps(sample, flag, rests)
   }
@@ -101,7 +104,7 @@ function checkOverlaps(sample: GeometrySample, flag: Flag, rests: Record<string,
       const a = slots[i], b = slots[j]
       if (!a.character && !b.character) continue
       if (rests[a.id]?.includes(b.id) || rests[b.id]?.includes(a.id)) continue
-      if (sharedShare(a, b) > OVERLAP) {
+      if (bodiesOverlap(a, b)) {
         const [body, other] = a.character ? [a, b] : [b, a]
         flag('intersects', body.id, sample.t, 'this body goes through another model', other.id)
       }
@@ -109,17 +112,28 @@ function checkOverlaps(sample: GeometrySample, flag: Flag, rests: Record<string,
   }
 }
 
-function sharedShare(a: GeometrySlotSample, b: GeometrySlotSample): number {
+function containsCamera(camera: Vec3, slot: GeometrySlotSample) {
+  return slot.parts?.some(part => inside(camera, part, .05)) ?? inside(camera, slot, .05)
+}
+
+function bodiesOverlap(a: GeometrySlotSample, b: GeometrySlotSample) {
+  // At least one of the two is an animated body, so only one has static parts.
+  if (a.parts) return a.parts.some(part => sharedShare(part, b) > OVERLAP)
+  if (b.parts) return b.parts.some(part => sharedShare(a, part) > OVERLAP)
+  return sharedShare(a, b) > OVERLAP
+}
+
+function sharedShare(a: GeometryPart, b: GeometryPart): number {
   let shared = 1
   for (let axis = 0; axis < 3; axis++) shared *= Math.max(0, Math.min(a.max[axis], b.max[axis]) - Math.max(a.min[axis], b.min[axis]))
   return shared / Math.max(1e-9, Math.min(volume(a), volume(b)))
 }
 
-function volume(box: GeometrySlotSample): number {
+function volume(box: GeometryPart): number {
   return Math.max(0, box.max[0] - box.min[0]) * Math.max(0, box.max[1] - box.min[1]) * Math.max(0, box.max[2] - box.min[2])
 }
 
-function inside(point: Vec3, box: GeometrySlotSample, shrink: number): boolean {
+function inside(point: Vec3, box: GeometryPart, shrink: number): boolean {
   for (let axis = 0; axis < 3; axis++) {
     const margin = (box.max[axis] - box.min[axis]) * shrink
     if (point[axis] < box.min[axis] + margin || point[axis] > box.max[axis] - margin) return false

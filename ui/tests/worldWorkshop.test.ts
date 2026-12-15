@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { applyScene3DTemplate } from '../src/features/scene3d/templates'
+import { canBuild, starter, workshopEdit, workshopRequest, type WorkshopCatalog } from '../src/features/scene3d/worldWorkshop'
+import { WORLD3D_TEMPLATE_OPERATIONS, shouldMountWorld3DScene, world3dTemplateCommandIntent, world3dTemplateMessage } from '../src/features/agent/world3dTemplateCapabilities'
+
+const catalog: WorkshopCatalog = {
+  providers: {
+    skell: { available: true, presets: [{ id: 'anime_luz' }, { id: 'fieltro_pipo' }], moods: ['contento'], actions: ['wave', 'walk', 'dance'] },
+    lowpoly64: { available: true, presets: [{ id: 'windmill' }], actions: ['motion', 'still'] },
+  },
+  settings: ['meadow', 'alpine'], lights: ['day'],
+}
+const doc = { ...applyScene3DTemplate('two-shot'), width: 720, height: 1280, duration: 6 }
+
+test('a first shot uses only installed models and retains the project dimensions', () => {
+  const values = starter(catalog)
+  const shot = workshopRequest(values, doc)
+  assert.equal(shot.operation, 'world3d.workshop.compose')
+  assert.deepEqual(shot.input, {
+    items: [
+      { source: 'skell', id: 'lead', preset: 'anime_luz', action: 'wave', mood: 'contento' },
+      { source: 'skell', id: 'guest', preset: 'fieltro_pipo', action: 'dance' },
+      { source: 'lowpoly64', id: 'object', preset: 'windmill', action: 'motion', position: [2.1, 0, -3.85], yaw: -18 },
+    ], setting: 'meadow', light: 'day', framing: 'push', width: 720, height: 1280, duration: 6,
+  })
+  assert.equal(canBuild({ ...values, actor: '', guest: '', prop: '' }), false)
+  const props = starter({ ...catalog, providers: { ...catalog.providers, skell: { available: false } } })
+  assert.equal(props.actor, '')
+  assert.equal(props.guest, '')
+  assert.equal(canBuild(props), true)
+  assert.equal(canBuild({ ...props, mode: 'actor' }), false)
+  assert.deepEqual(workshopRequest({ ...props, mode: 'prop' }, doc), {
+    operation: 'world3d.workshop.make', input: { source: 'lowpoly64', preset: 'windmill', action: 'motion' },
+  })
+})
+
+test('crossing characters do not walk through one another', () => {
+  const req = workshopRequest({ ...starter(catalog), prop: '', action: 'walk', gesture: 'run' }, doc)
+  const items = (req.input as { items: { position: number[]; to: number[] }[] }).items
+  assert.equal(items.length, 2)
+  assert.notEqual(items[0].position[2], items[1].position[2])
+  assert.equal(items[0].position[0], items[1].to[0])
+  assert.equal(items[1].position[0], items[0].to[0])
+})
+
+test('an individual model appends an editable slot and a malformed scene cannot replace the shot', () => {
+  const slot = { ...doc.slots[0], media: 'model3d' as const, sourceUrl: '/api/v1/file/actor.glb?workspace=demo', clip: { index: 0, name: 'Walk' } }
+  const edited = workshopEdit(doc, { slot }, 'actor-7')!
+  assert.equal(edited.document.slots.length, doc.slots.length + 1)
+  assert.deepEqual(edited.document.slots.slice(0, -1), doc.slots)
+  assert.deepEqual(edited.document.slots.at(-1), { ...slot, slot: 'prop', id: 'actor-7' })
+  assert.equal(edited.selected, 'actor-7')
+  assert.equal(workshopEdit(doc, { scene: { document: {}, sceneId: 'old' } }, 'actor'), null)
+  assert.equal(workshopEdit({ ...doc, slots: Array(24).fill(slot) }, { slot }, 'other'), null)
+})
+
+test('Wizard can enumerate real ids, produce a model and stage a scene, with receipts only for writes', () => {
+  for (const operation of ['world3d.workshop.catalog', 'world3d.workshop.make', 'world3d.workshop.compose'] as const) {
+    assert.ok(WORLD3D_TEMPLATE_OPERATIONS.includes(operation))
+    assert.equal(shouldMountWorld3DScene(operation), operation.endsWith('compose'))
+    assert.equal(world3dTemplateCommandIntent(operation, {}, 'repeat'), operation.endsWith('catalog') ? undefined : 'repeat')
+  }
+  const list = world3dTemplateMessage({ result: catalog })
+  assert.match(list, /anime_luz/)
+  assert.match(list, /windmill/)
+  assert.match(list, /wave/)
+  assert.match(world3dTemplateMessage({ result: { providers: { skell: { available: false, reason: 'godot' } } } }), /godot/)
+  assert.match(world3dTemplateMessage({ result: { model: { file: 'luz.glb' }, binding: {} } }), /luz.glb/)
+  const ready = world3dTemplateMessage({ result: { scene: { sceneId: 'w3d-local', revision: 1, warnings: ['cropped'] }, models: [] } })
+  assert.match(ready, /w3d-local/)
+  assert.match(ready, /cropped/)
+})

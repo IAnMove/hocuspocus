@@ -1,4 +1,5 @@
-import { Bone, Box3, Color, Mesh, MeshStandardMaterial, Raycaster, Vector3, type Object3D } from 'three'
+import { loadedModelBounds, restMeshBounds } from '../modelBounds'
+import { Bone, Color, Mesh, MeshStandardMaterial, Raycaster, Vector3, type Object3D } from 'three'
 import type { FacePlacement } from './types'
 import { restFaceHit } from './faceCoordinates'
 import { isGeneratedScreenPlane } from '../screenPlane'
@@ -24,8 +25,7 @@ export function manualFace(root: Object3D): FacePlacement | undefined {
   const supported = meshes.filter(m => !Array.isArray(m.material) && m.material instanceof MeshStandardMaterial && m.geometry.attributes.position)
   const mesh = supported.find(m => /head|face/i.test(m.name)) ?? supported.sort((a, b) => b.geometry.attributes.position.count - a.geometry.attributes.position.count)[0]
   if (!mesh) return undefined
-  mesh.geometry.computeBoundingBox()
-  const box = mesh.geometry.boundingBox!
+  const box = restMeshBounds(mesh)
   const size = box.getSize(new Vector3()), mid = box.getCenter(new Vector3())
   if (box.isEmpty() || size.y <= 0 || size.x <= 0) return undefined
   const headOnly = /head|face/i.test(mesh.name), width = Math.max(.0001, size.x * (headOnly ? .3 : .12))
@@ -46,7 +46,7 @@ export function estimateFace(root: Object3D, profile: FaceProfile): FacePlacemen
   const head = root.getObjectByName('Head') ?? root.getObjectByName('mixamorigHead')
   // Generic placement is deliberately opt-in; a head landmark is needed.
   if (!(head instanceof Bone)) return undefined
-  const box = new Box3().setFromObject(root), size = box.getSize(new Vector3())
+  const box = loadedModelBounds(root), size = box.getSize(new Vector3())
   const headPos = head.getWorldPosition(new Vector3())
   const headEnd = root.getObjectByName('head_end') ?? root.getObjectByName('Head_end')
   const hh = Math.max(size.y * .12, (headEnd?.getWorldPosition(new Vector3()).y ?? box.max.y) - headPos.y)

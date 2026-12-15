@@ -7,23 +7,25 @@ import {
   type AddPickerItem,
 } from './addPickerCatalog'
 
-const CATEGORIES: AddPickerCategory[] = ['all', 'world', 'overlay', 'demo', 'text', 'prop']
+const CATEGORIES: AddPickerCategory[] = ['all', 'world', 'overlay', 'demo', 'text', 'prop', 'workshop']
 
-export function Scene3DAddPicker({ open, disabled, props, initialCategory = 'all', onPick, onClose }: {
+export function Scene3DAddPicker({ open, disabled, props, workshop, initialCategory = 'all', onPick, onClose }: {
   open: boolean
   disabled?: boolean
   props?: ReactNode
+  workshop?: ReactNode
   initialCategory?: AddPickerCategory
   onPick: (item: AddPickerItem) => void
   onClose: () => void
 }) {
   if (!open) return null
-  return <AddPickerDialog key={initialCategory} disabled={disabled} props={props} initialCategory={initialCategory} onPick={onPick} onClose={onClose} />
+  return <AddPickerDialog key={initialCategory} disabled={disabled} props={props} workshop={workshop} initialCategory={initialCategory} onPick={onPick} onClose={onClose} />
 }
 
-function AddPickerDialog({ disabled, props, initialCategory, onPick, onClose }: {
+function AddPickerDialog({ disabled, props, workshop, initialCategory, onPick, onClose }: {
   disabled?: boolean
   props?: ReactNode
+  workshop?: ReactNode
   initialCategory: AddPickerCategory
   onPick: (item: AddPickerItem) => void
   onClose: () => void
@@ -37,7 +39,8 @@ function AddPickerDialog({ disabled, props, initialCategory, onPick, onClose }: 
   const labelOf = (item: AddPickerItem) => item.labelNs === 'kineticText'
     ? text(item.labelKey as 'title', { defaultValue: item.id })
     : fx(item.labelKey as 'title', { defaultValue: item.id })
-  const visible = category === 'prop' ? [] : filterAddPickerItems(items, category, query, labelOf)
+  const panel = category === 'workshop' ? workshop : category === 'prop' ? props : undefined
+  const visible = panel ? [] : filterAddPickerItems(items, category, query, labelOf)
   return (
     <div role="dialog" aria-modal="true" aria-label={t('addPicker.title')} data-testid="scene3d-add-picker" className="fixed inset-0 z-[200] flex items-start justify-center bg-black/60 p-4">
       <div className="flex max-h-[min(40rem,80vh)] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-border bg-bg-secondary shadow-2xl">
@@ -45,7 +48,7 @@ function AddPickerDialog({ disabled, props, initialCategory, onPick, onClose }: 
           <h2 className="text-sm font-semibold text-text-primary">{t('addPicker.title')}</h2>
           <button type="button" onClick={onClose} className="min-h-10 rounded-lg border border-border px-3 text-xs text-text-primary">{t('addPicker.close')}</button>
         </div>
-        <label className="block px-3 pt-3 text-xs text-text-muted">
+        {category !== 'workshop' && <label className="block px-3 pt-3 text-xs text-text-muted">
           {t('addPicker.search')}
           <input
             value={query}
@@ -54,9 +57,9 @@ function AddPickerDialog({ disabled, props, initialCategory, onPick, onClose }: 
             onChange={event => setQuery(event.target.value)}
             className="mt-1 min-h-10 w-full rounded-lg border border-border bg-bg-primary px-3 text-sm text-text-primary"
           />
-        </label>
+        </label>}
         <div className="flex flex-wrap gap-2 px-3 py-2" role="tablist" aria-label={t('addPicker.title')}>
-          {CATEGORIES.map(id => (
+          {CATEGORIES.filter(id => id !== 'workshop' || workshop).map(id => (
             <button
               key={id}
               type="button"
@@ -71,7 +74,7 @@ function AddPickerDialog({ disabled, props, initialCategory, onPick, onClose }: 
           ))}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3" data-testid="scene3d-add-list">
-          {category === 'prop' ? props : (
+          {panel ?? (
             <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {visible.map(item => (
                 <li key={item.id}>
@@ -88,7 +91,7 @@ function AddPickerDialog({ disabled, props, initialCategory, onPick, onClose }: 
               ))}
             </ul>
           )}
-          {category !== 'prop' && visible.length === 0 && <p className="text-xs text-text-muted">{t('addPicker.empty')}</p>}
+          {!panel && visible.length === 0 && <p className="text-xs text-text-muted">{t('addPicker.empty')}</p>}
         </div>
       </div>
     </div>

@@ -1,8 +1,12 @@
 import type { defineCapability } from './capabilityRegistry'
 import i18n from '../../i18n'
+import { workshopMessage } from './worldWorkshopMessage'
 import { type WORLD3D_PLAN_OPERATION, world3dPlanMessage } from './world3dTemplatePlanCapability'
 
 export const WORLD3D_TEMPLATE_OPERATIONS = [
+  'world3d.workshop.catalog',
+  'world3d.workshop.make',
+  'world3d.workshop.compose',
   'world3d.templates.list',
   'world3d.templates.catalog',
   'world3d.templates.suggest',
@@ -22,6 +26,8 @@ export const WORLD3D_TEMPLATE_OPERATIONS = [
 ] as const
 
 export const WORLD3D_TEMPLATE_MUTATIONS = [
+  'world3d.workshop.make',
+  'world3d.workshop.compose',
   'world3d.templates.user.put',
   'world3d.scene.instantiate',
   'world3d.scene.patch',
@@ -39,6 +45,7 @@ export type World3DTemplateOperation = typeof WORLD3D_TEMPLATE_OPERATIONS[number
 /** Only these replies should replace the open Video 3D editor. Inspect/publish
  *  also return `scene.document`, but remounting them drops unsaved local edits. */
 const MOUNT_SCENE_OPERATIONS = new Set<string>([
+  'world3d.workshop.compose',
   'world3d.scene.instantiate',
   'world3d.scene.apply_query',
   'world3d.scene.patch',
@@ -99,6 +106,8 @@ function templateSummary(result: Record<string, unknown>, status?: string) {
 export function world3dTemplateMessage(body: { status?: string; result?: Record<string, unknown> }): string {
   const result = body.result || {}
   if (Array.isArray(result.plan)) return world3dPlanMessage(result)
+  const workshop = workshopMessage(result)
+  if (workshop) return workshop
   const lines = templateSummary(result, body.status)
   const scene = result.scene as { sceneId?: string; revision?: number } | undefined
   const chosen = typeof result.chosenId === 'string' ? result.chosenId : ''
@@ -116,8 +125,8 @@ export function registerWorld3DTemplateCapabilities(register: typeof defineCapab
   register<AgentWorld3DTemplatesAction>({
     name: 'world3d_templates',
     title: 'Search and edit Video 3D shots',
-    description: 'Use world3d.templates.suggest with speakers, cast_size (visible people) and optionally authored_for (model or cutout). Read castSlots and notes. Open an exact id, bind workspace resources by object id, preview the modified revision, and save it. apply_query instantiates only a uniquely top-ranked real id. Never invent a template id.',
-    useWhen: 'The user asks to find, apply, or adapt a Video 3D shot, camera move, or scenario.',
+    description: 'For local LowPoly64 or Skell, call world3d.workshop.catalog first, then world3d.workshop.make for one model or world3d.workshop.compose with items [{id,source,preset}] for an editable shot. Use world3d.templates.suggest with speakers, cast_size (visible people) and optionally authored_for (model or cutout). Read castSlots and notes. Open an exact id, bind workspace resources by object id, preview the modified revision, and save it. apply_query instantiates only a uniquely top-ranked real id. Never invent a template id.',
+    useWhen: 'The user asks to find, apply, or adapt a Video 3D shot, camera move, local model, or scenario.',
     parameters: ['operation', 'input'],
     inputSchema: {
       type: 'object', additionalProperties: false,

@@ -48,6 +48,7 @@ function AddMenu({ model, full }: { model: Scene3DDeskModel; full: boolean }) {
         {t('desk.add')}<ChevronDown size={14} aria-hidden="true" />
       </button>
       {open && <div role="menu" className="absolute left-0 top-full z-30 mt-1 flex min-w-44 flex-col gap-1 rounded-lg border border-border bg-bg-primary p-1 shadow-lg">
+        <button type="button" role="menuitem" data-testid="scene3d-desk-workshop" disabled={model.editingLocked} title={t('workshop.title')} className="rounded px-2 py-1.5 text-left text-xs disabled:opacity-40" onClick={() => choose(() => model.openPicker('workshop'))}>{t('workshop.title')}</button>
         <button type="button" role="menuitem" data-testid="scene3d-desk-new-object" disabled={model.editingLocked} className="rounded px-2 py-1.5 text-left text-xs disabled:opacity-40" onClick={() => choose(() => model.openPicker('prop'))}>{t('desk.addObject')}</button>
         <button type="button" role="menuitem" disabled={full} className="rounded px-2 py-1.5 text-left text-xs disabled:opacity-40" onClick={() => choose(model.addScreen)}>{t('screens.add')}</button>
         <button type="button" role="menuitem" disabled={model.editingLocked} className="rounded px-2 py-1.5 text-left text-xs disabled:opacity-40" onClick={() => choose(() => model.openPicker('all'))}>{t('desk.addPicker')}</button>

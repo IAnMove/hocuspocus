@@ -128,6 +128,7 @@ def test_shared_json_catalogs_are_exposed_by_a_catalog_operation():
         "scenes.atmospheres.catalog",
         "scenes.motion.catalog",
         "scenes.catalog",
+        "world3d.workshop.catalog",
         "world3d.templates.catalog",
     ]
     # Pinokio can install a separate virtual environment inside each model service.
