@@ -6,8 +6,8 @@ import { headMarks } from '../../src/lib/scene2d/cel/landmarks'
 import { stagePrefix, type Board, type ShotIssue, type ShotReview, type StoryShot } from '../../src/lib/scene2d/cel/storyboard'
 
 export type Bounds = { left: number; right: number; top: number; bottom: number }
-export type Sample = { frame: number; marks: Bounds[]; backs: number; hidden: boolean }
-export type SampledShot = { shot: StoryShot; frames: Sample[] }
+export type Sample = { frame: number; marks: Bounds[]; entering: Bounds[]; backs: number; hidden: boolean }
+export type SampledShot = { shot: StoryShot; frames: Sample[]; reverse?: 'left' | 'right' }
 export type Projection = { x: number; y: number; scale: number }
 export const safeFrame = { left: 6, right: 94, top: 7, bottom: 87 }
 
@@ -34,20 +34,23 @@ function outside(p: Bounds) {
 
 function sample(scene: AnimatorScene, e: SceneEvaluator, board: Board, actors: AnimatorLayer[], frame: number) {
   const seconds = frame / board.fps
-  const marks: Bounds[] = []
+  const marks: Bounds[] = [], entering: Bounds[] = []
   let backs = 0, hidden = false
   for (const layer of actors) {
     const cel = layer.cel
     if (cel?.kind !== 'actor') continue
-    // Someone crossing the edge during an entrance is deliberately outside the composition.
-    if (cel.anchorTime && seconds < cel.anchorTime) continue
     const state = e.layerState(layer, frame / board.frames)
     if (!layer.visible || state.opacity <= 0) { hidden = true; continue }
     const f = actorFrame(cel, layer, seconds, board.fps, scene.audioTracks)
-    if (f.beat.view === 'back') backs++
-    marks.push(...headMarks(f, state, scene.width / scene.height))
+    const points = headMarks(f, state, scene.width / scene.height)
+    // Keep scenery off an entering face without chasing it off screen with the camera.
+    if (cel.anchorTime && seconds < cel.anchorTime) entering.push(...points)
+    else {
+      if (f.beat.view === 'back') backs++
+      marks.push(...points)
+    }
   }
-  return { frame, marks, backs, hidden }
+  return { frame, marks, entering, backs, hidden }
 }
 
 export function sampleShot(scene: AnimatorScene, e: SceneEvaluator, board: Board, shot: StoryShot): SampledShot {
@@ -58,7 +61,9 @@ export function sampleShot(scene: AnimatorScene, e: SceneEvaluator, board: Board
   for (let frame = shot.startFrame; frame < shot.endFrame; frame++) {
     frames.push(sample(scene, e, board, actors, frame))
   }
-  return { shot, frames }
+  const reverse = scene.layers.find(layer => layer.id.startsWith(prefix + 'cel-shoulder-') && layer.visible &&
+    e.layerState(layer, shot.startFrame / board.frames).opacity > 0)
+  return { shot, frames, reverse: reverse && (reverse.transform.x < 50 ? 'left' : 'right') }
 }
 
 /** Merge consecutive violations into intervals, preserving single-frame errors at cuts. */
@@ -71,10 +76,15 @@ export function reviewShot(e: SceneEvaluator, board: Board, take: SampledShot, r
   const review: ShotReview = { checkedFrames: take.frames.length, faceFrames: 0, backFrames: 0,
     landmarks: 0, reframed, issues: [] }
   const screen: Bounds[] = []
-  for (const { frame, marks, hidden, backs } of take.frames) {
+  for (const { frame, marks, entering, hidden, backs } of take.frames) {
     if (hidden && take.shot.actors.length) flag(review, 'target_hidden', frame)
-    if (!marks.length) continue
+    if (!marks.length && !entering.length) continue
     const pose = e.cameraState(frame / board.frames)
+    for (const mark of entering) {
+      const area = project(mark, pose)
+      if (area.left < 100 && area.right > 0 && area.top < 100 && area.bottom > 0) screen.push(area)
+    }
+    if (!marks.length) continue
     const box = project(envelope(marks), pose)
     if (outside(box)) flag(review, 'face_margin', frame)
     screen.push(box)

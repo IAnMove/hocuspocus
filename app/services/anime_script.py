@@ -5,12 +5,13 @@ casting, output shape and seed are separate, user-owned inputs.
 """
 from __future__ import annotations
 
+import json
 from copy import deepcopy
 from functools import cache
-import json
 
 from services import anime_board, anime_moment
-from services.anime_locations import IMAGE_KEYS, validate as validate_locations
+from services.anime_locations import IMAGE_KEYS
+from services.anime_locations import validate as validate_locations
 from services.anime_media import requests_for
 from services.scene_cels import CEL_SCHEMA
 from services.video2d_catalogs import ANIME_EXAMPLES

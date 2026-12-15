@@ -17,7 +17,9 @@ export type ShotIssue = { code: 'face_margin' | 'target_hidden' | 'background_ed
 export type ShotReview = {
   checkedFrames: number; faceFrames: number; backFrames: number; landmarks: number
   reframed: boolean; issues: ShotIssue[]; scenery?: Motif; side?: 'left' | 'right'
-  omitted?: 'detail' | 'faces' | 'shoulder'; backgroundAdjusted?: boolean
+  linked?: boolean
+  shoulder?: 'moved' | 'hidden'
+  omitted?: 'sky' | 'detail' | 'faces' | 'shoulder'; backgroundAdjusted?: boolean
 }
 export type Board<T = StoryShot> = {
   revision: string; style: Pace; scenery: Scenery; shots: T[]

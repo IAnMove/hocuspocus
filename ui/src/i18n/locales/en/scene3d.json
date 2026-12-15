@@ -882,6 +882,13 @@
       "sample0": "First",
       "sample1": "Middle",
       "sample2": "Last",
+      "pin": "Pin this version as A",
+      "compareHint": "Change the camera or foreground. The left side keeps A and the right side shows your changes.",
+      "restoreA": "Restore camera and foreground from A",
+      "release": "Close comparison",
+      "reference": "A · Pinned",
+      "current": "B · Current",
+      "divide": "Split the two versions",
       "heard": "Also heard",
       "style": "Camera pace",
       "scenery": "Foreground",
@@ -893,6 +900,18 @@
       "checked": "frames checked",
       "faces": "with front or side faces",
       "reframed": "Framing adjusted to preserve space around the face.",
+      "shoulder": {
+        "moved": "Moved the foreground shoulder clear of the face.",
+        "hidden": "Removed the foreground shoulder because the listener is already in frame."
+      },
+      "linked": "The camera continues from the previous line.",
+      "alphaCheck": "Check eyes and mouth",
+      "alphaHelp": "Measure decorations and foreground shoulders on every frame. Flag mean opacity above 20% over an eye or mouth.",
+      "checking": "Checking foreground…",
+      "alphaError": "Unable to check foreground coverage.",
+      "noFace": "No visible eyes or mouths to check in this shot.",
+      "noCover": "frames checked. Decorations and shoulders leave the face clear.",
+      "cover": "Check for face occlusion",
       "overscan": "Background enlarged to cover the shot.",
       "pickup": "After changing recordings or images, directions tied to dialogue will carry over. Other shot notes will be removed.",
       "save": "Download shot list",
@@ -934,6 +953,7 @@
         "detail": "Insert"
       },
       "omit": {
+        "sky": "Foreground clear throughout the shared sky view.",
         "shoulder": "The listener’s shoulder fills the foreground.",
         "detail": "Clear foreground for the insert.",
         "faces": "Foreground removed to keep faces clear."

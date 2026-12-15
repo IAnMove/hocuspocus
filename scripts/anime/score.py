@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from pathlib import Path
 import wave
+from pathlib import Path
 
 RATE = 24000
 THEMES = {
@@ -149,13 +149,17 @@ def perform(duration, timeline, seed, theme):
     return band.finish()
 
 
-def attach(scene, timeline, seed, theme, folder: Path):
-    data = json.dumps([timeline, seed, theme, scene["duration"]], sort_keys=True).encode()
+def music_track(timeline, seed, theme, duration):
+    data = json.dumps([timeline, seed, theme, duration], sort_keys=True).encode()
     name = "theme-" + hashlib.sha256(data).hexdigest()[:16] + ".wav"
+    return {"id": "theme", "name": theme, "kind": "music", "startTime": 0, "volume": .86, "filename": name}
+
+
+def attach(scene, timeline, seed, theme, folder: Path):
+    track = music_track(timeline, seed, theme, scene["duration"])
     audio = perform(scene["duration"], timeline, seed, theme)
-    with (folder / name).open("xb") as file, wave.open(file, "wb") as stream:
+    with (folder / track["filename"]).open("xb") as file, wave.open(file, "wb") as stream:
         stream.setparams((2, 2, RATE, 0, "NONE", "not compressed"))
         stream.writeframes(audio.tobytes())
-    scene.setdefault("audioTracks", []).append({"id": "theme", "name": theme, "kind": "music",
-                                                "startTime": 0, "volume": .86, "filename": name})
+    scene.setdefault("audioTracks", []).append(track)
     scene["audioMix"] = {"duckDb": 12}

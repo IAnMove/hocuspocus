@@ -1,0 +1,83 @@
+# Dirigir y revisar planos de anime
+
+Prueba [Por los pelos](pelos.story.json). Dani llega tarde al último tren y tiene una explicación difícil de creer. El guion guarda los diseños de los dos hermanos, el momento de la sorpresa y la pausa antes del chiste. Puedes cambiar la cámara sin volver a grabar una frase.
+
+## Ver y comparar en Video 2D
+
+1. En **Anime dibujado → Del guion al anime**, pega el JSON del ejemplo o escribe un turno por línea con `A:` y `B:`. Pulsa **Ensayar sin generar medios** y después **Dirigir planos**.
+2. Elige un plano. La ficha distingue la frase a la que corresponde la imagen de otras voces que se oyen durante el corte. Los botones **Inicio**, **Centro** y **Final** muestran el dibujo en los fotogramas indicados. El bucle del monitor es mudo.
+3. Pulsa **Fijar esta versión como A**. Cambia el movimiento o el primer término. Arrastra la división para comparar las dos imágenes con el mismo reloj. **Recuperar la cámara y el decorado de A** restaura esas indicaciones en todo el ensayo. **Cerrar comparación** conserva la versión actual. La referencia A es temporal y se libera cuando cambia el montaje.
+4. Usa **Comprobar ojos y boca**. Si aparece un intervalo, púlsalo para ver el primer fotograma afectado. Prueba otro movimiento o **Sin adornos**. **Volver a la cámara original** quita el bloque `director` entero.
+5. Descarga el guion para seguir trabajando con las indicaciones. **Descargar ficha** guarda los resultados de la dirección, incluidos los intervalos y las correcciones geométricas. La prueba interactiva de opacidad se hace a petición. Para conservarla en un informe usa `--review` al exportar. **Aplicar montaje a la escena** sustituye el contenido de la escena abierta.
+
+El director vuelve a calcular los márgenes de los ojos, la boca y las cabezas de espaldas en cada fotograma. Ajusta la cámara para todo el plano, da espacio a la mirada en los contraplanos y amplía los fondos cuando faltaría imagen. Una entrada desde fuera de cuadro puede cruzar el borde. El motor procura mantener despejados los rasgos visibles durante la entrada.
+
+La prueba adicional pinta los adornos y los hombros sobre un lienzo transparente a resolución reducida. Avisa si su opacidad media supera el 20 % del rectángulo de un ojo o de la boca. No aplica esa regla a sombras, clima, otras figuras de la escena ni imágenes ya pintadas en el fondo. En una vista del cielo que abarca varias frases, la dirección automática despeja el primer término. Una cámara fija puede enlazar con el siguiente movimiento sin saltar de escala.
+
+Un aviso es una invitación a mirar. El programa desconoce si buscabas una ocultación deliberada.
+
+## Cambiar una decisión por terminal
+
+Usa el entorno y las [dependencias de Video 2D](ANIME_DIRECTOR.md#desde-terminal). Cada salida debe tener un nombre nuevo. El primer ejemplo ensaya con dibujo y subtítulos, sin cargar modelos.
+
+```sh
+app/env/bin/python scripts/direct_anime.py docs/development/procedural-video/pelos.story.json \
+  --director calm --on-words "Sardina" hold --sheet --html --out ensayo
+```
+
+Abre `ensayo/render/player.html`. `--on-words` encuentra **una frase** y dirige su plano completo. No calcula el instante de una sílaba. Si las palabras se repiten en varios turnos, usa `--motion 8 hold`. Se puede dar una indicación por plano. Una indicación manual nueva sustituye la que estuviera guardada para esa misma frase.
+
+| Opción | Qué elige |
+| --- | --- |
+| `--director auto` | Dirección según el gesto, la escucha y el encuadre. `calm` reduce la amplitud, `dramatic` la acentúa y `still` fija la cámara salvo indicaciones concretas. |
+| `--scenery auto` | Campanilla en la azotea, glicinia en el andén, asideros en el tren y juncos junto al agua. Elige `chime`, `wisteria`, `straps`, `reeds` o `none` para decidirlo tú. |
+| `--motion N MOVIMIENTO` | `hold` mantiene la cámara, `push` se acerca, `pull` se aleja y `left` o `right` viajan en horizontal. Un plano de detalle conserva su propia lente y solo admite `hold`. |
+| `--camera-brief TEXTO` | El modelo de texto local propone hasta cinco indicaciones sobre las frases disponibles. El programa respeta las ya asignadas y rechaza índices, movimientos o campos ajenos al contrato. |
+
+Para producir un MP4, puedes aprovechar voces e ilustraciones anteriores. Si usas un `recorded.json`, señala la carpeta de los archivos con `--media-dir` cuando estén en otra ruta. Con el guion de ejemplo, esta orden graba voces en CPU si ya tienes los [pesos de Qwen3-TTS](ANIME_DIRECTOR.md) y añade música original.
+
+```sh
+app/env/bin/python scripts/direct_anime.py docs/development/procedural-video/pelos.story.json \
+  --voices cpu --voice-dir app/ckpts --score rail \
+  --mp4 --quality final --html --review --out episodio
+```
+
+## Dar una segunda pasada con el MP4 anterior
+
+`--recut` lee una producción de `direct_anime.py` con `recorded.json`, `production.json`, `clip.maestro-scene.json`, el MP4 y los medios. Admite los archivos de render en `render/` o junto al guion. Vuelve a medir la película. Comprueba el reloj, las frases, las pistas, los cortes y, si ya había director, la revisión del montaje. Copia las grabaciones, la música y las ilustraciones. El proyecto original permanece intacto. Usa una carpeta de salida externa.
+
+```sh
+app/env/bin/python scripts/direct_anime.py --recut episodio \
+  --on-words "Sardina" push --scenery none --mp4 --review --out sin-glicinia
+```
+
+Para involucrar a Qwen o DeepSeek, indica el nombre real del modelo servido en tu equipo. Con `--focus-review` solo se envían las frases editables de planos con alguna señal de revisión. Si no queda ninguna, se omite la llamada. Esta selección limita las propuestas del modelo. El resto de los planos sigue la configuración del director. Cuando abres una producción antigua sin `director`, este calcula una dirección para todo el montaje.
+
+```sh
+app/env/bin/python scripts/direct_anime.py --recut episodio \
+  --llm http://127.0.0.1:8080/v1 --model NOMBRE_LOCAL \
+  --camera-brief "Revisa los cortes dudosos. Deja respirar las pausas. Si hay una revelación, usa pull para abrir el encuadre. Explica cada cambio en español." \
+  --focus-review --mp4 --quality final --review --out segunda-lectura
+```
+
+El escritor recibe texto de diálogo, indicaciones y medidas resumidas del montaje. Las palabras de los personajes se tratan como diálogo. El proceso de cámara no envía fotografías, vídeos, nombres de archivo ni comandos de generación al escritor. El pensamiento de algunos modelos puede agotar el límite de respuesta. Prueba `--thinking off` si tu servidor admite ese ajuste.
+
+* `director.json` contiene la ficha de planos. `recorded.json` conserva las notas aplicadas y los nombres de los medios.
+* `camera/decisions.json` guarda las propuestas aceptadas y sus motivos. `camera/writer.json` recoge los intentos y el uso de tokens que informa el servidor cuando hay llamadas.
+* `before-review.json` contiene las observaciones del MP4 anterior. `camera-comparison.json` pone las medidas anteriores al lado de las nuevas, que quedan vacías si no se ha pedido `--review`.
+* `review/index.html` muestra inicio, centro y final de cada plano del MP4. `review/report.json` conserva el informe para el agente. `entry` en la comparación puede ser `opening`, `exact`, `near` a un fotograma, `unconfirmed` o `continuous` cuando el director ha enlazado dos frases sobre la misma vista. `continuous` describe una decisión de la cámara. `detection.localPeaks` recoge saltos aislados de luminancia como pista adicional independiente del detector principal. Un corte sutil puede pasar inadvertido. La detección visual no mueve los cortes de la cámara.
+
+Para cambiar el texto, las voces, la música o las pinturas, usa el guion como entrada de una producción nueva. Si una revisión deja de coincidir al cambiar de entorno, comprueba los medios y el alineador de fonemas. No copies una huella antigua sobre el montaje nuevo.
+
+## Revisar un vídeo local sin dirigirlo
+
+```sh
+app/env/bin/python scripts/review_video.py episodio --out ficha --language es --check-faces
+app/env/bin/python scripts/review_video.py pelicula.mp4 --out estimacion --language es
+```
+
+Usa un archivo MP4, MOV, M4V, WebM o MKV de hasta 15 minutos, 36 000 fotogramas y 16 megapíxeles por imagen. FFmpeg y ffprobe son necesarios. La selección automática usa Recast cuando las dependencias de análisis de la aplicación están disponibles y conserva también la medición de FFmpeg. Puedes elegir `--detector ffmpeg` o `--detector recast`. `--no-strips` evita los JPEG y permite revisar más de 180 planos. `--include-text` incorpora el diálogo existente al informe. Por defecto se omite.
+
+Con un vídeo suelto, los cortes son estimados. Se señalan cambios visuales, posibles destellos e imágenes casi uniformes o inmóviles. No se adivinan las identidades, el diálogo ni los movimientos de cámara. `--check-faces` requiere una producción con la ficha del director, las dependencias de `ui` y Chromium. Esta parte mide el dibujo de las capas originales. El detector de cortes inspecciona el MP4.
+
+Para automatizar la preparación de la escena, sigue la [guía de MCP](../../agents/VIDEO2D_MCP_GUIDE.md#dirigir-un-anime-a-partir-de-unas-frases). El análisis de un archivo de vídeo local y `--recut` son funciones de terminal.

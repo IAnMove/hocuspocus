@@ -9,6 +9,8 @@ Hay dos guiones de partida. En **La primera de agosto** dos hermanos se encuentr
 | Diálogo ya escrito | Video 2D, el Wizard, `scenes.anime.direct` o un archivo con `story` |
 | Una idea en pocas palabras | El comando de terminal con `--idea` y un servidor de texto local |
 | Una escaleta con giros y frases imprescindibles | Un archivo con `outline` y el mismo servidor |
+| Dos lecturas de la cámara sobre las mismas voces | [Dirigir planos y comparar A y B](SHOT_REVIEW.md) |
+| Volver a dirigir un episodio después de revisar el MP4 | [Segunda pasada con `--recut`](SHOT_REVIEW.md#dar-una-segunda-pasada-con-el-mp4-anterior) |
 | Un guion técnico con cortes y tiempos exactos | [Composición de capas con scenes.cels.compose](DRAWN_ANIME.md) |
 
 ## En Video 2D
@@ -27,9 +29,13 @@ Hay dos guiones de partida. En **La primera de agosto** dos hermanos se encuentr
 5. Con las grabaciones listas, abre **Escuchar las tomas**. Elige una frase y pulsa **Comprobar el texto con Whisper**. Escucha los nombres y los silencios, incluso si hay pocas diferencias de palabras. **Grabar otra toma con Qwen** cambia solo la frase elegida y vuelve a calcular el montaje. Puedes **Recuperar la anterior**.
 6. Aplica la propuesta cuando estés conforme. Sustituye la escena completa, incluidas las pistas y los textos. Puedes deshacerlo. Guarda la escena y exporta a 24 fps con obturador a 0° para conservar el dibujo a doses.
 
+Para decidir plano por plano, pulsa **Dirigir planos** en el ensayo. Fija una versión A, cambia el movimiento de una frase y mueve el separador. **Comprobar ojos y boca** mide si un adorno o un hombro invade la cara. La [ficha de planos](SHOT_REVIEW.md) explica los controles y permite repetir la comparación desde terminal.
+
 ## Qué pedir al Wizard
 
 > Prepara una escena de anime original con dos hermanos en el andén al amanecer. Ella trae una maleta vacía. Él ha guardado un billete durante un año. Seis frases coloquiales de menos de diez palabras en español. Que él tarde un poco en responder. Enseña el billete al final. Primero quiero ver un ensayo mudo en Video 2D.
+
+> Revisa el guion sin abrir el editor. Usa `video2d_templates` con `scenes.anime.direct` y `director: {}`. Dime en qué plano empieza la respuesta del hermano y si su voz se adelanta al corte. Deja la cámara quieta para esa frase. Cuando te pida abrirlo, conserva las mismas frases y las notas de cámara.
 
 Para recuperar el texto desde el editor, abre **Del guion al anime → Cargar el último guion del Wizard** en el mismo espacio de trabajo y la misma sesión. El Wizard prepara la escena mediante `prepare_programmatic_video` con una `scene_command`. La generación y el guardado son decisiones separadas.
 
@@ -45,6 +51,15 @@ app/env/bin/python scripts/direct_anime.py --example anime-august --out prueba-a
 ```
 
 Abre `prueba-cielo/render/player.html`. Es un archivo autónomo con dibujo en vivo, pistas activables y controles de cámara. Cada ejecución pide un directorio de salida **nuevo**, incluso si la anterior falló. Cambia el valor de `--out` al repetir. Si solo quieres los documentos, omite `--sheet`, `--html` y `--mp4`.
+
+### Ensayar una indicación de cámara
+
+```sh
+app/env/bin/python scripts/direct_anime.py docs/development/procedural-video/pelos.story.json \
+  --director calm --on-words "Sardina" push --sheet --html --out por-los-pelos
+```
+
+[El guion](pelos.story.json) incluye una entrada en carrera, un plano de espaldas y una aparición en el cielo. Para pedir las indicaciones a un modelo pequeño usa [`--camera-brief` con el servidor local](SHOT_REVIEW.md#dar-una-segunda-pasada-con-el-mp4-anterior).
 
 ### Pedir diálogo a un modelo pequeño
 

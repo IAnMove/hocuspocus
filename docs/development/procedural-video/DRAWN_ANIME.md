@@ -4,6 +4,12 @@ Un proyecto puede contener solo instrucciones de dibujo, actuación y cámara. E
 
 ¿Tienes solo una idea o frases para doblar? La [guía del director de anime](ANIME_DIRECTOR.md) enseña a montar un corto en español con dos voces, cambios de lugar, objetos y efectos. Incluye dos ejemplos que se pueden ensayar sin modelos y las órdenes para dirigirlos con un LLM local, el Wizard o MCP.
 
+## Dar profundidad al dibujo
+
+En `scenes.cels.compose` puedes situar por delante del reparto `cel-chime` (campanilla y tira de papel), `cel-wisteria` (glicinia), `cel-reeds` (juncos) o `cel-straps` (asideros de tren). Conservan su anclaje y animan sus partes con el viento o el vaivén. Son capas que se dibujan en cada fotograma y pueden editarse por separado.
+
+En `scenes.anime.direct`, `"director":{"scenery":"auto"}` elige según el lugar, la posición de las caras y la cámara. `"scenery":"none"` deja libre el primer término. La [guía de dirección y revisión](SHOT_REVIEW.md) explica el encuadre y la comprobación de visibilidad.
+
 ## Probarlo en el editor
 
 1. Abre Video 2D y despliega **Anime dibujado** bajo el escenario. **Ensayar «Andén cero» · 8 s** abre una escena muda con dos personajes. Si ya hay contenido, el editor pide confirmar el reemplazo. Para conservar la escena usa **Añadir personaje, fondo o efecto**.

@@ -101,3 +101,33 @@ def test_movie_and_project_round_trip_without_guessing_dialogue_or_embedding_mar
     with pytest.raises(ValueError, match="do not match"):
         review(folder, tmp_path / "unsafe")
     assert not (tmp_path / "unsafe").exists()
+
+
+def test_a_local_picture_change_does_not_promote_itself_to_a_cut():
+    frames = [{"YDIF": 1.5, "scene_score": .01, "time": i / 24} for i in range(40)]
+    frames[14].update(YDIF=11, scene_score=.11)
+    assert detection.candidates(frames, 40 / 24) == []
+    assert detection.local_peaks(frames) == [14]
+    frames[12].update(YDIF=7)
+    assert detection.local_peaks(frames) == []
+
+
+def test_face_checks_need_native_shots_and_are_distinct_from_optical_evidence(monkeypatch):
+    from scripts.film_review import coverage
+
+    with pytest.raises(ValueError, match="native"):
+        coverage.inspect(None, {"shots": []})
+    doc = {"fps": 24, "width": 1080, "height": 1920}
+    shot = {"shot": 1, "startFrame": 0, "endFrame": 54, "stage": 1, "angle": "close", "issues": []}
+    info = {"shots": [shot]}
+    row = {"landmarks": 162, "checkedFrames": 54, "issues": [
+        {"actor": "A", "frame": 12, "endFrame": 20, "peakPercent": 72}]}
+    monkeypatch.setattr(coverage, "_validated", lambda d: d)
+    monkeypatch.setattr(coverage.subprocess, "run",
+                        lambda *_, **_kw: subprocess.CompletedProcess("node", 0, stdout=json.dumps([row])))
+    coverage.inspect(doc, info)
+    assert shot["issues"] == [{"code": "face_cover", **row["issues"][0]}]
+    assert shot["foreground"] == {"landmarks": 162, "checkedFrames": 54}
+    row["checkedFrames"] = 53
+    with pytest.raises(ValueError, match="sync"):
+        coverage.inspect(doc, info)

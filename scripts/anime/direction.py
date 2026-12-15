@@ -6,7 +6,7 @@ import re
 
 from services import anime_board, anime_script, video2d_compile
 
-from scripts.anime import phrases, writer
+from scripts.anime import phrases, recut, writer
 from scripts.anime.transport import LocalAPI
 
 PROMPT = """You direct a short animated film. Read a camera brief and a list of shots on a locked cut.
@@ -27,6 +27,8 @@ def add_options(cli):
     group.add_argument("--on-words", nargs=2, action="append", metavar=("WORDS", "MOVE"),
                        help="Find one line by a unique spoken phrase and direct its shot")
     group.add_argument("--camera-brief", help="Ask --llm and --model for up to five camera notes on this edit")
+    group.add_argument("--focus-review", action="store_true",
+                       help="With --recut, restrict the camera writer to editable shots with optical review flags")
 
 
 def _manual(args, rows):
@@ -44,7 +46,9 @@ def _manual(args, rows):
 
 
 def configure(spec, args):
-    if not any((args.director, args.scenery, args.motion, args.on_words, args.camera_brief is not None)):
+    if args.focus_review and not (args.recut and args.camera_brief):
+        raise ValueError("--focus-review needs --recut and --camera-brief")
+    if not any((args.recut, args.director, args.scenery, args.motion, args.on_words, args.camera_brief is not None)):
         return spec
     if args.camera_brief is not None:
         if not args.llm or not args.model or not 1 <= len(args.camera_brief.strip()) <= 800:
@@ -58,7 +62,10 @@ def configure(spec, args):
         notes["scenery"] = args.scenery
     extra = list(_manual(args, rows))
     if extra:
-        notes["overrides"] = [*notes.get("overrides", []), *extra]
+        # A new operator instruction can replace a saved line note. Writers cannot do this.
+        lines = {n["line"] for n in extra}
+        keep = [n for n in notes.get("overrides", []) if n.get("line") not in lines]
+        notes["overrides"] = [*keep, *extra]
     return {**spec, "director": notes}
 
 
@@ -72,8 +79,10 @@ def shot_list(result):
                **({k: rows[n - 1][k] for k in ("who", "text", "beat")} if n else {})}
 
 
-def _check(obj, allowed):
+def _check(obj, allowed, *, optional=False):
     decisions = obj.get("decisions")
+    if optional and obj == {"decisions": []}:
+        return []
     if set(obj) != {"decisions"} or not isinstance(decisions, list) or not 1 <= len(decisions) <= 5:
         raise ValueError("Return just a decisions array with 1 to 5 entries")
     seen = set()
@@ -91,29 +100,57 @@ def _check(obj, allowed):
     return decisions
 
 
-def advise(result, args, production):
+def _candidates(result, before, focus):
     shots = list(shot_list(result))
+    if not before:
+        return shots
+    selected = []
+    for shot, measured in zip(shots, recut.evidence(before)):
+        if focus:
+            if not shot["editable"] or not (measured["flags"] or measured["entry"] in ("unconfirmed", "near")):
+                continue
+            # One possible index per row avoids confusing a spoken line with a shot or overlapping voice.
+            del shot["shot"], shot["voices"]
+        selected.append({**shot, "previous": measured})
+    return selected
+
+
+def advise(result, args, production, before):
+    shots = _candidates(result, before, args.focus_review)
     allowed = {s["line"] for s in shots if s["editable"]}
-    if not allowed:
-        raise ValueError("No editable dialogue shots remain for --camera-brief")
     folder = args.out / "camera"
     folder.mkdir()
+    if not allowed:
+        if args.focus_review:
+            return []
+        raise ValueError("No editable dialogue shots remain for --camera-brief")
     client = writer._Client(LocalAPI(args.llm), args.model, folder, production["seed"], args.thinking, args.response)
     instruction = ("Escribe todos los motivos del campo reason en español, en una sola frase cada uno."
                    if production["language"] == "es" else "Write each reason in English.")
+    if before:
+        instruction += (" Previous is a measurement of the earlier MP4. An unconfirmed entry means a cut was "
+                        "hard for a detector to see. It can be deliberate. Never change cut times or invent defects.")
+    prompt = PROMPT
+    if args.focus_review:
+        prompt = prompt.replace("Select one to five", "Select zero to five")
+        instruction += " Return an empty decisions list if no change helps. Choose lines only from " + str(sorted(allowed))
     job = json.dumps({"brief": args.camera_brief, "shots": shots}, ensure_ascii=False)
-    return client.complete("camera", PROMPT + "\n" + instruction, job, lambda obj: _check(obj, allowed), temperature=.2)
+    return client.complete("camera", prompt + "\n" + instruction, job,
+                           lambda obj: _check(obj, allowed, optional=args.focus_review), temperature=.2)
 
 
-def compile_scene(ready, args, dump):
+def compile_scene(ready, args, dump, previous):
     def run(data):
         command = {"version": 1, "operation": anime_script.OPERATION, "input": {**data, "full": True}}
         return video2d_compile.execute(command, workspace_dir=lambda _: str(args.out / "media"))["result"]
 
     result = run(ready)
+    before = previous.inspect(result) if previous else None
+    if before:
+        dump(args.out / "before-review.json", before)
     if args.camera_brief is not None:
         revision = result["director"]["revision"]
-        decisions = advise(result, args, anime_script.plan(ready))
+        decisions = advise(result, args, anime_script.plan(ready), before)
         notes = ready["director"]
         changes = [{"line": d["line"], "motion": d["motion"]} for d in decisions]
         edited = {**notes, "overrides": [*notes.get("overrides", []), *changes]}
@@ -123,4 +160,4 @@ def compile_scene(ready, args, dump):
         dump(args.out / "camera" / "decisions.json", {"revision": revision, "decisions": decisions})
     if "director" in result:
         dump(args.out / "director.json", result["director"])
-    return result
+    return result, before

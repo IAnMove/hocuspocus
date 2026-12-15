@@ -114,6 +114,27 @@ Para volver a montar, pasa los nombres reales de las grabaciones en
 con el paso 7 usando `result.document`. La [guía del director](../development/procedural-video/ANIME_DIRECTOR.md)
 incluye varias localizaciones, edición de una sola toma y el recorrido del Wizard.
 
+### Revisar y corregir una toma
+
+En `scenes.anime.direct`, añade `input.director` para activar la dirección por planos. Una primera llamada compacta basta para decidir qué frase dirigir.
+
+```json
+{"version":1,"input":{"story":"anime-sky","director":{"style":"calm","scenery":"auto"}}}
+```
+
+Lee `result.director.shots`. Cada `shot` y cada frase se numeran desde 1. `line` es la frase principal. `lines` incluye todas las que se oyen, también cuando una voz cruza un corte. Un intervalo `[startFrame,endFrame)` incluye el primero y deja fuera el último. Los fotogramas se numeran desde 0. La respuesta compacta no copia el diálogo. Si necesitas el texto o la puesta en escena, pide `full:true`.
+
+Para dejar quieta la cámara en la segunda frase, conserva el guion y las indicaciones de los demás planos. Envía el conjunto completo de notas.
+
+```json
+{"version":1,"input":{"story":"anime-sky","full":true,"director":{"style":"calm","scenery":"auto","overrides":[{"line":2,"motion":"hold"}]}}}
+```
+
+* Elige `hold`, `left`, `right`, `push` o `pull`. Cada plano admite una indicación. Un detalle conserva su propia lente y solo acepta `hold`.
+* Para una entrada sin frase usa `{"shot":1,"motion":"left"}` en la lista e incluye como `input.director.revision` el valor íntegro de `result.director.revision`. Si cambia el montaje, pide la nueva lista y comprueba el plano. Usa notas por frase para conservarlas al volver a grabar.
+* Revisa `result.director.shots[].review` en la respuesta completa. `issues` recoge intervalos pendientes. `reframed` indica una corrección aplicada. `linked` identifica una cámara que continúa desde la frase anterior.
+* En el Wizard, `video2d_templates` acepta `operation: "scenes.anime.direct"` con ese `input` para consultar la lista en el espacio activo. Usa `prepare_programmatic_video` con `scene_command` para abrirla. El análisis del MP4, la comparación de versiones y los comandos de terminal se explican en [Dirigir y revisar planos](../development/procedural-video/SHOT_REVIEW.md).
+
 ### Alternativa sin imágenes ni vídeo generados
 
 Para anime dibujado consulta `scenes.catalog` con `kind:"cels"`. Con

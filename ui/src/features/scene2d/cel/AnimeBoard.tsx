@@ -4,6 +4,8 @@ import { MOTIONS, PACES, SCENERY, type DirectionNotes, type Motion, type Reviewe
 import type { AnimeDraft } from './animeDirector'
 import { cameraSettings, editMotion, lineLabel } from './cameraNotes'
 import { Framing } from './CelMonitor'
+import { CheckForeground } from './CheckForeground'
+import { CompareActions, CompareFraming } from './CompareFraming'
 import { button, field, highlight, useCelLabel } from './labels'
 
 type BoardProps = {
@@ -11,7 +13,7 @@ type BoardProps = {
 }
 type Selection = { board: ReviewedBoard; shot: ReviewedShot }
 
-function ShotMonitor({ draft, board, shot }: Selection & { draft: AnimeDraft }) {
+function ShotMonitor({ draft, board, shot, pinned }: Selection & { draft: AnimeDraft; pinned?: AnimeDraft }) {
   const t = useCelLabel()
   const { startFrame: first, endFrame: end, review } = shot
   const [frame, seek] = useState(first)
@@ -27,9 +29,7 @@ function ShotMonitor({ draft, board, shot }: Selection & { draft: AnimeDraft }) 
   }, [playing, first, end, fps])
   function jump(at: number) { play(false); seek(at) }
   return <div>
-    <div className="flex h-40 items-center overflow-hidden rounded bg-black">
-      <Framing scene={draft.document} seconds={frame / fps} />
-    </div>
+    <CompareFraming scene={draft.document} seconds={frame / fps} reference={pinned?.document} />
     <div className="flex items-center gap-1 py-1">
       <button type="button" className={button} aria-label={t(playing ? 'pause' : 'board.loop')} title={t(playing ? 'pause' : 'board.loop')} onClick={() => play(!playing)}>
         {playing ? <Pause size={13} /> : <Play size={13} />}
@@ -43,6 +43,7 @@ function ShotMonitor({ draft, board, shot }: Selection & { draft: AnimeDraft }) 
         <Framing scene={draft.document} seconds={at / fps} small />
         {t('board.sample' + i)}
       </button>)}</div>
+    <CheckForeground scene={draft.document} shot={shot} seek={jump} />
     {review.issues.map(issue => <button type="button" key={issue.code + issue.frame} className="my-1 block text-left text-amber-300"
       onClick={() => jump(issue.frame)}>{t('board.' + issue.code)} · {issue.frame}–{issue.endFrame - 1}</button>)}
   </div>
@@ -80,6 +81,8 @@ function Readout({ shot }: { shot: ReviewedShot }) {
   return <div className="space-y-0.5 border-l-2 border-cyan-300/50 pl-2">
     <p>{r.checkedFrames} {t('board.checked')} · {r.faceFrames} {t('board.faces')}</p>
     {r.reframed && <p>{t('board.reframed')}</p>}
+    {r.linked && <p>{t('board.linked')}</p>}
+    {r.shoulder && <p>{t('board.shoulder.' + r.shoulder)}</p>}
     {r.backgroundAdjusted && <p>{t('board.overscan')}</p>}
     {r.scenery && <p>{t('catalog.' + r.scenery)} · {t('board.' + r.side)}</p>}
     {r.omitted && <p>{t('board.omit.' + r.omitted)}</p>}
@@ -89,6 +92,7 @@ function Readout({ shot }: { shot: ReviewedShot }) {
 function Board({ draft, direct, download, board }: BoardProps & { board: ReviewedBoard }) {
   const t = useCelLabel()
   const [index, select] = useState(0)
+  const [pinned, pin] = useState<AnimeDraft>()
   const shot = board.shots[index]
   const crossing = shot.lines.filter(n => n !== shot.line)
   return <div className="space-y-2" role="group" aria-label={t('board.title')}>
@@ -103,7 +107,8 @@ function Board({ draft, direct, download, board }: BoardProps & { board: Reviewe
     </div>
     {shot.line && <p className="break-words font-medium text-text-primary">{shot.line} · {lineLabel(draft, shot.line)}</p>}
     {crossing.map(n => <p key={n} className="break-words">{t('board.heard')} · {lineLabel(draft, n)}</p>)}
-    <ShotMonitor key={shot.shot} draft={draft} shot={shot} board={board} />
+    <ShotMonitor key={shot.shot} draft={draft} shot={shot} board={board} pinned={pinned} />
+    <CompareActions draft={draft} pinned={pinned} pin={pin} direct={direct} />
     <Choices draft={draft} direct={direct} shot={shot} board={board} />
     <Readout shot={shot} />
     {board.shots.some(s => s.reason === 'note' && !s.line) && <p className="text-amber-300">{t('board.pickup')}</p>}

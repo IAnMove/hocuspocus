@@ -44,20 +44,41 @@ NAMES = {
     "hold": "Cámara fija", "left": "Hacia la izquierda", "right": "Hacia la derecha",
     "push": "Acercamiento", "pull": "Alejamiento", "two": "De dos", "wide": "General",
     "close": "Primer plano", "medium": "Medio", "sky": "Cielo", "detail": "Detalle",
+    "face_cover": "Posible cara tapada",
     "still": "Imagen casi inmóvil", "uniform": "Luminancia casi uniforme",
 }
 
 
 def _label(value, spanish):
-    return escape(str(NAMES.get(value, value) if spanish else value))
+    return escape(str(NAMES.get(str(value), value) if spanish else value))
+
+
+def _cuts(shot, comparison, result, spanish):
+    start = shot["startFrame"]
+    if start in comparison["missing"]:
+        if start in result.get("localPeaks", []):
+            yield "Cambio local de imagen sin confirmar" if spanish else "Unconfirmed local picture change"
+        else:
+            yield "Corte poco visible" if spanish else "Low-contrast cut"
+    for expected, found in comparison["adjacent"]:
+        if expected == start:
+            yield ("Cambio visual cercano" if spanish else "Nearby picture change") + " · " + str(found)
+    for frame in comparison["extra"]:
+        if start <= frame < shot["endFrame"]:
+            yield ("Cambio visual interno" if spanish else "Picture change within shot") + " · " + str(frame)
 
 
 def _codes(shot, result, spanish):
     comparison = result[result["selected"]]["comparison"]
     for issue in shot["issues"]:
-        yield _label(issue["code"], spanish) + " · " + str(issue["frame"])
-    if comparison and shot["startFrame"] in comparison["missing"]:
-        yield "Corte poco visible" if spanish else "Low-contrast cut"
+        label = _label(issue["code"], spanish) + " · " + str(issue["frame"])
+        if issue["code"] == "face_cover":
+            label += f'–{issue["endFrame"] - 1} · {escape(issue["actor"])} · {issue["peakPercent"]}%'
+        yield label
+    if shot.get("linked"):
+        yield "La cámara continúa desde la frase anterior" if spanish else "Camera continues from the previous line"
+    elif comparison:
+        yield from _cuts(shot, comparison, result, spanish)
     for event in result["lightReturns"]:
         if shot["startFrame"] <= event["frame"] < shot["endFrame"]:
             yield ("Posible destello" if spanish else "Possible flash") + " · " + str(event["frame"])
@@ -73,6 +94,10 @@ def _article(shot, result, es):
     if "strip" in shot:
         alt = ("Fotogramas " if es else "Frames ") + ", ".join(map(str, shot["samples"]))
         yield f'<img src="{shot["strip"]}" loading="lazy" alt="{alt}">'
+    if "foreground" in shot:
+        count = shot["foreground"]["landmarks"]
+        ink = "Zonas de ojos y boca medidas en el dibujo" if es else "Eye and mouth regions checked in the drawings"
+        yield f'<p><small>{ink} · {count}</small></p>'
     for line in shot["voices"]:
         before = "← " if line["startsEarlier"] else ""
         after = " →" if line["endsLater"] else ""

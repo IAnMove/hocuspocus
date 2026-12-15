@@ -882,6 +882,13 @@
       "sample0": "Inicio",
       "sample1": "Centro",
       "sample2": "Final",
+      "pin": "Fijar esta versión como A",
+      "compareHint": "Cambia la cámara o el primer término. La izquierda conserva A y la derecha muestra tus cambios.",
+      "restoreA": "Recuperar la cámara y el decorado de A",
+      "release": "Cerrar comparación",
+      "reference": "A · Fijada",
+      "current": "B · Actual",
+      "divide": "Dividir las dos versiones",
       "heard": "También se oye",
       "style": "Ritmo de cámara",
       "scenery": "Primer término",
@@ -893,6 +900,18 @@
       "checked": "fotogramas revisados",
       "faces": "con rostro de frente o de perfil",
       "reframed": "He corregido el encuadre para dejar espacio alrededor de la cara.",
+      "shoulder": {
+        "moved": "He apartado el hombro para despejar la mirada.",
+        "hidden": "He retirado el hombro porque ya se ve a quien escucha."
+      },
+      "linked": "La cámara continúa desde la frase anterior.",
+      "alphaCheck": "Comprobar ojos y boca",
+      "alphaHelp": "Mide cuánto tapan los adornos y los hombros en cada fotograma. Avisa si superan el 20 % de opacidad media sobre un ojo o la boca.",
+      "checking": "Comprobando el primer término…",
+      "alphaError": "No se ha podido comprobar el primer término.",
+      "noFace": "En este plano no hay ojos ni bocas visibles que comprobar.",
+      "noCover": "fotogramas comprobados. Los adornos y los hombros dejan la cara despejada.",
+      "cover": "Revisar si se tapa la cara",
       "overscan": "He ampliado el fondo para que cubra todo el plano.",
       "pickup": "Al cambiar las grabaciones o las imágenes se conservarán las indicaciones asociadas a frases. Se quitarán las de los planos sin frase.",
       "save": "Descargar ficha",
@@ -934,6 +953,7 @@
         "detail": "Detalle"
       },
       "omit": {
+        "sky": "Cielo despejado mientras continúa la misma vista.",
         "shoulder": "El hombro de quien escucha ocupa el primer término.",
         "detail": "Primer término libre para ver el detalle.",
         "faces": "He retirado el adorno para dejar las caras despejadas."

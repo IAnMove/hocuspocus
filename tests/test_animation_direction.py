@@ -10,7 +10,7 @@ import pytest
 from services import anime_board, anime_script, video2d_compile
 from services.scene2d_export import validated_document
 
-from scripts.anime import direction
+from scripts.anime import direction, recut
 from scripts.direct_anime import direct, parser
 
 NODE = Path(__file__).parents[1] / "ui/node_modules/tsx/dist/cli.mjs"
@@ -171,3 +171,110 @@ def test_local_camera_pass_sees_only_dialogue_and_cannot_overwrite_a_human_note(
     saved = json.loads((out / "recorded.json").read_bytes())
     assert "revision" not in saved["director"]
     assert _run(**saved)["director"] == decision
+
+
+def test_operator_can_change_a_saved_line_and_keeps_other_notes(tmp_path):
+    saved = {"story": SCRIPT, "director": {"overrides": [{"line": 2, "motion": "hold"}, {"line": 3, "motion": "right"}]}}
+    args = parser().parse_args(["--example", "anime-sky", "--out", str(tmp_path), "--on-words", "estrella", "left"])
+    notes = direction.configure(saved, args)["director"]["overrides"]
+    assert notes == [{"line": 2, "motion": "hold"}, {"line": 3, "motion": "left"}]
+    assert saved["director"]["overrides"][1]["motion"] == "right"
+
+
+def test_recut_never_changes_a_source_project_or_creates_new_voices(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    with pytest.raises(ValueError, match="outside"):
+        direct(parser().parse_args(["--recut", str(source), "--out", str(source / "render")]))
+    with pytest.raises(ValueError, match="mix"):
+        direct(parser().parse_args(["--recut", str(source), "--out", str(tmp_path / "new"), "--voices", "cpu"]))
+    assert not list(source.iterdir())
+    assert not (tmp_path / "new").exists()
+
+
+def _optical_report(board, flagged):
+    shots = board["shots"]
+    missed = [s["startFrame"] for s in shots if s.get("line") in flagged]
+    hits = {"missing": missed, "extra": [], "adjacent": []}
+    return {"shots": [{**s, "issues": []} for s in shots], "detection": {
+        "selected": "ffmpeg", "lightReturns": [], "ffmpeg": {"comparison": hits},
+    }}
+
+
+@requires_node
+def test_recut_limits_a_writer_to_flagged_lines_and_preserves_original_score(monkeypatch, tmp_path):
+    from scripts.anime.transport import LocalAPI
+
+    script = tmp_path / "story.json"
+    script.write_text(json.dumps(SCRIPT), encoding="utf-8")
+    old, out = tmp_path / "old", tmp_path / "new"
+    initial = direct(parser().parse_args([str(script), "--out", str(old), "--director", "calm", "--score", "dusk",
+                                          "--motion", "2", "left"]))
+    (old / "render/movie.mp4").write_bytes(b"fixture")
+    before = {p: p.read_bytes() for p in old.rglob("*") if p.is_file()}
+    sample = _optical_report(initial["director"], {2, 3})
+    monkeypatch.setattr(recut, "measure", lambda *_args, **_kwargs: sample)
+    calls = []
+
+    def reply(_self, _path, params):
+        calls.append(params)
+        if len(calls) == 1:
+            shots = json.loads(params["messages"][1]["content"])["shots"]
+            assert [s["line"] for s in shots] == [3]
+            assert shots[0]["previous"]["entry"] == "unconfirmed"
+            assert not {"voices", "shot", "actor", "workspace"}.intersection(shots[0])
+        decision = {"line": 4 if len(calls) == 1 else 3, "motion": "hold", "reason": "Esperar la estrella."}
+        return {"choices": [{"message": {"content": json.dumps({"decisions": [decision]})}}]}
+
+    monkeypatch.setattr(LocalAPI, "post", reply)
+    args = parser().parse_args(["--recut", str(old), "--out", str(out), "--focus-review", "--camera-brief", "Deja tiempo",
+                               "--model", "local", "--llm", "http://127.0.0.1:8888/v1"])
+    result = direct(args)
+    assert len(calls) == 2
+    assert result["director"]["revision"] == initial["director"]["revision"]
+    assert [(s["line"], s["motion"]) for s in result["director"]["shots"] if s["reason"] == "note"] == [
+        (2, "left"), (3, "hold")]
+    comparison = json.loads((out / "camera-comparison.json").read_bytes())
+    assert comparison["detectorAfter"] is None
+    original = next((old / "render").glob("theme-*.wav"))
+    assert (out / "render" / original.name).read_bytes() == original.read_bytes()
+    assert before == {p: p.read_bytes() for p in old.rglob("*") if p.is_file()}
+    # A clean review skips the model call rather than manufacturing a new correction.
+    args.out = tmp_path / "clean"
+    sample["detection"]["ffmpeg"]["comparison"]["missing"].clear()
+    clean = direct(args)
+    assert len(calls) == 2 and clean["director"] == initial["director"]
+    assert json.loads((args.out / "camera/decisions.json").read_bytes())["decisions"] == []
+    args.out = tmp_path / "stale"
+    data = json.loads((old / "recorded.json").read_text())
+    data["story"]["lines"][0]["text"] = "Una frase diferente"
+    (old / "recorded.json").write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="changed"):
+        direct(args)
+    assert len(calls) == 2
+
+
+@requires_node
+def test_shared_sky_holds_for_the_next_line_preserving_its_cut_and_reusing_the_pose():
+    spec = {"story": {"title": "Cielo", "lines": [
+        {"who": "A", "text": "¿Lo ves?", "shot": "sky"},
+        {"who": "B", "text": "Va buscando a su familia.", "shot": "sky"},
+    ]}}
+    result = _directed({"overrides": [{"line": 1, "motion": "hold"}, {"line": 2, "motion": "pull"}]}, **spec)
+    linked = next(s for s in result["director"]["shots"] if s.get("line") == 2)
+    assert linked["review"]["linked"]
+    assert linked["review"]["omitted"] == "sky"
+    compact = anime_board.compact(result["director"])
+    assert compact["shots"][linked["shot"] - 1]["linked"]
+    review = _optical_report(result["director"], {2})
+    for shot in review["shots"]:
+        shot["linked"] = shot.get("line") == 2
+    assert list(recut.evidence(review))[linked["shot"] - 1]["entry"] == "continuous"
+    assert direction._candidates(result, review, True) == []
+
+
+def test_shared_example_is_rehearsable_without_a_model():
+    path = Path(__file__).parents[1] / "docs/development/procedural-video/pelos.story.json"
+    planned = anime_script.plan(json.loads(path.read_text(encoding="utf-8")))
+    assert len(planned["story"]["lines"]) == 8
+    assert planned["director"]["overrides"][1] == {"line": 8, "motion": "push"}

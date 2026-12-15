@@ -17,8 +17,9 @@ import json
 import re
 import subprocess
 import uuid
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
 from services import anime_direction, anime_script, cel_composition, resource_scheduler
@@ -128,11 +129,11 @@ def _durable(source: str) -> bool:
     lowered = text.lower()
     if lowered.startswith(_SOURCE_PREFIXES):
         return False
-    if lowered.startswith("data:image/") or lowered.startswith("data:model/gltf-binary;"):
+    if lowered.startswith(("data:image/", "data:model/gltf-binary;")):
         return True
     if text.startswith("/api/v1/") or lowered.startswith("/examples/"):
         return True
-    return lowered.startswith("https://") or lowered.startswith("http://")
+    return lowered.startswith(("https://", "http://"))
 
 
 def _templates() -> dict:

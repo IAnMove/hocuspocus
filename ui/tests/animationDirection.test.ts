@@ -5,6 +5,7 @@ import { directAnimation } from '../scripts/animation/directAnimation.ts'
 import { createSceneEvaluator } from '../src/lib/scene2d/evaluate.ts'
 import { readBoard, editMotion, forRetake } from '../src/features/scene2d/cel/cameraNotes.ts'
 import { parseSceneFile, serializeSceneFile } from '../src/lib/sceneFile.ts'
+import { coveredFraction, recordCover, type FaceCheck } from '../src/lib/scene2d/cel/faceCoverage.ts'
 import { flag } from '../scripts/animation/framingReview.ts'
 import { cels } from '../src/lib/scene2d/cel/studio.ts'
 import { parseCel } from '../src/lib/scene2d/cel/contract.ts'
@@ -100,4 +101,63 @@ test('Studio carries only line notes across a new recording and checks the incom
   assert.deepEqual(editMotion(draft, arrival, 'left'), { revision: board.revision, overrides: [{ shot: 1, motion: 'left' }] })
   assert.deepEqual(forRetake({ ...draft, director: { ...directed, shots: [arrival] } }).director, { overrides: [] })
   assert.deepEqual(source.director.overrides, [{ shot: 1, motion: 'hold' }])
+})
+
+test('opacity uses the visible intersection and groups an eight-frame obstruction by actor', () => {
+  const ctx = { canvas: { width: 10, height: 10 },
+    getImageData(x: number, y: number, w: number, h: number) {
+      assert.deepEqual([x, y, w, h], [0, 8, 2, 1])
+      return { data: [25, 30, 42, 0, 25, 30, 42, 255] }
+    },
+  } as unknown as CanvasRenderingContext2D
+  assert.equal(coveredFraction(ctx, { left: -20, right: 20, top: 80, bottom: 90 }), .5)
+  assert.equal(coveredFraction(ctx, { left: -20, right: -1, top: 80, bottom: 90 }), 0)
+  const result: FaceCheck = { checkedFrames: 20, landmarks: 40, issues: [] }
+  for (let frame = 2; frame < 10; frame++) {
+    recordCover(result, 'A', frame, frame === 6 ? .73 : .25)
+    recordCover(result, 'B', frame, frame === 4 ? .8 : .2)
+  }
+  assert.deepEqual(result.issues, [
+    { actor: 'A', frame: 2, endFrame: 10, peakPercent: 73 },
+    { actor: 'B', frame: 4, endFrame: 5, peakPercent: 80 },
+  ])
+})
+
+test('in a tall reverse angle the face keeps a clear side and an already visible partner has no double', () => {
+  const doc = stage(39)
+  doc.height = 1920
+  doc.width = 1080
+  const actor = doc.layers.find(l => l.id === 'A')!
+  const shoulder = { ...actor, id: 'cel-shoulder-1', z: 80, parallax: 0, parallaxZoom: true }
+  doc.layers.push(shoulder)
+  const first = directAnimation({ document: doc, board })
+  const listener = first.document.layers.find(l => l.id === shoulder.id)!
+  assert.equal(first.reviews[0].shoulder, 'moved')
+  assert.equal(first.reviews[0].omitted, 'shoulder')
+  assert.ok(listener.transform.scale >= 3.6 && listener.transform.x < 0)
+  assert.deepEqual(first.reviews[0].issues, [])
+  doc.layers.push({ ...actor, id: 'B' })
+  const second = directAnimation({ document: doc, board })
+  assert.equal(second.reviews[0].shoulder, 'hidden')
+  assert.equal(second.document.layers.find(l => l.id === shoulder.id)?.transform.opacity, 0)
+})
+
+test('a shared sky continues into a pull without losing either cut or resetting the decoration', () => {
+  const film = stage(50)
+  const shots: StoryShot[] = [
+    { ...shot, angle: 'sky', view: 'back', endFrame: 19, motion: 'hold' },
+    { ...shot, angle: 'sky', view: 'back', shot: 2, line: 2, startFrame: 19, motion: 'pull' },
+  ]
+  const { document, reviews } = directAnimation({ document: film, board: { ...board, shots } })
+  const e = createSceneEvaluator(document)
+  const frame = (n: number) => e.cameraState(n / 48)
+  assert.equal(reviews[0].omitted, 'sky')
+  assert.equal(reviews[1].linked, true)
+  assert.equal(reviews[1].omitted, 'sky')
+  assert.equal(frame(0).scale, frame(18).scale)
+  assert.deepEqual(frame(18), frame(19))
+  assert.ok(frame(19).scale > frame(47).scale)
+  assert.ok(e.activeCameraLayer()?.animation.keyframes?.some(k => k.time === 19 / 24))
+  const explicit = directAnimation({ document: film, board: { ...board, shots, scenery: 'chime' } })
+  assert.equal(explicit.reviews[0].scenery, 'chime')
 })

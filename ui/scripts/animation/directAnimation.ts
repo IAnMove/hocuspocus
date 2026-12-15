@@ -1,8 +1,10 @@
 /** The bridge calls this once, after all sets have been spliced onto the voice clock. */
 import { createSceneEvaluator, type SceneEvaluator } from '../../src/lib/scene2d/evaluate'
 import type { AnimatorLayer, AnimatorScene } from '../../src/lib/scene2d/types'
-import { animateShot, keyed } from './animationCamera'
+import { keyed } from './animationCamera'
+import { planLenses } from './continuity'
 import { flag, reviewShot, sampleShot } from './framingReview'
+import { frameListener } from './reverseAngles'
 import { foreground, type Staging } from './setDressing'
 import { type Board, stagePrefix } from '../../src/lib/scene2d/cel/storyboard'
 
@@ -43,14 +45,15 @@ export function directAnimation({ document: scene, board }: FramingRequest) {
     throw new Error('Invalid camera timeline.')
   }
   const takes = board.shots.map(shot => sampleShot(scene, original, board, shot))
-  const lenses = takes.map(take => animateShot(original, board, take))
+  const lenses = planLenses(original, board, takes)
   const edited = keyed(camera, lenses.flatMap(l => l.keys), scene.duration)
   const layers = scene.layers.map(layer => layer === camera ? edited : layer)
   const e = createSceneEvaluator({ ...scene, layers })
   const shots = takes.map((take, i) => ({
     ...reviewShot(e, board, take, lenses[i].reframed), shot: take.shot, keys: lenses[i].keys,
   }))
-  const plates = layers.map(layer => coverStage(layer, e, board, shots))
+  lenses.forEach((lens, i) => { if (lens.linked) shots[i].review.linked = true })
+  const plates = layers.map(layer => coverStage(frameListener(scene, layer, e, board, shots), e, board, shots))
   const document = { ...scene, layers: [...plates, ...foreground(scene, e, board.scenery, shots)] }
   return { document, warnings: [], reviews: shots.map(s => s.review) }
 }

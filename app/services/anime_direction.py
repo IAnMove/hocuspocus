@@ -1,9 +1,23 @@
 """Expand a short authored story into the same cel compiler used by the editor and CLI."""
 from __future__ import annotations
 
-from services import anime_board, anime_edit, anime_effects, anime_script, cel_composition
+from services import (
+    anime_board,
+    anime_edit,
+    anime_effects,
+    anime_script,
+    cel_composition,
+)
+from services.anime_acting import (
+    ARRIVAL,
+    FPS,
+    cameras,
+    establishing,
+    paper_mouths,
+    performance,
+    timeline,
+)
 from services.anime_locations import locations
-from services.anime_acting import ARRIVAL, FPS, cameras, establishing, paper_mouths, performance, timeline
 from services.anime_stills import place_paintings, sky_view, validate_paintings
 from services.mcp_compact import compact_scene
 

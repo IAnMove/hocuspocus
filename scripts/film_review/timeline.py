@@ -53,6 +53,13 @@ def camera_cuts(doc, meta, frames):
     return sorted(f for f in marks if 0 < f < len(frames))
 
 
+def _direction(shot):
+    row = {k: shot[k] for k in ("angle", "view", "motion", "line", "stage") if k in shot}
+    if shot.get("review", {}).get("linked") is True:
+        row["linked"] = True
+    return row
+
+
 def _known_directions(doc, report, marks, count):
     if not report:
         return {}
@@ -67,8 +74,7 @@ def _known_directions(doc, report, marks, count):
         expected = list(zip(starts, [*marks, count]))
         if [(s["startFrame"], s["endFrame"]) for s in notes] != expected:
             raise ValueError("The shot list does not match the rendered scene")
-        return {s["startFrame"]: {k: s[k] for k in ("angle", "view", "motion", "line", "stage") if k in s}
-                for s in notes}
+        return {s["startFrame"]: _direction(s) for s in notes}
     fields = ("move", "view", "target", "sky", "insert")
     return {f: {k: cut[k] for k in fields if k in cut} for f, cut in zip(starts, report["cuts"])}
 

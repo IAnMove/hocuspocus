@@ -45,15 +45,15 @@ function sweep(e: SceneEvaluator, board: Board, shot: StoryShot) {
   return keys
 }
 
-function fit(frame: Bounds, views: Projection[]) {
+function fit(frame: Bounds, views: Projection[], safe: Bounds) {
   const projected = envelope(views.map(view => project(frame, view)))
-  const width = (safeFrame.right - safeFrame.left - 1) / (projected.right - projected.left)
-  const height = (safeFrame.bottom - safeFrame.top - 1) / (projected.bottom - projected.top)
+  const width = (safe.right - safe.left - 1) / (projected.right - projected.left)
+  const height = (safe.bottom - safe.top - 1) / (projected.bottom - projected.top)
   const k = Math.min(1, width, height)
   for (const p of views) p.scale = Math.max(1, p.scale * k)
   const box = envelope(views.map(view => project(frame, view)))
-  const dx = Math.min(0, box.left - safeFrame.left - .3) + Math.max(0, box.right - safeFrame.right + .3)
-  const dy = Math.min(0, box.top - safeFrame.top - .3) + Math.max(0, box.bottom - safeFrame.bottom + .3)
+  const dx = Math.min(0, box.left - safe.left - .3) + Math.max(0, box.right - safe.right + .3)
+  const dy = Math.min(0, box.top - safe.top - .3) + Math.max(0, box.bottom - safe.bottom + .3)
   for (const p of views) {
     p.x += dx / p.scale
     p.y += dy / p.scale
@@ -64,6 +64,9 @@ function fit(frame: Bounds, views: Projection[]) {
 export function animateShot(e: SceneEvaluator, board: Board, take: SampledShot) {
   const keys = sweep(e, board, take.shot)
   const marks = take.frames.flatMap(frame => frame.marks)
-  const reframed = !!marks.length && fit(envelope(marks), keys)
+  const safe = { ...safeFrame }
+  if (take.reverse === 'left') safe.left = 36
+  if (take.reverse === 'right') safe.right = 64
+  const reframed = !!marks.length && fit(envelope(marks), keys, safe)
   return { keys, reframed }
 }

@@ -34,6 +34,23 @@ def light_returns(frames, cuts):
     return out
 
 
+def local_peaks(frames):
+    """Secondary evidence for a new subject on a nearly identical, moving background.
+
+    Measure before consulting any edit points. A local spike is a reason to look, never an
+    extra cut. Require a clear luma step above the fastest movement on both sides.
+    """
+    spikes = []
+    for i in range(4, len(frames) - 4):
+        row = frames[i]
+        if row["scene_score"] < .08 or row["YDIF"] < 8:
+            continue
+        others = frames[i - 4:i] + frames[i + 1:i + 5]
+        if row["YDIF"] > 2.5 * max(f["YDIF"] for f in others):
+            spikes.append(i)
+    return spikes
+
+
 def compare(marks, found):
     if marks is None:
         return None
@@ -66,4 +83,4 @@ def detect(movie, frames, duration, marks, detector):
             result["recast"] = {"frames": detected, "comparison": compare(marks, detected)}
             selected = "recast"
     flashes = light_returns(frames, [i for row in result.values() for i in row["frames"]])
-    return {"selected": selected, **result, "lightReturns": flashes}
+    return {"selected": selected, **result, "lightReturns": flashes, "localPeaks": local_peaks(frames)}

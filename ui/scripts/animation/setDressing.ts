@@ -3,6 +3,7 @@ import type { SceneKeyframe } from '../../src/types'
 import type { SceneEvaluator } from '../../src/lib/scene2d/evaluate'
 import type { AnimatorLayer, AnimatorScene } from '../../src/lib/scene2d/types'
 import { keyed } from './animationCamera'
+import { sharedView } from './continuity'
 import type { Bounds } from './framingReview'
 import { stagePrefix, type Motif, type Scenery, type ShotReview, type StoryShot } from '../../src/lib/scene2d/cel/storyboard'
 import { cels } from '../../src/lib/scene2d/cel/studio'
@@ -46,12 +47,13 @@ function place(kind: Motif, staging: Staging, aspect: number, left: boolean) {
   return poses
 }
 
-function position(scene: AnimatorScene, e: SceneEvaluator, kind: Motif, staging: Staging) {
+function position(scene: AnimatorScene, e: SceneEvaluator, kind: Motif, staging: Staging, openSky: boolean) {
   const { shot, review, keys } = staging
   const reverse = stagePrefix(shot.stage) + 'cel-shoulder-'
   const time = keys[0].time / scene.duration
   // The shoulder already occupies the near plane. Keep this cut on the listener's silhouette.
-  if (shot.angle === 'detail') review.omitted = 'detail'
+  if (openSky) review.omitted = 'sky'
+  else if (shot.angle === 'detail') review.omitted = 'detail'
   else if (scene.layers.some(l => l.id.startsWith(reverse) && e.layerState(l, time).opacity > 0)) review.omitted = 'shoulder'
   else {
     const aspect = scene.width / scene.height
@@ -70,7 +72,11 @@ export function foreground(scene: AnimatorScene, e: SceneEvaluator, scenery: Sce
     const at = shots.filter(s => s.shot.stage === stage)
     const kind = scenery === 'auto' ? places[at[0].shot.set] : scenery
     const layer = dressing(kind, scene, stage)
-    const keys = at.flatMap(s => position(scene, e, kind, s))
+    const keys = at.flatMap((s, i) => {
+      // Keep an uninterrupted reveal clear across dialogue anchors. Respect explicit set dressing.
+      const open = scenery === 'auto' && (sharedView(at[i - 1]?.shot, s.shot) || sharedView(s.shot, at[i + 1]?.shot))
+      return position(scene, e, kind, s, open)
+    })
     if (!keys.some(k => k.opacity)) continue
     if (keys[0].time > 0) keys.unshift({ ...keys[0], time: 0, opacity: 0, curve: 'hold' })
     const until = at[at.length - 1].shot.endFrame / (scene.fps ?? 24)

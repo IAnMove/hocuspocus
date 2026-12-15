@@ -143,7 +143,8 @@ def compact(board):
         review = shot["review"]
         if review["issues"]:
             row["issues"] = review["issues"]
-        if review["reframed"]:
-            row["reframed"] = True
+        for field in ("reframed", "shoulder", "linked"):
+            if review.get(field):
+                row[field] = review[field]
         rows.append(row)
     return {**board, "shots": rows}

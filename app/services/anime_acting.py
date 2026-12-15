@@ -236,16 +236,16 @@ def _outro(plan, rows, cuts, duration, single):
     if ending == "detail" and _has_insert(plan):
         if not cuts[-1].get("insert"):
             at = max(_snap(rows[-1]["end"] + .16), cuts[-1]["start"] + _snap(.56))
-            cuts.append(dict(start=at, move="wide", view="front", insert=True))
+            cuts.append({"start": at, "move": "wide", "view": "front", "insert": True})
     elif not single:
         view = "back" if ending == "back" else "profile"
         at = rows[-1]["end"] + .22 if ending == "back" else duration - 1.18
-        cuts.append(dict(start=_snap(at), move="two", target="A", partner="B", view=view))
+        cuts.append({"start": _snap(at), "move": "two", "target": "A", "partner": "B", "view": view})
 
 
 def cameras(plan, rows, duration):
     single = len({line["who"] for line in rows}) == 1
-    cuts = [] if _continue_shot(plan) else [dict(start=0, move="wide", view="front")]
+    cuts = [] if _continue_shot(plan) else [{"start": 0, "move": "wide", "view": "front"}]
     for i, row in enumerate(rows):
         shot = _camera(row, i, single, _has_insert(plan))
         # Cut on anticipation or stay with the listener for an extra beat.
