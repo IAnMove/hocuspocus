@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 
 from services.mcp_intent import IntentConflict, check_intent_id, intent_digest, load_intent, store_intent
 from services.scene_documents import WORKSPACE_RE
+from services.world_workshop import commands as workshop
 from services.world3d_grades import GRADE_NAMES
 from services.world3d_look import RENDER_LOOKS
 from services.world3d_modifiers import LENS_NAMES, LIGHT_NAMES
@@ -39,6 +40,7 @@ from services.world3d_template_plan_input import MAX_AVOID, MAX_SHOTS, MAX_TEXT
 from services.world3d_template_vocabulary import FORMATS, KINDS, MOVES, SHOT_SIZES, USES
 
 _LOCK = threading.RLock()
+_WORKSHOP_LOCK = threading.RLock()
 _ID = {"type": "string", "minLength": 1, "maxLength": 120}
 _WORKSPACE = {"type": "string", "pattern": WORKSPACE_RE.pattern}
 _RENDER_LOOK = {"enum": ["none", *RENDER_LOOKS], "description": "Whole-frame look. toon: cel shading and ink outlines on 3D model slots (images and cutouts unchanged). n64: low-resolution retro. none: authored materials."}
@@ -62,6 +64,7 @@ _MOTION_LAB = {"type": "object", "additionalProperties": False,
                    "volume": {"type": "number", "minimum": 0, "maximum": 1, "default": 0.35},
                }}
 _MUTATIONS = {
+    *workshop.MUTATIONS,
     "world3d.scene.instantiate", "world3d.scene.patch", "world3d.scene.publish",
     "world3d.scene.apply_query", "world3d.templates.user.put", "world3d.scene.talk",
     "world3d.scene.face", "scene3d.comic.transition", "world3d.scene.beats", "world3d.scene.fix_placement",
@@ -122,6 +125,7 @@ _BEATS = {"type": "array", "minItems": 1, "maxItems": 64, "items": {
         "action": {"type": "string", "maxLength": 120}, "kind": {"type": "string", "maxLength": 40}, "scale": {"type": "number"},
         "color": {"type": "string"}, "intensity": {"type": "number"}, "sound": {"type": "boolean"}, "volume": {"type": "number"}}}}
 _OPERATIONS = {
+    **workshop.OPERATIONS,
     "world3d.templates.list": (False, "Search or list Video 3D shots. With a query, limit defaults to 8 and is at most 24. With no query, cards stay in id order and limit defaults to 50, the maximum. offset pages either; the reply includes total. roles keeps templates that have every listed role (for a cast and a painted set: [\"subject_1\", \"background\"]); setting keeps one place (studio, city, sea, stage, space...); category is a category (cinema, action, product, music, space, drive) or a tag (anime, pixel, psx, dark-fantasy, creative, perspective, animated). workspace is required. " + _CARD_TRAITS, {"query": {"type": "string"}, "category": {"type": "string"}, "language": {"enum": ["es", "en"]}, "limit": {"type": "integer", "minimum": 1, "maximum": 50}, "offset": {"type": "integer", "minimum": 0}, "roles": _ROLES, "setting": {"type": "string"}, **_FILTERS}, []),
     CATALOG_OPERATION: (False, "Bounded Video 3D template search shared with list. Does not dump every description. roles, setting, category and the trait filters (shot, use, move, kind, place, travel, subjects, format) work as in list, and every card carries the same traits and match; the reply lists unknown_words.", {"query": {"type": "string"}, "category": {"type": "string"}, "language": {"enum": ["es", "en"]}, "limit": {"type": "integer", "minimum": 1, "maximum": 24}, "roles": _ROLES, "setting": {"type": "string"}, "compact": _COMPACT, **_FILTERS}, []),
     "world3d.templates.get": (False, "Return one exact Video 3D template card, its editable document and previewUrl, the URL of our own render of the shot at mid-shot (GET it to see the shot; null on personal templates). The card's reference is a film still, for inspiration only. Unknown ids fail and never fall back to another shot.", {"template_id": _ID}, ["template_id"]),
@@ -191,10 +195,14 @@ def execute_command(name, arguments, workspace_dir):
             raise World3DSceneError("unknown_operation", f"unknown_operation:{name}")
         data = _input(arguments)
         _workspace(data)
+        if name in workshop.OPERATIONS:
+            data = workshop.validate(name, data)
         if name == "world3d.receipt":
             return _completed(name, _receipt(data, workspace_dir))
         if name in _MUTATIONS:
             return _mutate(name, arguments, data, workspace_dir)
+        if name == workshop.CATALOG:
+            return _completed(name, workshop.execute(name, data, workspace_dir))
         return _completed(name, _effect(name, data, workspace_dir))
     except (World3DTemplateError, World3DSceneError, IntentConflict) as exc:
         raise HTTPException(getattr(exc, "status", 409), detail={"code": getattr(exc, "code", "intent_conflict"), "message": str(exc)}) from exc
@@ -373,11 +381,13 @@ def _mutate(name, arguments, data, workspace_dir):
     intent = check_intent_id(arguments.get("intent_id"))
     digest = intent_digest(data)
     root = Path(workspace_dir(data["workspace"]))
-    with _LOCK:
+    # Sampling a local character must not hold up ordinary scene edits.
+    building = name in workshop.MUTATIONS
+    with _WORKSHOP_LOCK if building else _LOCK:
         prior = load_intent(root, name, intent, digest)
         if prior is not None:
             return _completed(name, prior, replayed=True)
-        result = _effect(name, data, workspace_dir)
+        result = workshop.execute(name, data, workspace_dir, intent) if building else _effect(name, data, workspace_dir)
         store_intent(root, name, intent, digest, result)
     return _completed(name, result)
 

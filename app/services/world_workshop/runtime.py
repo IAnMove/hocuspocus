@@ -31,7 +31,7 @@ def read_config() -> dict:
 
 
 def _local_path(settings: dict, key: str) -> Path | None:
-    raw = os.environ.get(ENV[key]) or settings.get(key)
+    raw = settings.get(key)
     if not isinstance(raw, str) or not raw or "\x00" in raw:
         return None
     path = Path(raw).expanduser()
@@ -60,6 +60,11 @@ class Provider:
 
 def provider(source: str) -> Provider:
     settings = read_config()
+    settings.update({key: os.environ[var] for key, var in ENV.items() if os.environ.get(var)})
+    return configured(source, settings)
+
+
+def configured(source: str, settings: dict) -> Provider:
     binary = "node" if source == "lowpoly64" else "godot"
     executable = _local_path(settings, binary)
     if not executable and (found := shutil.which(binary)):

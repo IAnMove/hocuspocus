@@ -40,6 +40,7 @@ SERIES_TOOLS = frozenset({
     "scenes.document.get", "scenes.document.save", "scenes.effects.catalog", "scenes.effects.apply",
     "scenes.catalog", "scenes.templates.suggest", "scenes.cels.compose", "scenes.anime.direct", "scenes.video2d.validate",
     "scenes.video2d.export", "scenes.video2d.export.receipt", "scenes.video2d.preview",
+    "world3d.workshop.catalog", "world3d.workshop.make", "world3d.workshop.compose",
     "world3d.templates.list", "world3d.templates.catalog", "world3d.templates.suggest", "world3d.templates.plan", "world3d.templates.get", "world3d.templates.user.put", "world3d.scene.instantiate",
     "world3d.scene.inspect", "world3d.scene.patch", "world3d.scene.fix_placement", "world3d.scene.beats", "world3d.scene.talk", "world3d.scene.face", "world3d.scene.preview", "world3d.scene.publish",
     "scenes.world3d.export", "scenes.world3d.export.receipt",
