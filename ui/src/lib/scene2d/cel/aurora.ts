@@ -83,14 +83,24 @@ function reflection(c: Ctx, p: Plate, color: string, phase: number, w: number, t
   c.restore()
 }
 
-export function aurora(c: Ctx, p: Plate, time: number, w: number) {
+function curtain(p: Plate, time: number) {
   const t = p.reducedMotion ? 5 : Math.max(0, time), seed = p.seed ?? 48
   const open = smooth(t / 2.65), color = p.color ?? '#55ffc4'
-  if (open <= 0) return
   const phase = TAU * (noise(seed, 371) + t * (p.wind ?? .65) / (p.period ?? 14))
+  return { t, seed, open, phase, color, strength: clamp((p.intensity ?? 1) * open) }
+}
+
+export function auroraSources(p: Plate, time: number, w: number) {
+  const { phase, color, open, strength } = curtain(p, time)
+  return [-.32, 0, .32].map(u => ({ ...meridian(u * open, phase, w), color, strength }))
+}
+
+export function aurora(c: Ctx, p: Plate, time: number, w: number) {
+  const { t, seed, open, phase, color, strength } = curtain(p, time)
+  if (open <= 0) return
   c.save()
   c.globalCompositeOperation = 'source-over'
-  c.globalAlpha *= clamp((p.intensity ?? 1) * open)
+  c.globalAlpha *= strength
   glow(c, w * .07, 279, 427, color, .24)
   c.save()
   c.translate(0, 62)

@@ -60,6 +60,35 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
   #pick{font-size:1rem}
   .stage:fullscreen canvas{max-height:calc(100dvh - 150px)}
 }
+.monitor{min-width:0}
+#workbench.editing{display:grid;grid-template-columns:minmax(0,1fr) clamp(288px,24vw,340px);gap:1.1em;align-items:start}
+main:has(.editing){width:min(1480px,95%)}
+#cameraDesk{background:#121c32;border:1px solid var(--line);border-radius:14px;padding:1.1em}
+#cameraDesk h2{color:var(--honey);font:500 1.65rem Georgia,serif;margin:0}
+#take{margin-left:auto;color:var(--fog);font-variant-numeric:tabular-nums}
+#cameraDesk label{display:block;color:var(--fog);font-size:.92em;margin:1.05em 0 .5em}
+#cameraDesk select{width:100%;margin-top:.33em;color:white;font-size:1.05em}
+#cameraDesk .row{gap:7px}
+#gesture{margin-bottom:.8em;width:100%;color:#a9e3dd}
+#cameraDesk button{font-size:.88em;padding:.5em;flex:1}
+#cameraDesk button:disabled{opacity:.55;cursor:default;border-color:var(--line)}
+#cameraDesk .hint,#changes{font-size:.9em;margin:1em 0;overflow-wrap:anywhere}
+#cameraDesk p:last-child{margin-bottom:0}
+#changes{color:#abdcd9}
+#cameraDesk #saveNotes{flex:2;background:#a9e3dd;border-color:#a9e3dd;color:#122337;font-weight:600}
+#cameraDesk #saveNotes:disabled{background:var(--panel);color:var(--fog);border-color:var(--line)}
+#fileError{color:var(--honey)}#fileError:empty{display:none}
+#cuts [data-changed]::before{content:'• ';color:#9fe0d5}
+@media(max-width:900px){
+  #workbench.editing{grid-template-columns:minmax(0,1fr);gap:0}
+  #cameraDesk{margin-bottom:1em}
+  #cameraDesk .hint,#changes{margin:.65em 0}
+  .editing canvas{max-height:47dvh}
+}
+@media(max-width:440px){
+  #cameraDesk{padding:.8em}
+  .editing #bar{margin:.35em .6em .65em}
+}
 </style>
 </head>
 <body>
@@ -67,6 +96,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
 <header><b>✦ HocusPocus</b> <span data-en="Live drawing">Dibujo en directo</span><button id="language">EN</button></header>
 <h1 id="title"></h1>
 <div class="row"><select id="pick" hidden></select></div>
+<div id="workbench"><div class="monitor">
 <section class="stage" id="stage">
   <div class="picture"><canvas id="canvas"></canvas><div id="caption"></div></div>
   <div id="bar">
@@ -83,6 +113,51 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
   <p id="error" role="alert"></p>
 </section>
 <nav id="cuts"></nav>
+</div>
+<aside id="cameraDesk" aria-labelledby="framing" hidden>
+  <div class="row"><h2 id="framing" data-en="Direction">Dirección</h2><span id="take"></span></div>
+  <label><span data-en="Camera for this shot">Cámara de este plano</span>
+    <select id="motion">
+      <option value=""></option>
+      <option value="hold" data-en="Hold">Mantener fija</option>
+      <option value="push" data-en="Push in">Acercarse</option>
+      <option value="pull" data-en="Pull back">Alejarse</option>
+      <option value="left" data-en="Travel left">Viajar a la izquierda</option>
+      <option value="right" data-en="Travel right">Viajar a la derecha</option>
+    </select>
+  </label>
+  <div class="row"><button id="repeat" aria-pressed="false" data-en="Loop shot">Repetir plano</button>
+    <button id="undoShot" data-en="Undo shot">Deshacer plano</button></div>
+  <label><span data-en="Camera style for unmarked shots">Ritmo de los planos sin indicaciones</span>
+    <select id="pace">
+      <option value="auto" data-en="Follow the acting">Según la actuación</option>
+      <option value="calm" data-en="Calm">Sereno</option>
+      <option value="dramatic" data-en="Dramatic">Dramático</option>
+      <option value="still" data-en="Still">Fijo</option>
+    </select>
+  </label>
+  <label><span data-en="Foreground for the entire film">Primer término de todo el corto</span>
+    <select id="scenery">
+      <option value="auto" data-en="Match each location">Según la localización</option>
+      <option value="none" data-en="None">Sin adornos</option>
+      <option value="chime" data-en="Wind chime">Campanilla</option>
+      <option value="wisteria" data-en="Wisteria">Glicinia</option>
+      <option value="reeds" data-en="Reeds">Juncos</option>
+      <option value="straps" data-en="Train straps">Asideros del tren</option>
+    </select>
+  </label>
+  <p id="takeReview" class="hint"></p>
+  <button id="gesture" hidden></button>
+  <div class="row"><button id="original" aria-pressed="false"></button>
+    <button id="resetNotes" data-en="Reset all">Restaurar todo</button></div>
+  <p id="changes" role="status"></p>
+  <div class="row"><button id="openNotes" data-en="Open notes">Abrir notas</button>
+    <input id="cameraInput" aria-labelledby="openNotes" type="file" accept=".json,application/json" hidden>
+    <button id="saveNotes" data-en="Download camera.json">Descargar camera.json</button></div>
+  <p id="fileError" role="alert"></p>
+  <p class="hint" data-en="Edits last while this page stays open. Use --camera-file camera.json with this cut in HocusPocus to render your version.">Los cambios duran hasta cerrar esta página. Usa --camera-file camera.json con este montaje en HocusPocus para generar tu versión.</p>
+</aside>
+</div>
 <details id="study">
   <summary data-en="Explore the layers and performance">Explorar las capas y la actuación</summary>
   <div class="toggles" id="layers"></div>

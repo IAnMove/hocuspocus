@@ -1,0 +1,121 @@
+{
+  "cast": {
+    "A": {
+      "name": "Nora",
+      "voice": "serena",
+      "look": "pilot",
+      "design": {
+        "hair": "pony",
+        "hairColor": "#2b1539",
+        "eyes": "#235d78",
+        "skin": "#f4b783",
+        "costume": "courier",
+        "jacket": "#bf3245",
+        "accent": "#f5ca6b"
+      }
+    },
+    "B": {
+      "name": "Dani",
+      "voice": "ryan",
+      "look": "scholar",
+      "design": {
+        "hair": "tousled",
+        "hairColor": "#452835",
+        "eyes": "#536639",
+        "skin": "#c8896b",
+        "costume": "hoodie",
+        "jacket": "#1f666d",
+        "accent": "#e3d8b8",
+        "glasses": true
+      }
+    }
+  },
+  "language": "es",
+  "seed": 3217,
+  "set": "platform",
+  "story": {
+    "title": "Por los pelos",
+    "light": "night",
+    "weather": "still",
+    "entrance": {
+      "B": "run"
+    },
+    "place": "A quiet platform at night, lit by a single streetlamp, with distant city lights reflecting in the still water beyond the glass",
+    "lines": [
+      {
+        "who": "A",
+        "text": "¿Dónde estabas? ¡Que perdemos el último tren!",
+        "beat": "ask",
+        "gesture": "brace"
+      },
+      {
+        "who": "B",
+        "text": "Perdona. Se me ha escapado la mascota.",
+        "beat": "fear",
+        "gesture": "heart",
+        "look": "down"
+      },
+      {
+        "who": "A",
+        "text": "¿Desde cuándo tienes perro?",
+        "beat": "ask",
+        "gesture": "reach"
+      },
+      {
+        "who": "B",
+        "text": "No es un perro. Mira arriba.",
+        "beat": "quiet",
+        "gesture": "point"
+      },
+      {
+        "who": "A",
+        "text": "¡Es una ballena!",
+        "beat": "wonder",
+        "pause": 4
+      },
+      {
+        "who": "B",
+        "text": "Bueno, aún es pequeña.",
+        "beat": "quiet",
+        "look": "sky",
+        "gesture": "heart"
+      },
+      {
+        "who": "A",
+        "text": "¿Y cómo se llama?",
+        "beat": "ask",
+        "shot": "profile",
+        "gesture": "listen",
+        "pause": 0.9
+      },
+      {
+        "who": "B",
+        "text": "Sardina.",
+        "beat": "joy",
+        "gesture": "nod",
+        "pause": 1.5
+      }
+    ],
+    "moment": {
+      "kind": "whale",
+      "line": 5
+    }
+  },
+  "director": {
+    "style": "auto",
+    "overrides": [
+      {
+        "line": 2,
+        "motion": "hold"
+      },
+      {
+        "line": 8,
+        "motion": "push"
+      },
+      {
+        "line": 5,
+        "motion": "hold"
+      }
+    ]
+  }
+}

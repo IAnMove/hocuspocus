@@ -208,7 +208,7 @@ export interface WizardApplicationAdapters {
   lipsCreator: { command(action: AgentLipsCreatorAction, workspace?: string): Promise<AdapterOutcome>; generate(action: AgentGenerateLipsAction, workspace?: string, context?: { onStep?: (message: string) => void; generationContext?: GenerationSubmissionContext }): Promise<AdapterOutcome> }
   world3dTemplates: { command(action: import('./world3dTemplateCapabilities').AgentWorld3DTemplatesAction, workspace?: string): Promise<AdapterOutcome> }
   roomSets: { command(action: import('./roomSetsCapabilities').AgentRoomSetsAction, workspace?: string): Promise<AdapterOutcome> }
-  video2dTemplates: { command(action: import('./video2dTemplateCapabilities').AgentVideo2DTemplatesAction): Promise<AdapterOutcome> }
+  video2dTemplates: { command(action: import('./video2dTemplateCapabilities').AgentVideo2DTemplatesAction, workspace?: string): Promise<AdapterOutcome> }
   productionWorks: { command(action: import('./productionWorkCapabilities').AgentProductionWorksAction, workspace?: string): Promise<AdapterOutcome> }
   seriesShots: {
     edit(action: import('./seriesShotEditCapabilities').AgentEditSeriesShotAction, workspace?: string): Promise<AdapterOutcome>
@@ -822,7 +822,7 @@ export function createDefaultApplicationAdapters(): WizardApplicationAdapters {
     },
   }
   adapters.video2dTemplates = {
-    async command(action) { return executeVideo2DTemplates(action) },
+    async command(action, workspace) { return executeVideo2DTemplates(action, workspace) },
   }
   adapters.productionWorks = {
     async command(action, workspace) {

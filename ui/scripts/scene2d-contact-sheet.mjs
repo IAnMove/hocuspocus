@@ -2,7 +2,7 @@
 // Same page and CPU Chromium flags as ui/scripts/scene2d-frame-hash.mjs.
 // Stdin is JSON {base, document, times, width, height, fps, columns}. Stdout is one PNG.
 import { chromium } from 'playwright'
-import fs from 'node:fs'
+import { json } from 'node:stream/consumers'
 
 const LAUNCH_ARGS = [
   '--disable-gpu',
@@ -12,8 +12,8 @@ const LAUNCH_ARGS = [
   '--force-device-scale-factor=1',
 ]
 
-function readPayload() {
-  const payload = JSON.parse(fs.readFileSync(0, 'utf8'))
+async function readPayload() {
+  const payload = await json(process.stdin)
   if (!payload || typeof payload.base !== 'string' || !Array.isArray(payload.times) || payload.times.length < 1) {
     throw new Error('preview payload is incomplete')
   }
@@ -65,7 +65,7 @@ async function composite(page, frames, columns) {
 }
 
 async function main() {
-  const payload = readPayload()
+  const payload = await readPayload()
   const browser = await chromium.launch({ headless: true, args: LAUNCH_ARGS })
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 })

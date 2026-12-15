@@ -1,14 +1,15 @@
 """An edit from the language model is restricted to the requested image or spoken line."""
 from __future__ import annotations
 
-from copy import deepcopy
 import json
 import re
+from copy import deepcopy
+
+from services.anime_locations import IMAGE_KEYS
+from services.anime_script import plan
 
 from scripts.anime.phrases import contains
 from scripts.anime.writer import _Client
-from services.anime_locations import IMAGE_KEYS
-from services.anime_script import plan
 
 
 def _target(spec, name):
@@ -48,7 +49,7 @@ def revise(spec, name, note, api, model, folder, *, thinking="auto", mode="json"
     return edit(client, spec, name, note, required)
 
 
-def edit(client, spec, name, note, required):
+def edit(client, spec, name, note, required, *, check_text=None):
     prepared = plan(spec)
     asset, key, index = _target(spec, name)
     if prepared["assets"].get(asset):
@@ -71,4 +72,11 @@ def edit(client, spec, name, note, required):
     else:
         details = {"story": spec["story"]}
     request = json.dumps({**details, "revise": name, "note": note}, ensure_ascii=False)
-    return client.complete(name, prompt, request, lambda obj: _replace(spec, key, index, obj, phrase))
+
+    def check(obj):
+        result = _replace(spec, key, index, obj, phrase)
+        if check_text and key == "text":
+            check_text(obj[key])
+        return result
+
+    return client.complete(name, prompt, request, check)

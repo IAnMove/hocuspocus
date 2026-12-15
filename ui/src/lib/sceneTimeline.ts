@@ -201,6 +201,8 @@ export const evaluateSceneLayer = (layer: SceneLayer, timeSeconds: number): Scen
   const rightIndex = frames.findIndex(frame => frame.time >= timeSeconds)
   const start = frames[Math.max(0, rightIndex - 1)]
   const end = frames[rightIndex]
+  // Progress → seconds can land a few ulps before a cut. Do not retain the old hold for a whole frame.
+  if (start.curve === 'hold' && end.time - timeSeconds < 1e-10) return framePoint(end)
   const span = Math.max(.0001, end.time - start.time)
   const amount = applySceneCurve((timeSeconds - start.time) / span, start.curve)
   return {

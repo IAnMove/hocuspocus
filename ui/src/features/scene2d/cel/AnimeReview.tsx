@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import type { DirectionNotes } from '../../../lib/scene2d/cel/storyboard'
+import { AnimeBoard } from './AnimeBoard'
 import { Framing } from './CelMonitor'
 import { button, highlight, useCelLabel } from './labels'
 import { AnimeTakes, type TakesProps } from './AnimeTakes'
 
 type Review = TakesProps & {
-  apply: () => void
+  apply: () => void; direct: (notes?: DirectionNotes) => void; timing: (line: number) => void
   generate: (art: boolean, speech: boolean) => void
 }
 
@@ -54,11 +56,12 @@ export function AnimeReview(props: Review) {
   return <div className="space-y-2 rounded border border-cyan-300/30 p-2" role="group" aria-label={t('previewDraft')}>
     <p>{t(mode === 'recorded' ? 'recorded' : 'silent')} · {document.duration.toFixed(2)} {t('timeUnit')} · {cuts.length} {t('cutCount')}</p>
     {draft.energy && <p>{t('energyFallback')}</p>}
-    <div className="flex gap-1 overflow-x-auto">{cuts.map(({ start }, i) =>
+    {!draft.director && <div className="flex gap-1 overflow-x-auto">{cuts.map(({ start }, i) =>
       <div key={start} className="w-32 shrink-0">
         <Framing small scene={document} seconds={(start + (cuts[i + 1]?.start ?? document.duration)) / 2} />
         {i + 1} · {start.toFixed(2)} {t('timeUnit')}
-      </div>)}</div>
+      </div>)}</div>}
+    <AnimeBoard draft={draft} direct={props.direct} timing={props.timing} download={save} />
     <Media draft={draft} generate={generate} />
     {mode === 'recorded' && <AnimeTakes {...props} />}
     <p className="text-amber-300">{t('applyScriptHint')}</p>

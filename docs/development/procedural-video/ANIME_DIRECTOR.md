@@ -9,6 +9,8 @@ Hay dos guiones de partida. En **La primera de agosto** dos hermanos se encuentr
 | Diálogo ya escrito | Video 2D, el Wizard, `scenes.anime.direct` o un archivo con `story` |
 | Una idea en pocas palabras | El comando de terminal con `--idea` y un servidor de texto local |
 | Una escaleta con giros y frases imprescindibles | Un archivo con `outline` y el mismo servidor |
+| Dos lecturas de la cámara sobre las mismas voces | [Dirigir planos y comparar A y B](SHOT_REVIEW.md) |
+| Volver a dirigir un episodio después de revisar el MP4 | [Segunda pasada con `--recut`](SHOT_REVIEW.md#dar-una-segunda-pasada-con-el-mp4-anterior) |
 | Un guion técnico con cortes y tiempos exactos | [Composición de capas con scenes.cels.compose](DRAWN_ANIME.md) |
 
 ## En Video 2D
@@ -27,9 +29,13 @@ Hay dos guiones de partida. En **La primera de agosto** dos hermanos se encuentr
 5. Con las grabaciones listas, abre **Escuchar las tomas**. Elige una frase y pulsa **Comprobar el texto con Whisper**. Escucha los nombres y los silencios, incluso si hay pocas diferencias de palabras. **Grabar otra toma con Qwen** cambia solo la frase elegida y vuelve a calcular el montaje. Puedes **Recuperar la anterior**.
 6. Aplica la propuesta cuando estés conforme. Sustituye la escena completa, incluidas las pistas y los textos. Puedes deshacerlo. Guarda la escena y exporta a 24 fps con obturador a 0° para conservar el dibujo a doses.
 
+Para decidir plano por plano, pulsa **Dirigir planos** en el ensayo. Fija una versión A, cambia el movimiento de una frase y mueve el separador. **Comprobar ojos y boca** mide si un adorno o un hombro invade la cara. La [ficha de planos](SHOT_REVIEW.md) explica los controles y permite repetir la comparación desde terminal.
+
 ## Qué pedir al Wizard
 
 > Prepara una escena de anime original con dos hermanos en el andén al amanecer. Ella trae una maleta vacía. Él ha guardado un billete durante un año. Seis frases coloquiales de menos de diez palabras en español. Que él tarde un poco en responder. Enseña el billete al final. Primero quiero ver un ensayo mudo en Video 2D.
+
+> Revisa el guion sin abrir el editor. Usa `video2d_templates` con `scenes.anime.direct` y `director: {}`. Dime en qué plano empieza la respuesta del hermano y si su voz se adelanta al corte. Deja la cámara quieta para esa frase. Cuando te pida abrirlo, conserva las mismas frases y las notas de cámara.
 
 Para recuperar el texto desde el editor, abre **Del guion al anime → Cargar el último guion del Wizard** en el mismo espacio de trabajo y la misma sesión. El Wizard prepara la escena mediante `prepare_programmatic_video` con una `scene_command`. La generación y el guardado son decisiones separadas.
 
@@ -45,6 +51,19 @@ app/env/bin/python scripts/direct_anime.py --example anime-august --out prueba-a
 ```
 
 Abre `prueba-cielo/render/player.html`. Es un archivo autónomo con dibujo en vivo, pistas activables y controles de cámara. Cada ejecución pide un directorio de salida **nuevo**, incluso si la anterior falló. Cambia el valor de `--out` al repetir. Si solo quieres los documentos, omite `--sheet`, `--html` y `--mp4`.
+
+### Ensayar una indicación de cámara
+
+```sh
+app/env/bin/python scripts/direct_anime.py docs/development/procedural-video/pelos.story.json \
+  --director calm --on-words "Sardina" push --sheet --edit-camera --out por-los-pelos
+```
+
+Abre `por-los-pelos/render/player.html`, selecciona el plano de la última frase y cambia la cámara. Puedes [guardar esas notas y recuperarlas en Studio o por terminal](SHOT_REVIEW.md#dirigir-desde-otro-equipo).
+
+[El guion](pelos.story.json) incluye una entrada en carrera, un plano de espaldas y una aparición en el cielo. Para pedir las indicaciones a un modelo pequeño usa [`--camera-brief` con el servidor local](SHOT_REVIEW.md#dar-una-segunda-pasada-con-el-mp4-anterior).
+
+Para que Dani espere al segundo tramo de su frase antes de señalar, añade `--after-pause "Mira arriba"`. También puedes [pedir al modelo que elija el momento y el gesto](SHOT_REVIEW.md#encargarle-la-actuación-al-modelo) con `--acting-brief`. La toma de voz se conserva.
 
 ### Pedir diálogo a un modelo pequeño
 
@@ -80,6 +99,12 @@ Para producir el corto de una vez con las voces locales, añade a esa misma orde
 
 En Video 2D también puedes pegar las frases, elegir **Sorpresa visual** y señalar en qué frase se descubre. En el Wizard o por MCP añade `"moment":{"kind":"aurora","line":5}` dentro de `story`. Sirven también `comet`, `whale`, `signal`, `radio` y `fireflies`. El motor reserva uno de los ocho efectos, prepara la mirada y la pausa, muestra el suceso y vuelve a la reacción. Respeta las indicaciones explícitas y los límites entre lugares. Para la aurora elige `coast` y `light:"night"` para ver el reflejo en el mar.
 
+Para separar la indicación del texto hablado, con `--storyboard` puedes empezar el turno con una acotación entre corchetes. Por ejemplo, `A: [con cariño] Pregunta si la abuela seguirá despierta.` La indicación llega solo al modelo que decide las emociones. Si quieres fijar una emoción concreta, usa su nombre en minúsculas, como en `B: [quiet] Le pide que mire hacia allí.` Se admiten `quiet`, `ask`, `wonder`, `fear`, `anger`, `joy`, `sad` y `resolve`. El resto de indicaciones son sugerencias para el modelo. Para fijar la postura o el texto exacto, usa los campos del guion.
+
+Con turnos escritos como `A:` y `B:`, `--storyboard` comprueba si el diálogo generado recita una acotación de ese mismo turno. Por ejemplo, si el encargo incluye «Sonríe y saluda a la abuela» y esa oración se cuela completa en la grabación prevista, el modelo vuelve a escribir solo esa intervención antes de doblar. La corrección conserva las palabras de `--must-say`. Las llamadas figuran en `writer.json` como `voice-01`, `voice-02` y así sucesivamente.
+
+Es una comprobación acotada a ciertas acciones en castellano e inglés copiadas literalmente en una oración de cuatro palabras o más. No detecta cualquier acotación ni juzga la calidad literaria. Revisa `dialogue.json` en el ensayo. Los guiones terminados que pases directamente no se reescriben.
+
 Escribe `En orden A B A B B A, con humor y cariño.` en tu párrafo para fijar seis turnos, o empieza cada línea de la idea con `A:` o `B:`. En inglés también puedes usar `Turn order: B A A B.`. El orden explícito se verifica antes de doblar. Si el escritor devuelve los dos nombres del reparto como entradas extra al principio, se retiran solo si coinciden exactamente y quedan todos los turnos pedidos. Un orden incorrecto pasa por una corrección. Comprueba las palabras y la intención de cada frase en `dialogue.json` antes de producir una versión larga.
 
 Con `--storyboard`, el taller guarda `draft.json` cuando ya ha comprobado el diálogo, los turnos y las palabras obligatorias. Si falla la dirección, puedes editar ese archivo o ensayar con `app/env/bin/python scripts/direct_anime.py aurora-01/draft.json --out ensayo-01 --html` sin volver a llamar al escritor. El borrador usa la dirección automática. En una continuación conserva el reparto, el último escenario y el título anterior como provisional. Si la dirección termina bien, usa `story.json` para conservar también sus indicaciones.
@@ -107,6 +132,54 @@ La entrada nueva admite el texto de `--idea` o un JSON con solo `idea`. Para cam
 Con `--storyboard`, añade `--reveal 4 fireflies` para que las luciérnagas aparezcan al llegar a la cuarta frase. Funciona también con `--continue-from`. Se puede mostrar algo que los personajes nunca nombran. El escritor sigue a cargo del diálogo y la interpretación. Si quieres que lo nombren, añade `--must-say 4 "luciérnagas"`. La primera réplica es la 1.
 
 Escoge un solo efecto entre `aurora`, `comet`, `whale`, `radio`, `fireflies` y `signal`. Si recuerdan algo de ayer que no debe verse, `--reveal 3 none` pide una reacción en la tercera frase y descarta el efecto. La indicación se conserva en `draft.json` y `story.json`. En una escaleta o en un guion para MCP, usa `"moment":{"kind":"fireflies","line":4}` en la historia, o `"shot":"reaction"` en una frase sin añadir un momento.
+
+### Conservar el remate de un capítulo
+
+En la continuación de [Luz del faro](faro.story.json), Vera y Leo ven una señal. El encargo de [El código de la abuela](codigo.idea.json) pide al modelo que escriba cinco réplicas y conserva la sexta palabra por palabra.
+
+```text
+A: [ask] Quiere saber si la abuela nos ha oído.
+B: [quiet] Pide a su hermana que mire al faro.
+A: [wonder] Se sorprende al ver que la luz parpadea.
+B: [quiet] Reconoce el código secreto de la abuela.
+A: [ask] Quiere saber qué dice el mensaje.
+B: [resolve] «Abróchate la chaqueta.»
+```
+
+Con `--storyboard`, encierra **toda** una intervención después de `A:` o `B:` entre «…», “…” o comillas rectas dobles. Los corchetes opcionales van antes. El modelo recibe las intenciones y el texto literal por separado. La aplicación conserva lo que hay dentro de las comillas al preparar el diálogo, dirigirlo y solicitar la voz. Si todas las intervenciones son literales, omite la llamada de escritura del diálogo. Todavía puede pedir puesta en escena, emociones y cámara. Una cita suelta dentro de una indicación deja el resto de la frase al escritor. `--must-say` exige unas palabras dentro de la réplica y no puede contradecir un texto literal.
+
+Con tu servidor local en marcha, ajusta su dirección e identificador y ensaya el capítulo.
+
+```sh
+app/env/bin/python scripts/direct_anime.py docs/development/procedural-video/codigo.idea.json \
+  --continue-from docs/development/procedural-video/faro.story.json --storyboard \
+  --llm http://127.0.0.1:8080/v1 --model NOMBRE_LOCAL \
+  --must-say 1 "nos" --must-say 4 "de la abuela" --reveal 3 signal \
+  --reflected-light --director calm --camera-at reveal --camera-at last \
+  --camera-brief "Deja quieta la imagen mientras parpadea el faro. Acércate a Leo al traducir el mensaje de la abuela." \
+  --edit-camera --score glass --out codigo
+```
+
+Abre `codigo/render/player.html` y revisa `codigo/camera/decisions.json`. La aparición de la señal corresponde a la tercera frase y el remate, a la sexta. `--camera-at` pide al modelo una decisión por cada una de esas frases y descarta las propuestas que se salen de la selección. Los movimientos aún dependen del modelo. Si ya tienes claro el movimiento, sustituye las opciones `--camera-at` y `--camera-brief` por `--motion reveal hold --motion last push`. Elige otra carpeta de salida para el nuevo ensayo.
+
+Si prefieres producir con voces desde la primera orden, añade `--voices cpu --voice-dir app/ckpts --check-voices app/ckpts --strict-voices --retakes 2 --mp4 --quality final --review` con los modelos locales ya instalados. Revisa `voice-review.json` antes de dar el doblaje por terminado. En Studio y por MCP, usa las réplicas terminadas en `story.lines[].text`, las emociones en `beat` y las decisiones de cámara en `director.overrides` por número de frase.
+
+Para aprobar la cámara antes de doblar, descarga las notas desde el ensayo y sigue [Conservar la cámara al doblar un ensayo](SHOT_REVIEW.md#conservar-la-cámara-al-doblar-un-ensayo). Usa el archivo `codigo/recorded.json` con `--media-dir codigo/media`. Así grabas el diálogo que acabas de leer sin volver a pedirle al modelo que lo escriba.
+
+### Continuar con el mismo reparto
+
+En [Un regalo de bolsillo](bolsillo.idea.json), Vera y Leo ven una estrella fugaz. El modelo escribe cuatro frases y las dos últimas ya están decididas. Abre el JSON para cambiar las intenciones. Este ejemplo parte del capítulo anterior y fija dos movimientos sin delegarlos al guionista.
+
+```sh
+app/env/bin/python scripts/direct_anime.py docs/development/procedural-video/bolsillo.idea.json \
+  --continue-from codigo/recorded.json --storyboard \
+  --llm http://127.0.0.1:8080/v1 --model NOMBRE_LOCAL \
+  --must-say 1 "llevas" --must-say 3 "estrella" --must-say 4 "abuela" \
+  --reveal 3 comet --director calm --reflected-light \
+  --motion reveal hold --motion last push --edit-camera --score glass --out bolsillo
+```
+
+Al delegar el movimiento con `--camera-at`, el modelo decide la dirección según tu indicación. Puede interpretar el encargo de otra forma. Comprueba `camera/decisions.json` antes de grabar. Para mantener la cámara fija al aparecer la estrella y acercarla al final, usa las dos opciones `--motion` tal como aparecen en la orden.
 
 ### Conservar una pista o un remate
 
@@ -158,6 +231,8 @@ app/env/bin/python scripts/direct_anime.py voz-cielo/story.json --out pintura-ci
 ```
 
 La primera orden graba las nueve voces línea por línea y dibuja todos los fotogramas. La segunda reutiliza esas tomas y pinta dos imágenes para el mismo montaje. Para evaluar el doblaje con un Whisper ya instalado, añade `--check-voices app/ckpts --retakes 2` a la primera orden. El informe `voice-review.json` conserva la transcripción, la tasa de errores de palabras, el ritmo y las alternativas. Si hay marcas de palabra, `beforeWords` y `afterWords` miden en segundos cuánto queda fuera de lo reconocido. `checkTiming` pide revisión cuando uno de esos tramos dura al menos 0,9 segundos y cubre el 28 % de la toma o más. Es útil para descubrir una risa larga antes de una frase bien transcrita. No se recorta la pista a partir de estas estimaciones. Revisa de oído los avisos. Una separación distinta de las mismas sílabas puede levantar un aviso sin merecer otra grabación.
+
+Las tomas que reproducen las mismas palabras y pasan las comprobaciones conservan el orden de grabación. Si varias empatan con el mismo aviso de ritmo, el programa prefiere la más cercana al intervalo admitido. El aviso sigue visible para que puedas escuchar la frase antes de publicar.
 
 Para un diálogo en el que importa cada palabra, usa `--check-voices app/ckpts --strict-voices --retakes 2` junto a `--voices cpu`. La revisión normal puede aceptar una palabra distinta en una frase corta en español. La revisión estricta marca cualquier diferencia tras la normalización. Por ejemplo, si el guion dice «Bajemos ya a desayunar» y el reconocedor oye «Pájamos ya a desayunar», solo se repite esa frase. El límite sigue siendo de dos tomas adicionales. «Vajemos» suena igual y se acepta. Si cambia solo la separación de las sílabas, se conserva el aviso para escuchar. Sin `--retakes` hay informe y no se graba ninguna alternativa.
 

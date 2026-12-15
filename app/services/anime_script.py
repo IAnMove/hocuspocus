@@ -5,12 +5,13 @@ casting, output shape and seed are separate, user-owned inputs.
 """
 from __future__ import annotations
 
+import json
 from copy import deepcopy
 from functools import cache
-import json
 
-from services import anime_moment
-from services.anime_locations import IMAGE_KEYS, validate as validate_locations
+from services import anime_board, anime_moment
+from services.anime_locations import IMAGE_KEYS
+from services.anime_locations import validate as validate_locations
 from services.anime_media import requests_for
 from services.scene_cels import CEL_SCHEMA
 from services.video2d_catalogs import ANIME_EXAMPLES
@@ -20,6 +21,8 @@ SAMPLES = {row["id"]: row["script"] for row in ANIME_EXAMPLES["entries"]}
 BEATS = ["quiet", "ask", "wonder", "fear", "anger", "joy", "sad", "resolve"]
 ANGLES = ["auto", "wide", "two", "close", "push", "reaction", "profile", "detail", "back", "sky"]
 SPEAKERS = ["vivian", "ryan", "serena", "aiden", "ono_anna", "sohee", "uncle_fu", "dylan", "eric"]
+GESTURES = ["rest", "nod", "listen", "heart", "point", "reach", "wave", "brace"]
+GAZES = ["partner", "sky", "horizon", "down", "away"]
 LOOKS = ["pilot", "courier", "runner", "scholar"]
 DESCRIPTION = (
     "Direct a short anime from dialogue. Read-only rehearsal, no models, no saves. "
@@ -28,12 +31,19 @@ DESCRIPTION = (
     '{"who":"B","text":"Yes."}]}}. No timings. Optional place (empty set) and detail (a story object) '
     'guide Qwen Image. Optional story.moment={"kind":"aurora","line":2} stages the reveal and directs both '
     "actors. Use aurora, comet, whale, fireflies, signal or radio. Line numbers start at 1. "
+    'For a delayed gesture after the longest internal pause set afterPause:true on that line. '
+    "In rehearsal the timing is estimated from punctuation. "
+    "Set input.reflectedLight=true to light faces and clothes with fireflies, comet, aurora or signal. "
     "Set eyelids on a spoken line from 0 (normal blinking) to 1 (eyes closed while speaking). "
     'To continue a scene, set story.opening="continue" and use when="scene" plus elapsed seconds on an effect. '
     "Full returns result.document, timeline and proposed generation.image / generation.speech "
     "commands. Run them only when requested. Call again with the same workspace and assets containing the returned "
     "background and detail filenames and ordered takes, one per line. The final edit follows actual recordings. "
-    "Without takes the motion and on-screen dialogue are estimated. Never invent asset names."
+    "Without takes the motion and on-screen dialogue are estimated. Never invent asset names. "
+    'Optional director={} returns a shot list, reframes faces, adds depth and chooses motion. '
+    'Try director={"style":"calm","overrides":[{"line":2,"motion":"hold"}]}. '
+    "Motion is hold/left/right/push/pull. Use shot instead of line with the returned director.revision. "
+    "Shots and lines start at 1. Frame ranges start at 0 and exclude endFrame."
 )
 
 
@@ -52,9 +62,10 @@ def _words(size, *, spoken=False):
 _LINE = _object({"who": {"enum": ["A", "B"]}, "text": _words(180, spoken=True),
                  "take": {"type": "integer", "minimum": 1, "maximum": 1000},
                  "pause": {"type": "number", "minimum": .1, "maximum": 6},
-                 "look": {"enum": ["partner", "sky", "horizon", "down", "away"]},
+                 "look": {"enum": GAZES},
                  "eyelids": {"type": "number", "minimum": 0, "maximum": 1},
-                 "gesture": {"enum": ["rest", "nod", "listen", "heart", "point", "reach", "wave", "brace"]},
+                 "afterPause": {"type": "boolean"},
+                 "gesture": {"enum": GESTURES},
                  "beat": {"enum": BEATS}, "shot": {"enum": ANGLES}}, "who", "text")
 _PLATE = CEL_SCHEMA["oneOf"][1]["properties"]
 _MARK = {"type": "number", "minimum": 0, "maximum": 100}
@@ -100,6 +111,8 @@ _ROLE = _object({"name": _words(36), "look": {"enum": LOOKS}, "voice": {"enum": 
 _FILE = {"type": "string", "minLength": 1, "maxLength": 240,
          "pattern": r"^[^/\\:%?#\x00-\x1f]+[.][a-zA-Z0-9]+(?![\s\S])"}
 PROPERTIES = {
+    "director": anime_board.DIRECTOR,
+    "reflectedLight": {"type": "boolean"},
     "story": {"oneOf": [STORY, {"type": "string", "enum": list(SAMPLES)}]},
     "workspace": {"type": "string", "pattern": r"^[A-Za-z0-9][A-Za-z0-9_-]{0,119}(?![\s\S])"},
     "cast": _object({"A": _ROLE, "B": _ROLE}),

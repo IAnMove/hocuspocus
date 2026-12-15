@@ -1,9 +1,15 @@
 /** Offline transport. With a soundtrack the media clock owns the picture, even on a slow device. */
 import { groups, picture, type Clip, type Group } from './celPlayerPicture'
+import { playbackFrame } from '../src/lib/scene2d/cel/shots'
+import { cameraDesk } from './celPlayerDirector'
+import type { Defaults } from './animation/offlineBoard'
+import type { Board } from '../src/lib/scene2d/cel/storyboard'
+
+declare const WITH_DIRECTOR: boolean
 
 declare const CEL_TERMS: Record<'es' | 'en', { option: Record<string, string>; mouths: Record<string, string> }>
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
-const clips = JSON.parse(byId('clips').textContent!) as Clip[]
+const clips = JSON.parse(byId('clips').textContent!) as (Clip & { board?: Board; defaults?: Defaults })[]
 const canvas = byId<HTMLCanvasElement>('canvas')
 const pick = byId<HTMLSelectElement>('pick')
 const speed = byId<HTMLSelectElement>('speed')
@@ -16,6 +22,7 @@ const compose = (source: Clip) => picture(canvas, source, hidden, Number(quality
 const audio = new Audio()
 let spanish = location.hash === '#es' || navigator.language.startsWith('es')
 let clip = clips[0]
+let desk: ReturnType<typeof cameraDesk> | undefined
 let film: ReturnType<typeof picture>
 let frame = -1, shot = -1, captions = false
 let playing = false, generation = 0, origin = 0
@@ -51,6 +58,7 @@ function markCut() {
   buttons[shot]?.removeAttribute('aria-current')
   buttons[idx]?.setAttribute('aria-current', 'true')
   shot = idx
+  desk?.update(shot)
   const active = buttons[idx] as HTMLElement | undefined
   const rail = byId('cuts')
   if (active) rail.scrollLeft = Math.max(0, active.offsetLeft - rail.offsetLeft - (rail.clientWidth - active.clientWidth) / 2)
@@ -84,15 +92,25 @@ function jump(value: number) {
 function tick(id: number) {
   if (id !== generation) return
   const t = clip.audio ? audio.currentTime : (performance.now() - origin) / 1000 * Number(speed.value)
-  render(Math.floor(t * film.fps + 1e-6))
+  const target = playbackFrame(frame, t, film.fps)
+  if (desk?.looping() && (target >= (film.starts[shot + 1] ?? film.last + 1) || (clip.audio && audio.ended))) {
+    replay()
+    return
+  }
+  render(target)
   if (t >= film.duration || (clip.audio && audio.ended)) { render(film.last); pause(); return }
   requestAnimationFrame(() => tick(id))
+}
+
+function replay() {
+  jump(film.starts[shot])
+  void toggle()
 }
 
 async function toggle() {
   if (byId<HTMLButtonElement>('play').disabled) return
   if (playing) { pause(); return }
-  if (frame === film.last) render(0)
+  if (frame === film.last) render(desk?.looping() ? film.starts[shot] : 0)
   const id = ++generation
   playing = true
   labels()
@@ -191,6 +209,11 @@ function loadArt(source: Clip) {
 function select(index: number) {
   pause()
   clip = clips[index]
+  if (WITH_DIRECTOR && clip.board && clip.defaults) {
+    const { scene, board, defaults } = clip
+    desk = cameraDesk({ scene, board, defaults }, say, drawing => { clip = { ...clip, scene: drawing }; redraw() }, replay, jump)
+    clip = { ...clip, scene: desk.initial }
+  }
   loadArt(clip)
   hidden.clear()
   film = compose(clip)

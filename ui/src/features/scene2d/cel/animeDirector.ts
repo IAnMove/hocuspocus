@@ -1,3 +1,6 @@
+import i18n from '../../../i18n'
+import { cameraSettings, forRetake, readBoard } from './cameraNotes'
+import type { ReviewedBoard } from '../../../lib/scene2d/cel/storyboard'
 import { parseSceneFile } from '../../../lib/sceneFile'
 import examples from '../../../../../app/shared/anime_examples.json' with { type: 'json' }
 import { assertStudioImageGenerationCommand, type StudioImageGenerationCommand } from '../../studio/generationSpec'
@@ -12,7 +15,16 @@ type Spec = Record<string, unknown>
 export const animeExamples = examples.entries
 export type AnimeDraft = {
   source: Spec; document: ReturnType<typeof parseSceneFile>; media: Job[]; cuts: { start: number }[]
-  mode: 'recorded' | 'rehearsal'; energy: boolean
+  mode: 'recorded' | 'rehearsal'; energy: boolean; director?: ReviewedBoard
+}
+
+export function scriptFields(box: HTMLElement) {
+  const values = new FormData()
+  for (const element of box.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[name]')) {
+    if (element.matches('input[type="checkbox"]:not(:checked)')) continue
+    values.set(element.name, element.value)
+  }
+  return values
 }
 
 export function readScript(script: string, fields: Spec, invalid: string): Spec {
@@ -67,7 +79,35 @@ export async function rehearse(source: Spec, workspace: string, signal: AbortSig
   for (const job of result.media) validateJob(job, workspace)
   const document = parseSceneFile(JSON.stringify(result.document))
   const energy = result.warnings?.some((w: { code: string }) => w.code === 'using_audio_energy')
-  return { source, document, media: result.media, mode: result.mode, energy, cuts: result.cuts }
+  const director = readBoard(result.director, result.cuts, document.duration)
+  return { source, document, media: result.media, mode: result.mode, energy, cuts: result.cuts, director }
+}
+
+function sameCut(before: ReviewedBoard, after: ReviewedBoard) {
+  return before.shots.length === after.shots.length && before.shots.every((s, i) => {
+    const next = after.shots[i]
+    return s.line === next.line && s.stage === next.stage && s.angle === next.angle && s.view === next.view &&
+      s.startFrame === next.startFrame && s.endFrame === next.endFrame
+  })
+}
+
+/** Change only a performance cue. Explicit shot notes have to be anchored to the new drawing again. */
+export async function timeGesture(draft: AnimeDraft, line: number, workspace: string, signal: AbortSignal) {
+  const source = structuredClone(draft.source)
+  const { lines } = source.story as { lines: { afterPause?: boolean }[] }
+  const row = lines[line - 1]
+  if (row.afterPause) delete row.afterPause
+  else row.afterPause = true
+  const notes = cameraSettings(draft)
+  const overrides = notes.overrides?.filter(n => 'line' in n)
+  source.director = { ...notes, revision: undefined, overrides }
+  const next = await rehearse(source, workspace, signal)
+  if (overrides?.length === notes.overrides?.length) return next
+  if (!draft.director || !next.director || !sameCut(draft.director, next.director)) {
+    throw new Error(i18n.t('scene3d:cel.board.timingChanged'))
+  }
+  source.director = { ...notes, revision: next.director.revision }
+  return rehearse(source, workspace, signal)
 }
 
 function pause(signal: AbortSignal) {
@@ -134,7 +174,7 @@ export async function recordDraft(draft: AnimeDraft, workspace: string, art: boo
   }
   signal.throwIfAborted()
   if (takes.length) assets.takes = takes
-  return rehearse({ ...draft.source, assets }, workspace, signal)
+  return rehearse({ ...forRetake(draft), assets }, workspace, signal)
 }
 
 type Spoken = { text: string; who: string; take?: number }
@@ -159,7 +199,7 @@ export function takesFor(draft: AnimeDraft) {
 export async function retakeDraft(draft: AnimeDraft, workspace: string, index: number, signal: AbortSignal) {
   const line = takesFor(draft)[index]
   if (!line || line.take >= 1000) throw new Error('Invalid voice pickup')
-  const request = structuredClone(draft.source) as Recorded
+  const request = structuredClone(forRetake(draft)) as Recorded
   const { takes, ...art } = request.assets
   request.story.lines[index].take = line.take + 1
   const proposal = await rehearse({ ...request, assets: art }, workspace, signal)

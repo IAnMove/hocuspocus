@@ -103,6 +103,21 @@ en 1. También puedes usar `aurora`, `comet`, `whale`, `signal` o `fireflies`.
 Deja un hueco libre entre los ocho efectos. Conserva los planos que quieras
 fijar y usa `shot:"auto"` para que el motor elija los demás.
 
+Si un personaje explica primero y señala después, prueba **una** réplica con
+`afterPause`. Mantén las poses que ya hubiera fijado el usuario. En
+`video2d_templates` elige la operación `scenes.anime.direct` y pasa como entrada
+el siguiente ensayo.
+
+```json
+{"version":1,"input":{"director":{},"story":{"title":"Desde el andén","lines":[{"who":"A","text":"¿Es un perro?"},{"who":"B","text":"No es un perro. Mira arriba.","gesture":"point","look":"sky","afterPause":true}]}}}
+```
+
+Busca `gestureCue` en el plano de esa línea. `estimate` es un ensayo por
+puntuación. Con las tomas, comprueba si cambió a `voice`. Si devuelve
+`noPause`, se mantiene el gesto habitual. No prometas sincronización con una
+palabra exacta. Para [delegar la elección del gesto en terminal](../development/procedural-video/SHOT_REVIEW.md#encargarle-la-actuación-al-modelo)
+usa `--acting-brief`. En MCP y en el Wizard el agente escoge esos campos directamente.
+
 Revisa los planos de `result.cuts` y las frases de `result.timeline`.
 Sin tomas son duraciones aproximadas con subtítulos. `result.media`
 contiene propuestas, sin trabajos en cola. Solo si se ha pedido producir,
@@ -113,6 +128,31 @@ Para volver a montar, pasa los nombres reales de las grabaciones en
 `assets.background` y `assets.detail` son opcionales. Puedes seguir
 con el paso 7 usando `result.document`. La [guía del director](../development/procedural-video/ANIME_DIRECTOR.md)
 incluye varias localizaciones, edición de una sola toma y el recorrido del Wizard.
+
+### Revisar y corregir una toma
+
+Para que una luz dibujada siga a los personajes, activa `input.reflectedLight: true` en `scenes.anime.direct` y elige `fireflies`, `comet`, `signal` o `aurora` en `input.story.moment.kind`. En el [guion del faro](../development/procedural-video/faro.story.json), el reflejo aparece cuando Vera descubre las luciérnagas. Conserva la opción al completar las tomas de voz. Comprueba la cara antes y después de la aparición de la luz.
+
+En `scenes.anime.direct`, añade `input.director` para activar la dirección por planos. Una primera llamada compacta basta para decidir qué frase dirigir.
+
+Si recibes un `camera.json` del [reproductor editable](../development/procedural-video/SHOT_REVIEW.md#dirigir-desde-otro-equipo) o de Studio, comprueba que `revision` coincide con la de este montaje. Usa el objeto completo como valor de `input.director`. Contiene solo `style`, `scenery`, `revision` y `overrides`. El resto de `input` se conserva. Si la revisión cambia, pide una ficha nueva y revisa las indicaciones antes de aplicarlas. La ficha de diagnóstico `director.json` sirve para consultar el resultado.
+
+```json
+{"version":1,"input":{"story":"anime-sky","director":{"style":"calm","scenery":"auto"}}}
+```
+
+Lee `result.director.shots`. Cada `shot` y cada frase se numeran desde 1. `line` es la frase principal. `lines` incluye todas las que se oyen, también cuando una voz cruza un corte. Un intervalo `[startFrame,endFrame)` incluye el primero y deja fuera el último. Los fotogramas se numeran desde 0. La respuesta compacta no copia el diálogo. Si necesitas el texto o la puesta en escena, pide `full:true`.
+
+Para dejar quieta la cámara en la segunda frase, conserva el guion y las indicaciones de los demás planos. Envía el conjunto completo de notas.
+
+```json
+{"version":1,"input":{"story":"anime-sky","full":true,"director":{"style":"calm","scenery":"auto","overrides":[{"line":2,"motion":"hold"}]}}}
+```
+
+* Elige `hold`, `left`, `right`, `push` o `pull`. Cada plano admite una indicación. Un detalle conserva su propia lente y solo acepta `hold`.
+* Para una entrada sin frase usa `{"shot":1,"motion":"left"}` en la lista e incluye como `input.director.revision` el valor íntegro de `result.director.revision`. Si cambia el montaje, pide la nueva lista y comprueba el plano. Usa notas por frase para conservarlas al volver a grabar.
+* Revisa `result.director.shots[].review` en la respuesta completa. `issues` recoge intervalos pendientes. `reframed` indica una corrección aplicada. `linked` identifica una cámara que continúa desde la frase anterior.
+* En el Wizard, `video2d_templates` acepta `operation: "scenes.anime.direct"` con ese `input` para consultar la lista en el espacio activo. Usa `prepare_programmatic_video` con `scene_command` para abrirla. El análisis del MP4, la comparación de versiones y los comandos de terminal se explican en [Dirigir y revisar planos](../development/procedural-video/SHOT_REVIEW.md).
 
 ### Alternativa sin imágenes ni vídeo generados
 

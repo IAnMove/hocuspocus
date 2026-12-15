@@ -6,6 +6,7 @@ import { backHair, frontHair } from './hair'
 import { leg, stride } from './stride'
 import { rearCoat, rearHead } from './reverse'
 import { sideHead } from './profile'
+import { neck, spine } from './landmarks'
 
 function hand(c: Ctx, f: Acting, a: Fabric, near: boolean) {
   const action = near ? f.beat.action : 'rest'
@@ -118,7 +119,7 @@ export function paintActor(c: Ctx, actor: Actor, f: Acting) {
   leg(c, -1, body, a)
   c.translate(0, body.hip)
   c.rotate(f.pose[0] * DEG)
-  c.translate(0, -506)
+  c.translate(0, -spine)
   const back = f.beat.view === 'back'
   if (!back) ribbon(c, f, a)
   arm(c, f, a, false)
@@ -129,7 +130,8 @@ export function paintActor(c: Ctx, actor: Actor, f: Acting) {
   c.restore()
   if (back && !a.hoodie) ribbon(c, f, a)
   c.save()
-  c.translate(5 + f.yaw * 3, 245 + f.breath)
+  const pivot = neck(f)
+  c.translate(pivot.x, pivot.y)
   c.rotate(f.pose[1] * DEG)
   if (back) rearHead(c, f, a)
   else if (f.beat.view === 'profile') sideHead(c, f, a)

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { AnimatorScene } from '../../../lib/scene2d/types'
 import { PALETTES } from '../../../lib/scene2d/cel/contract'
 import { actorScript } from './lastScript'
-import { animeExamples, readScript, recordDraft, rehearse, retakeDraft, type AnimeDraft } from './animeDirector'
+import { animeExamples, readScript, recordDraft, scriptFields, rehearse, retakeDraft, timeGesture, type AnimeDraft } from './animeDirector'
 import { button, field, highlight, useCelLabel } from './labels'
 import { AnimeReview } from './AnimeReview'
 
@@ -21,6 +21,7 @@ function setup(values: FormData, scene: AnimatorScene) {
     language: values.get('language'), cast: { A: role('A'), B: role('B') }, set: values.get('set'),
     format: scene.width === scene.height ? 'square' : scene.width > scene.height ? 'landscape' : 'portrait',
     seed: Number(values.get('seed')),
+    ...(values.has('reflectedLight') && { reflectedLight: true }),
   }
 }
 
@@ -54,6 +55,9 @@ function Moment({ script }: { script: string }) {
         {lines.map((line, i) => <option key={i} value={i + 1}>{i + 1} · {line.slice(0, 50)}</option>)}
       </select></label>
       <p>{t('momentHint')}</p>
+      {['comet', 'aurora', 'signal', 'fireflies'].includes(kind) && <label className="flex items-start gap-1">
+        <input type="checkbox" name="reflectedLight" />{t('reflectedLight')}
+      </label>}
     </>}
   </>
 }
@@ -87,14 +91,6 @@ function Details({ script }: { script: string }) {
   </>
 }
 
-function fieldsOf(box: HTMLElement) {
-  const values = new FormData()
-  for (const element of box.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[name]')) {
-    values.set(element.name, element.value)
-  }
-  return values
-}
-
 function ScriptEditor({ workspace, scene, onUpdate, onSelect, onSeek }: Props) {
   const t = useCelLabel()
   const [script, setScript] = useState(t('demoLines'))
@@ -109,7 +105,7 @@ function ScriptEditor({ workspace, scene, onUpdate, onSelect, onSeek }: Props) {
   function run(art = false, speech = false) {
     return prepare(signal => preview && (art || speech)
       ? recordDraft(preview, workspace, art, speech, signal, show)
-      : rehearse(readScript(script, setup(fieldsOf(fields.current!), scene), t('badScript')), workspace, signal))
+      : rehearse(readScript(script, setup(scriptFields(fields.current!), scene), t('badScript')), workspace, signal))
   }
   async function prepare(make: (signal: AbortSignal) => Promise<AnimeDraft>, index?: number) {
     if (pending.current) return
@@ -153,10 +149,17 @@ function ScriptEditor({ workspace, scene, onUpdate, onSelect, onSeek }: Props) {
     </fieldset>
     {progress && <p role="status">{progress} <button type="button" className={button} onClick={() => pending.current?.abort()}>{t('cancel')}</button></p>}
     {error && <p role="alert" className="break-words text-amber-300">{error}</p>}
-    {preview && !progress && <AnimeReview workspace={workspace} draft={preview} apply={() => apply(preview)} generate={run}
+    {preview && <fieldset className="min-w-0" disabled={!!progress} title={progress || undefined}><AnimeReview workspace={workspace} draft={preview} apply={() => apply(preview)} generate={run}
+      timing={line => void prepare(signal => timeGesture(preview, line, workspace, signal))}
+      direct={notes => void prepare(signal => {
+        const source = { ...preview.source }
+        if (notes) source.director = notes
+        else delete source.director
+        return rehearse(source, workspace, signal)
+      })}
       index={review?.index} previous={review?.previous}
       undo={() => review?.previous && setReview({ source: scene, draft: review.previous, index: review.index })}
-      retake={index => void prepare(signal => retakeDraft(preview, workspace, index, signal), index)} />}
+      retake={index => void prepare(signal => retakeDraft(preview, workspace, index, signal), index)} /></fieldset>}
   </div>
 }
 

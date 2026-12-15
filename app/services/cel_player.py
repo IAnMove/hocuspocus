@@ -5,10 +5,10 @@ import base64
 import hashlib
 import html
 import json
-from pathlib import Path
 import re
 import subprocess
 import tempfile
+from pathlib import Path
 
 from services.audio_mix import duck_db, mix_audio_only
 from services.cel_artwork import embed_art
@@ -129,17 +129,43 @@ def _fonts(clips: list[dict]) -> tuple[str, str]:
     return "\n".join(css), _font_credits(faces, directory)
 
 
-def write_player(episodes: list[tuple[dict, Path]], destination: Path, *, captions: bool = False) -> None:
+def _camera_board(board: dict) -> dict:
+    """The offline editor computes the reviews again. Omit transcripts, provenance and layer sources."""
+    public = _pick(board, ("fps", "frames", "revision", "style", "scenery", "crossingLines"))
+    fields = ("shot", "startFrame", "endFrame", "line", "lines", "stage", "set", "actors",
+              "beat", "view", "angle", "motion", "reason", "gestureCue")
+    public["shots"] = [_pick(shot, fields) for shot in board["shots"]]
+    return public
+
+
+def _clips(episodes, captions, camera):
+    if camera and len(episodes) != 1:
+        raise ValueError("A camera editor needs a single episode")
+    for scene, root in episodes:
+        # Keep the original framing for reversible edits. The mix and the artwork come from the final cut.
+        drawing = {**scene, "layers": camera["layers"]} if camera else scene
+        public = playback_document(drawing, captions)
+        art = embed_art(public, root)
+        clip = {"scene": public, "audio": _soundtrack(scene, root)}
+        if art:
+            clip["art"] = art
+        if camera:
+            clip["board"] = _camera_board(camera["board"])
+            clip["defaults"] = camera["defaults"]
+        yield clip
+
+
+def write_player(episodes: list[tuple[dict, Path]], destination: Path, *, captions: bool = False,
+                 camera: dict | None = None) -> None:
     """Takes validated cel scenes and local audio directories. All user data stays in inert JSON."""
     screens = any(scene.get("sfx") for scene, _ in episodes)
-    player = _build("--effects") if screens else _build()
+    flags = ["--effects"] if screens else []
+    if camera:
+        flags.append("--edit-camera")
+    player = _build(*flags)
     if "</script" in player.lower():
         raise ValueError("Unexpected closing script tag in player bundle")
-    clips = []
-    for scene, root in episodes:
-        public = playback_document(scene, captions)
-        art = embed_art(public, root)
-        clips.append({"scene": public, "audio": _soundtrack(scene, root), **({"art": art} if art else {})})
+    clips = list(_clips(episodes, captions, camera))
     data = json.dumps(clips, ensure_ascii=True, allow_nan=False, separators=(",", ":")).replace("<", "\\u003c")
     licenses = [ROOT / "LICENSE", ROOT / "app" / "LICENSE.txt"]
     if screens:

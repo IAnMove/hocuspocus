@@ -5,7 +5,7 @@ Use only ids and filenames from the series bible for characters, kits, poses, lo
 
 Check kit animations, approved poses and missing sounds. For world3d.templates.plan and .suggest pass speakers and cast_size including listeners. Assign castSlots. Optional 2D advice: call series.shot.direct with duration, mood, cast back to front and timed lines. Check warnings. Only custom renderers apply the camera keys and gestures.
 
-For drawn anime try `scenes.anime.direct` with `{"story":"anime-sky","full":true}`. Inspect `result.media` before generating. `scenes.catalog` kind `cels` has scripts and presets for `scenes.cels.compose`.
+Try `scenes.anime.direct` with `{"story":"anime-sky","director":{},"full":true}`. Check `result.director.shots` and `result.media` first. Use `director.overrides=[{"line":2,"motion":"hold"}]` to lock line 2. `scenes.catalog` kind `cels` lists scripts and `scenes.cels.compose` presets.
 
 ## The shape of the work
 

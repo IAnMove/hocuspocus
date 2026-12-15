@@ -2,19 +2,35 @@
 from __future__ import annotations
 
 import argparse
-from html import escape
 import json
 import os
-from pathlib import Path
+import subprocess
 import sys
+from html import escape
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "app")]
 
-from scripts.anime import dubbing, media, outline, phrases, pickup, score, storyboard, writer  # noqa: E402
-from scripts.anime.transport import LocalAPI  # noqa: E402
-from scripts.compose_cels import QUALITIES, produce  # noqa: E402
-from services import anime_script, cel_composition, video2d_compile  # noqa: E402
+from fastapi import HTTPException
+from services import anime_script, cel_composition
+
+from scripts.anime import (
+    direction,
+    dubbing,
+    media,
+    outline,
+    performance,
+    phrases,
+    pickup,
+    recut,
+    rehearsal,
+    score,
+    storyboard,
+    writer,
+)
+from scripts.anime.transport import LocalAPI
+from scripts.compose_cels import QUALITIES, produce
 
 DEFAULT_MODELS = ROOT / "app" / "ckpts"
 
@@ -23,6 +39,8 @@ def parser():
     cli = argparse.ArgumentParser(description=__doc__)
     source = cli.add_mutually_exclusive_group(required=True)
     source.add_argument("source", nargs="?", type=Path, help="Local JSON story, production input, idea or scenes.anime.direct command")
+    source.add_argument("--recut", type=Path, metavar="PRODUCTION",
+                        help="Review an existing MP4 and re-direct the same takes, frames and score in a new folder")
     source.add_argument("--idea", help="Premise or A: and B: outline, one turn per line")
     source.add_argument("--example", choices=tuple(anime_script.SAMPLES), help="Rehearse a built-in editable script")
     cli.add_argument("--out", type=Path, required=True, help="Create this new production folder")
@@ -41,6 +59,7 @@ def parser():
     local.add_argument("--note", help="One short editorial instruction for --revise")
     local.add_argument("--thinking", choices=("auto", "on", "off"), default="auto")
     local.add_argument("--response", choices=("json", "plain"), default="json", help="Use plain for servers without JSON mode")
+    direction.add_options(cli)
     gen = cli.add_argument_group("Optional media. With default settings, prepare a rehearsal without loading models")
     gen.add_argument("--art", choices=("none", "cached", "gpu"), default="none",
                      help="Generate stills locally or require --reuse hits without touching the GPU")
@@ -61,6 +80,7 @@ def parser():
     delivery.add_argument("--sheet", action="store_true", help="PNG shot contact sheet")
     delivery.add_argument("--html", action="store_true", help="Offline player with optional dialogue captions")
     delivery.add_argument("--mp4", action="store_true")
+    delivery.add_argument("--review", action="store_true", help="Check cuts in the exported MP4 and save visual strips")
     delivery.add_argument("--quality", choices=QUALITIES, default="draft")
     return cli
 
@@ -74,7 +94,7 @@ def _input(path):
         raise ValueError("Script file exceeds 128 KiB")
     obj = json.loads(path.read_text(encoding="utf-8-sig"))
     if not isinstance(obj, dict):
-        raise ValueError("Expected a JSON object")
+        raise TypeError("Expected a JSON object")
     if "operation" in obj:
         if obj["operation"] != anime_script.OPERATION or obj.get("version") != 1 or not isinstance(obj.get("input"), dict):
             raise ValueError("Use a version 1 scenes.anime.direct request")
@@ -138,42 +158,75 @@ def captions(rows):
     return "WEBVTT\n\n" + "\n\n".join(cues) + "\n"
 
 
-def direct(args):
-    folder = args.out
+def _preflight(args):
+    if args.review and not args.mp4:
+        raise ValueError("--review requires --mp4")
     if args.strict_voices and not args.check_voices:
         raise ValueError("--strict-voices requires --check-voices")
     if "cached" in (args.art, args.voices) and not args.reuse:
         raise ValueError("Use --reuse to choose an earlier production for cached media")
     if args.reuse and not (args.reuse / "media").is_dir():
         raise ValueError("--reuse expects a production directory containing media/")
+
+
+def direct(args):
+    _preflight(args)
+    camera = direction.preflight(args)
+    folder = args.out
+    previous = recut.load(args, _input) if args.recut else None
     folder.mkdir(parents=True, exist_ok=False)
-    spec = _script(args)
+    spec = direction.configure(previous.spec if previous else _script(args), args, camera)
     initial = anime_script.plan(spec)
     dubbing.validate(args, spec)
     dump(folder / "story.json", spec)
     dump(folder / "media.commands.json", initial["media"])
     sources = args.media_dir or (args.source.parent if args.source else Path.cwd())
-    ready, report = media.prepare(spec, sources, folder, args)
+    approval = rehearsal.approve(spec, sources) if args.rehearsal_camera else None
+    ready, report = media.prepare(spec, previous.movie.parent if previous else sources, folder, args)
     if args.check_voices:
         spec, ready, checks = dubbing.review(spec, ready, report, args)
         dump(folder / "voice-review.json", checks)
         dump(folder / "story.json", spec)
         dump(folder / "media.commands.json", anime_script.plan(spec)["media"])
+    if approval:
+        # Keep a reusable copy of the takes even when a change of staging prevents the transfer.
+        dump(folder / "recorded.json", {k: v for k, v in ready.items() if k != "director"})
+        ready, transfer = approval.transfer(ready, folder / "media")
+        dump(folder / "camera-transfer.json", transfer)
     dump(folder / "recorded.json", ready)
-    command = {"version": 1, "operation": anime_script.OPERATION, "input": {**ready, "full": True}}
+    if args.acting_brief:
+        spec, ready = performance.direct(spec, ready, args, dump)
+        dump(folder / "story.json", spec)
+        dump(folder / "recorded.json", ready)
     work = folder / "media"
-    result = video2d_compile.execute(command, workspace_dir=lambda _: str(work))["result"]
-    if args.score:
+    result, before, source = direction.compile_scene(ready, args, dump, previous)
+    if previous:
+        previous.copy_score(result, work, report)
+    elif args.score:
         score.attach(result["document"], result["timeline"], initial["seed"], args.score, work)
         result.update(cel_composition.prepared(result["document"]))
         report.append({"provider": "score", "theme": args.score})
     log = {k: result[k] for k in ("state", "mode", "sha256", "timeline", "cuts", "warnings")}
+    if "director" in result:
+        log["director"] = result["director"]
     dump(folder / "production.json", {**log, "batches": report})
     (folder / "dialogue.vtt").write_text(captions(result["timeline"]), encoding="utf-8")
     dump(work / "scene.json", result["document"])
-    produce(work / "scene.json", folder / "render", html=args.html, captions=args.html,
+    html = args.html or args.edit_camera
+    produce(work / "scene.json", folder / "render", html=html, captions=html, camera=source,
             mp4=args.mp4, sheet=args.sheet, quality=args.quality)
+    _inspect(folder, result, initial, before, args.review)
     return log
+
+
+def _inspect(folder, result, initial, before, enabled):
+    from scripts.review_video import review
+
+    after = None
+    if enabled:
+        after = review(folder, folder / "review", language=initial["language"], check_faces="director" in result)
+    if before:
+        dump(folder / "camera-comparison.json", recut.compare(before, result, after))
 
 
 def main():
@@ -182,7 +235,7 @@ def main():
     os.environ.setdefault("HOCUS_SCENE_RENDER_DEVICE", "cpu")
     try:
         log = direct(args)
-    except Exception as error:
+    except (HTTPException, OSError, ValueError, TypeError, LookupError, RuntimeError, subprocess.SubprocessError) as error:
         draft = args.out / "draft.json"
         if (args.storyboard and not isinstance(error, FileExistsError)
                 and draft.is_file() and not (args.out / "story.json").exists()):

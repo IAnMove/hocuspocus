@@ -45,9 +45,13 @@ function bug(c: Ctx, point: ReturnType<typeof flight>, color: string) {
   c.restore()
 }
 
-export function fireflies(c: Ctx, p: Plate, t: number, width: number) {
+export function swarm(p: Plate, t: number, width: number, visit: (point: ReturnType<typeof flight>, color: string) => void) {
   const seed = p.seed ?? 41, color = p.color ?? '#ffcd48', period = p.period ?? 12
   const time = p.reducedMotion ? period * .49 : Math.max(0, t)
   const count = Math.round(68 * clamp((p.intensity ?? 1) / 2) * 2)
-  for (let i = 0; i < count; i++) bug(c, flight(seed, i, time, period, width, p.wind ?? .6), color)
+  for (let i = 0; i < count; i++) visit(flight(seed, i, time, period, width, p.wind ?? .6), color)
+}
+
+export function fireflies(c: Ctx, p: Plate, t: number, width: number) {
+  swarm(p, t, width, (point, color) => bug(c, point, color))
 }

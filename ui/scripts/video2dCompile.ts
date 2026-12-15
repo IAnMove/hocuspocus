@@ -11,6 +11,7 @@ import { buildTextTemplate, TEXT_TEMPLATES } from '../src/lib/kineticText/templa
 import { importLrc, importPlainLyrics, importSrt, importTimingBundle, parseSceneLyrics, type SceneLyrics } from '../src/lib/kineticText/lyrics.ts'
 import type { KineticText } from '../src/lib/kineticText/types.ts'
 import type { Scene } from '../src/types/index.ts'
+import { directAnimation, type FramingRequest } from './animation/directAnimation.ts'
 import { composeCels, type Direction } from '../src/lib/scene2d/cel/compose.ts'
 
 const Y_MIN = 12
@@ -212,6 +213,7 @@ function dispatch(payload: unknown) {
   if (!body.input || typeof body.input !== 'object' || Array.isArray(body.input)) throw new CodedError('compile_bad_envelope', 'input')
   const input = body.input as Record<string, unknown>
   if (body.operation === 'scenes.cels.compose') return compileCels(input)
+  if (body.operation === 'anime.framing') return directAnimation(input as FramingRequest)
   if (body.operation === 'scenes.template.compile') return compileTemplate(input)
   if (body.operation === 'scenes.text.template') return compileText(input)
   if (body.operation === 'scenes.lyrics.import') return compileLyrics(input)

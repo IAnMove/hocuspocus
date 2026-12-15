@@ -11,7 +11,7 @@ import { actorOffset } from '../src/lib/scene2d/cel/stride'
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' })
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, Event: dom.window.Event,
   localStorage: dom.window.localStorage, sessionStorage: dom.window.sessionStorage })
-const { readScript, recordDraft, rehearse, retakeDraft, takesFor } = await import('../src/features/scene2d/cel/animeDirector')
+const { readScript, recordDraft, rehearse, retakeDraft, scriptFields, takesFor, timeGesture } = await import('../src/features/scene2d/cel/animeDirector')
 const { actorScript, rememberScript } = await import('../src/features/scene2d/cel/lastScript')
 const original = globalThis.fetch
 test.afterEach(() => { globalThis.fetch = original; localStorage.clear() })
@@ -87,6 +87,20 @@ function admission(replayed = false) {
     artifacts: [], pipelineIds: [], result: { task_id: 'task-1', job_id: 'job-1', workspace: 'moon', status: 'queued' } },
   replayed }
 }
+
+test('a visible reflected light option stays opt-in when changing the moment or rehearsing again', () => {
+  const box = document.createElement('fieldset')
+  box.innerHTML = '<select name="moment"><option>fireflies</option></select><input name="reflectedLight" type="checkbox">'
+  const checkbox = box.querySelector('input')!
+  assert.equal(scriptFields(box).get('moment'), 'fireflies')
+  assert.equal(scriptFields(box).has('reflectedLight'), false)
+  checkbox.checked = true
+  assert.equal(scriptFields(box).has('reflectedLight'), true)
+  checkbox.checked = false
+  assert.equal(scriptFields(box).has('reflectedLight'), false)
+  checkbox.remove()
+  assert.equal(scriptFields(box).has('reflectedLight'), false)
+})
 
 test('the editor accepts a small dialogue or JSON, keeping the workspace out of the imported script', () => {
   assert.deepEqual(readScript('A: Ready?\r\n', { story: { title: 'Moon' } }, 'bad'), source)
@@ -252,4 +266,47 @@ test('key lighting is optional and flight is deterministic, seekable and starts 
   assert.ok(b.alpha > .5)
   assert.deepEqual(flight(5, 2, 8, 12, 1800, .7), b)
   assert.notDeepEqual(flight(85, 2, 8, 12, 1800, .7), b)
+})
+
+
+test('retime one gesture on existing takes and anchor shot notes only after checking the new cut', async () => {
+  const signal = new AbortController().signal
+  const scene = celStarter(480, 270), frames = Math.round(scene.duration * 24)
+  const prior = 'a'.repeat(64), next = 'b'.repeat(64)
+  const overrides = [{ shot: 1, motion: 'hold' }]
+  const assets = { takes: ['voice.wav'] }
+  const input = { ...source, assets, director: { revision: prior, overrides } }
+  let calls = 0, angle = 'close'
+  globalThis.fetch = async (target, init) => {
+    calls++
+    assert.equal(target, '/api/v1/scenes/templates/commands')
+    const command = JSON.parse(String(init?.body))
+    assert.equal(command.operation, 'scenes.anime.direct')
+    assert.deepEqual(command.input.assets, assets)
+    const delayed = command.input.story.lines[0].afterPause
+    const revision = delayed ? next : prior
+    const notes = command.input.director
+    if (notes.overrides.length) {
+      assert.deepEqual(notes.overrides, overrides)
+      assert.equal(notes.revision, revision)
+    } else assert.equal(notes.revision, undefined)
+    const shot = { shot: 1, line: 1, lines: [1], startFrame: 0, endFrame: frames, angle,
+      review: { issues: [], checkedFrames: frames }, motion: 'hold',
+      ...(delayed && { gestureCue: { source: 'voice', frame: 24 } }) }
+    const director = { shots: [shot], revision, fps: 24, frames, style: 'auto', scenery: 'auto' }
+    return Response.json({ status: 'completed', result: { state: 'prepared', document: scene,
+      mode: 'recorded', warnings: [], cuts: [{ start: 0 }], media: [], director } })
+  }
+  const draft = await rehearse(input, 'moon', signal)
+  const timed = await timeGesture(draft, 1, 'moon', signal)
+  assert.deepEqual(timed.director?.shots[0].gestureCue, { source: 'voice', frame: 24 })
+  assert.deepEqual(timed.source.director, { revision: next, overrides })
+  assert.deepEqual(draft.source, input)
+  assert.equal(calls, 3)
+  const original = await timeGesture(timed, 1, 'moon', signal)
+  assert.deepEqual(original.source, input)
+  assert.equal(calls, 5)
+  angle = 'two'
+  await assert.rejects(timeGesture(draft, 1, 'moon', signal))
+  assert.equal(calls, 6)
 })

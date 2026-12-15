@@ -1,13 +1,13 @@
 """An opt-in, single-location short from a paragraph. Keep each decision small for local writers."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 import json
+from dataclasses import dataclass
 
-from scripts.anime import continuity, pickup, writer
-from scripts.anime.phrases import contains
 from services.anime_moment import KINDS
 from services.anime_script import BEATS, plan
+
+from scripts.anime import continuity, readthrough, writer
 
 STAGE = """Identify only what is in the brief, in JSON. Give the film a short title in the requested language.
 Choose one exact value per field:
@@ -30,15 +30,17 @@ Contesta solo JSON con estas seis claves. No pongas explicaciones.
 "none" si no hay. No inventes un evento."""
 
 SPANISH = """Escribe únicamente el diálogo de la escena, desde el comienzo de la historia hasta el remate exacto del encargo.
+Hablan dos personas de tú a tú. Transforma los apuntes en palabras dichas en primera y segunda persona. Al hablar
+de los dos, usa nosotros o nos. Cuenta solo lo que está en el encargo. Nunca describas las acciones de quien habla.
 Respeta los hechos, quién dice cada cosa y el orden. Español coloquial de España que dirías en voz alta. Réplicas
 breves de dos a doce palabras. No añadas un final distinto ni una frase más. Sin metáforas, nombres como
 vocativos, muletillas ni moraleja. Cuando vean la sorpresa, que se note en lo que dicen. Evita las repeticiones.
-Usa la cantidad de frases del encargo o bien ocho. No incluyas narrador ni acotaciones. La respuesta debe ser un
+No incluyas narrador ni acotaciones. La respuesta debe ser un
 objeto JSON con la lista de frases y el prefijo del hablante en cada una. Formato {"lines":["A: una frase",
 "B: respuesta", "..."]}."""
 
 ENGLISH = """Write just the dialogue of an original animated short. Use conversational English.
-Respect the order of events and number of lines in the brief. Default to eight. Each speaker responds to the last.
+Respect the order of events and number of lines in the brief. Each speaker responds to the last.
 Name the phenomenon when it is revealed, never before. Stop on the punchline. No filler, repeated dialogue,
 narrator or directions. Return JSON with an array of lines, each prefixed with A: or B: to mark the role.
 Format {"lines":["A: one line","B: the answer", "..."]}."""
@@ -158,6 +160,9 @@ def _instructions(language, turns, continuing, required):
         prompt += (f"\nEscribe exactamente {len(turns)} réplicas en este orden: {order}. Omite la lista de personajes."
                    if language == "es" else
                    f"\nWrite exactly {len(turns)} lines in this order: {order}. Do not repeat the cast list.")
+    else:
+        prompt += ("\nRespeta la cantidad de réplicas del encargo. Si no se indica, escribe ocho."
+                   if language == "es" else "\nUse eight lines if the brief does not specify a count.")
     if continuing:
         prompt += ("\nLo que figura en previous ya ocurrió. Continúa a partir de ahí sin repetir esas frases."
                    if language == "es" else "\nStart after the previous lines. Do not reproduce them.")
@@ -176,9 +181,12 @@ class _Brief:
     turns: list[str]
     required: dict[int, str]
     moment: dict | None
+    directions: dict[int, str]
+    literal: dict[int, str]
 
     def dialogue_context(self, previous):
-        context = {"A": self.names["A"], "B": self.names["B"], "brief": self.idea}
+        context = {"A": self.names["A"], "B": self.names["B"],
+                   **readthrough.writing_notes(self.idea, self.turns, self.literal)}
         if self.turns:
             context["turns"] = self.turns
         if previous:
@@ -189,10 +197,18 @@ class _Brief:
 
 
 def _spoken(client, base, setting, brief, previous=None):
+    if brief.literal and len(brief.literal) == len(brief.turns):
+        return [{"who": who, "text": brief.literal[i]} for i, who in enumerate(brief.turns, 1)]
     language = base["language"]
     prompt = _instructions(language, brief.turns, previous is not None, brief.required)
     minimum = max(max(brief.required, default=0), brief.moment["line"] if brief.moment else 0)
     context = brief.dialogue_context(previous)
+    if "outline" in context:
+        prompt += ("\nConvierte cada intent en diálogo directo. Por ejemplo, de «Pregunta si aún le esperan» sale "
+                   "«¿Aún me esperáis?». Solo copia los textos de verbatim."
+                   if language == "es" else
+                   "\nTurn intent into direct speech. For example, 'Asks if they are waiting' becomes "
+                   "'Are you waiting for me?'. Only copy verbatim entries.")
 
     def check(obj):
         rows = _dialogue(obj, setting, brief.turns, brief.names)
@@ -201,15 +217,7 @@ def _spoken(client, base, setting, brief, previous=None):
         return rows
 
     rows = client.complete("dialogue", prompt, json.dumps(context, ensure_ascii=False), check, temperature=.5)
-    for n, phrase in sorted(brief.required.items()):
-        if contains(rows[n - 1]["text"], phrase):
-            continue
-        spec = {"language": language, "cast": base["cast"], "story": {"title": setting["title"], "lines": rows}}
-        note = ("Reformula la frase para incluir las palabras obligatorias. Sé breve." if language == "es"
-                else "Keep it short and include the required words.")
-        edited = pickup.edit(client, spec, f"voice-{n:02}", note, brief.required)
-        rows = edited["story"]["lines"]
-    return rows
+    return readthrough.revise(client, base, setting["title"], rows, brief)
 
 
 def _continue(client, previous, brief, folder):
@@ -230,9 +238,10 @@ def _continue(client, previous, brief, folder):
         plan({**config, "story": story})
         return story
 
-    story = client.complete("acting", prompt, json.dumps(shot, ensure_ascii=False), check, temperature=.33)
+    request = readthrough.acting_request(shot, brief.directions)
+    story = client.complete("acting", prompt, json.dumps(request, ensure_ascii=False), check, temperature=.33)
     writer._save(folder / "dialogue.json", {"title": story["title"], "lines": rows})
-    return {**config, "story": story}
+    return {**config, "story": readthrough.apply_beats(story, brief.directions, BEATS)}
 
 
 def write(idea, config, api, model, folder, *, thinking="auto", mode="json", required=None, previous=None,
@@ -252,7 +261,9 @@ def write(idea, config, api, model, folder, *, thinking="auto", mode="json", req
     base = plan({**config, "story": {"title": "Cast", "lines": [{"who": "A", "text": "OK"}]}})
     names = {k: role["name"] for k, role in base["cast"].items()}
     client = writer._Client(api, model, folder, base["seed"], thinking, mode)
-    brief = _Brief(idea, names, turns, required or {}, _moment(reveal, turns))
+    spoken, directions = readthrough.separate(idea)
+    literal = readthrough.literal_lines(spoken, turns, required or {})
+    brief = _Brief(spoken, names, turns, required or {}, _moment(reveal, turns), directions, literal)
     if resume:
         return _continue(client, resume, brief, folder)
     return _new_scene(client, base, config, brief, folder)
@@ -280,5 +291,6 @@ def _new_scene(client, base, config, brief, folder):
             obj = {**obj, "reveal": moment["line"]}
         return _direct(obj, setting, rows)
 
-    story = client.complete("acting", ACTING, json.dumps(shot, ensure_ascii=False), check, temperature=.33)
-    return {**config, "set": setting["set"], "story": story}
+    request = readthrough.acting_request(shot, brief.directions)
+    story = client.complete("acting", ACTING, json.dumps(request, ensure_ascii=False), check, temperature=.33)
+    return {**config, "set": setting["set"], "story": readthrough.apply_beats(story, brief.directions, BEATS)}

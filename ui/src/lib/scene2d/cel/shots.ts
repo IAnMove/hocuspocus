@@ -128,6 +128,12 @@ export function lastPicture(length: number) {
   return count - (count % 2 && count - length === .5 ? 2 : 1)
 }
 
+/** The media clock can round a seek down (202 / 24 becomes 8.416666).
+ * Only an explicit seek or loop restart may move back across a cut. */
+export function playbackFrame(current: number, seconds: number, fps: number) {
+  return Math.max(current, Math.floor(seconds * fps + 1e-6))
+}
+
 function checkVisibility(targets: AnimatorLayer[], times: number[], e: SceneEvaluator, length: number) {
   const last = lastPicture(length)
   for (const target of targets) {

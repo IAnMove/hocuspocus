@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { json } from 'node:stream/consumers'
 import { compilePayload } from './video2dCompile.ts'
 
 function runningAsCli() {
@@ -6,6 +6,6 @@ function runningAsCli() {
 }
 
 if (runningAsCli()) {
-  const payload = JSON.parse(readFileSync(0, 'utf8')) as unknown
+  const payload: unknown = await json(process.stdin)
   process.stdout.write(`${JSON.stringify(compilePayload(payload))}\n`)
 }
