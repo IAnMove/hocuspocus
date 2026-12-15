@@ -18,6 +18,23 @@ WS = "space"
 BACKPLATE_CLIENT = Path(__file__).resolve().parents[1] / "pinokio_agent/skills/api/hocuspocus/clients/backplate_template.py"
 
 
+def test_studio_template_commands_use_the_workspace_and_uploads_in_one_library(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOCUS_TEMPLATE_LIBRARY_DIR", "saved")
+    workspace, uploads = tmp_path / WS, tmp_path / "uploads"
+    workspace.mkdir()
+    uploads.mkdir()
+    (workspace / "sky.png").write_bytes(b"workspace sky")
+    (uploads / "sky.png").write_bytes(b"uploaded sky")
+    commands = TemplateCommands.for_studio(
+        str(tmp_path / "app"), lambda name: str(tmp_path / name), lambda: str(uploads),
+    )
+
+    assert commands.library.root == tmp_path / "saved"
+    assert commands.community.library is commands.library
+    assert commands.library.reader(WS, "sky.png") == b"workspace sky"
+    assert commands.library.reader("__uploads__", "sky.png") == b"uploaded sky"
+
+
 def _backplate_package():
     client = runpy.run_path(str(BACKPLATE_CLIENT))
     return client["build_package"](b"\x89PNG\r\n\x1a\nexisting-preview"), client

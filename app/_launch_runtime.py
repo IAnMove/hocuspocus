@@ -2473,8 +2473,6 @@ _montage_commands = MontageCommands(_montage_store, start_export=start_video_edi
                                     shots=ShotBoard(_montage_store, workspace_dir=_workspace_dir,
                                                     submit=_submit_shot_generation, job_status=_shot_job_status))
 api.include_router(create_montages_router(_montage_commands))
-from services.scene_packages import make_workspace_reader as _template_reader
-from services.template_library import TemplateLibrary, resolve_template_library_root
 from services.template_commands import TemplateCommands, command_catalog as template_command_catalog
 from routers.templates import create_templates_router
 from services.media_options import command_catalog as media_options_catalog, command_handlers as media_options_handlers
@@ -2484,11 +2482,7 @@ def _media_options_sources():
     return list_models(detail=True)["models"], get_services_config(), _production_profile_response()
 
 
-from services.template_community import CommunityIndex
-_template_library = TemplateLibrary(
-    resolve_template_library_root(_app_dir), workspace_dir=_workspace_dir,
-    reader=_template_reader(_workspace_dir, lambda: os.path.join(os.getcwd(), "uploads")))
-_template_commands = TemplateCommands(_template_library, CommunityIndex(_template_library))
+_template_commands = TemplateCommands.for_studio(_app_dir, _workspace_dir, lambda: os.path.join(os.getcwd(), "uploads"))
 api.include_router(create_templates_router(_template_commands))
 from services.scene_documents import command_catalog as scene_document_catalog, command_handlers as scene_document_handlers
 from services.scene2d_validate import command_catalog as scene2d_validate_catalog, command_handlers as scene2d_validate_handlers
@@ -2882,9 +2876,8 @@ api.include_router(create_writing_guide_router(
 
 from routers.scene_packages import create_scene_packages_router
 api.include_router(create_scene_packages_router(
-    workspace_dir=_workspace_dir,
+    workspace_dir=_workspace_dir, list_workspaces=_list_workspaces,
     uploads_dir=lambda: os.path.join(os.getcwd(), "uploads"),
-    list_workspaces=_list_workspaces,
 ))
 
 # Optional production renderer: pass a callable that drives the existing
