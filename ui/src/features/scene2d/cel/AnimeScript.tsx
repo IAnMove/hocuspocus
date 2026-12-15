@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { AnimatorScene } from '../../../lib/scene2d/types'
 import { PALETTES } from '../../../lib/scene2d/cel/contract'
 import { actorScript } from './lastScript'
-import { animeExamples, readScript, recordDraft, rehearse, retakeDraft, timeGesture, type AnimeDraft } from './animeDirector'
+import { animeExamples, readScript, recordDraft, scriptFields, rehearse, retakeDraft, timeGesture, type AnimeDraft } from './animeDirector'
 import { button, field, highlight, useCelLabel } from './labels'
 import { AnimeReview } from './AnimeReview'
 
@@ -91,14 +91,6 @@ function Details({ script }: { script: string }) {
   </>
 }
 
-function fieldsOf(box: HTMLElement) {
-  const values = new FormData()
-  for (const element of box.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[name]')) {
-    values.set(element.name, element.value)
-  }
-  return values
-}
-
 function ScriptEditor({ workspace, scene, onUpdate, onSelect, onSeek }: Props) {
   const t = useCelLabel()
   const [script, setScript] = useState(t('demoLines'))
@@ -113,7 +105,7 @@ function ScriptEditor({ workspace, scene, onUpdate, onSelect, onSeek }: Props) {
   function run(art = false, speech = false) {
     return prepare(signal => preview && (art || speech)
       ? recordDraft(preview, workspace, art, speech, signal, show)
-      : rehearse(readScript(script, setup(fieldsOf(fields.current!), scene), t('badScript')), workspace, signal))
+      : rehearse(readScript(script, setup(scriptFields(fields.current!), scene), t('badScript')), workspace, signal))
   }
   async function prepare(make: (signal: AbortSignal) => Promise<AnimeDraft>, index?: number) {
     if (pending.current) return

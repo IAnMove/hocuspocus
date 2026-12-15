@@ -18,6 +18,15 @@ export type AnimeDraft = {
   mode: 'recorded' | 'rehearsal'; energy: boolean; director?: ReviewedBoard
 }
 
+export function scriptFields(box: HTMLElement) {
+  const values = new FormData()
+  for (const element of box.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[name]')) {
+    if (element.matches('input[type="checkbox"]:not(:checked)')) continue
+    values.set(element.name, element.value)
+  }
+  return values
+}
+
 export function readScript(script: string, fields: Spec, invalid: string): Spec {
   if (script.trimStart().startsWith('{')) {
     const obj = JSON.parse(script)

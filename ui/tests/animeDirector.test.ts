@@ -11,7 +11,7 @@ import { actorOffset } from '../src/lib/scene2d/cel/stride'
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' })
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, Event: dom.window.Event,
   localStorage: dom.window.localStorage, sessionStorage: dom.window.sessionStorage })
-const { readScript, recordDraft, rehearse, retakeDraft, takesFor, timeGesture } = await import('../src/features/scene2d/cel/animeDirector')
+const { readScript, recordDraft, rehearse, retakeDraft, scriptFields, takesFor, timeGesture } = await import('../src/features/scene2d/cel/animeDirector')
 const { actorScript, rememberScript } = await import('../src/features/scene2d/cel/lastScript')
 const original = globalThis.fetch
 test.afterEach(() => { globalThis.fetch = original; localStorage.clear() })
@@ -87,6 +87,20 @@ function admission(replayed = false) {
     artifacts: [], pipelineIds: [], result: { task_id: 'task-1', job_id: 'job-1', workspace: 'moon', status: 'queued' } },
   replayed }
 }
+
+test('a visible reflected light option stays opt-in when changing the moment or rehearsing again', () => {
+  const box = document.createElement('fieldset')
+  box.innerHTML = '<select name="moment"><option>fireflies</option></select><input name="reflectedLight" type="checkbox">'
+  const checkbox = box.querySelector('input')!
+  assert.equal(scriptFields(box).get('moment'), 'fireflies')
+  assert.equal(scriptFields(box).has('reflectedLight'), false)
+  checkbox.checked = true
+  assert.equal(scriptFields(box).has('reflectedLight'), true)
+  checkbox.checked = false
+  assert.equal(scriptFields(box).has('reflectedLight'), false)
+  checkbox.remove()
+  assert.equal(scriptFields(box).has('reflectedLight'), false)
+})
 
 test('the editor accepts a small dialogue or JSON, keeping the workspace out of the imported script', () => {
   assert.deepEqual(readScript('A: Ready?\r\n', { story: { title: 'Moon' } }, 'bad'), source)
