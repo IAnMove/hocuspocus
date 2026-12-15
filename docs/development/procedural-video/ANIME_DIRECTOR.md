@@ -164,6 +164,23 @@ Abre `codigo/render/player.html` y revisa `codigo/camera/decisions.json`. La apa
 
 Si prefieres producir con voces desde la primera orden, añade `--voices cpu --voice-dir app/ckpts --check-voices app/ckpts --strict-voices --retakes 2 --mp4 --quality final --review` con los modelos locales ya instalados. Revisa `voice-review.json` antes de dar el doblaje por terminado. En Studio y por MCP, usa las réplicas terminadas en `story.lines[].text`, las emociones en `beat` y las decisiones de cámara en `director.overrides` por número de frase.
 
+Para aprobar la cámara antes de doblar, descarga las notas desde el ensayo y sigue [Conservar la cámara al doblar un ensayo](SHOT_REVIEW.md#conservar-la-cámara-al-doblar-un-ensayo). Usa el archivo `codigo/recorded.json` con `--media-dir codigo/media`. Así grabas el diálogo que acabas de leer sin volver a pedirle al modelo que lo escriba.
+
+### Continuar con el mismo reparto
+
+En [Un regalo de bolsillo](bolsillo.idea.json), Vera y Leo ven una estrella fugaz. El modelo escribe cuatro frases y las dos últimas ya están decididas. Abre el JSON para cambiar las intenciones. Este ejemplo parte del capítulo anterior y fija dos movimientos sin delegarlos al guionista.
+
+```sh
+app/env/bin/python scripts/direct_anime.py docs/development/procedural-video/bolsillo.idea.json \
+  --continue-from codigo/recorded.json --storyboard \
+  --llm http://127.0.0.1:8080/v1 --model NOMBRE_LOCAL \
+  --must-say 1 "llevas" --must-say 3 "estrella" --must-say 4 "abuela" \
+  --reveal 3 comet --director calm --reflected-light \
+  --motion reveal hold --motion last push --edit-camera --score glass --out bolsillo
+```
+
+Al delegar el movimiento con `--camera-at`, el modelo decide la dirección según tu indicación. Puede interpretar el encargo de otra forma. Comprueba `camera/decisions.json` antes de grabar. Para mantener la cámara fija al aparecer la estrella y acercarla al final, usa las dos opciones `--motion` tal como aparecen en la orden.
+
 ### Conservar una pista o un remate
 
 Si una palabra es importante para entender lo que ocurre, indica en qué frase debe oírse. La numeración empieza en 1. Para que las posiciones sean estables, enumera los turnos con `A:` y `B:` en el encargo.

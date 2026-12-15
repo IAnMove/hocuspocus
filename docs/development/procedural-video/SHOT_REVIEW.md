@@ -48,6 +48,23 @@ app/env/bin/python scripts/direct_anime.py --recut episodio --camera-file camera
 
 `--edit-camera` implica `--html` y activa la dirección. El reproductor habitual de `--html` sigue siendo de consulta. `--camera-file` sustituye todas las indicaciones y requiere el mismo montaje. No lo combines con otra indicación de cámara ni con generación de medios. Si has cambiado las voces o el texto, vuelve a ensayar y descarga las indicaciones del nuevo montaje. El archivo `director.json` contiene la ficha de revisión completa y tiene un formato distinto.
 
+### Conservar la cámara al doblar un ensayo
+
+Si apruebas los movimientos del ensayo antes de grabar las voces, guarda `camera.json` desde ese reproductor. Con Qwen3-TTS y el reconocedor ya instalados, ejecuta lo siguiente desde la raíz del proyecto. Ajusta las dos rutas de modelos si los has separado.
+
+```sh
+app/env/bin/python scripts/direct_anime.py prueba/recorded.json \
+  --media-dir prueba/media --rehearsal-camera camera.json \
+  --voices cpu --voice-dir app/ckpts --check-voices app/ckpts --strict-voices --retakes 2 \
+  --edit-camera --mp4 --quality final --review --out doblado
+```
+
+El `recorded.json` del ensayo contiene el guion y las indicaciones que se usaron para dibujar. En un ensayo sin voces la lista de tomas está vacía. La orden comprueba primero la huella de ese montaje. Si el guion cambió o las notas pertenecen a otro episodio, se detiene antes de sintetizar. Las ilustraciones que ya existen se conservan. Puedes usar `--voices cached --reuse CARPETA` en lugar de la línea que empieza por `--voices cpu` para recuperar solo tomas verificadas.
+
+Con las voces listas se vuelven a calcular las bocas, las pausas y los cortes. Cada plano debe conservar su posición en la secuencia, réplica principal, actores, lugar y ángulo. El archivo `doblado/camera-transfer.json` muestra las dos huellas, la duración de cada montaje en fotogramas y el cambio de inicio de los planos dirigidos. Por ejemplo, si el personaje tarda más en contestar, el acercamiento arranca al comenzar su plano nuevo.
+
+Si cambia la puesta en escena, el comando conserva `doblado/recorded.json` y `doblado/media/` para que puedas revisar las tomas sin repetirlas. Ensaya otra vez con `--media-dir doblado/media` y `--edit-camera`. En el nuevo reproductor guarda unas notas nuevas. Las notas del ensayo siguen vinculadas a la versión que aprobaste.
+
 ## Cambiar una decisión por terminal
 
 Usa el entorno y las [dependencias de Video 2D](ANIME_DIRECTOR.md#desde-terminal). Cada salida debe tener un nombre nuevo. El primer ejemplo ensaya con dibujo y subtítulos, sin cargar modelos.

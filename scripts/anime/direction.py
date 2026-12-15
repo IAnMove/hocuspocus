@@ -55,8 +55,11 @@ def add_options(cli):
                        help="Light the cast with the moving fireflies, comet, signal or aurora")
     group.add_argument("--edit-camera", action="store_true",
                        help="Include an offline camera editor in player.html. Implies --html and --director auto")
-    group.add_argument("--camera-file", type=Path, metavar="NOTES",
-                       help="Apply a camera.json from the offline editor to the same locked edit")
+    camera = group.add_mutually_exclusive_group()
+    camera.add_argument("--camera-file", type=Path, metavar="NOTES",
+                        help="Apply a camera.json from the offline editor to the same locked edit")
+    camera.add_argument("--rehearsal-camera", type=Path, metavar="NOTES",
+                        help="Check the silent rehearsal and adapt its camera.json to --voices cpu or cached")
     group.add_argument("--camera-brief", help="Ask --llm and --model for up to five camera notes on this edit")
     group.add_argument("--camera-at", action="append", metavar="LINE",
                        help="Ask the camera writer to direct this line number, first, reveal or last. Repeat as needed")
@@ -123,11 +126,16 @@ def _camera_file(args):
     from jsonschema import Draft202012Validator
 
     if any((args.motion, args.on_words, args.scenery, args.director, args.camera_brief is not None)):
-        raise ValueError("--camera-file already specifies the camera and foreground")
-    if (args.llm or args.idea or args.voices != "none" or args.art != "none"
-            or args.revise or args.check_voices or args.storyboard):
+        flag = "--rehearsal-camera" if args.rehearsal_camera else "--camera-file"
+        raise ValueError(f"{flag} already specifies the camera and foreground")
+    if args.rehearsal_camera:
+        if not args.source or args.voices == "none" or args.art != "none" or any(
+                (args.llm, args.revise, args.storyboard, args.polish)):
+            raise ValueError("--rehearsal-camera needs a silent script and --voices cpu or cached, without rewriting or new art.")
+    elif (args.llm or args.idea or args.voices != "none" or args.art != "none"
+          or args.revise or args.check_voices or args.storyboard):
         raise ValueError("--camera-file requires the same drawing and takes. Use --recut or recorded.json.")
-    path = local(args.camera_file)
+    path = local(args.camera_file or args.rehearsal_camera)
     if path.stat().st_size > 16 * 1024:
         raise ValueError("Camera notes exceed 16 KiB")
     notes = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -138,18 +146,19 @@ def _camera_file(args):
 
 
 def preflight(args):
-    if (args.after_pause or args.acting_brief is not None) and (args.recut or args.camera_file):
+    camera = args.camera_file or args.rehearsal_camera
+    if (args.after_pause or args.acting_brief is not None) and (args.recut or camera):
         raise ValueError("--after-pause and --acting-brief change the acting. Rehearse recorded.json without "
-                         "--recut or --camera-file.")
-    if args.reflected_light and (args.recut or args.camera_file):
-        raise ValueError("--reflected-light changes the drawing. Rehearse recorded.json without --recut or --camera-file.")
+                         "--recut, --camera-file or --rehearsal-camera.")
+    if args.reflected_light and (args.recut or camera):
+        raise ValueError("--reflected-light changes the drawing. Rehearse without --recut or saved camera files.")
     if args.camera_at and not args.camera_brief:
         raise ValueError("--camera-at needs --camera-brief")
     if args.camera_limit is not None and not args.camera_brief:
         raise ValueError("--camera-limit needs --camera-brief")
     if args.focus_review and not (args.recut and args.camera_brief):
         raise ValueError("--focus-review needs --recut and --camera-brief")
-    if args.camera_file:
+    if camera:
         return _camera_file(args)
     validate_brief("--camera-brief", args.camera_brief, args)
     validate_brief("--acting-brief", args.acting_brief, args)

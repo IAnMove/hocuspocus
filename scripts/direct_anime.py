@@ -24,6 +24,7 @@ from scripts.anime import (
     phrases,
     pickup,
     recut,
+    rehearsal,
     score,
     storyboard,
     writer,
@@ -180,12 +181,18 @@ def direct(args):
     dump(folder / "story.json", spec)
     dump(folder / "media.commands.json", initial["media"])
     sources = args.media_dir or (args.source.parent if args.source else Path.cwd())
+    approval = rehearsal.approve(spec, sources) if args.rehearsal_camera else None
     ready, report = media.prepare(spec, previous.movie.parent if previous else sources, folder, args)
     if args.check_voices:
         spec, ready, checks = dubbing.review(spec, ready, report, args)
         dump(folder / "voice-review.json", checks)
         dump(folder / "story.json", spec)
         dump(folder / "media.commands.json", anime_script.plan(spec)["media"])
+    if approval:
+        # Keep a reusable copy of the takes even when a change of staging prevents the transfer.
+        dump(folder / "recorded.json", {k: v for k, v in ready.items() if k != "director"})
+        ready, transfer = approval.transfer(ready, folder / "media")
+        dump(folder / "camera-transfer.json", transfer)
     dump(folder / "recorded.json", ready)
     if args.acting_brief:
         spec, ready = performance.direct(spec, ready, args, dump)

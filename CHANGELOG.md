@@ -6,6 +6,8 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 ## [Unreleased]
 
+**Keep a camera rehearsal through dubbing.** [Approve the camera in the silent player](docs/development/procedural-video/SHOT_REVIEW.md#conservar-la-cámara-al-doblar-un-ensayo) and use `--rehearsal-camera` when adding the voices. Check where each directed shot starts before and after recording. Repeating a shot also stays on the selected cut when the audio clock rounds a seek down.
+
 **Episode direction.** Pin a whole quoted line in a storyboard, reuse a cast and choose the reveal or final reply before the script is written. Try [El código de la abuela](docs/development/procedural-video/ANIME_DIRECTOR.md#conservar-el-remate-de-un-capítulo). Direct the camera with `--motion` or assign the selected lines to a local model with `--camera-at`.
 
 **Reflected light in drawn anime.** Let fireflies, a comet, the aurora or a lighthouse light the cast as they move. Try [Luz del faro](docs/development/procedural-video/faro.story.json), select reflected light in Video 2D, pass `reflectedLight` to `scenes.anime.direct` or rehearse with `--reflected-light`. Limit suggestions from a local camera director with `--camera-limit`.
