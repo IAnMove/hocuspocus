@@ -169,10 +169,11 @@ def _preflight(args):
 
 def direct(args):
     _preflight(args)
+    camera = direction.preflight(args)
     folder = args.out
     previous = recut.load(args, _input) if args.recut else None
     folder.mkdir(parents=True, exist_ok=False)
-    spec = direction.configure(previous.spec if previous else _script(args), args)
+    spec = direction.configure(previous.spec if previous else _script(args), args, camera)
     initial = anime_script.plan(spec)
     dubbing.validate(args, spec)
     dump(folder / "story.json", spec)
@@ -186,7 +187,7 @@ def direct(args):
         dump(folder / "media.commands.json", anime_script.plan(spec)["media"])
     dump(folder / "recorded.json", ready)
     work = folder / "media"
-    result, before = direction.compile_scene(ready, args, dump, previous)
+    result, before, source = direction.compile_scene(ready, args, dump, previous)
     if previous:
         previous.copy_score(result, work, report)
     elif args.score:
@@ -199,7 +200,8 @@ def direct(args):
     dump(folder / "production.json", {**log, "batches": report})
     (folder / "dialogue.vtt").write_text(captions(result["timeline"]), encoding="utf-8")
     dump(work / "scene.json", result["document"])
-    produce(work / "scene.json", folder / "render", html=args.html, captions=args.html,
+    html = args.html or args.edit_camera
+    produce(work / "scene.json", folder / "render", html=html, captions=html, camera=source,
             mp4=args.mp4, sheet=args.sheet, quality=args.quality)
     _inspect(folder, result, initial, before, args.review)
     return log

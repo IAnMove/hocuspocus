@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Film, Pause, Play } from 'lucide-react'
 import { MOTIONS, PACES, SCENERY, type DirectionNotes, type Motion, type ReviewedBoard, type ReviewedShot } from '../../../lib/scene2d/cel/storyboard'
+import { cameraFile, readCameraFile, StaleCamera } from '../../../lib/scene2d/cel/cameraFile'
 import type { AnimeDraft } from './animeDirector'
 import { cameraSettings, editMotion, lineLabel } from './cameraNotes'
 import { Framing } from './CelMonitor'
@@ -9,7 +10,7 @@ import { CompareActions, CompareFraming } from './CompareFraming'
 import { button, field, highlight, useCelLabel } from './labels'
 
 type BoardProps = {
-  draft: AnimeDraft; direct: (notes?: DirectionNotes) => void; download: (board: ReviewedBoard) => void
+  draft: AnimeDraft; direct: (notes?: DirectionNotes) => void; download: (data: object, filename: string) => void
 }
 type Selection = { board: ReviewedBoard; shot: ReviewedShot }
 
@@ -89,6 +90,35 @@ function Readout({ shot }: { shot: ReviewedShot }) {
   </div>
 }
 
+function Notes({ board, direct, download }: Pick<BoardProps, 'direct' | 'download'> & { board: ReviewedBoard }) {
+  const t = useCelLabel()
+  const file = useRef<HTMLInputElement>(null)
+  const [problem, warn] = useState('')
+  async function load(input: HTMLInputElement) {
+    const source = input.files?.[0]
+    input.value = ''
+    if (!source) return
+    try {
+      const notes = await readCameraFile(source, board)
+      if (file.current !== input || input.matches(':disabled')) return
+      warn('')
+      direct(notes)
+    } catch (error) {
+      warn(error instanceof StaleCamera ? 'board.stale' : 'board.invalid')
+    }
+  }
+  return <div>
+    <div className="flex flex-wrap gap-1">
+      <button type="button" className={button} onClick={() => download(cameraFile(board), 'camera.json')}>{t('board.export')}</button>
+      <button type="button" className={button} onClick={() => file.current?.click()}>{t('board.import')}</button>
+      <input type="file" aria-label={t('board.import')} accept=".json,application/json" hidden ref={file} onChange={event => void load(event.currentTarget)} />
+      <button type="button" className={button} onClick={() => download(board, 'director.json')}>{t('board.save')}</button>
+      <button type="button" className={button} onClick={() => direct()}>{t('board.reset')}</button>
+    </div>
+    {problem && <p role="alert" className="text-amber-300">{t(problem)}</p>}
+  </div>
+}
+
 function Board({ draft, direct, download, board }: BoardProps & { board: ReviewedBoard }) {
   const t = useCelLabel()
   const [index, select] = useState(0)
@@ -112,10 +142,7 @@ function Board({ draft, direct, download, board }: BoardProps & { board: Reviewe
     <Choices draft={draft} direct={direct} shot={shot} board={board} />
     <Readout shot={shot} />
     {board.shots.some(s => s.reason === 'note' && !s.line) && <p className="text-amber-300">{t('board.pickup')}</p>}
-    <div className="flex flex-wrap gap-1">
-      <button type="button" className={button} onClick={() => download(board)}>{t('board.save')}</button>
-      <button type="button" className={button} onClick={() => direct()}>{t('board.reset')}</button>
-    </div>
+    <Notes board={board} direct={direct} download={download} />
   </div>
 }
 

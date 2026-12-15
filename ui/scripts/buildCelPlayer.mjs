@@ -13,7 +13,8 @@ async function bundle(entry) {
   const built = await build({
     configFile: false, publicDir: false, logLevel: 'silent', envFile: false,
     define: {
-      WITH_SCREEN_FX: JSON.stringify(process.argv[2] === '--effects'),
+      WITH_SCREEN_FX: JSON.stringify(process.argv.includes('--effects')),
+      WITH_DIRECTOR: JSON.stringify(process.argv.includes('--edit-camera')),
       CEL_TERMS: JSON.stringify({ es: terms('es'), en: terms('en') }),
     },
     build: {

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { composeCels } from '../src/lib/scene2d/cel/compose.ts'
+import { cameraFile, parseCameraFile, readCameraFile, StaleCamera } from '../src/lib/scene2d/cel/cameraFile.ts'
+import { changed, changeMotion, withNotes, type Defaults } from '../scripts/animation/offlineBoard.ts'
 import { directAnimation } from '../scripts/animation/directAnimation.ts'
 import { createSceneEvaluator } from '../src/lib/scene2d/evaluate.ts'
 import { readBoard, editMotion, forRetake } from '../src/features/scene2d/cel/cameraNotes.ts'
@@ -160,4 +162,46 @@ test('a shared sky continues into a pull without losing either cut or resetting 
   assert.ok(e.activeCameraLayer()?.animation.keyframes?.some(k => k.time === 19 / 24))
   const explicit = directAnimation({ document: film, board: { ...board, shots, scenery: 'chime' } })
   assert.equal(explicit.reviews[0].scenery, 'chime')
+})
+
+const motions: Defaults = {
+  auto: ['left', 'push'], still: ['hold', 'hold'], calm: ['hold', 'hold'], dramatic: ['left', 'pull'],
+}
+
+test('offline camera files round trip with Studio, retaining only marked shots across styles', () => {
+  const opening = { ...shot, reason: 'arrival', line: undefined }
+  const base = { ...board, shots: [opening, { ...shot, shot: 2, motion: 'push' as const }] }
+  const original = structuredClone(base)
+  const moved = changeMotion(base, motions, 0, 'right')
+  const file = cameraFile(moved)
+  assert.deepEqual(file, {
+    revision: base.revision, style: 'auto', scenery: 'auto',
+    overrides: [{ shot: 1, motion: 'right' }, { line: 1, motion: 'push' }],
+  })
+  const read = parseCameraFile('\ufeff' + JSON.stringify(file), base)
+  const still = withNotes(base, motions, { ...read, style: 'still', scenery: 'reeds' })
+  assert.equal(still.scenery, 'reeds')
+  assert.deepEqual(still.shots.map(s => s.motion), ['right', 'push'])
+  const automatic = changeMotion(still, motions, 1)
+  assert.equal(automatic.shots[1].motion, 'hold')
+  assert.deepEqual(cameraFile(automatic).overrides, [file.overrides[0]])
+  assert.equal(changed(withNotes(base, motions, cameraFile(automatic)), base, 1), true)
+  assert.equal(changed(withNotes(base, motions, cameraFile(base)), base, 1), false)
+  assert.deepEqual(base, original)
+})
+
+test('camera files reject stale edits, scripts, conflicts, non-integer targets and moving detail inserts', async () => {
+  const file = cameraFile(board)
+  const parse = (patch: object) => parseCameraFile(JSON.stringify({ ...file, ...patch }), board)
+  assert.throws(() => parse({ revision: '2'.repeat(64) }), StaleCamera)
+  for (const patch of [
+    { style: 'custom' }, { scenery: true }, { operation: 'other' }, { overrides: null },
+    { overrides: [{ line: '1', motion: 'hold' }] }, { overrides: [{ shot: 1, motion: 'move' }] },
+    { overrides: [{ line: 1, motion: 'left', x: .5 }] }, { overrides: [{ line: 1, shot: 1, motion: 'hold' }] },
+    { overrides: [{ line: 1, motion: 'hold' }, { shot: 1, motion: 'hold' }] },
+  ]) assert.throws(() => parse(patch))
+  const detail = { ...board, shots: [{ ...shot, angle: 'detail', motion: 'hold' as const }] }
+  assert.throws(() => parseCameraFile(JSON.stringify(file), detail))
+  assert.throws(() => changeMotion(detail, motions, 0, 'right'))
+  await assert.rejects(readCameraFile({ size: 16385 } as File, board), /16 KiB/)
 })

@@ -278,3 +278,61 @@ def test_shared_example_is_rehearsable_without_a_model():
     planned = anime_script.plan(json.loads(path.read_text(encoding="utf-8")))
     assert len(planned["story"]["lines"]) == 8
     assert planned["director"]["overrides"][1] == {"line": 8, "motion": "push"}
+
+def test_invalid_camera_options_do_not_call_a_writer_or_create_output(tmp_path):
+    out = tmp_path / "out"
+    camera = tmp_path / "camera.json"
+    valid = {"style": "calm", "scenery": "none", "revision": "b" * 64, "overrides": []}
+    argv = ["--example", "anime-sky", "--camera-file", str(camera), "--out", str(out)]
+    for obj in [[], {}, {**valid, "source": "other"}, {**valid, "revision": True},
+                {**valid, "overrides": [{"line": 1, "motion": "left", "angle": 35}]}]:
+        camera.write_text(json.dumps(obj), encoding="utf-8")
+        with pytest.raises(ValueError, match="camera.json"):
+            direct(parser().parse_args(argv))
+    camera.write_text(" " * 16385, encoding="utf-8")
+    with pytest.raises(ValueError, match="16 KiB"):
+        direct(parser().parse_args(argv))
+    camera.write_text(json.dumps(valid), encoding="utf-8")
+    for extra in (["--director", "still"], ["--voices", "cpu"], ["--camera-brief", "Move"]):
+        with pytest.raises(ValueError, match="camera-file"):
+            direct(parser().parse_args([*argv, *extra]))
+    with pytest.raises(ValueError, match="focus-review"):
+        direct(parser().parse_args(["--idea", "Text", "--out", str(out), "--focus-review"]))
+    assert not out.exists()
+
+
+@requires_node
+def test_offline_camera_is_opt_in_and_exports_only_framing_choices(tmp_path):
+    script = tmp_path / "episode.json"
+    script.write_text(json.dumps({"story": SCRIPT}), encoding="utf-8")
+    output = tmp_path / "preview"
+    args = parser().parse_args([str(script), "--out", str(output), "--edit-camera", "--director", "calm",
+                                "--motion", "2", "right"])
+    log = direct(args)
+    board = log["director"]
+    html = (output / "render/player.html").read_text(encoding="utf-8")
+    clip, = json.loads(html.split('id="clips">', 1)[1].split("</script>", 1)[0])
+    assert clip["board"]["revision"] == board["revision"]
+    assert not any("review" in shot for shot in clip["board"]["shots"])
+    assert "esperas" not in json.dumps(clip["board"]) and "workspace" not in clip["scene"]
+    assert set(clip["defaults"]) == set(anime_board.STYLES)
+    assert set(clip["defaults"]["still"]) == {"hold"}
+    assert not any(layer["id"].startswith("director-") for layer in clip["scene"]["layers"])
+    final = json.loads((output / "render/clip.maestro-scene.json").read_bytes())
+    assert any(layer["id"].startswith("director-") for layer in final["layers"])
+    assert "board" not in log and "defaults" not in log
+    notes = {"revision": board["revision"], "scenery": "none", "style": "dramatic",
+             "overrides": [{"shot": 1, "motion": "right"}, {"line": 2, "motion": "left"}]}
+    path = tmp_path / "camera.json"
+    path.write_text(json.dumps(notes), encoding="utf-8-sig")
+    edited = tmp_path / "edited"
+    after = direct(parser().parse_args([str(script), "--camera-file", str(path), "--out", str(edited)]))
+    assert json.loads((edited / "recorded.json").read_bytes())["director"] == notes
+    assert after["timeline"] == log["timeline"]
+    assert [s["motion"] for s in after["director"]["shots"] if s["reason"] == "note"] == ["right", "left"]
+    assert not any(s["review"].get("scenery") for s in after["director"]["shots"])
+    stale = {**SCRIPT, "title": "Otro episodio"}
+    script.write_text(json.dumps({"story": stale}), encoding="utf-8")
+    with pytest.raises(ValueError, match="Stale"):
+        direct(parser().parse_args([str(script), "--camera-file", str(path), "--out", str(tmp_path / "wrong")]))
+    assert not (tmp_path / "wrong/render").exists()

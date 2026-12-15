@@ -16,6 +16,38 @@ La prueba adicional pinta los adornos y los hombros sobre un lienzo transparente
 
 Un aviso es una invitación a mirar. El programa desconoce si buscabas una ocultación deliberada.
 
+## Dirigir desde otro equipo
+
+Para llevar el ensayo a otro equipo, crea un reproductor con las opciones de dirección activas. Con el [entorno de Video 2D](ANIME_DIRECTOR.md#desde-terminal), ejecuta desde la raíz del proyecto.
+
+```sh
+app/env/bin/python scripts/direct_anime.py docs/development/procedural-video/pelos.story.json \
+  --edit-camera --out prueba
+```
+
+Copia solo `prueba/render/player.html` para ensayar en el navegador. El archivo incluye el dibujo, las imágenes y la pista de audio si las hay. Se puede abrir sin conexión. Comparte únicamente actuaciones y textos que quieras entregar a quien reciba el reproductor. El ejemplo de arriba es un ensayo mudo.
+
+1. Selecciona un plano y pulsa **Repetir plano**. La cámara y el dibujo usan el reloj del audio cuando hay una grabación. El contador visible empieza en 1. Para buscar un fotograma numerado desde 0 en el informe, súmale 1.
+2. Cambia la cámara y pulsa **Ver original**. La comparación conserva el instante de reproducción. **Deshacer plano** recupera su indicación inicial. El ajuste **Auto** permite que el nuevo ritmo decida el movimiento. Las indicaciones manuales se mantienen al cambiar el ritmo.
+3. El ritmo y el primer término corresponden a todo el corto. La dirección vuelve a calcular las trayectorias, los márgenes y la continuidad. Puede dejar libre el primer término para proteger una cara o el cielo. Para medir también la opacidad de los adornos, usa la comprobación de Studio o el informe de exportación.
+4. **Descargar camera.json** guarda solo las indicaciones y la huella del montaje. **Abrir notas** recupera el archivo. Al cerrar el reproductor se pierden los ajustes que no hayas descargado. Puedes intercambiar este mismo archivo con **Abrir camera.json** y **Descargar camera.json** en Studio, dentro de **Dirigir planos**.
+
+Para reproducir el ensayo anterior con esas notas, guarda el archivo descargado como `camera.json` y ejecuta el siguiente comando.
+
+```sh
+app/env/bin/python scripts/direct_anime.py prueba/recorded.json \
+  --media-dir prueba/media --camera-file camera.json --edit-camera --out ensayo-editado
+```
+
+Para cambiar la dirección de un corto que ya tiene MP4, conserva la carpeta de producción completa. En este ejemplo `episodio` contiene ese montaje y las notas se descargaron de su reproductor.
+
+```sh
+app/env/bin/python scripts/direct_anime.py --recut episodio --camera-file camera.json \
+  --out otra-camara --edit-camera --mp4 --quality final --review
+```
+
+`--edit-camera` implica `--html` y activa la dirección. El reproductor habitual de `--html` sigue siendo de consulta. `--camera-file` sustituye todas las indicaciones y requiere el mismo montaje. No lo combines con otra indicación de cámara ni con generación de medios. Si has cambiado las voces o el texto, vuelve a ensayar y descarga las indicaciones del nuevo montaje. El archivo `director.json` contiene la ficha de revisión completa y tiene un formato distinto.
+
 ## Cambiar una decisión por terminal
 
 Usa el entorno y las [dependencias de Video 2D](ANIME_DIRECTOR.md#desde-terminal). Cada salida debe tener un nombre nuevo. El primer ejemplo ensaya con dibujo y subtítulos, sin cargar modelos.

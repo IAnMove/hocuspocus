@@ -1,4 +1,5 @@
 import { MOTIONS, PACES, SCENERY, type CameraNote, type DirectionNotes, type Motion, type ReviewedBoard, type ReviewedShot } from '../../../lib/scene2d/cel/storyboard'
+import { appliesTo } from '../../../lib/scene2d/cel/cameraFile'
 import type { AnimeDraft } from './animeDirector'
 
 /** One framing review per actual cut, never a look-up by rounded seconds or dialogue index. */
@@ -23,9 +24,6 @@ export function cameraSettings(draft: AnimeDraft): DirectionNotes {
   return (draft.source.director as DirectionNotes | undefined) ?? {}
 }
 
-function applies(note: CameraNote, shot: ReviewedShot) {
-  return 'line' in note ? note.line === shot.line : note.shot === shot.shot
-}
 function notesFor(notes: DirectionNotes, overrides: CameraNote[], revision?: string): DirectionNotes {
   const update: DirectionNotes = { ...notes, overrides }
   if (revision && overrides.some(n => 'shot' in n)) update.revision = revision
@@ -34,7 +32,7 @@ function notesFor(notes: DirectionNotes, overrides: CameraNote[], revision?: str
 }
 export function editMotion(draft: AnimeDraft, shot: ReviewedShot, move?: Motion) {
   const notes = cameraSettings(draft)
-  const keep = (notes.overrides ?? []).filter(n => !applies(n, shot))
+  const keep = (notes.overrides ?? []).filter(n => !appliesTo(n, shot))
   if (move) keep.push(shot.line ? { line: shot.line, motion: move } : { shot: shot.shot, motion: move })
   return notesFor(notes, keep, draft.director?.revision)
 }

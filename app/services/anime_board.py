@@ -98,6 +98,17 @@ def _revision(result, shots):
     return prepared({"document": result["document"], "timeline": result["timeline"], "shots": shots})["sha256"]
 
 
+def _automatic(result, shot, style):
+    row = result["timeline"][shot["line"] - 1] if "line" in shot else None
+    return _intent(result["cuts"][shot["shot"] - 1], row, shot["shot"], style)
+
+
+def player_defaults(result):
+    """The offline editor can switch styles without duplicating dialogue rules in JavaScript."""
+    shots = result["director"]["shots"]
+    return {style: [_automatic(result, shot, style)[0] for shot in shots] for style in STYLES}
+
+
 def plan_board(result, notes):
     rows, cuts = result["timeline"], result["cuts"]
     doc = result["document"]
@@ -107,8 +118,7 @@ def plan_board(result, notes):
     style = notes.get("style", "auto")
     crossing = set()
     for i, shot in enumerate(shots):
-        row = rows[shot["line"] - 1] if "line" in shot else None
-        motion, reason = _intent(cuts[i], row, i + 1, style)
+        motion, reason = _automatic(result, shot, style)
         if i + 1 in choices:
             motion, reason = choices[i + 1], "note"
         if shot["angle"] == "detail" and motion != "hold":

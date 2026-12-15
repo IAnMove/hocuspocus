@@ -583,9 +583,15 @@ def _compose_board(request):
     return _bridge_result(spawn_bridge({"operation": "anime.framing", "input": request}))
 
 
-def _direct_anime(data, workspace_dir, full):
+def _direct_anime(data, workspace_dir, full, capture_layers):
+    """The offline director may retain unframed layers in memory. Never return them over the bridge."""
+    def compose(request):
+        if capture_layers is not None:
+            capture_layers(request["document"]["layers"])
+        return _compose_board(request)
+
     try:
-        shaped = anime_direction.direct(data, workspace_dir, _compile_actors, _compose_board)
+        shaped = anime_direction.direct(data, workspace_dir, _compile_actors, compose)
     except (ValueError, TypeError) as error:
         raise CompileError("invalid_anime", str(error)) from error
     if full:
@@ -594,7 +600,8 @@ def _direct_anime(data, workspace_dir, full):
     return anime_direction.summary(shaped)
 
 
-def execute(command: Any, *, workspace_dir: WorkspaceDir | None = None) -> dict[str, Any]:
+def execute(command: Any, *, workspace_dir: WorkspaceDir | None = None,
+            capture_layers: Callable[[list], None] | None = None) -> dict[str, Any]:
     name, raw = _envelope(command)
     data = dict(raw)
     full = data.pop("full", False)
@@ -602,7 +609,7 @@ def execute(command: Any, *, workspace_dir: WorkspaceDir | None = None) -> dict[
         raise CompileError("compile_bad_envelope", "full")
     if name == anime_script.OPERATION:
         return {"version": 1, "status": "completed", "operation": name,
-                "result": _direct_anime(data, workspace_dir, full)}
+                "result": _direct_anime(data, workspace_dir, full, capture_layers)}
     warnings: list[dict] = []
     if name == "scenes.template.compile":
         prepared = prepare_template(data, workspace_dir=workspace_dir)

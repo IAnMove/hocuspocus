@@ -56,8 +56,10 @@ Abre `prueba-cielo/render/player.html`. Es un archivo autónomo con dibujo en vi
 
 ```sh
 app/env/bin/python scripts/direct_anime.py docs/development/procedural-video/pelos.story.json \
-  --director calm --on-words "Sardina" push --sheet --html --out por-los-pelos
+  --director calm --on-words "Sardina" push --sheet --edit-camera --out por-los-pelos
 ```
+
+Abre `por-los-pelos/render/player.html`, selecciona el plano de la última frase y cambia la cámara. Puedes [guardar esas notas y recuperarlas en Studio o por terminal](SHOT_REVIEW.md#dirigir-desde-otro-equipo).
 
 [El guion](pelos.story.json) incluye una entrada en carrera, un plano de espaldas y una aparición en el cielo. Para pedir las indicaciones a un modelo pequeño usa [`--camera-brief` con el servidor local](SHOT_REVIEW.md#dar-una-segunda-pasada-con-el-mp4-anterior).
 

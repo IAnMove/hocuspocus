@@ -4,22 +4,27 @@ from __future__ import annotations
 import argparse
 import json
 import os
-from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
 
-from services import video2d_compile, video2d_preview  # noqa: E402
-from services.cel_artwork import artwork, image_name  # noqa: E402
-from services.cel_player import write_player  # noqa: E402
-from services.scene2d_export import (  # noqa: E402
-    AUDIO_EXTENSIONS, QUALITIES, Scene2DExportService, validated_document,
+from fastapi import HTTPException
+from services import video2d_compile, video2d_preview
+from services.cel_artwork import artwork, image_name
+from services.cel_player import write_player
+from services.scene2d_export import (
+    AUDIO_EXTENSIONS,
+    QUALITIES,
+    Scene2DExportService,
+    validated_document,
 )
-from services.task_manager import TaskRegistry  # noqa: E402
+from services.task_manager import TaskRegistry
 
 WORKSPACE = "cel-render"
 INTENT = "offline-cel"
@@ -28,7 +33,7 @@ INTENT = "offline-cel"
 def compose(request: dict, audio_dir: Path | None = None) -> dict:
     """Accept the exact MCP envelope with an operation, its input, or an already compiled cel scene."""
     if not isinstance(request, dict):
-        raise ValueError("Expected a cel direction object or a Video 2D scene")
+        raise TypeError("Expected a cel direction object or a Video 2D scene")
     if request.get("version") == 1 and "layers" in request:
         document = request
     else:
@@ -118,9 +123,9 @@ def episode(source: Path, audio_dir: Path | None) -> tuple[dict, Path]:
 
 
 def produce(source: Path, folder: Path, *, sheet=False, mp4=False, quality="draft", audio_dir=None,
-            html=False, captions=False, episodes=()) -> None:
-    if (episodes or captions) and not html:
-        raise ValueError("--episode and --captions require --html")
+            html=False, captions=False, episodes=(), camera=None) -> None:
+    if (episodes or captions or camera) and not html:
+        raise ValueError("Episode lists, camera controls and player captions require --html")
     if folder.exists():
         raise FileExistsError(folder)
     request = json.loads(source.read_text(encoding="utf-8-sig"))
@@ -133,7 +138,7 @@ def produce(source: Path, folder: Path, *, sheet=False, mp4=False, quality="draf
         shutil.copyfile(path, folder / name)
     if html:
         playlist = [(document, folder)] + [episode(path, audio_dir) for path in episodes]
-        write_player(playlist, folder / "player.html", captions=captions)
+        write_player(playlist, folder / "player.html", captions=captions, camera=camera)
     if sheet:
         times = preview_times(request, document["duration"])
         size = video2d_preview.preview_frame_size(document)
@@ -158,7 +163,7 @@ def main():
     try:
         produce(args.source, args.out, sheet=args.sheet, mp4=args.mp4, quality=args.quality, audio_dir=args.audio_dir,
                 html=args.html, episodes=args.episode, captions=args.captions)
-    except Exception as error:
+    except (HTTPException, OSError, ValueError, TypeError, LookupError, RuntimeError, subprocess.SubprocessError) as error:
         parser.exit(1, f"compose_cels: {getattr(error, 'detail', error)}\n")
     print(args.out.resolve())
 
