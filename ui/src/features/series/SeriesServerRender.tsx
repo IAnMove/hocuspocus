@@ -6,7 +6,7 @@ import {
 } from '../../api/series'
 import { useSeriesStore } from './store'
 import { secondaryButton } from './styles'
-import { EpisodePreparation } from './EpisodePreparation'
+import { EpisodePreparation } from './EpisodePreparationPanel'
 import type { OpenSeriesReference } from './shotReferences'
 import type { SeriesEpisode, SeriesProject } from './types'
 
