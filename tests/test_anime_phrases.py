@@ -343,6 +343,16 @@ def test_read_through_only_flags_whole_copied_actions(line, note, required, copi
     assert _copied(line, note, required) is copied
 
 
+def test_narrator_adding_the_current_speaker_does_not_hide_a_copied_direction():
+    from scripts.anime.readthrough import _copied
+
+    note = "Descubre asombrada que hay luciérnagas."
+    line = "Vera descubre asombrada que hay luciérnagas."
+    assert _copied(line, note, "luciérnagas", "Vera")
+    assert not _copied(line, note, "luciérnagas", "Leo")
+    assert not _copied("¡Son luciérnagas!", note, "luciérnagas", "Vera")
+
+
 def test_a_copied_stage_direction_is_repaired_once_before_acting_and_voice_requests(monkeypatch, tmp_path):
     dialogue = ["A: ¿Te acuerdas?", "B: Dejaba una luz.", "A: ¿Llamamos al timbre?",
                 "B: Sonríe y saluda a la abuela. Ya estamos en casa."]

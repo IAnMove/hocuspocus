@@ -21,15 +21,18 @@ def _sentences(text):
     return {" ".join(part.split()) for part in re.split(r"[.?!…]+(?:\s+|$)", text) if part.strip()}
 
 
-def _copied(line, instruction, required):
-    overlap = _sentences(line) & _sentences(instruction)
+def _copied(line, instruction, required, speaker=""):
+    # A narrator sometimes adds the character's name before repeating the instruction.
+    prefix = unicodedata.normalize("NFC", speaker).casefold() + " "
+    spoken = {part.removeprefix(prefix) for part in _sentences(line)}
+    overlap = spoken & _sentences(instruction)
     return any(len(part.split()) >= 4 and _ACTION.match(part) and not contains(required, part)
                for part in overlap)
 
 
-def _check_line(instruction, required):
+def _check_line(instruction, required, speaker):
     def check(text):
-        if _copied(text, instruction, required):
+        if _copied(text, instruction, required, speaker):
             raise ValueError("The character is still reading a stage direction. Give just their spoken words.")
     return check
 
@@ -42,7 +45,8 @@ def revise(client, base, title, rows, brief):
     for n, instruction in enumerate(notes, 1):
         phrase = brief.required.get(n, "")
         text = rows[n - 1]["text"]
-        if _copied(text, instruction, phrase):
+        speaker = base["cast"][rows[n - 1]["who"]]["name"]
+        if _copied(text, instruction, phrase, speaker):
             note = ("Has leído una acotación en voz alta. Expresa solo lo que dice el personaje, sin narrar su gesto."
                     if language == "es" else "You read out a stage direction. Only give the character's spoken words.")
         elif phrase and not contains(text, phrase):
@@ -52,7 +56,7 @@ def revise(client, base, title, rows, brief):
             continue
         spec = {"language": language, "cast": base["cast"], "story": {"title": title, "lines": rows}}
         revised = pickup.edit(client, spec, f"voice-{n:02}", note, brief.required,
-                              check_text=_check_line(instruction, phrase))
+                              check_text=_check_line(instruction, phrase, speaker))
         rows = revised["story"]["lines"]
     return rows
 
