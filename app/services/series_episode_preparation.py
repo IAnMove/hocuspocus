@@ -31,6 +31,10 @@ class _Episode:
         return accepted_inputs(self.series, shot, self.kits, self.root, self.episode)
 
 
+def _blocked(row: dict) -> bool:
+    return bool(row["issues"]) or any(person["issues"] for person in row["cast"])
+
+
 def _status(row: dict) -> str:
     if row["take"] == "busy":
         return "busy"
@@ -40,7 +44,7 @@ def _status(row: dict) -> str:
         return "approval"
     if row["pass"] == "skip" or (row["take"] == "approved" and not row["changed"]):
         return "approved"
-    if row["issues"] or any(person["issues"] for person in row["cast"]):
+    if _blocked(row):
         return "blocked"
     if row["pass"] in ("final", "promote", "foley"):
         return "ready" if row["changed"] else row["take"]
@@ -56,6 +60,19 @@ def _step(view: _Episode, shot: dict) -> tuple[str, str | None]:
     return kind, detail if kind == "wait" else None
 
 
+def _take(view: _Episode, shot: dict) -> str:
+    """A take in a different dub is neither a preview nor a reason to skip a new recording."""
+    assets = view.series.get("assets") or {}
+    attempts = []
+    for attempt in shot.get("attempts") or []:
+        outputs = attempt.get("outputAssetIds") or []
+        asset = assets.get(outputs[0]) if outputs else {}
+        language = ((asset or {}).get("metadata") or {}).get("language")
+        if (language == view.language or (not language and view.original) or attempt.get("status") != "completed"):
+            attempts.append(attempt)
+    return take_state({**shot, "attempts": attempts})
+
+
 def _row(view: _Episode, shot: dict, staging: dict) -> dict:
     kind, wait = _step(view, shot)
     cast, issues = [], []
@@ -64,7 +81,7 @@ def _row(view: _Episode, shot: dict, staging: dict) -> dict:
     if any(beat.get("id") in view.untranslated for beat in shot.get("dialogueBeats") or []):
         issues.append("untranslated")
     row = {"id": shot["id"], "order": shot["order"], "method": shot.get("productionMethod"),
-           "take": take_state(shot), "pass": kind, "changed": shot["id"] in view.changed,
+           "take": _take(view, shot), "pass": kind, "changed": shot["id"] in view.changed,
            "cast": cast, "issues": issues, **({"wait": wait} if wait else {}), **staging}
     row["status"] = _status(row)
     return row
@@ -74,7 +91,7 @@ def _scope(rows: list[dict]) -> dict:
     """A safe first pass never replaces a take under review or an approved take."""
     ready = [row["id"] for row in rows if row["status"] == "ready"]
     eligible = [row for row in rows if row["pass"] not in ("external", "wait", "setup")
-                and row["take"] != "busy" and not row["issues"] and not any(person["issues"] for person in row["cast"])]
+                and row["take"] != "busy" and not _blocked(row)]
     return {"total": len(rows), "counts": dict(Counter(row["status"] for row in rows)),
             "readyShotIds": ready, "partial": len(ready) < len(rows),
             "changedShotIds": [row["id"] for row in eligible if row["changed"]],

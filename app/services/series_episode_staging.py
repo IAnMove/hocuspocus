@@ -24,11 +24,11 @@ def visible_cast(shot: dict) -> list[str]:
 
 
 def take_state(shot: dict) -> str:
-    if shot.get("approvedAttemptId"):
-        return "approved"
     states = {attempt.get("status") for attempt in shot.get("attempts") or []}
     if states & {"queued", "running", "cancelling"}:
         return "busy"
+    if shot.get("approvedAttemptId"):
+        return "approved"
     return "review" if "completed" in states else "missing"
 
 
@@ -69,10 +69,16 @@ def _candidate(episode: dict, shot: dict, pilot: dict, mixed: bool) -> str:
     layout = shot.get("layout2d") or {}
     if layout.get("framing") == "title" or layout.get("card"):
         return "restore_card" if method == "animation_3d" else "card"
-    if method == "animation_2d" and not mixed:
-        return "keep"
-    if method == "animation_2d" and _custom(shot, pilot):
-        return "composed"
+    if method == "animation_2d":
+        if not mixed:
+            return "keep"
+        if _custom(shot, pilot):
+            return "composed"
+    return _blocking(shot, layout)
+
+
+def _blocking(shot: dict, layout: dict) -> str:
+    """A 3D mark identifies a person, not a particular 2D copy."""
     marks = [row.get("characterId") for row in layout.get("cast") or []]
     if len(set(marks)) != len(marks) or any("castIndex" in line for line in shot.get("dialogueBeats") or []):
         return "copy"
@@ -81,7 +87,7 @@ def _candidate(episode: dict, shot: dict, pilot: dict, mixed: bool) -> str:
 
 def _choice(shot: dict, card: dict) -> dict | None:
     cast, slots = visible_cast(shot), card.get("castSlots") or []
-    if len(cast) > len(set(slots)):
+    if len(cast) > len(slots) or len(set(slots)) != len(slots):
         return None
     marks = {entry.get("characterId"): entry for entry in (shot.get("layout2d") or {}).get("cast") or []}
     roles = [{"characterId": cid, "objectId": slot, "poseId": marks.get(cid, {}).get("poseId")} for cid, slot in zip(cast, slots)]

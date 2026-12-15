@@ -6,12 +6,15 @@ from copy import deepcopy
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
 from routers.series_preparation import create_preparation_router
 from services.series_episode_preparation import prepare_episode
 from services.series_episode_staging import selection
 from services.series_library import normalize_series_project
-from services.series_native_render import NativeRenderDeps, NativeRenderError, SeriesNativeRender
+from services.series_native_render import (
+    NativeRenderDeps,
+    NativeRenderError,
+    SeriesNativeRender,
+)
 from services.series_shot3d import wants_render
 from services.series_templates import build_series
 
@@ -225,6 +228,48 @@ def test_language_readiness_uses_translation_and_the_version_voice(tmp_path):
     for kit in app.kits.values():
         kit["voicesByLanguage"] = {"english": VOICE}
     assert app.report(language="english")["counts"] == {"ready": 5}
+
+
+def test_only_the_speaking_copy_needs_mouths(tmp_path):
+    app = Studio(tmp_path)
+    shot = app.episode["shots"][1]
+    shot["layout2d"]["cast"] = [{"characterId": "host"}, {"characterId": "host"}]
+    shot["dialogueBeats"] = [{"characterId": "host", "id": "test", "text": "Aquí.", "castIndex": 1}]
+    app.kits["kit-host"].pop("mouth")
+    silent, speaker = app.report()["shots"][1]["cast"]
+    assert silent["role"] == "listener" and silent["issues"] == []
+    assert speaker["role"] == "speaker" and speaker["issues"] == ["mouths_not_ready"]
+    shot["dialogueBeats"][0].pop("castIndex")
+    assert app.report()["shots"][1]["cast"][0] == speaker
+
+
+def test_a_dub_is_not_a_completed_take_in_other_languages(tmp_path):
+    app = Studio(tmp_path)
+    shot = app.episode["shots"][1]
+    shot["attempts"] = [{"id": "one", "status": "completed", "outputAssetIds": ["clip"]}]
+    app.series["assets"] = {"clip": {"metadata": {"language": "spanish"}}}
+    assert app.report()["shots"][1]["status"] == "review"
+    original_lines = {beat["id"]: beat["text"] for beat in shot["dialogueBeats"]}
+    app.episode["languageVersions"] = {"english": {"dialogue": original_lines, "cards": {}, "approvedAttemptIds": {}}}
+    for kit in app.kits.values():
+        kit["voicesByLanguage"] = {"english": VOICE}
+    assert app.report(language="english")["shots"][1]["status"] == "ready"
+    app.series["assets"]["clip"]["metadata"]["language"] = "english"
+    assert app.report()["shots"][1]["status"] == "ready"
+    assert app.report(language="english")["shots"][1]["status"] == "review"
+
+
+def test_missing_kit_for_hidden_cast_or_blank_line_matches_render_preflight(tmp_path):
+    app = Studio(tmp_path)
+    shot = app.episode["shots"][1]
+    shot["dialogueBeats"].append({"id": "blank", "text": "", "characterId": "narrator"})
+    report = app.report()
+    assert "s02" not in report["readyShotIds"]
+    actor = report["shots"][1]["cast"][-1]
+    assert actor["role"] == "reference" and actor["issues"] == ["missing_kit"]
+    with pytest.raises(NativeRenderError) as failure:
+        app.render().start("stage", app.series["id"], app.episode["id"], shot_ids=["s02"])
+    assert failure.value.code == "missing_kits"
 
 
 def test_incomplete_or_stale_checked_selection_cannot_start_a_job(tmp_path, monkeypatch):

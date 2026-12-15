@@ -8,7 +8,7 @@ export type ShotChoice = {
   patch: { id: string; productionMethod: SeriesProductionMethod; scene3d?: SeriesShotScene3D }
 }
 export type PreparedActor = {
-  id: string; name: string; role: 'speaker' | 'listener' | 'voiceover'; kitId?: string | null
+  id: string; name: string; role: 'speaker' | 'listener' | 'voiceover' | 'reference'; kitId?: string | null
   voice?: boolean; pose?: string; issues: string[]; notes: string[]
 }
 export type PreparationStatus = 'ready' | 'blocked' | 'approved' | 'review' | 'external' | 'approval' | 'busy'

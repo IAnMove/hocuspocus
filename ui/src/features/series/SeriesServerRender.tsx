@@ -51,7 +51,7 @@ export function SeriesServerRender({ workspace, series, episode, language, onOpe
   const live = Boolean(job && LIVE.has(job.status))
   const done = job ? job.items.filter(item => item.status === 'done').length : 0
   return <div className="space-y-2 rounded-lg border border-border p-3" data-testid="series-server-render">
-    <EpisodePreparation workspace={workspace} series={series} episodeId={episode.id} language={language} locked={live || busy}
+    <EpisodePreparation key={JSON.stringify([workspace, series.id, episode.id, language])} workspace={workspace} series={series} episodeId={episode.id} language={language} locked={live || busy}
       started={next => { setError(''); setJob(next) }} open={onOpenReferences} />
     <div className="flex flex-wrap gap-2">
       {live && <button className={secondaryButton} disabled={busy || job?.status === 'cancelling'} title={controlReason(busy || job?.status === 'cancelling', 'disabled.actionInProgress')}

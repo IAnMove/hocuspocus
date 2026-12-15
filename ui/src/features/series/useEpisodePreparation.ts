@@ -9,6 +9,13 @@ import {
 import type { SeriesProject } from './types'
 import { useSeriesStore } from './store'
 
+function staleReport(reason: unknown) {
+  if (reason instanceof PreparationChanged) return true
+  if (!(reason instanceof SeriesRequestError) || reason.status !== 409) return false
+  // The legacy project PUT returns a plain conflict. A live render or voice job has its own instructions.
+  return !reason.code || ['preparation_changed', 'series_conflict', 'up_to_date', 'awaiting_review'].includes(reason.code)
+}
+
 export function useEpisodePreparation(target: EpisodeTarget, series: SeriesProject, language?: string) {
   const { t, i18n } = useUiTranslation('seriesLab')
   const locale = i18n.language.startsWith('es') ? 'es' : 'en'
@@ -32,7 +39,7 @@ export function useEpisodePreparation(target: EpisodeTarget, series: SeriesProje
       await task(controller.signal)
     } catch (reason) {
       if (controller.signal.aborted) return
-      const stale = reason instanceof PreparationChanged || (reason instanceof SeriesRequestError && reason.status === 409)
+      const stale = staleReport(reason)
       if (stale) { setChecked(undefined); setLast(undefined) }
       setError(stale ? t('preparation.stale') : (reason as Error).message)
     } finally {

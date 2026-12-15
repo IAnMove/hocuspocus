@@ -741,7 +741,8 @@
     "role": {
       "speaker": "On-screen speaker",
       "listener": "Listener",
-      "voiceover": "Voice-over"
+      "voiceover": "Voice-over",
+      "reference": "Cast reference"
     },
     "status": {
       "ready": "Ready",

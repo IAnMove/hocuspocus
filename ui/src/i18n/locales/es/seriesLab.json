@@ -741,7 +741,8 @@
     "role": {
       "speaker": "Habla en pantalla",
       "listener": "Escucha",
-      "voiceover": "Voz en off"
+      "voiceover": "Voz en off",
+      "reference": "Ficha del reparto"
     },
     "status": {
       "ready": "Listo",
