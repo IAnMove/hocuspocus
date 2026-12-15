@@ -4,7 +4,7 @@ import { seriesResponse } from './series'
 
 export type EpisodeTarget = { workspace: string; seriesId: string; episodeId: string }
 export type ShotChoice = {
-  id: string; title?: string; shot?: string; format?: string; adapted?: boolean; room?: boolean
+  id: string; title?: string; shot?: string; format?: string; adapted?: boolean; room?: boolean; unusedMarks?: string[]
   patch: { id: string; productionMethod: SeriesProductionMethod; scene3d?: SeriesShotScene3D }
 }
 export type PreparedActor = {

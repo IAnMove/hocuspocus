@@ -7,6 +7,8 @@ from services.series_review import shot_entry
 from services.series_shot3d import normalize_scene3d
 from services.series_shot_plan import frame_size
 from services.series_templates import SeriesTemplateError, build_series
+from services.world3d_stage_cards import stage_card
+from services.world3d_template_places import stage_camera_shots
 from services.world3d_template_plan import plan_templates
 from services.world3d_template_plan_input import MAX_SHOTS
 
@@ -91,11 +93,14 @@ def _choice(shot: dict, card: dict) -> dict | None:
         return None
     marks = {entry.get("characterId"): entry for entry in (shot.get("layout2d") or {}).get("cast") or []}
     roles = [{"characterId": cid, "objectId": slot, "poseId": marks.get(cid, {}).get("poseId")} for cid, slot in zip(cast, slots)]
-    scene = normalize_scene3d({**card["scene3d"], "cast": roles})
+    unused = slots[len(cast):]
+    scene = normalize_scene3d({**card["scene3d"], "cast": roles, "trimCast": bool(unused)})
     if not scene or len(scene["cast"]) != len(cast):
         return None
     patch = {"id": shot["id"], "productionMethod": "animation_3d", "scene3d": scene}
     fields = {k: card[k] for k in ("title", "shot", "format", "adapted", "room") if card.get(k)}
+    if unused:
+        fields["unusedMarks"] = unused
     camera = scene.get("roomCamera")
     key = f"{card['id']}/{camera}" if camera and not card.get("room") else card["id"]
     return {**fields, "id": key, "patch": patch}
@@ -109,13 +114,14 @@ def _room(shot: dict, location: dict) -> dict:
     if not cameras:
         return {"reason": "room_pending"}
     choices = []
-    for camera in sorted(cameras, key=lambda key: key != "two_shot")[:3]:
+    available = _cameras_for_cast(cameras, len(visible_cast(shot)))
+    for camera in sorted(available, key=lambda key: key != "two_shot")[:3]:
         choice = _choice(shot, {"id": camera, "title": location.get("name"), "room": True,
                                 "castSlots": ["subject_1", "subject_2"],
                                 "scene3d": {"template": "two-shot", "roomCamera": camera}})
         if choice:
             choices.append(choice)
-    return {"choices": choices, "reason": "room"}
+    return {"choices": choices, "reason": "room" if choices else "no_slots"}
 
 
 def _need(key: str, shot: dict, location: dict) -> dict:
@@ -125,9 +131,35 @@ def _need(key: str, shot: dict, location: dict) -> dict:
             "cast_size": len(cast), "speakers": min(4, len(set(speakers(shot)).intersection(cast)))}
 
 
+def _cameras_for_cast(cameras, count: int) -> list[str]:
+    """With a single performer only mark 1 is occupied. No reverse angle from a missing partner."""
+    return [key for key in cameras if count > 1 or key in ("close_1", "two_shot", "wide")]
+
+
+def _framing(card: dict, count: int, used: set[str]) -> dict | None:
+    scene = card["scene3d"]
+    if count > 1 or not scene.get("roomCamera"):
+        return card
+    stage = stage_card(card["id"])
+    if not stage:
+        return card
+    available = _cameras_for_cast(stage["cameras"], count)
+    for camera in (scene["roomCamera"], "close_1", "wide", "two_shot"):
+        if camera in available and f"{card['id']}/{camera}" not in used:
+            return {**card, "scene3d": {**scene, "roomCamera": camera},
+                    "shot": stage_camera_shots(card["id"]).get(camera)}
+    return None
+
+
 def _matches(shot: dict, step: dict) -> dict:
-    cards = [step["primary"], *step["alternates"]]
-    choices = [choice for card in cards if card and (choice := _choice(shot, card))]
+    choices = []
+    used: set[str] = set()
+    for proposed in [step["primary"], *step["alternates"]]:
+        card = _framing(proposed, len(visible_cast(shot)), used) if proposed else None
+        choice = _choice(shot, card) if card else None
+        if choice and choice["id"] not in used:
+            used.add(choice["id"])
+            choices.append(choice)
     warnings = list(dict.fromkeys(note.split(":", 1)[0] for note in step["warnings"] if ":" in note))
     return {"reason": "templates" if choices else "no_slots", "choices": choices, "warnings": warnings}
 

@@ -5,10 +5,38 @@ import json
 import pytest
 
 from services import series_shot3d
+from services.series_scene_inputs import spare_cast_bindings
 from services.series_native_render import NativeRenderDeps, NativeRenderError, SeriesNativeRender
 from services.series_review import apply_review_change
 from tests.test_series_native_render import finished
 from tests.test_series_shot_extras import RenderTools
+
+
+def test_only_spare_builtin_marks_are_removed_from_a_prepared_copy():
+    scene = {"slots": [{"id": name} for name in ("subject_1", "subject_2", "desk")]}
+    original = copy.deepcopy(scene)
+    shot = {"template": "two-shot", "cast": [{"objectId": "subject_1"}]}
+    assert spare_cast_bindings(shot, scene) == []
+    assert spare_cast_bindings({**shot, "trimCast": True}, scene) == [{"object_id": "subject_2", "remove": True}]
+    assert spare_cast_bindings({**shot, "template": "user-personal", "trimCast": True}, scene) == []
+    assert scene == original
+
+
+@pytest.mark.parametrize("placed", [
+    {"objectId": "subject_2"}, {"hold": {"carrier": "subject_2"}},
+    {"beside": {"object": "subject_2"}}, {"rest": {"on": "subject_2"}},
+])
+def test_keep_props_and_objects_on_which_other_objects_depend(placed):
+    shot = {"template": "two-shot", "trimCast": True, "objects": [placed]}
+    assert spare_cast_bindings(shot, {"slots": [{"id": "subject_2"}]}) == []
+
+
+def test_keep_on_screen_media_and_the_camera_target():
+    scene = {"slots": [{"id": "person_1", "sourceUrl": "/a.glb"}, {"id": "person_2", "screen": {"text": "Hi"}},
+                       {"id": "person_3"}, {"id": "person_4"}, {"id": "person_5", "hold": {"carrier": "person_4"}}],
+             "camera": {"framing": {"targetSlot": "person_3"}}}
+    shot = {"template": "group-circle", "trimCast": True, "cast": [{"objectId": "person_5"}]}
+    assert spare_cast_bindings(shot, scene) == []
 
 
 def _save_source(root, kind, document):

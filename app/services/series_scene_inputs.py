@@ -29,6 +29,32 @@ def document_digest(document: dict) -> str:
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()[:16]
 
 
+def spare_cast_bindings(config: dict, document: dict | None) -> list[dict]:
+    """Remove vacant stand-ins from a prepared template copy. Keep placed media, props and camera targets."""
+    if not config.get("trimCast") or not document:
+        return []
+    from services.world3d_rest_fields import referenced
+    from services.world3d_template_catalog import builtin_card, cast_slots
+
+    card = builtin_card(config.get("template") or "")
+    if not card:
+        return []
+    unused = set(cast_slots(card)) - _occupied_marks(config, document)
+    dependencies = {"slots": [*document.get("slots", []), *(config.get("objects") or [])]}
+    return [{"object_id": slot["id"], "remove": True} for slot in document.get("slots", [])
+            if slot.get("id") in unused and not slot.get("sourceUrl") and not slot.get("screen")
+            and not referenced(dependencies, slot["id"])]
+
+
+def _occupied_marks(config: dict, document: dict) -> set:
+    objects = config.get("objects") or []
+    ids = {entry.get("objectId") for entry in [*(config.get("cast") or []), *objects]}
+    for item in [*objects, *document.get("slots", [])]:
+        ids.add((item.get("hold") or {}).get("carrier"))
+    ids.add(((document.get("camera") or {}).get("framing") or {}).get("targetSlot"))
+    return ids
+
+
 def scene_source_document(config: dict, root: str) -> dict | None:
     """Read a workspace source through the same validated loaders for inspection and rendering."""
     from services.scene_documents import get_document

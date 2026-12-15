@@ -33,7 +33,7 @@ from typing import Any, Callable
 from urllib.parse import quote
 
 from services.model_animation import glb_clip_names
-from services.series_scene_inputs import audio_content, document_digest, scene_source_digest
+from services.series_scene_inputs import audio_content, document_digest, scene_source_digest, spare_cast_bindings
 from services.series_stop_motion import KEYS as STOP_MOTION_KEYS, read_fields
 
 QUALITIES = ("draft", "final")
@@ -64,6 +64,8 @@ def _extras(value: dict[str, Any]) -> dict[str, Any]:
         if isinstance(value.get("objects"), list) else []
     if objects:
         extras["objects"] = objects[:MAX_OBJECTS]
+    if value.get("trimCast") is True:
+        extras["trimCast"] = True
     if value.get("retime") is False:
         extras["retime"] = False
     if "backdrop" in value:
@@ -567,6 +569,7 @@ def open_shot_scene(call: Callable, workspace: str, stem: str, shot: dict[str, A
     setup = _setup(workspace, root, config, sound or [], error, effects or [])
     from services.series_plate_checks import backdrop_bindings
     added = backdrop_bindings(scene.get("document"), plate)
+    added.extend(spare_cast_bindings(config, scene.get("document")))
     if added:
         setup["bindings"] = [*added, *(setup.get("bindings") or [])]
     return _ok(call("world3d.scene.patch", {"version": 1, "intent_id": f"{stem}-length", "input": {

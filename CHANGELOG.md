@@ -6,6 +6,8 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 ## [Unreleased]
 
+**Prepare an episode before rendering.** [Compare camera angles and check who can speak](docs/series-lab/PREPARE_EPISODE.md) in Series Lab, the Wizard, MCP or a terminal. Save selected shots together and render a small test before a full episode. Solo shots leave spare actor marks out of the picture.
+
 **Series Lab keeps an actor on screen during dialogue.** A model with a matching Character Kit face now keeps its body, movement and held props when its lines are added. [Using a prepared scene](docs/series-lab/IMPLEMENTATION.md#dialogue-and-effects-in-a-rendered-scene).
 
 **Keep a camera rehearsal through dubbing.** [Approve the camera in the silent player](docs/development/procedural-video/SHOT_REVIEW.md#conservar-la-cámara-al-doblar-un-ensayo) and use `--rehearsal-camera` when adding the voices. Check where each directed shot starts before and after recording. Repeating a shot also stays on the selected cut when the audio clock rounds a seek down.

@@ -211,10 +211,29 @@ def test_location_room_has_priority_over_generic_suggestions(tmp_path):
     report = app.report()
     assert report["shots"][1]["reason"] == "room_limit"
     assert report["shots"][2]["reason"] == "room_pending"
-    room["set3dBuilt"] = {"templates": {"ots_a": "user-a", "two_shot": "user-b"}}
-    choices = app.report()["shots"][2]["choices"]
-    assert [item["id"] for item in choices] == ["two_shot", "ots_a"]
+    room["set3dBuilt"] = {"templates": {"ots_a": "user-a", "two_shot": "user-b", "close_1": "user-c"}}
+    rows = app.report()["shots"]
+    choices = rows[2]["choices"]
+    assert [item["id"] for item in choices] == ["two_shot", "close_1"]
     assert all(item["room"] for item in choices)
+    assert "ots_a" in [item["id"] for item in rows[3]["choices"]]
+
+
+def test_solo_shot_never_points_at_the_empty_partner_or_repeats_a_choice(tmp_path):
+    solo = Studio(tmp_path).report()["shots"][3]
+    assert len({choice["id"] for choice in solo["choices"]}) == len(solo["choices"]) == 3
+    for choice in solo["choices"]:
+        scene = choice["patch"]["scene3d"]
+        assert scene["roomCamera"] in ("close_1", "two_shot", "wide")
+        assert scene["trimCast"] and choice["unusedMarks"] == ["subject_2"]
+        assert [role["objectId"] for role in scene["cast"]] == ["subject_1"]
+
+
+def test_group_blocking_uses_only_the_required_marks(tmp_path):
+    group = Studio(tmp_path, "office-sitcom").report()["shots"][1]
+    proposal = group["choices"][0]
+    assert proposal["unusedMarks"] == ["person_4", "person_5"]
+    assert proposal["patch"]["scene3d"]["trimCast"] is True
 
 
 def test_language_readiness_uses_translation_and_the_version_voice(tmp_path):

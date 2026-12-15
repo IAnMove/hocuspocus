@@ -30,7 +30,7 @@ function Alternative({ choice, selected, workspace, pick }: {
   return <button type="button" aria-pressed={selected} onClick={pick}
     className={`min-w-0 space-y-1 rounded-lg border p-1.5 text-left text-xs transition focus-visible:outline-2 focus-visible:outline-violet-300 ${selected ? 'border-violet-400 bg-violet-500/15' : 'border-border bg-bg-tertiary hover:border-violet-400/60'}`}>
     {scene?.template && !choice.room && <Suspense fallback={<div className="aspect-video animate-pulse rounded bg-bg-primary" />}>
-      <Thumb id={scene.template} camera={camera} workspace={workspace} />
+      <Thumb id={scene.template} camera={camera} workspace={workspace} unusedMarks={choice.unusedMarks} />
     </Suspense>}
     <span className="flex items-center justify-between gap-1 px-1 font-medium">
       <span>{choice.title || t('preparation.restoreCard')}</span>{selected && <Check size={14} className="shrink-0 text-violet-200" />}
