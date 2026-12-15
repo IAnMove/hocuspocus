@@ -1,13 +1,14 @@
 """Local dialogue review. Compare words, keep every take and replace only on improvement."""
 from __future__ import annotations
 
+import sys
 from copy import deepcopy
 from io import BytesIO
 from pathlib import Path
-import sys
+
+from services.anime_script import plan
 
 from scripts.anime import media
-from services.anime_script import plan
 
 
 def checkpoint(root: Path):
@@ -32,7 +33,6 @@ def validate(args, spec):
 
 def _recognizer(root, language):
     from faster_whisper import WhisperModel
-
     from services.speech_file_commands import _probe_duration, _window_wav
 
     model = WhisperModel(str(checkpoint(root)), device="cpu", compute_type="int8",
@@ -101,8 +101,13 @@ def _measure(rows, indices, files, read, cache, source, *, strict):
 
 
 def _rank(item):
-    # Prefer the words, then plausible delivery. Leave ties with the earlier performance.
-    return (0 if item["sameSounds"] else item["wer"], item["checkTiming"], item["checkPace"], item["wer"])
+    from services.speech_qa import PACE_RANGE
+
+    # Keep an earlier good performance. If every take needs review, break a tie by
+    # distance to the acceptable range without favouring a particular tempo inside it.
+    pace = item["wordsPerSecond"]
+    gap = max(PACE_RANGE[0] - pace, pace - PACE_RANGE[1], 0.) if item["checkPace"] else 0.
+    return (0 if item["sameSounds"] else item["wer"], item["checkTiming"], item["checkPace"], item["wer"], gap)
 
 
 def _next(spec, current):

@@ -591,3 +591,19 @@ def test_camera_limit_only_applies_to_the_model(tmp_path):
     args = parser().parse_args(["--example", "anime-sky", "--out", str(tmp_path), "--camera-limit", "2"])
     with pytest.raises(ValueError, match="camera-limit"):
         direction.preflight(args)
+
+
+def test_pickup_prefers_the_closest_pace_if_every_correct_reading_is_outside_the_range():
+    from scripts.anime.dubbing import _metrics, _rank
+
+    text = "Nunca había visto esa ventana a oscuras."
+
+    def reading(seconds, heard=text):
+        return _metrics(text, heard, seconds, "es", [], strict=True)
+
+    slow = [reading(seconds) for seconds in (5.5, 8.2, 4.93)]
+    assert all(take["checkPace"] and take["review"] for take in slow)
+    assert min(slow, key=_rank) is slow[2]
+    assert _rank(reading(1.42)) < _rank(reading(.93))
+    assert _rank(reading(2.4)) == _rank(reading(3.1)) < _rank(slow[2])
+    assert _rank(slow[1]) < _rank(reading(3., "Nunca había visto esa ventana."))
