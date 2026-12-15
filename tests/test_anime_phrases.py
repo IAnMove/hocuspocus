@@ -336,6 +336,9 @@ def test_continue_rejects_conflicting_inputs_and_malformed_prior_before_any_call
     ("Se gira hacia la puerta.", "Se gira hacia la puerta.", "Se gira hacia la puerta", False),
     ("Sonríe y saluda a la abuela.", "Sonríe cuando la saluda.", "", False),
     ("Siempre nos dejaba una luz.", "Siempre nos dejaba una luz.", "", False),
+    ("Quiere saber si la abuela nos ha oído.", "Quiere saber si la abuela nos ha oído.", "nos", True),
+    ("Reconoce el mensaje del faro.", "Reconoce el mensaje del faro.", "", True),
+    ("Pide a su hermano que mire.", "Pide a su hermano que mire.", "", True),
 ])
 def test_read_through_only_flags_whole_copied_actions(line, note, required, copied):
     from scripts.anime.readthrough import _copied
@@ -397,3 +400,84 @@ def test_stage_brackets_do_not_strip_inline_words_or_unlabelled_text():
     assert separate(idea) == ("[Una escena]\n A: Me acuerdo [todavía].\nB: ¿Sí?", {1: "sonríe"})
     with pytest.raises(ValueError, match="turn 2"):
         separate("A: ¿Y él?\nB: [se ríe]")
+
+
+@pytest.mark.parametrize(("language", "order", "unwanted"), [
+    ("es", "En orden A B A B A B.", "ocho"),
+    ("en", "Turn order: A B A B A B.", "eight"),
+])
+def test_six_turn_brief_has_no_competing_default_and_fails_before_voice(monkeypatch, tmp_path, language, order, unwanted):
+    from scripts.direct_anime import direct
+
+    source = tmp_path / "idea.json"
+    source.write_text(json.dumps({"idea": order, "language": language}))
+    eight = {"lines": [f"{who}: {n}." for n, who in enumerate("ABABABAB", 1)]}
+    history = _mock(monkeypatch, [
+        {"title": "Signal", "set": "coast", "light": "night", "weather": "still", "event": "signal", "arrival": "none"},
+        eight, eight,
+    ])
+    folder = tmp_path / "production"
+    args = _args(folder, [str(source), "--storyboard", "--voices", "cpu"])
+    with pytest.raises(ValueError, match="6 turns"):
+        direct(args)
+    assert len(history) == 3
+    for attempt in history[-2:]:
+        assert "6" in attempt[0]["content"] and unwanted not in attempt[0]["content"]
+    assert not (folder / "media").exists()
+    assert not (folder / "draft.json").exists()
+
+
+def test_storyboard_keeps_a_quoted_punchline_during_draft_direction_and_voice_preparation(monkeypatch, tmp_path):
+    from services.anime_script import plan
+
+    history = _mock(monkeypatch, [
+        {"title": "La señal", "set": "coast", "weather": "still", "light": "night",
+         "arrival": "none", "event": "signal"},
+        {"lines": ["A: ¿Nos oye?", "B: ¡Mira al faro!", "A: ¿Qué dice?", "B: Abróchate. Repite el mensaje."]},
+        {"place": "A pier and lighthouse", "reveal": 2, "beats": ["ask", "quiet", "wonder", "joy"]},
+    ])
+    idea = ("Noche.\nA: Pregunta si nos oye.\nB: Señala el faro.\nA: Pregunta qué dice.\n"
+            "B: [resolve] «Abróchate la chaqueta.»")
+    args = _args(tmp_path, ["--idea", idea, "--storyboard", "--must-say", "4", "chaqueta"])
+    spec = _script(args)
+    expected = "Abróchate la chaqueta."
+    assert spec["story"]["lines"][3] == {"who": "B", "text": expected, "beat": "resolve"}
+    assert json.loads((tmp_path / "draft.json").read_bytes())["story"]["lines"][3]["text"] == expected
+    assert len(history) == 3 and expected in history[-1][-1]["content"]
+    job = json.loads(history[1][1]["content"])
+    assert job["brief"] == "Noche."
+    assert job["outline"][0] == {"who": "A", "intent": "Pregunta si nos oye."}
+    assert job["outline"][-1] == {"who": "B", "verbatim": expected}
+    assert "[resolve]" not in history[1][1]["content"]
+    assert "Repite el mensaje" not in history[-1][-1]["content"]
+    assert expected in json.dumps(plan(spec)["media"], ensure_ascii=False)
+
+
+def test_all_quoted_lines_skip_the_dialogue_model_in_a_continuation(monkeypatch, tmp_path):
+    history = _mock(monkeypatch, [{"title": "Back", "event": "none", "beats": ["ask", "quiet"], "reveal": 2}])
+    earlier = tmp_path / "earlier.json"
+    earlier.write_text(json.dumps({"story": {"title": "Trip", "lines": [{"who": "A", "text": "Hi."}]},
+                                   "language": "en"}))
+    args = _args(tmp_path, ["--idea", 'A: “Home?”\r\nB: [joy] "At last!"', "--storyboard",
+                            "--continue-from", str(earlier)])
+    story = _script(args)["story"]
+    assert [r["text"] for r in story["lines"]] == ["Home?", "At last!"]
+    assert story["lines"][-1]["beat"] == "joy"
+    assert len(history) == 1
+    assert [c["stage"] for c in json.loads((tmp_path / "writer.json").read_bytes())["calls"]] == ["acting"]
+
+
+@pytest.mark.parametrize("line", ["«No.»", "«../take.wav»", "«»", "“" + "a" * 181 + "”"])
+def test_conflicting_or_unsafe_quotes_fail_before_any_writer_call(monkeypatch, tmp_path, line):
+    history = _mock(monkeypatch, [])
+    required = ["--must-say", "2", "sí"] if line == "«No.»" else []
+    with pytest.raises(ValueError):
+        _script(_args(tmp_path, ["--idea", "A: ¿Sí?\nB: " + line, "--storyboard", *required]))
+    assert history == []
+
+
+def test_fragments_and_quotes_in_a_premise_are_not_fixed_dialogue():
+    from scripts.anime.readthrough import literal_lines
+
+    idea = 'Dice «No» y espera.\nA: Pregunta por “la llave”.\nB: «Sí», y luego «No».'
+    assert literal_lines(idea, list("AB"), {}) == {}

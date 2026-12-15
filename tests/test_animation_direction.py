@@ -607,3 +607,72 @@ def test_pickup_prefers_the_closest_pace_if_every_correct_reading_is_outside_the
     assert _rank(reading(1.42)) < _rank(reading(.93))
     assert _rank(reading(2.4)) == _rank(reading(3.1)) < _rank(slow[2])
     assert _rank(slow[1]) < _rank(reading(3., "Nunca había visto esa ventana."))
+
+
+def test_named_motion_uses_the_script_not_a_shot_number_and_preserves_input(tmp_path):
+    spec = {"story": deepcopy(SCRIPT)}
+    args = parser().parse_args(["--example", "anime-sky", "--out", str(tmp_path),
+                                "--motion", "first", "left", "--motion", "reveal", "hold", "--motion", "last", "push"])
+    result = direction.configure(spec, args)
+    assert spec == {"story": SCRIPT}
+    assert result["director"]["overrides"] == [{"line": 1, "motion": "left"}, {"line": 3, "motion": "hold"},
+                                               {"line": 4, "motion": "push"}]
+    del spec["story"]["moment"]
+    with pytest.raises(ValueError, match="story.moment"):
+        direction.configure(spec, args)
+
+
+@pytest.mark.parametrize(("flags", "match"), [
+    (["--camera-at", "last"], "--camera-brief"),
+    (["--camera-at", "reveal", "--camera-at", "last", "--camera-limit", "1", "--camera-brief", "a"], "limit"),
+    (["--camera-at", "4", "--camera-brief", "a", "--motion", "last", "left"], "replace"),
+    (["--camera-at", "7", "--camera-brief", "a"], "line number"),
+])
+def test_invalid_camera_selection_never_reaches_dubbing(tmp_path, flags, match):
+    src = tmp_path / "story.json"
+    src.write_text(json.dumps(SCRIPT))
+    out = tmp_path / "directed"
+    args = parser().parse_args([str(src), "--voices", "cpu", "--out", str(out), *LOCAL, *flags])
+    with pytest.raises(ValueError, match=match):
+        direct(args)
+    assert not (out / "media").exists()
+
+
+@requires_node
+def test_select_only_the_reveal_and_the_last_line_before_the_camera_pass(monkeypatch, tmp_path):
+    from scripts.anime.transport import LocalAPI
+
+    src = tmp_path / "story.json"
+    src.write_text(json.dumps({"story": SCRIPT, "cast": {"A": {"name": "Lía"}, "B": {"name": "Iván"}}}))
+    out = tmp_path / "directed"
+    attempts = []
+    a = {"line": 3, "motion": "hold", "reason": "Ver la estrella."}
+    b = {"line": 4, "motion": "push", "reason": "Ver su reacción."}
+
+    def reply(_self, _path, params):
+        if not attempts:
+            shots = json.loads(params["messages"][1]["content"])["shots"]
+            assert [(s["line"], s.get("actor")) for s in shots] == [(3, None), (4, "Iván")]
+            assert shots[0]["effects"] == ["comet"] and "lastLine" not in shots[0]
+            assert shots[1]["lastLine"] and "effects" not in shots[1]
+        attempts.append(params)
+        selected = [a] if len(attempts) == 1 else [a, b]
+        return {"choices": [{"message": {"content": json.dumps({"decisions": selected})}}]}
+
+    monkeypatch.setattr(LocalAPI, "post", reply)
+    args = parser().parse_args([str(src), "--out", str(out), *LOCAL, "--camera-at", "reveal",
+                                "--camera-at", "last", "--camera-brief", "Quietud y acercamiento a Iván."])
+    result = direct(args)
+    assert len(attempts) == 2 and "each of these lines" in attempts[1]["messages"][1]["content"]
+    assert [(s["line"], s["motion"]) for s in result["director"]["shots"] if s["reason"] == "note"] == [
+        (3, "hold"), (4, "push")]
+    assert json.loads((out / "camera/decisions.json").read_bytes())["decisions"] == [a, b]
+
+
+def test_focused_selection_intersects_editable_shots_and_keeps_real_last_line():
+    shots = [{"line": 2, "editable": False, "who": "A"}, {"line": 3, "editable": True, "who": "B"}]
+    picked = direction._requested(shots, {2, 3, 5}, True)
+    assert list(direction._camera_rows(picked, {}, 5)) == [shots[1]]
+    assert direction._check({"decisions": []}, {3}, optional=True) == []
+    with pytest.raises(ValueError, match="editable"):
+        direction._requested(shots, {2, 3}, False)

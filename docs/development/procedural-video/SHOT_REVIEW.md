@@ -64,7 +64,10 @@ Abre `ensayo/render/player.html`. `--on-words` encuentra **una frase** y dirige 
 | `--director auto` | Dirección según el gesto, la escucha y el encuadre. `calm` reduce la amplitud, `dramatic` la acentúa y `still` fija la cámara salvo indicaciones concretas. |
 | `--scenery auto` | Campanilla en la azotea, glicinia en el andén, asideros en el tren y juncos junto al agua. Elige `chime`, `wisteria`, `straps`, `reeds` o `none` para decidirlo tú. |
 | `--motion N MOVIMIENTO` | `hold` mantiene la cámara, `push` se acerca, `pull` se aleja y `left` o `right` viajan en horizontal. Un plano de detalle conserva su propia lente y solo admite `hold`. |
+| `--camera-at MARCA` | Pide al modelo una indicación para esa réplica. Repite la opción para escoger más. Se resuelve al terminar el guion. Admite el número de la frase, `first`, `reveal` o `last`. |
 | `--camera-brief TEXTO` | El modelo de texto local propone hasta cinco indicaciones sobre las frases disponibles. El programa respeta las ya asignadas y rechaza índices, movimientos o campos ajenos al contrato. |
+
+Con `--motion` también puedes usar `first` para la primera réplica, `last` para la última y `reveal` para la marcada por `story.moment.line`. Las marcas se refieren al diálogo aunque haya planos mudos antes y después. Para `--camera-at` hace falta `--camera-brief`. Elige hasta cinco frases distintas, sin indicaciones de cámara ya fijadas y con plano editable. Si además activas `--focus-review`, el modelo solo considera las seleccionadas con un aviso y puede dejar el montaje tal como está. Prueba [la continuación del faro](ANIME_DIRECTOR.md#conservar-el-remate-de-un-capítulo).
 
 Para producir un MP4, puedes aprovechar voces e ilustraciones anteriores. Si usas un `recorded.json`, señala la carpeta de los archivos con `--media-dir` cuando estén en otra ruta. Con el guion de ejemplo, esta orden graba voces en CPU si ya tienes los [pesos de Qwen3-TTS](ANIME_DIRECTOR.md) y añade música original.
 
@@ -155,7 +158,7 @@ app/env/bin/python scripts/direct_anime.py --recut episodio \
   --focus-review --mp4 --quality final --review --out segunda-lectura
 ```
 
-El escritor recibe texto de diálogo, indicaciones y medidas resumidas del montaje. Las palabras de los personajes se tratan como diálogo. El proceso de cámara no envía fotografías, vídeos, nombres de archivo ni comandos de generación al escritor. El pensamiento de algunos modelos puede agotar el límite de respuesta. Prueba `--thinking off` si tu servidor admite ese ajuste.
+El escritor de cámara recibe las réplicas de los planos seleccionados, el papel A o B y, cuando proceda, el efecto que se presenta, la marca de última frase y las medidas resumidas del montaje. Se añade el nombre del personaje si ya aparece en tu indicación. Las palabras de los personajes se tratan como diálogo. El proceso de cámara no envía fotografías, vídeos, nombres de archivo ni comandos de generación al escritor. El pensamiento de algunos modelos puede agotar el límite de respuesta. Prueba `--thinking off` si tu servidor admite ese ajuste.
 
 * `director.json` contiene la ficha de planos. `recorded.json` conserva las notas aplicadas y los nombres de los medios.
 * Con `--camera-limit 2` puedes aceptar como máximo dos indicaciones del modelo en esa pasada. El límite va de 1 a 5 y requiere `--camera-brief`. Si el modelo propone más, recibe un intento de corrección. Ninguna propuesta parcial se aplica si vuelve a exceder el límite. Las notas manuales quedan fuera de ese cómputo.

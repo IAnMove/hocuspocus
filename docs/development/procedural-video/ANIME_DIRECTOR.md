@@ -133,6 +133,37 @@ Con `--storyboard`, añade `--reveal 4 fireflies` para que las luciérnagas apar
 
 Escoge un solo efecto entre `aurora`, `comet`, `whale`, `radio`, `fireflies` y `signal`. Si recuerdan algo de ayer que no debe verse, `--reveal 3 none` pide una reacción en la tercera frase y descarta el efecto. La indicación se conserva en `draft.json` y `story.json`. En una escaleta o en un guion para MCP, usa `"moment":{"kind":"fireflies","line":4}` en la historia, o `"shot":"reaction"` en una frase sin añadir un momento.
 
+### Conservar el remate de un capítulo
+
+En la continuación de [Luz del faro](faro.story.json), Vera y Leo ven una señal. El encargo de [El código de la abuela](codigo.idea.json) pide al modelo que escriba cinco réplicas y conserva la sexta palabra por palabra.
+
+```text
+A: [ask] Quiere saber si la abuela nos ha oído.
+B: [quiet] Pide a su hermana que mire al faro.
+A: [wonder] Se sorprende al ver que la luz parpadea.
+B: [quiet] Reconoce el código secreto de la abuela.
+A: [ask] Quiere saber qué dice el mensaje.
+B: [resolve] «Abróchate la chaqueta.»
+```
+
+Con `--storyboard`, encierra **toda** una intervención después de `A:` o `B:` entre «…», “…” o comillas rectas dobles. Los corchetes opcionales van antes. El modelo recibe las intenciones y el texto literal por separado. La aplicación conserva lo que hay dentro de las comillas al preparar el diálogo, dirigirlo y solicitar la voz. Si todas las intervenciones son literales, omite la llamada de escritura del diálogo. Todavía puede pedir puesta en escena, emociones y cámara. Una cita suelta dentro de una indicación deja el resto de la frase al escritor. `--must-say` exige unas palabras dentro de la réplica y no puede contradecir un texto literal.
+
+Con tu servidor local en marcha, ajusta su dirección e identificador y ensaya el capítulo.
+
+```sh
+app/env/bin/python scripts/direct_anime.py docs/development/procedural-video/codigo.idea.json \
+  --continue-from docs/development/procedural-video/faro.story.json --storyboard \
+  --llm http://127.0.0.1:8080/v1 --model NOMBRE_LOCAL \
+  --must-say 1 "nos" --must-say 4 "de la abuela" --reveal 3 signal \
+  --reflected-light --director calm --camera-at reveal --camera-at last \
+  --camera-brief "Deja quieta la imagen mientras parpadea el faro. Acércate a Leo al traducir el mensaje de la abuela." \
+  --edit-camera --score glass --out codigo
+```
+
+Abre `codigo/render/player.html` y revisa `codigo/camera/decisions.json`. La aparición de la señal corresponde a la tercera frase y el remate, a la sexta. `--camera-at` pide al modelo una decisión por cada una de esas frases y descarta las propuestas que se salen de la selección. Los movimientos aún dependen del modelo. Si ya tienes claro el movimiento, sustituye las opciones `--camera-at` y `--camera-brief` por `--motion reveal hold --motion last push`. Elige otra carpeta de salida para el nuevo ensayo.
+
+Si prefieres producir con voces desde la primera orden, añade `--voices cpu --voice-dir app/ckpts --check-voices app/ckpts --strict-voices --retakes 2 --mp4 --quality final --review` con los modelos locales ya instalados. Revisa `voice-review.json` antes de dar el doblaje por terminado. En Studio y por MCP, usa las réplicas terminadas en `story.lines[].text`, las emociones en `beat` y las decisiones de cámara en `director.overrides` por número de frase.
+
 ### Conservar una pista o un remate
 
 Si una palabra es importante para entender lo que ocurre, indica en qué frase debe oírse. La numeración empieza en 1. Para que las posiciones sean estables, enumera los turnos con `A:` y `B:` en el encargo.

@@ -1,8 +1,10 @@
-"""Catch spoken copies of a stage direction in a generated, labelled storyboard."""
+"""Separate stage directions, literal dialogue and prose in a labelled storyboard."""
 from __future__ import annotations
 
 import re
 import unicodedata
+
+from services.anime_script import plan
 
 from scripts.anime import pickup
 from scripts.anime.phrases import contains
@@ -12,6 +14,7 @@ from scripts.anime.phrases import contains
 _ACTION = re.compile(
     r"^(?:sonríe|suspira|asiente|se ríe|se encoge|le pide|pregunta si|pregunta por|responde que|"
     r"recuerda que|saluda a|se despide|niega con|se gira|señala (?:el|la|al)|le parece|descubre|se sorprende|"
+    r"quiere saber|pide a|reconoce (?:el|la)|se pregunta|se asombra|wants to know|recognizes|recognises|"
     r"smiles|sighs|nods|laughs|shrugs|asks (?:if|about)|replies|recalls|turns (?:to|away)|points (?:to|at))\b"
 )
 
@@ -37,12 +40,52 @@ def _check_line(instruction, required, speaker):
     return check
 
 
+_LABEL = re.compile(r"(?m)^[ \t]*([AB])[:.][ \t]+([^\r\n]*)")
+
+
+def writing_notes(idea, turns, literal):
+    """Sending raw A: / B: lines invites a small model to treat the notes as finished speech."""
+    labelled = _LABEL.findall(idea)
+    if not labelled or [who for who, _ in labelled] != turns:
+        return {"brief": idea}
+    script = []
+    for n, (who, text) in enumerate(labelled, 1):
+        content = {"verbatim": literal[n]} if n in literal else {"intent": text.strip()}
+        script.append({"who": who, **content})
+    return {"brief": _LABEL.sub("", idea).strip(), "outline": script}
+
+
+def literal_lines(idea, turns, required):
+    """Only a whole quoted turn is fixed. Quoted fragments in the brief can still be stage directions."""
+    labelled = _LABEL.findall(idea)
+    if not labelled or [who for who, _ in labelled] != turns:
+        return {}
+    literal = {}
+    for n, (_, text) in enumerate(labelled, 1):
+        match = re.fullmatch(r'«([^«»]*)»|“([^“”]*)”|"([^"]*)"', text.strip())
+        if not match:
+            continue
+        spoken = next(group for group in match.groups() if group is not None).strip()
+        if n in required and not contains(spoken, required[n]):
+            raise ValueError(f"--must-say conflicts with the quoted dialogue on turn {n}")
+        literal[n] = spoken
+    if literal:
+        # Validate what the TTS will receive before the first call to a local writer.
+        rows = [{"who": turns[n - 1], "text": text} for n, text in literal.items()]
+        plan({"story": {"title": "Dialogue", "lines": rows}})
+    return literal
+
+
 def revise(client, base, title, rows, brief):
     notes = re.findall(r"(?m)^[ \t]*[AB]:[ \t]+(.+)$", brief.idea)
     if len(notes) != len(rows):
         notes = [""] * len(rows)
     language = base["language"]
+    for n, text in brief.literal.items():
+        rows[n - 1]["text"] = text
     for n, instruction in enumerate(notes, 1):
+        if n in brief.literal:
+            continue
         phrase = brief.required.get(n, "")
         text = rows[n - 1]["text"]
         speaker = base["cast"][rows[n - 1]["who"]]["name"]

@@ -6,6 +6,8 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 ## [Unreleased]
 
+**Episode direction.** Pin a whole quoted line in a storyboard, reuse a cast and choose the reveal or final reply before the script is written. Try [El código de la abuela](docs/development/procedural-video/ANIME_DIRECTOR.md#conservar-el-remate-de-un-capítulo). Direct the camera with `--motion` or assign the selected lines to a local model with `--camera-at`.
+
 **Reflected light in drawn anime.** Let fireflies, a comet, the aurora or a lighthouse light the cast as they move. Try [Luz del faro](docs/development/procedural-video/faro.story.json), select reflected light in Video 2D, pass `reflectedLight` to `scenes.anime.direct` or rehearse with `--reflected-light`. Limit suggestions from a local camera director with `--camera-limit`.
 
 **Shot direction and review.** Let a gesture wait for a pause in a recorded line, or rehearse it from punctuation. Choose `afterPause` in a script, `--after-pause` by phrase or give a local model one [acting note](docs/development/procedural-video/SHOT_REVIEW.md#encargarle-la-actuación-al-modelo) with `--acting-brief`. In Video 2D, pin one camera setup, try another on the same recorded line and compare both at the same frame. Check for foreground shoulders and decorations covering an eye or mouth. A wind chime, wisteria, reeds and train handles join the drawing library. Ask the Wizard or MCP for a compact shot list with `scenes.anime.direct` and `director: {}`. Use `--edit-camera` to try different moves in a portable offline player. [Bring the notes back](docs/development/procedural-video/SHOT_REVIEW.md#dirigir-desde-otro-equipo) into Studio or use `--recut` with `--camera-file` to keep the original recordings, score and cuts.

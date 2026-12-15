@@ -35,12 +35,12 @@ de los dos, usa nosotros o nos. Cuenta solo lo que está en el encargo. Nunca de
 Respeta los hechos, quién dice cada cosa y el orden. Español coloquial de España que dirías en voz alta. Réplicas
 breves de dos a doce palabras. No añadas un final distinto ni una frase más. Sin metáforas, nombres como
 vocativos, muletillas ni moraleja. Cuando vean la sorpresa, que se note en lo que dicen. Evita las repeticiones.
-Usa la cantidad de frases del encargo o bien ocho. No incluyas narrador ni acotaciones. La respuesta debe ser un
+No incluyas narrador ni acotaciones. La respuesta debe ser un
 objeto JSON con la lista de frases y el prefijo del hablante en cada una. Formato {"lines":["A: una frase",
 "B: respuesta", "..."]}."""
 
 ENGLISH = """Write just the dialogue of an original animated short. Use conversational English.
-Respect the order of events and number of lines in the brief. Default to eight. Each speaker responds to the last.
+Respect the order of events and number of lines in the brief. Each speaker responds to the last.
 Name the phenomenon when it is revealed, never before. Stop on the punchline. No filler, repeated dialogue,
 narrator or directions. Return JSON with an array of lines, each prefixed with A: or B: to mark the role.
 Format {"lines":["A: one line","B: the answer", "..."]}."""
@@ -160,6 +160,9 @@ def _instructions(language, turns, continuing, required):
         prompt += (f"\nEscribe exactamente {len(turns)} réplicas en este orden: {order}. Omite la lista de personajes."
                    if language == "es" else
                    f"\nWrite exactly {len(turns)} lines in this order: {order}. Do not repeat the cast list.")
+    else:
+        prompt += ("\nRespeta la cantidad de réplicas del encargo. Si no se indica, escribe ocho."
+                   if language == "es" else "\nUse eight lines if the brief does not specify a count.")
     if continuing:
         prompt += ("\nLo que figura en previous ya ocurrió. Continúa a partir de ahí sin repetir esas frases."
                    if language == "es" else "\nStart after the previous lines. Do not reproduce them.")
@@ -179,9 +182,11 @@ class _Brief:
     required: dict[int, str]
     moment: dict | None
     directions: dict[int, str]
+    literal: dict[int, str]
 
     def dialogue_context(self, previous):
-        context = {"A": self.names["A"], "B": self.names["B"], "brief": self.idea}
+        context = {"A": self.names["A"], "B": self.names["B"],
+                   **readthrough.writing_notes(self.idea, self.turns, self.literal)}
         if self.turns:
             context["turns"] = self.turns
         if previous:
@@ -192,10 +197,18 @@ class _Brief:
 
 
 def _spoken(client, base, setting, brief, previous=None):
+    if brief.literal and len(brief.literal) == len(brief.turns):
+        return [{"who": who, "text": brief.literal[i]} for i, who in enumerate(brief.turns, 1)]
     language = base["language"]
     prompt = _instructions(language, brief.turns, previous is not None, brief.required)
     minimum = max(max(brief.required, default=0), brief.moment["line"] if brief.moment else 0)
     context = brief.dialogue_context(previous)
+    if "outline" in context:
+        prompt += ("\nConvierte cada intent en diálogo directo. Por ejemplo, de «Pregunta si aún le esperan» sale "
+                   "«¿Aún me esperáis?». Solo copia los textos de verbatim."
+                   if language == "es" else
+                   "\nTurn intent into direct speech. For example, 'Asks if they are waiting' becomes "
+                   "'Are you waiting for me?'. Only copy verbatim entries.")
 
     def check(obj):
         rows = _dialogue(obj, setting, brief.turns, brief.names)
@@ -249,7 +262,8 @@ def write(idea, config, api, model, folder, *, thinking="auto", mode="json", req
     names = {k: role["name"] for k, role in base["cast"].items()}
     client = writer._Client(api, model, folder, base["seed"], thinking, mode)
     spoken, directions = readthrough.separate(idea)
-    brief = _Brief(spoken, names, turns, required or {}, _moment(reveal, turns), directions)
+    literal = readthrough.literal_lines(spoken, turns, required or {})
+    brief = _Brief(spoken, names, turns, required or {}, _moment(reveal, turns), directions, literal)
     if resume:
         return _continue(client, resume, brief, folder)
     return _new_scene(client, base, config, brief, folder)
