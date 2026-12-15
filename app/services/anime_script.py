@@ -9,7 +9,7 @@ from copy import deepcopy
 from functools import cache
 import json
 
-from services import anime_moment
+from services import anime_board, anime_moment
 from services.anime_locations import IMAGE_KEYS, validate as validate_locations
 from services.anime_media import requests_for
 from services.scene_cels import CEL_SCHEMA
@@ -33,7 +33,11 @@ DESCRIPTION = (
     "Full returns result.document, timeline and proposed generation.image / generation.speech "
     "commands. Run them only when requested. Call again with the same workspace and assets containing the returned "
     "background and detail filenames and ordered takes, one per line. The final edit follows actual recordings. "
-    "Without takes the motion and on-screen dialogue are estimated. Never invent asset names."
+    "Without takes the motion and on-screen dialogue are estimated. Never invent asset names. "
+    'Optional director={} returns a shot list, reframes faces, adds depth and chooses motion. '
+    'Try director={"style":"calm","overrides":[{"line":2,"motion":"hold"}]}. '
+    "Motion is hold/left/right/push/pull. Use shot instead of line with the returned director.revision. "
+    "Shots and lines start at 1. Frame ranges start at 0 and exclude endFrame."
 )
 
 
@@ -100,6 +104,7 @@ _ROLE = _object({"name": _words(36), "look": {"enum": LOOKS}, "voice": {"enum": 
 _FILE = {"type": "string", "minLength": 1, "maxLength": 240,
          "pattern": r"^[^/\\:%?#\x00-\x1f]+[.][a-zA-Z0-9]+(?![\s\S])"}
 PROPERTIES = {
+    "director": anime_board.DIRECTOR,
     "story": {"oneOf": [STORY, {"type": "string", "enum": list(SAMPLES)}]},
     "workspace": {"type": "string", "pattern": r"^[A-Za-z0-9][A-Za-z0-9_-]{0,119}(?![\s\S])"},
     "cast": _object({"A": _ROLE, "B": _ROLE}),

@@ -860,6 +860,98 @@
         },
         "cel": {"kind":"light","seed":27,"period":5,"color":"#FFCD83"}
       }
+    },
+    {
+      "id": "cel-chime",
+      "name": "Wind chime / Campanilla de viento",
+      "description": "Glass bell with an enamel whale. Its paper tail swings from a second pivot.",
+      "layer": {
+        "id": "cel-chime",
+        "name": "Wind chime / Campanilla de viento",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 90,
+        "parallax": 0,
+        "parallaxZoom": true,
+        "transform": {"x":14,"y":30,"scale":0.6,"opacity":1},
+        "animation": {
+          "start": {"x":14,"y":30,"scale":0.6},
+          "end": {"x":14,"y":30,"scale":0.6},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"chime","seed":17,"palette":"dusk","period":3.8,"wind":0.65}
+      }
+    },
+    {
+      "id": "cel-wisteria",
+      "name": "Wisteria / Glicinia",
+      "description": "Hanging sprays of lilac flowers with independently moving leaves and racemes.",
+      "layer": {
+        "id": "cel-wisteria",
+        "name": "Wisteria / Glicinia",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 90,
+        "parallax": 0,
+        "parallaxZoom": true,
+        "transform": {"x":12,"y":29,"scale":0.58,"opacity":1},
+        "animation": {
+          "start": {"x":12,"y":29,"scale":0.58},
+          "end": {"x":12,"y":29,"scale":0.58},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"wisteria","seed":44,"palette":"dusk","period":5.6,"wind":0.65}
+      }
+    },
+    {
+      "id": "cel-reeds",
+      "name": "Shore reeds / Juncos de la orilla",
+      "description": "Backlit grass and swaying seed heads rooted below the frame.",
+      "layer": {
+        "id": "cel-reeds",
+        "name": "Shore reeds / Juncos de la orilla",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 90,
+        "parallax": 0,
+        "parallaxZoom": true,
+        "transform": {"x":85,"y":69,"scale":0.62,"opacity":1},
+        "animation": {
+          "start": {"x":85,"y":69,"scale":0.62},
+          "end": {"x":85,"y":69,"scale":0.62},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"reeds","seed":72,"palette":"dusk","period":4.7,"wind":0.65}
+      }
+    },
+    {
+      "id": "cel-straps",
+      "name": "Train handles / Asideros del tren",
+      "description": "A pair of hanging straps at different distances following the sway of a carriage.",
+      "layer": {
+        "id": "cel-straps",
+        "name": "Train handles / Asideros del tren",
+        "type": "cel",
+        "source": "",
+        "visible": true,
+        "z": 90,
+        "parallax": 0,
+        "parallaxZoom": true,
+        "transform": {"x":86,"y":26,"scale":0.52,"opacity":1},
+        "animation": {
+          "start": {"x":86,"y":26,"scale":0.52},
+          "end": {"x":86,"y":26,"scale":0.52},
+          "duration": 8,
+          "curve": "linear"
+        },
+        "cel": {"kind":"straps","seed":3,"palette":"dusk","period":3.4,"wind":0.65}
+      }
     }
   ]
 }

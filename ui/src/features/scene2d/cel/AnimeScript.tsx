@@ -153,10 +153,16 @@ function ScriptEditor({ workspace, scene, onUpdate, onSelect, onSeek }: Props) {
     </fieldset>
     {progress && <p role="status">{progress} <button type="button" className={button} onClick={() => pending.current?.abort()}>{t('cancel')}</button></p>}
     {error && <p role="alert" className="break-words text-amber-300">{error}</p>}
-    {preview && !progress && <AnimeReview workspace={workspace} draft={preview} apply={() => apply(preview)} generate={run}
+    {preview && <fieldset className="min-w-0" disabled={!!progress} title={progress || undefined}><AnimeReview workspace={workspace} draft={preview} apply={() => apply(preview)} generate={run}
+      direct={notes => void prepare(signal => {
+        const source = { ...preview.source }
+        if (notes) source.director = notes
+        else delete source.director
+        return rehearse(source, workspace, signal)
+      })}
       index={review?.index} previous={review?.previous}
       undo={() => review?.previous && setReview({ source: scene, draft: review.previous, index: review.index })}
-      retake={index => void prepare(signal => retakeDraft(preview, workspace, index, signal), index)} />}
+      retake={index => void prepare(signal => retakeDraft(preview, workspace, index, signal), index)} /></fieldset>}
   </div>
 }
 

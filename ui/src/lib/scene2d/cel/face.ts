@@ -2,6 +2,7 @@
 import type { Expression, Viseme } from '../../../features/scene3d/speech/types'
 import type { Actor } from './contract'
 import type { Acting } from './acting'
+import { eyePosition, lips } from './landmarks'
 import { type Ctx, ink, line, oval, path, ramp, tint } from './ink'
 
 export function costume(a: Actor) {
@@ -46,7 +47,8 @@ function eye(c: Ctx, f: Acting, fabric: Fabric, right: boolean) {
   const openness = (1 - f.blink) * height * (fabric.pilot ? 1 : .8)
   const unit = right ? -.73 + f.yaw * .105 : 1 + f.yaw * .03
   c.save()
-  c.translate((right ? 40 : -13.6) + f.yaw * 5, right ? -64 : -62.7)
+  const anchor = eyePosition(f, right)
+  c.translate(anchor.x, anchor.y)
   c.scale(unit * wide, 1)
   path(c, `M-20 ${-17 + outer + up} Q-12 ${-23 + outer + up} 14 ${-18 + inner + up} l1 2.8 Q-9 ${-19.8 + outer + up} -20 ${-17 + outer + up}`, fabric.dark)
   c.translate(0, f.blink * 4)
@@ -72,7 +74,8 @@ export const mouthSize: Record<Viseme, [number, number]> = {
 }
 function mouth(c: Ctx, f: Acting, fabric: Fabric) {
   c.save()
-  c.translate(20 + f.yaw * 6.7, -22)
+  const anchor = lips(f)
+  c.translate(anchor.x, anchor.y)
   const smile = ({ happy: 4.6, neutral: .7, angry: -2.7, worried: -2.2, sleepy: -.65, surprised: .05 })[f.beat.expression]
   const [w, h] = mouthSize[f.mouth]
   const isM = f.mouth === 'M'

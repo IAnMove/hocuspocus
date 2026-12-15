@@ -1,3 +1,5 @@
+import { forRetake, readBoard } from './cameraNotes'
+import type { ReviewedBoard } from '../../../lib/scene2d/cel/storyboard'
 import { parseSceneFile } from '../../../lib/sceneFile'
 import examples from '../../../../../app/shared/anime_examples.json' with { type: 'json' }
 import { assertStudioImageGenerationCommand, type StudioImageGenerationCommand } from '../../studio/generationSpec'
@@ -12,7 +14,7 @@ type Spec = Record<string, unknown>
 export const animeExamples = examples.entries
 export type AnimeDraft = {
   source: Spec; document: ReturnType<typeof parseSceneFile>; media: Job[]; cuts: { start: number }[]
-  mode: 'recorded' | 'rehearsal'; energy: boolean
+  mode: 'recorded' | 'rehearsal'; energy: boolean; director?: ReviewedBoard
 }
 
 export function readScript(script: string, fields: Spec, invalid: string): Spec {
@@ -67,7 +69,8 @@ export async function rehearse(source: Spec, workspace: string, signal: AbortSig
   for (const job of result.media) validateJob(job, workspace)
   const document = parseSceneFile(JSON.stringify(result.document))
   const energy = result.warnings?.some((w: { code: string }) => w.code === 'using_audio_energy')
-  return { source, document, media: result.media, mode: result.mode, energy, cuts: result.cuts }
+  const director = readBoard(result.director, result.cuts, document.duration)
+  return { source, document, media: result.media, mode: result.mode, energy, cuts: result.cuts, director }
 }
 
 function pause(signal: AbortSignal) {
@@ -134,7 +137,7 @@ export async function recordDraft(draft: AnimeDraft, workspace: string, art: boo
   }
   signal.throwIfAborted()
   if (takes.length) assets.takes = takes
-  return rehearse({ ...draft.source, assets }, workspace, signal)
+  return rehearse({ ...forRetake(draft), assets }, workspace, signal)
 }
 
 type Spoken = { text: string; who: string; take?: number }
@@ -159,7 +162,7 @@ export function takesFor(draft: AnimeDraft) {
 export async function retakeDraft(draft: AnimeDraft, workspace: string, index: number, signal: AbortSignal) {
   const line = takesFor(draft)[index]
   if (!line || line.take >= 1000) throw new Error('Invalid voice pickup')
-  const request = structuredClone(draft.source) as Recorded
+  const request = structuredClone(forRetake(draft)) as Recorded
   const { takes, ...art } = request.assets
   request.story.lines[index].take = line.take + 1
   const proposal = await rehearse({ ...request, assets: art }, workspace, signal)

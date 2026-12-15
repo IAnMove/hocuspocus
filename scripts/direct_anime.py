@@ -2,19 +2,30 @@
 from __future__ import annotations
 
 import argparse
-from html import escape
 import json
 import os
-from pathlib import Path
 import sys
+from html import escape
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "app")]
 
-from scripts.anime import dubbing, media, outline, phrases, pickup, score, storyboard, writer  # noqa: E402
-from scripts.anime.transport import LocalAPI  # noqa: E402
-from scripts.compose_cels import QUALITIES, produce  # noqa: E402
-from services import anime_script, cel_composition, video2d_compile  # noqa: E402
+from services import anime_script, cel_composition
+
+from scripts.anime import (
+    direction,
+    dubbing,
+    media,
+    outline,
+    phrases,
+    pickup,
+    score,
+    storyboard,
+    writer,
+)
+from scripts.anime.transport import LocalAPI
+from scripts.compose_cels import QUALITIES, produce
 
 DEFAULT_MODELS = ROOT / "app" / "ckpts"
 
@@ -41,6 +52,7 @@ def parser():
     local.add_argument("--note", help="One short editorial instruction for --revise")
     local.add_argument("--thinking", choices=("auto", "on", "off"), default="auto")
     local.add_argument("--response", choices=("json", "plain"), default="json", help="Use plain for servers without JSON mode")
+    direction.add_options(cli)
     gen = cli.add_argument_group("Optional media. With default settings, prepare a rehearsal without loading models")
     gen.add_argument("--art", choices=("none", "cached", "gpu"), default="none",
                      help="Generate stills locally or require --reuse hits without touching the GPU")
@@ -61,6 +73,7 @@ def parser():
     delivery.add_argument("--sheet", action="store_true", help="PNG shot contact sheet")
     delivery.add_argument("--html", action="store_true", help="Offline player with optional dialogue captions")
     delivery.add_argument("--mp4", action="store_true")
+    delivery.add_argument("--review", action="store_true", help="Check cuts in the exported MP4 and save visual strips")
     delivery.add_argument("--quality", choices=QUALITIES, default="draft")
     return cli
 
@@ -140,6 +153,8 @@ def captions(rows):
 
 def direct(args):
     folder = args.out
+    if args.review and not args.mp4:
+        raise ValueError("--review requires --mp4")
     if args.strict_voices and not args.check_voices:
         raise ValueError("--strict-voices requires --check-voices")
     if "cached" in (args.art, args.voices) and not args.reuse:
@@ -147,7 +162,7 @@ def direct(args):
     if args.reuse and not (args.reuse / "media").is_dir():
         raise ValueError("--reuse expects a production directory containing media/")
     folder.mkdir(parents=True, exist_ok=False)
-    spec = _script(args)
+    spec = direction.configure(_script(args), args)
     initial = anime_script.plan(spec)
     dubbing.validate(args, spec)
     dump(folder / "story.json", spec)
@@ -160,19 +175,24 @@ def direct(args):
         dump(folder / "story.json", spec)
         dump(folder / "media.commands.json", anime_script.plan(spec)["media"])
     dump(folder / "recorded.json", ready)
-    command = {"version": 1, "operation": anime_script.OPERATION, "input": {**ready, "full": True}}
     work = folder / "media"
-    result = video2d_compile.execute(command, workspace_dir=lambda _: str(work))["result"]
+    result = direction.compile_scene(ready, args, dump)
     if args.score:
         score.attach(result["document"], result["timeline"], initial["seed"], args.score, work)
         result.update(cel_composition.prepared(result["document"]))
         report.append({"provider": "score", "theme": args.score})
     log = {k: result[k] for k in ("state", "mode", "sha256", "timeline", "cuts", "warnings")}
+    if "director" in result:
+        log["director"] = result["director"]
     dump(folder / "production.json", {**log, "batches": report})
     (folder / "dialogue.vtt").write_text(captions(result["timeline"]), encoding="utf-8")
     dump(work / "scene.json", result["document"])
     produce(work / "scene.json", folder / "render", html=args.html, captions=args.html,
             mp4=args.mp4, sheet=args.sheet, quality=args.quality)
+    if args.review:
+        from scripts.review_video import review
+
+        review(folder, folder / "review", language=initial["language"])
     return log
 
 

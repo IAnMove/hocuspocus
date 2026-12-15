@@ -19,6 +19,7 @@ const paint = WITH_SCREEN_FX ? paintScene2D : paintSceneFrame
 
 // Exhaustive so new animation effects never silently disappear into the set.
 const plateGroup: Record<Plate['kind'], 'set' | 'fx'> = {
+  chime: 'set', wisteria: 'set', reeds: 'set', straps: 'set',
   sky: 'set', harbor: 'set', pier: 'set', platform: 'set', train: 'set', carriage: 'set',
   terrace: 'set', roof: 'set', lighthouse: 'set', radio: 'set',
   aurora: 'fx', comet: 'fx', fireflies: 'fx', whale: 'fx', shadow: 'fx', echo: 'fx', brush: 'fx',

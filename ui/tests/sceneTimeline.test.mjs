@@ -29,3 +29,15 @@ test('held opacity makes a dialogue mouth remain visible for its authored beat',
   assert.equal(evaluateSceneLayer(layer, .45).opacity, 1)
   assert.equal(evaluateSceneLayer(layer, .6).opacity, 0)
 })
+
+test('a clock round trip cannot postpone a cut by one frame', () => {
+  const cut = 709 / 24
+  const almost = 709 / 882 * 36.75
+  assert.ok(almost < cut)
+  const pose = { x: 50, y: 50, scale: 1, rotation: 0, opacity: 1, curve: 'hold' }
+  const layer = { animation: { duration: 36.75, keyframes: [
+    { ...pose, time: 0 }, { ...pose, x: 26, time: cut }, { ...pose, x: 40, time: 36.75 },
+  ] } }
+  assert.equal(evaluateSceneLayer(layer, cut - 1 / 24).x, 50)
+  assert.equal(evaluateSceneLayer(layer, almost).x, 26)
+})

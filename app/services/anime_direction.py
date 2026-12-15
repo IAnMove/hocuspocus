@@ -1,7 +1,7 @@
 """Expand a short authored story into the same cel compiler used by the editor and CLI."""
 from __future__ import annotations
 
-from services import anime_edit, anime_effects, anime_script, cel_composition
+from services import anime_board, anime_edit, anime_effects, anime_script, cel_composition
 from services.anime_locations import locations
 from services.anime_acting import ARRIVAL, FPS, cameras, establishing, paper_mouths, performance, timeline
 from services.anime_stills import place_paintings, sky_view, validate_paintings
@@ -71,7 +71,7 @@ def _request(plan, rows, cuts, duration, measured):
         "duration": duration, "overShoulder": True,
         "layers": [*_location(plan), *cast, *_air(plan), *anime_effects.layers(plan, rows, duration)],
         "lines": [{**voice, "startTime": row["start"]} for voice, row in zip(measured, rows)],
-        "shots": [{k: v for k, v in cut.items() if k not in ("view", "insert", "sky")} for cut in cuts],
+        "shots": [{k: v for k, v in cut.items() if k in ("start", "move", "target", "partner")} for cut in cuts],
     }
 
 
@@ -93,17 +93,28 @@ def _scene(plan, measured, compile_cels):
         scene["texts"] = [_caption(i, row, scene["height"] > scene["width"]) for i, row in enumerate(rows)]
     place_paintings(plan, scene, cuts)
     sky_view(scene, cuts)
-    anime_effects.foreground(scene, plan["story"])
+    anime_effects.foreground(scene, plan["story"], directed="director" in plan)
     return {**shaped, "timeline": rows, "cuts": cuts}
 
 
-def direct(data, workspace_dir, compile_cels):
+def _scenes(plan, measured, compile_cels):
+    for stage, (start, _, part) in enumerate(locations(plan), 1):
+        scene = _scene(part, measured[start:start + len(part["story"]["lines"])], compile_cels)
+        if "director" in plan:
+            for cut in scene["cuts"]:
+                cut.update(stage=stage, set=part["set"])
+                if "line" in cut:
+                    cut["line"] += start
+        yield scene
+
+
+def direct(data, workspace_dir, compile_cels, compose_board):
     plan = anime_script.plan(data)
     validate_paintings(plan, workspace_dir)
     measured, warnings = _voices(plan, workspace_dir)
-    scenes = [_scene(part, measured[start:start + len(part["story"]["lines"])], compile_cels)
-              for start, _, part in locations(plan)]
-    shaped = anime_edit.join(scenes)
+    shaped = anime_edit.join(list(_scenes(plan, measured, compile_cels)))
+    if "director" in plan:
+        anime_board.apply(shaped, plan["director"], compose_board)
     return {**shaped, "mode": "recorded" if measured else "rehearsal", "media": plan["media"],
             "warnings": [*warnings, *shaped["warnings"]]}
 
@@ -111,5 +122,6 @@ def direct(data, workspace_dir, compile_cels):
 def summary(shaped):
     media = shaped["media"]
     images = sum(job["command"]["operation"] == "generation.image" for job in media)
-    return {**compact_scene(shaped["document"], shaped["warnings"]), "lineCount": len(shaped["timeline"]),
+    board = {"director": anime_board.compact(shaped["director"])} if "director" in shaped else {}
+    return {**compact_scene(shaped["document"], shaped["warnings"]), **board, "lineCount": len(shaped["timeline"]),
             "mode": shaped["mode"], "images": images, "voices": len(media) - images, "cuts": len(shaped["cuts"])}

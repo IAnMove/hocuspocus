@@ -86,3 +86,27 @@ test('cast and format limitations are visible even on an empty search', () => {
   const message = video2dTemplateMessage({ result: { templates: [], notes: ['Split the cast', 'Landscape only'] } })
   assert.match(message, /No 2D card matches\.\nSplit the cast\nLandscape only/)
 })
+
+test('a camera rehearsal uses the active workspace, stays compact and never opens an editor', async () => {
+  const before = globalThis.fetch
+  const posted: Record<string, unknown>[] = []
+  const director = { revision: 'a'.repeat(64), fps: 24, shots: [
+    { shot: 1, startFrame: 0, endFrame: 60, line: 1, lines: [1, 2], motion: 'hold' },
+  ] }
+  globalThis.fetch = (async (_url, init) => {
+    posted.push(JSON.parse(String(init?.body)).input)
+    return Response.json({ status: 'completed', result: { director } })
+  }) as typeof fetch
+  try {
+    const { createDefaultApplicationAdapters } = await import('../src/features/agent/applicationAdapters.ts')
+    const capability = getCapability('video2d_templates')!
+    const action = capability.resolve({ type: 'video2d_templates', operation: 'scenes.anime.direct',
+      input: { story: 'anime-sky', workspace: 'someone-else', full: true } })
+    assert.ok(action)
+    const outcome = await capability.execute(action, { adapters: createDefaultApplicationAdapters(), workspace: 'home' })
+    assert.deepEqual(posted, [{ story: 'anime-sky', workspace: 'home', full: false, director: {} }])
+    assert.match(outcome.message, /#1 · Line 1 · 0–59 · Lock camera/)
+    assert.ok(outcome.message.includes(director.revision))
+    assert.deepEqual(outcome.metadata, { status: 'completed', result: { director } })
+  } finally { globalThis.fetch = before }
+})

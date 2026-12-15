@@ -258,5 +258,7 @@ def cameras(plan, rows, duration):
         if at >= duration - .8:
             continue
         cuts.append(dict(start=at, view=_view(row, shot, plan["set"]), **shot))
+        if "director" in plan:
+            cuts[-1]["line"] = i + 1
     _outro(plan, rows, cuts, duration, single)
     return cuts

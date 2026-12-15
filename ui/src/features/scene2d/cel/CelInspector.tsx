@@ -92,10 +92,10 @@ function Direction({ actor, time, layer, onChange, onSeek }: Pick<Inspector, 'la
   </>
 }
 const colors = { aurora: '#55ffc4', lighthouse: '#ffcd72', train: '#ff745c', comet: '#abf7ff', petals: '#ffcad3', rain: '#cbe5ff', snow: '#fffcf0', fireflies: '#ffcd48', whale: '#409bbb', shadow: '#15193f', echo: '#ffefbf', brush: '#fff2a1', light: '#ffcd83', signal: '#ffe58c', rays: '#fff3cd', speed: '#fff3cd' }
-const periods = { aurora: 14, lighthouse: 6, roof: 2, carriage: 8, train: 10, comet: 7, petals: 9, rain: 1.8, snow: 12, fireflies: 12, whale: 16, shadow: 8, echo: 2, brush: 1.8, light: 5, signal: 6, rays: .68, speed: .68 }
+const periods = { chime: 3.8, wisteria: 5.6, reeds: 4.7, straps: 3.4, aurora: 14, lighthouse: 6, roof: 2, carriage: 8, train: 10, comet: 7, petals: 9, rain: 1.8, snow: 12, fireflies: 12, whale: 16, shadow: 8, echo: 2, brush: 1.8, light: 5, signal: 6, rays: .68, speed: .68 }
 function Surface({ plate, change }: { plate: Plate; change: (p: Plate) => void }) {
   const t = useCelLabel()
-  const painted = ['sky', 'harbor', 'platform', 'train', 'roof', 'carriage', 'pier', 'lighthouse'].includes(plate.kind)
+  const painted = ['sky', 'harbor', 'platform', 'train', 'roof', 'carriage', 'pier', 'lighthouse', 'chime', 'reeds', 'wisteria', 'straps'].includes(plate.kind)
   const tint = colors[plate.kind as keyof typeof colors]
   const period = periods[plate.kind as keyof typeof periods]
   const intensity = !['roof', 'platform'].includes(plate.kind)

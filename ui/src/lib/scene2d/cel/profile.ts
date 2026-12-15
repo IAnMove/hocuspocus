@@ -2,13 +2,14 @@
 import { type Acting } from './acting'
 import { eyes, iris, mouthSize, type Fabric } from './face'
 import { pony } from './hair'
+import { sideEye, profileLip } from './landmarks'
 import { type Ctx, ink, line, oval, path, ramp, tint } from './ink'
 
 function profileEye(c: Ctx, f: Acting, a: Fabric) {
   const [height, inner, outer, up] = eyes[f.beat.expression]
   const open = height * (1 - f.blink) * (a.pilot ? 1 : .86)
   c.save()
-  c.translate(36, -63)
+  c.translate(sideEye.x, sideEye.y)
   path(c, `M-20 ${-17 + up + outer} Q-9 ${-23 + up + outer} 11 ${-18 + up + inner} v2.8 Q-9 ${-19 + up + outer} -20 ${-17 + up + outer}Z`, a.dark)
   c.translate(0, f.blink * 4)
   if (open < .13) path(c, 'M-17 0 Q-8 7 11 0 Q-5 10 -16 3 L-12 2Z', ink)
@@ -36,7 +37,7 @@ function jaw(c: Ctx, f: Acting, a: Fabric) {
   const [w, h] = mouthSize[f.mouth]
   const rise = ({ neutral: 0, angry: 2, happy: -3, worried: 2, surprised: 0, sleepy: 1 })[f.beat.expression]
   const lower = 8.3 * h
-  const lip = f.mouth === 'O' || f.mouth === 'U' ? 59 : 55
+  const lip = profileLip(f)
   const chin = -1 + lower * .65
   const shape = `M-47 -78 Q-36 -149 18 -133 Q62 -116 55 -77 L53 -64 Q56 -55 67 -46 L57 -41
     Q55 -36 ${lip} -29 L${lip - 1} -26 L${lip} ${-25 + lower} Q52 ${-19 + lower} 52 ${-12 + lower}

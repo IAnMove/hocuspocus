@@ -577,9 +577,14 @@ def _compile_actors(request):
     return _shape(cel_composition.OPERATION, _bridge_result(reply))
 
 
+def _compose_board(request):
+    # Private bridge step. No client-supplied document or layer program is accepted.
+    return _bridge_result(spawn_bridge({"operation": "anime.framing", "input": request}))
+
+
 def _direct_anime(data, workspace_dir, full):
     try:
-        shaped = anime_direction.direct(data, workspace_dir, _compile_actors)
+        shaped = anime_direction.direct(data, workspace_dir, _compile_actors, _compose_board)
     except (ValueError, TypeError) as error:
         raise CompileError("invalid_anime", str(error)) from error
     if full:

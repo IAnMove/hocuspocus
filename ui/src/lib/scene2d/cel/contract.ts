@@ -2,7 +2,7 @@
 import { EXPRESSIONS, VISEMES, type Expression, type MouthCue } from '../../../features/scene3d/speech/types'
 
 export const ACTIONS = ['rest', 'nod', 'listen', 'heart', 'point', 'reach', 'wave', 'brace', 'walk', 'run', 'jump'] as const
-export const PLATES = ['sky', 'harbor', 'pier', 'platform', 'train', 'comet', 'petals', 'rain', 'snow', 'fireflies', 'aurora', 'radio', 'whale', 'shadow', 'echo', 'brush', 'speed', 'rays', 'signal', 'light', 'roof', 'terrace', 'carriage', 'lighthouse'] as const
+export const PLATES = ['sky', 'harbor', 'pier', 'platform', 'train', 'comet', 'petals', 'rain', 'snow', 'fireflies', 'aurora', 'radio', 'whale', 'shadow', 'echo', 'brush', 'speed', 'rays', 'signal', 'light', 'roof', 'terrace', 'carriage', 'lighthouse', 'chime', 'wisteria', 'reeds', 'straps'] as const
 export const HAIR = ['bob', 'crop', 'pony', 'tousled'] as const
 export const VIEWS = ['front', 'profile', 'back'] as const
 export const COSTUMES = ['pilot', 'courier', 'hoodie'] as const
