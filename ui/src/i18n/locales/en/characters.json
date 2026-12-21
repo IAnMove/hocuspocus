@@ -1127,5 +1127,117 @@
     "exists": "{{name}} already exists in this workspace; nothing was changed.",
     "transcribed": "Transcript written by Whisper: «{{text}}». Correct it in «Reusable character · voice and lip sync» if needed.",
     "next": "Next: draw their sheet in the style you want, or pick their photos with «From character»."
+  },
+  "tabs": {
+    "label": "Character Creator sections",
+    "create": "Create character",
+    "browse": "View characters"
+  },
+  "browser": {
+    "title": "View characters",
+    "intro": "Every character in every workspace. Filter the list and click a character to open it for editing.",
+    "search": "Search by name, description or workspace",
+    "searchHint": "Name, description or workspace…",
+    "filters": "Filters",
+    "all": "All",
+    "option": "{{label}} ({{count}})",
+    "shown": "{{shown}} of {{total}} characters",
+    "clear_one": "Clear {{count}} filter",
+    "clear_other": "Clear {{count}} filters",
+    "refresh": "Refresh the list",
+    "noMatch": "No character matches these filters.",
+    "none": "No characters yet. Make one in «Create character».",
+    "opening": "Opening {{name}}…",
+    "openAria": "Edit {{name}} ({{workspace}})",
+    "columns": {
+      "character": "Character",
+      "workspace": "Workspace",
+      "kind": "Type",
+      "pictures": "Pictures",
+      "voices": "Voices",
+      "ready": "Ready for",
+      "uses": "Use",
+      "created": "Created"
+    },
+    "facets": {
+      "workspace": "Workspace",
+      "kind": "Type",
+      "style": "Style",
+      "pictures": "Pictures",
+      "voice": "Voice",
+      "language": "Voice language",
+      "voiceModel": "Voice model",
+      "ready": "Ready for",
+      "usage": "Use",
+      "created": "Created",
+      "notes": "Description"
+    },
+    "options": {
+      "pictures": {
+        "photos": "With photos",
+        "drawing": "With a base drawing",
+        "poses": "With poses",
+        "none": "No pictures"
+      },
+      "voice": {
+        "with": "With a voice",
+        "without": "No voice"
+      },
+      "language": {
+        "default": "Main voice"
+      },
+      "ready": {
+        "mouths": "Lip sync (mouths)",
+        "blink": "Blink",
+        "model3d": "3D model",
+        "none": "Nothing yet"
+      },
+      "usage": {
+        "used": "Used",
+        "never": "Never used"
+      },
+      "created": {
+        "7": "Last 7 days",
+        "30": "Last 30 days",
+        "90": "Last 3 months",
+        "365": "Last year",
+        "older": "More than a year ago"
+      },
+      "notes": {
+        "with": "With a description",
+        "without": "No description"
+      }
+    },
+    "photos_one": "{{count}} photo",
+    "photos_other": "{{count}} photos",
+    "poses_one": "{{count}} pose",
+    "poses_other": "{{count}} poses",
+    "drawing": "Base drawing",
+    "noPictures": "No pictures",
+    "noVoice": "No voice",
+    "mouths_one": "{{count}} mouth",
+    "mouths_other": "{{count}} mouths",
+    "blink": "Blink",
+    "model3d": "3D model",
+    "nothingReady": "—",
+    "lastUsed": "Last {{date}}",
+    "approximate": "About {{date}} (date of its first picture)"
+  },
+  "overview": {
+    "title": "Character details",
+    "workspace": "Workspace",
+    "style": "Style",
+    "kind": "Type",
+    "created": "Created",
+    "uses": "Use",
+    "ready": "Ready for",
+    "pictures": "Drawings and poses ({{count}})",
+    "noDrawings": "No drawings or poses yet. Draw them with the Character Creator tools below.",
+    "photosBelow": "The photos are in the editor below, where you can crop, label and replace them.",
+    "voices": "Voices ({{count}})",
+    "pose": "Pose «{{label}}»",
+    "openPicture": "Open {{label}} full size",
+    "loading": "Loading the details…",
+    "failed": "Could not load the details: {{error}}"
   }
 }

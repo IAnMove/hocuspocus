@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import React from 'react'
+import { JSDOM } from 'jsdom'
+
+Object.assign(globalThis, { React })
+
+const dom = new JSDOM('<!doctype html><html><body /></html>', { url: 'http://localhost/' })
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  HTMLElement: dom.window.HTMLElement,
+  HTMLButtonElement: dom.window.HTMLButtonElement,
+  HTMLInputElement: dom.window.HTMLInputElement,
+  HTMLSelectElement: dom.window.HTMLSelectElement,
+  HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
+  Event: dom.window.Event,
+  MouseEvent: dom.window.MouseEvent,
+  KeyboardEvent: dom.window.KeyboardEvent,
+  MutationObserver: dom.window.MutationObserver,
+  localStorage: dom.window.localStorage,
+  sessionStorage: dom.window.sessionStorage,
+  ResizeObserver: class { observe() {} disconnect() {} },
+})
+Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator })
+
+const pose = { role: 'pose', id: 'wave', label: 'wave', url: '/api/v1/file/old-wave.png?workspace=series' }
+const index = [
+  { workspace: 'here', id: 'cora', identityId: 'a'.repeat(32), name: 'Cora', style: 'cutout', createdAt: '2026-12-20T00:00:00Z', createdAtExact: true,
+    useCount: 0, lastUsedAt: '', cover: '', pictures: [], voices: [], personKind: 'real' },
+  // A kit saved before identities: the index names it `workspace:id` and has no kind.
+  { workspace: 'series', id: 'old', identityId: 'series:old', name: 'Old Timer', style: 'cutout', createdAt: '2026-09-01T00:00:00Z', createdAtExact: false,
+    useCount: 3, lastUsedAt: '2026-12-01T00:00:00Z', cover: pose.url, pictures: [pose],
+    voices: [{ language: 'default', model: 'voxcpm2_base', name: 'Old' }], traits: { mouthShapes: 9, blink: true, model3d: false } },
+]
+const libraries: Record<string, unknown> = {
+  here: { kits: { cora: { id: 'cora', identityId: 'a'.repeat(32), name: 'Cora', personKind: 'real', poses: {} } }, revision: 2 },
+  series: { kits: { old: { id: 'old', name: 'Old Timer', lookNotes: 'Grey beard', poses: { wave: { source: 'old-wave.png' } } } }, revision: 9 },
+}
+
+test('«View characters» lists every character, filters them and opens one for editing in «Create character»', async () => {
+  const { render, screen, fireEvent, waitFor, within, cleanup } = await import('@testing-library/react')
+  const { CharacterCreatorTabs } = await import('../src/features/characters/CharacterCreatorTabs')
+  const { CharacterPersonEntry } = await import('../src/features/characters/CharacterPersonEntry')
+  const original = globalThis.fetch
+  const asked: URLSearchParams[] = []
+  globalThis.fetch = async url => {
+    const target = new URL(String(url), 'http://localhost')
+    if (target.pathname.endsWith('/references')) {
+      asked.push(target.searchParams)
+      const workspace = target.searchParams.get('workspace')
+      const rows = workspace === '*' ? index : index.filter(row => row.workspace === workspace)
+      return Response.json({ total: rows.length, characters: rows, workspaces: [] })
+    }
+    if (target.pathname.endsWith('/library')) return Response.json(libraries[target.searchParams.get('workspace') ?? ''])
+    throw new Error(`unexpected ${target}`)
+  }
+  try {
+    render(<CharacterCreatorTabs workspace="here">
+      {({ open, onDirtyChange }) => <CharacterPersonEntry key={open?.nonce ?? 0} workspace="here"
+        initial={open?.workspace === 'here' ? open.profile : undefined} onDirtyChange={onDirtyChange} />}
+    </CharacterCreatorTabs>)
+    assert.equal(screen.getByRole('tab', { name: 'Create character' }).getAttribute('aria-selected'), 'true')
+    assert.ok(screen.getByRole('button', { name: 'Load character' }))
+
+    fireEvent.click(screen.getByRole('tab', { name: 'View characters' }))
+    const list = await screen.findByRole('list', { name: 'View characters' })
+    await waitFor(() => assert.equal(within(list).getAllByRole('button').length, 2))
+    assert.equal(asked[0].get('workspace'), '*')
+    assert.equal(asked[0].get('limit'), '500')
+    assert.ok(screen.getByText('2 of 2 characters'))
+    // Every character is a cutout, so there is no style filter to offer.
+    assert.equal(screen.queryByRole('combobox', { name: 'Style' }), null)
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Ready for' }), { target: { value: 'mouths' } })
+    assert.ok(screen.getByText('1 of 2 characters'))
+    assert.equal(screen.queryByRole('button', { name: 'Edit Cora (here)' }), null)
+    fireEvent.click(screen.getByRole('button', { name: 'Clear 1 filter' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Type' }), { target: { value: 'fictional' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Old Timer (series)' }))
+
+    await waitFor(() => assert.equal(screen.getByRole('tab', { name: 'Create character' }).getAttribute('aria-selected'), 'true'))
+    assert.ok(await screen.findByDisplayValue('Grey beard'))
+    assert.ok(screen.getByDisplayValue('Old Timer'))
+    assert.ok(screen.getByText('Old Timer · Changes will be saved in “series”.'))
+    // The details read the index of the character's own workspace: drawings, poses and voices.
+    assert.ok(await screen.findByRole('link', { name: 'Open Pose «wave» full size' }))
+    assert.ok(screen.getByText('Voices (1)'))
+    assert.ok(screen.getByText('9 mouths · Blink'))
+    assert.equal(asked.at(-1)?.get('workspace'), 'series')
+  } finally { globalThis.fetch = original; cleanup() }
+})

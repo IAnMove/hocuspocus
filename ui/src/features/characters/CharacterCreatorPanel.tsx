@@ -28,6 +28,7 @@ import { CharacterImageCreator } from './CharacterImageCreator'
 import { Character3DLibraryEntry } from './Character3DLibraryEntry'
 import { useCharacterEditorHandoff } from './characterEditorHandoff'
 import { CharacterEditorSession } from './CharacterEditorSession'
+import { CharacterCreatorTabs, type CreateTabProps } from './CharacterCreatorTabs'
 import { FaceRigOpenButton } from './FaceRigOpenButton'
 import { faceRigHasSubject } from './faceRigSubject'
 import {
@@ -91,10 +92,10 @@ export function CharacterCreatorPanel() {
   if (request?.workspace === workspace) return <div className="h-full overflow-y-auto rounded-xl border border-border bg-bg-primary">
     <CharacterEditorSession key={`${workspace}/${request.kit.id}/${request.poseId ?? ''}`} request={request} />
   </div>
-  return <CharacterCreatorWorkshop />
+  return <CharacterCreatorTabs workspace={workspace}>{tab => <CharacterCreatorWorkshop {...tab} />}</CharacterCreatorTabs>
 }
 
-function CharacterCreatorWorkshop() {
+function CharacterCreatorWorkshop({ open, onDirtyChange }: CreateTabProps) {
   const { t } = useUiTranslation('characters')
   const { t: tCommon } = useUiTranslation('common')
   const models = useStore(s => s.models)
@@ -595,7 +596,8 @@ function CharacterCreatorWorkshop() {
         )}
       </header>
       <div className="flex-1 overflow-y-auto p-3 md:p-4">
-        <CharacterPersonEntry key={`person-${activeWorkspace}`} workspace={activeWorkspace} />
+        <CharacterPersonEntry key={`person-${activeWorkspace}-${open?.nonce ?? 0}`} workspace={activeWorkspace}
+          initial={open?.workspace === activeWorkspace ? open.profile : undefined} onDirtyChange={onDirtyChange} />
         <CharacterImageCreator key={activeWorkspace} workspace={activeWorkspace} disabled={busy} title={controlReason(busy, 'disabled.actionInProgress')} onUseReference={async (asset, description, signal) => {
           const workspace = activeWorkspace
           const response = await fetch(asset.source, { signal })
