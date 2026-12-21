@@ -83,7 +83,7 @@ function BrowserToolbar({ query, setQuery, sort, setSort, order, setOrder, loadi
         className="w-full min-w-0 bg-transparent text-text-primary outline-none" onChange={event => setQuery(event.target.value)} />
     </label>
     <label className="flex items-center gap-1.5 text-[11px] text-text-secondary">
-      <span>{t('referencePicker.sortBy')}</span>
+      <span className="whitespace-nowrap">{t('referencePicker.sortBy')}</span>
       <select className={select} value={sort} onChange={event => setSort(event.target.value as CharacterReferenceSort)}>
         {SORTS.map(id => <option key={id} value={id}>{t(`referencePicker.sort.${id}`)}</option>)}
       </select>

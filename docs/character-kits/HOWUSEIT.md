@@ -20,7 +20,13 @@ Face Rig cleanup is a different endpoint).
 
 ## Load or create a profile
 
-Go to **Studios → Character Creator → Load character** and search by name, description or workspace.
+Character Creator has two tabs. **Create character** makes a character or edits one. **View characters**
+lists the characters of every workspace as rows: picture, workspace, kind, photos and poses, voices,
+what it is ready for (mouth drawings, blink, 3D model), use and creation date. Search, sort and filter
+by any of these; each option shows how many characters it would leave. Click a row to open that
+character in **Create character** with its details (drawings, poses, voices) above the editor.
+
+You can also go to **Studios → Character Creator → Load character** and search by name, description or workspace.
 The results include kits with no reference pictures. Opening a result reads the original kit.
 **Save changes** writes to the workspace shown above the form. If the library changed elsewhere,
 reload before editing again. **New character** starts in the active workspace. All three kinds
