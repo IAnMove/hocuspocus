@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { ParseKeys, TFunction } from 'i18next'
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, Box, Camera, Eye, Loader2, MessageCircle, PersonStanding, RefreshCw, Search, UserRound } from 'lucide-react'
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, Box, Camera, Eye, Loader2, MessageCircle, PersonStanding, RefreshCw, Search, SlidersHorizontal, UserRound } from 'lucide-react'
 import { fetchAllCharacterReferences, type CharacterReference, type CharacterReferenceList, type CharacterReferenceOrder, type CharacterReferenceSort } from '../../api/characterReferences'
 import { useUiTranslation } from '../../i18n'
 import { activeFilterCount, facetOptions, filterCharacters, NO_FILTERS, voiceModelName, type CharacterFilters, type Facet } from './characterBrowserFilters'
@@ -106,7 +106,7 @@ function Pictures({ row }: { row: CharacterReference }) {
   const poses = row.pictures.filter(picture => picture.role === 'pose').length
   const drawing = row.pictures.some(picture => picture.role === 'base' || picture.role === 'identity')
   if (!row.pictures.length) return <span className="text-text-muted">{t('browser.noPictures')}</span>
-  return <span className="flex flex-wrap gap-x-2 gap-y-0.5">
+  return <span className="inline-flex flex-wrap gap-x-2 gap-y-0.5">
     {photos > 0 && <span className="inline-flex items-center gap-1"><Camera size={11} aria-hidden />{t('browser.photos', { count: photos })}</span>}
     {poses > 0 && <span className="inline-flex items-center gap-1"><PersonStanding size={11} aria-hidden />{t('browser.poses', { count: poses })}</span>}
     {drawing && !poses && <span>{t('browser.drawing')}</span>}
@@ -117,9 +117,11 @@ function Voices({ row }: { row: CharacterReference }) {
   const { t } = useUiTranslation('characters')
   if (!row.voices.length) return <span className="text-text-muted">{t('browser.noVoice')}</span>
   const models = [...new Set(row.voices.map(voice => voiceModelName(voice.model)).filter(Boolean))]
-  return <span className="block">
-    <span className="block truncate">{row.voices.map(voice => languageName(t, voice.language)).join(' · ')}</span>
-    {models.length > 0 && <span className="block truncate text-[10px] text-text-muted">{models.join(' · ')}</span>}
+  return <span className="lg:block">
+    <span className="lg:block lg:truncate">{row.voices.map(voice => languageName(t, voice.language)).join(' · ')}</span>
+    {models.length > 0 && <span className="text-[10px] text-text-muted lg:block lg:truncate">
+      <span className="lg:hidden"> · </span>{models.join(' · ')}
+    </span>}
   </span>
 }
 
@@ -127,7 +129,7 @@ function Ready({ row }: { row: CharacterReference }) {
   const { t } = useUiTranslation('characters')
   const traits = row.traits
   if (!traits || (!traits.mouthShapes && !traits.blink && !traits.model3d)) return <span className="text-text-muted">{t('browser.nothingReady')}</span>
-  return <span className="flex flex-wrap gap-x-2 gap-y-0.5">
+  return <span className="inline-flex flex-wrap gap-x-2 gap-y-0.5">
     {traits.mouthShapes > 0 && <span className="inline-flex items-center gap-1"><MessageCircle size={11} aria-hidden />{t('browser.mouths', { count: traits.mouthShapes })}</span>}
     {traits.blink && <span className="inline-flex items-center gap-1"><Eye size={11} aria-hidden />{t('browser.blink')}</span>}
     {traits.model3d && <span className="inline-flex items-center gap-1"><Box size={11} aria-hidden />{t('browser.model3d')}</span>}
@@ -239,11 +241,17 @@ export function CharacterBrowser({ onOpen }: { onOpen: (row: CharacterReference)
   const facets = useMemo(() => facetOptions(rows, filters, now), [rows, filters, now])
   const shown = useMemo(() => filterCharacters(rows, filters, now), [rows, filters, now])
   const active = activeFilterCount(filters)
+  // On a phone the filters fold behind one button, so the rows stay in view.
+  const [showFilters, setShowFilters] = useState(false)
   return <section aria-label={t('browser.title')} className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-bg-primary">
     <header className="shrink-0 space-y-2 border-b border-border bg-bg-secondary px-3 py-2">
       <p className="text-[11px] text-text-muted">{t('browser.intro')}</p>
       <BrowserToolbar query={query} setQuery={setQuery} sort={sort} setSort={setSort} order={order} setOrder={setOrder} loading={loading} reload={reload} />
-      {facets.length > 0 && <fieldset className="flex flex-wrap gap-2">
+      {facets.length > 0 && <button type="button" aria-expanded={showFilters} onClick={() => setShowFilters(value => !value)}
+        className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs text-text-secondary hover:bg-bg-hover lg:hidden">
+        <SlidersHorizontal size={13} aria-hidden />{active ? `${t('browser.filters')} (${active})` : t('browser.filters')}
+      </button>}
+      {facets.length > 0 && <fieldset className={`${showFilters ? 'flex' : 'hidden'} flex-wrap gap-2 lg:flex`}>
         <legend className="sr-only">{t('browser.filters')}</legend>
         {facets.map(({ facet, options }) => <FacetSelect key={facet} facet={facet} options={options} value={filters[facet]}
           onChange={value => setFilters(current => ({ ...current, [facet]: value }))} />)}
