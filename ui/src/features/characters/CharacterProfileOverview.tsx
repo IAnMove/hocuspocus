@@ -1,8 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { ParseKeys, TFunction } from 'i18next'
-import { fetchAllCharacterReferences, type CharacterReference, type CharacterReferencePicture } from '../../api/characterReferences'
+import { Star } from 'lucide-react'
+import {
+  fetchAllCharacterReferences, saveFavoritePicture,
+  type CharacterReference, type CharacterReferencePicture, type CreateCharacterResult,
+} from '../../api/characterReferences'
 import { useUiTranslation } from '../../i18n'
 import { voiceModelName } from './characterBrowserFilters'
+import { notifyCharacterKitsChanged } from './characterKitEvents'
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return <div className="min-w-0">
@@ -36,20 +41,51 @@ function pictureLabel(t: TFunction<'characters'>, picture: CharacterReferencePic
   return picture.role === 'pose' ? t('overview.pose', { label: picture.label }) : t(`referencePicker.role.${picture.role}`)
 }
 
-function Drawings({ pictures }: { pictures: CharacterReferencePicture[] }) {
+export type FavoriteControl = { revision: number; locked: boolean; onSaved: (result: CreateCharacterResult) => void }
+
+function FavoriteButton({ row, picture, label, control }: {
+  row: CharacterReference; picture: CharacterReferencePicture; label: string; control: FavoriteControl
+}) {
   const { t } = useUiTranslation('characters')
-  const drawings = pictures.filter(picture => picture.role !== 'photo')
+  const [busy, setBusy] = useState(false), [error, setError] = useState('')
+  const chosen = row.favorite === picture.url
+  const save = async () => {
+    setBusy(true); setError('')
+    try {
+      const saved = await saveFavoritePicture(row.workspace, row.id, control.revision, chosen ? '' : picture.url)
+      notifyCharacterKitsChanged(row.workspace)
+      control.onSaved(saved)
+    } catch (cause) { setError(t('overview.favoriteFailed', { error: cause instanceof Error ? cause.message : String(cause) })) } finally { setBusy(false) }
+  }
+  const locked = control.locked || busy
+  return <>
+    <button type="button" aria-pressed={chosen} aria-label={t('overview.favoriteLabel', { label })} disabled={locked}
+      title={control.locked ? t('overview.favoriteSaveFirst') : busy ? t('overview.favoriteSaving') : undefined} onClick={() => void save()}
+      className={`mt-1 inline-flex w-full items-center justify-center gap-1 rounded border px-1 py-0.5 text-[10px] disabled:opacity-60 ${
+        chosen ? 'border-amber-400/70 bg-amber-400/15 text-amber-200' : 'border-border text-text-secondary hover:bg-bg-hover'}`}>
+      <Star size={11} aria-hidden fill={chosen ? 'currentColor' : 'none'} />{chosen ? t('overview.favorite') : t('overview.makeFavorite')}
+    </button>
+    {error && <span role="alert" className="block text-[10px] text-red-300">{error}</span>}
+  </>
+}
+
+function Pictures({ row, favorite }: { row: CharacterReference; favorite?: FavoriteControl }) {
+  const { t } = useUiTranslation('characters')
+  const pictures = row.pictures
   return <section className="space-y-1">
-    <h4 className="text-[11px] font-medium text-text-secondary">{t('overview.pictures', { count: drawings.length })}</h4>
-    {drawings.length ? <ul className="flex gap-2 overflow-x-auto pb-1">
-      {drawings.map(picture => {
+    <h4 className="text-[11px] font-medium text-text-secondary">{t('overview.pictures', { count: pictures.length })}</h4>
+    {favorite && pictures.length > 0 && <p className="text-[10px] text-text-muted">{t('overview.favoriteHelp')}</p>}
+    {pictures.length ? <ul className="flex gap-2 overflow-x-auto pb-1">
+      {pictures.map(picture => {
         const label = pictureLabel(t, picture)
         return <li key={picture.url} className="w-28 shrink-0">
           <a href={picture.url} target="_blank" rel="noreferrer" aria-label={t('overview.openPicture', { label })}
-            className="block overflow-hidden rounded-lg border border-border bg-bg-tertiary hover:border-violet-400/60">
+            className={`block overflow-hidden rounded-lg border bg-bg-tertiary hover:border-violet-400/60 ${
+              row.favorite === picture.url ? 'border-amber-400/70' : 'border-border'}`}>
             <img loading="lazy" src={picture.url} alt="" className="h-32 w-full object-contain" />
           </a>
           <span className="mt-0.5 block truncate text-[10px] text-text-secondary" title={label}>{label}</span>
+          {favorite && <FavoriteButton row={row} picture={picture} label={label} control={favorite} />}
         </li>
       })}
     </ul> : <p className="text-[11px] text-text-muted">{t('overview.noDrawings')}</p>}
@@ -79,9 +115,10 @@ function Voices({ row }: { row: CharacterReference }) {
 
 /**
  * Everything the index knows about the open character: where it lives, what it is ready for, its drawings and poses
- * and its voices. Read fresh from the server each time the editor opens it, so a save shows here too.
+ * and its voices. Read fresh from the server each time the editor opens it, so a save shows here too. With `favorite`
+ * each picture can be made the character's favorite, the reference automatic tasks take.
  */
-export function CharacterProfileOverview({ workspace, kitId }: { workspace: string; kitId: string }) {
+export function CharacterProfileOverview({ workspace, kitId, favorite }: { workspace: string; kitId: string; favorite?: FavoriteControl }) {
   const { t } = useUiTranslation('characters')
   const [state, setState] = useState<{ row?: CharacterReference; error?: string }>()
   useEffect(() => {
@@ -99,7 +136,7 @@ export function CharacterProfileOverview({ workspace, kitId }: { workspace: stri
       {state?.error && <p role="alert" className="text-[11px] text-red-300">{t('overview.failed', { error: state.error })}</p>}
       {row && <>
         <Facts row={row} />
-        <Drawings pictures={row.pictures} />
+        <Pictures row={row} favorite={favorite} />
         <Voices row={row} />
       </>}
     </div>

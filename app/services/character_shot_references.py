@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from services.character_kit_library import kit_revision, read_character_kit_library, read_kit_revision
 from services.character_reference_tags import reference_tags
-from services.character_references import _picture_source, character_pictures
+from services.character_references import _picture_source, character_favorite, character_pictures
 
 _WEIGHTS = {"view": 5, "framing": 4, "expression": 3, "style": 6}
 _EXPRESSIONS = {"joy": "happy", "surprise": "surprised", "calm": "neutral"}
@@ -57,7 +57,9 @@ def for_cast(data: dict, root: str, uploads: str) -> dict:
         kit = _resolve_kit(root, kits, key, actor.get("kitRevision"))
         requested = _request(actor, data.get("mood"))
         options, unavailable = [], []
-        for picture in character_pictures(kit, workspace):
+        pictures = character_pictures(kit, workspace)
+        favorite = character_favorite(kit, pictures)
+        for picture in pictures:
             if picture.get("reviewState") in ("pending", "rejected"):
                 continue
             try:
@@ -66,8 +68,12 @@ def for_cast(data: dict, root: str, uploads: str) -> dict:
             except (OSError, ValueError):
                 unavailable.append(picture["id"])
                 continue
-            options.append(_rank(picture, requested, kit.get("style")))
-        options.sort(key=lambda option: -option["score"])
+            option = _rank(picture, requested, kit.get("style"))
+            if picture["url"] == favorite:
+                option["favorite"] = True
+            options.append(option)
+        # The owner's favorite picture wins every tie, so with nothing requested it is the reference.
+        options.sort(key=lambda option: (-option["score"], not option.get("favorite")))
         result[actor["id"]] = {
             "kitId": key, "kitRevision": kit_revision(kit),
             "identityId": kit.get("identityId") or f"{workspace}:{key}",

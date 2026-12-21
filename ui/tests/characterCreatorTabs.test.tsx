@@ -50,7 +50,8 @@ test('«View characters» lists every character, filters them and opens one for 
     if (init?.method === 'PATCH') {
       const body = JSON.parse(String(init.body))
       patches.push({ path: target.pathname, body })
-      return Response.json({ updated: true, workspace: 'series', revision: 10, character: { ...(libraries.series as { kits: { old: object } }).kits.old, ...body }, warnings: [] })
+      if ('favoritePicture' in body) Object.assign(index[1], { favorite: body.favoritePicture })
+      return Response.json({ updated: true, workspace: 'series', revision: 9 + patches.length, character: { ...(libraries.series as { kits: { old: object } }).kits.old, ...body }, warnings: [] })
     }
     if (target.pathname.endsWith('/references')) {
       asked.push(target.searchParams)
@@ -95,12 +96,23 @@ test('«View characters» lists every character, filters them and opens one for 
     assert.ok(screen.getByText('9 mouths · Blink'))
     assert.equal(asked.at(-1)?.get('workspace'), 'series')
 
-    // A kit saved before identities and kinds also saves, to its own workspace and library revision.
-    fireEvent.change(screen.getByDisplayValue('Grey beard'), { target: { value: 'Grey beard, red cap' } })
+    // Any picture can be the favorite automatic tasks take; it saves through the same profile edit.
+    const star = screen.getByRole('button', { name: 'Favorite picture: Pose «wave»' })
+    assert.equal(star.getAttribute('aria-pressed'), 'false')
+    fireEvent.click(star)
+    await waitFor(() => assert.equal(screen.getByRole('button', { name: 'Favorite picture: Pose «wave»' }).getAttribute('aria-pressed'), 'true'))
+    assert.deepEqual(patches[0], { path: '/api/v1/character-kits/library/kits/old/profile',
+      body: { workspace: 'series', baseRevision: 9, favoritePicture: pose.url } })
+
+    // A kit saved before identities and kinds also saves, to its own workspace and the library revision it now has.
+    fireEvent.change(await screen.findByDisplayValue('Grey beard'), { target: { value: 'Grey beard, red cap' } })
+    const locked = screen.getByRole('button', { name: 'Favorite picture: Pose «wave»' }) as HTMLButtonElement
+    assert.equal(locked.disabled, true)
+    assert.equal(locked.title, 'Save or discard the profile changes first')
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => screen.getByText('Saved the profile for Old Timer.'))
-    assert.deepEqual(patches, [{ path: '/api/v1/character-kits/library/kits/old/profile',
-      body: { workspace: 'series', name: 'Old Timer', lookNotes: 'Grey beard, red cap', personality: '', baseRevision: 9 } }])
+    assert.deepEqual(patches[1], { path: '/api/v1/character-kits/library/kits/old/profile',
+      body: { workspace: 'series', name: 'Old Timer', lookNotes: 'Grey beard, red cap', personality: '', baseRevision: 10 } })
   } finally { globalThis.fetch = original; cleanup() }
 })
 

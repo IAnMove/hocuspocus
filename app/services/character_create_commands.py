@@ -1,4 +1,5 @@
-"""MCP tools to make a person once and find it by name (``characters.create``, ``characters.find``).
+"""MCP tools to make a person once, find it by name and choose its favorite picture (``characters.create``,
+``characters.find``, ``characters.favorite``).
 
 Thin projections of ``POST /api/v1/character-kits/create`` and ``GET /api/v1/character-kits/references``, the
 routes the Character Creator form, the «From character» dialog and the Wizard use. Merged into ``series_commands``
@@ -7,6 +8,7 @@ through ``OPERATIONS`` and ``RUNNERS``, like the voice band and animation tools.
 from __future__ import annotations
 
 from typing import Any, Callable
+from urllib.parse import quote
 
 from services.character_reference_tags import TAG_SCHEMA
 
@@ -24,6 +26,7 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
          "photoTags": {"type": "array", "maxItems": 8, "items": TAG_SCHEMA,
                        "description": "One entry per photo, in the same order. Use {} when unknown."},
          "photos": {"type": "array", "maxItems": 8, "items": _URL},
+         "favoritePicture": {**_URL, "description": "One of photos, as sent: the picture automatic tasks take for this character."},
          "voice": {"type": "object", "additionalProperties": False, "required": ["audio"],
                    "properties": {"audio": _URL, "transcript": {"type": "string", "maxLength": 4000},
                                   "language": {"enum": _LANGUAGES}}},
@@ -35,7 +38,8 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
         "OGG…): the server stores it as a 3–30 s mono reference that VoxCPM2 clones. Without voice.transcript, Whisper "
         "writes one and the answer returns it under voice.transcript, so the user can correct it; a longer recording "
         "without a transcript keeps its first 30 s. personKind says whether it is a real person, inspired by one, or "
-        "fictional. A name that already exists in the workspace returns that character with created: false and "
+        "fictional. favoritePicture marks one photo as the character's favorite picture (see characters.favorite). "
+        "A name that already exists in the workspace returns that character with created: false and "
         "changes nothing. The new character has no drawings yet: Character Creator draws its sheet.",
     ),
     "characters.find": (
@@ -46,13 +50,26 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
         "Find saved characters by name or look notes in one workspace, or in all of them when workspace is omitted. "
         "Each result gives its workspace and id, personKind when known, its pictures as reference URLs (base, identity, "
         "poses, source photos), its voices, how often it was used and traits (mouthShapes for 2D lip sync, blink, model3d). "
-        "For a shot, pass the kit id and desired reference tags to series.shot.direct in its workspace.",
+        "favorite is the picture the owner chose for automatic tasks (cover is that picture when it is set): take it as "
+        "the character's reference when the request does not ask for another view, framing or expression. "
+        "For a shot, pass the kit id and desired reference tags to series.shot.direct in its workspace; it prefers "
+        "the favorite among equally good pictures.",
+    ),
+    "characters.favorite": (
+        {"workspace": _WORKSPACE, "kitId": {"type": "string", "minLength": 1, "maxLength": 120},
+         "picture": {"type": "string", "maxLength": 1200,
+                     "description": "One of the character's pictures[].url from characters.find, or \"\" to clear it."}},
+        ["workspace", "kitId", "picture"], True,
+        "Make one of a character's pictures its favorite, the reference automatic tasks take for it: characters.find "
+        "returns it as favorite and cover, series.shot.direct prefers it among equally good pictures, and new "
+        "animations are drawn from it when it is the base or identity drawing. Only change it when the user asks.",
     ),
 }
 
 
 def _create(data: dict[str, Any], request: Callable[..., Any], **_extra: Any) -> dict[str, Any]:
-    keys = ("workspace", "name", "personKind", "style", "lookNotes", "personality", "photos", "photoTags", "voice", "makeActive")
+    keys = ("workspace", "name", "personKind", "style", "lookNotes", "personality", "photos", "photoTags", "favoritePicture",
+            "voice", "makeActive")
     return request("POST", "/api/v1/character-kits/create", body={key: data[key] for key in keys if key in data})
 
 
@@ -62,4 +79,14 @@ def _find(data: dict[str, Any], request: Callable[..., Any], **_extra: Any) -> d
     return request("GET", "/api/v1/character-kits/references", query=query)
 
 
-RUNNERS: dict[str, Callable[..., Any]] = {"characters.create": _create, "characters.find": _find}
+def _favorite(data: dict[str, Any], request: Callable[..., Any], **_extra: Any) -> dict[str, Any]:
+    """The same profile edit Character Creator saves, on the library revision just read."""
+    workspace = data["workspace"]
+    library = request("GET", "/api/v1/character-kits/library", query={"workspace": workspace})
+    body = {"workspace": workspace, "baseRevision": library["revision"], "favoritePicture": data.get("picture") or ""}
+    saved = request("PATCH", f"/api/v1/character-kits/library/kits/{quote(data['kitId'], safe='')}/profile", body=body)
+    return {"workspace": workspace, "kitId": data["kitId"], "favorite": saved["character"].get("favoritePicture", ""),
+            "revision": saved["revision"]}
+
+
+RUNNERS: dict[str, Callable[..., Any]] = {"characters.create": _create, "characters.find": _find, "characters.favorite": _favorite}

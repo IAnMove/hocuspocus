@@ -217,6 +217,12 @@ def character_traits(kit: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def character_favorite(kit: dict[str, Any], pictures: list[dict[str, Any]]) -> str:
+    """The kit's favorite picture, while it is still one of its pictures; ``""`` otherwise."""
+    favorite = kit.get("favoritePicture")
+    return favorite if isinstance(favorite, str) and any(picture["url"] == favorite for picture in pictures) else ""
+
+
 def _created(kit: dict[str, Any], pictures: list[dict[str, Any]], workspace: str, workspace_dir: str,
              library_time: str) -> tuple[str, bool]:
     """``(time, exact)``. Older kits have no ``createdAt``: use their first picture's file time instead."""
@@ -236,6 +242,7 @@ def character_reference(kit: dict[str, Any], workspace: str, workspace_dir: str,
     pictures = character_pictures(kit, workspace)
     created, exact = _created(kit, pictures, workspace, workspace_dir, library_time)
     used = usage.get(kit["id"]) or {}
+    favorite = character_favorite(kit, pictures)
     entry: dict[str, Any] = {
         "workspace": workspace,
         "id": kit["id"],
@@ -246,11 +253,14 @@ def character_reference(kit: dict[str, Any], workspace: str, workspace_dir: str,
         "createdAtExact": exact,
         "useCount": int(used.get("count") or 0),
         "lastUsedAt": str(used.get("lastUsedAt") or ""),
-        "cover": pictures[0]["url"] if pictures else "",
+        # The favorite is the picture automatic tasks and agents take when nothing else decides.
+        "cover": favorite or (pictures[0]["url"] if pictures else ""),
         "pictures": pictures,
         "voices": character_voices(kit, workspace),
         "traits": character_traits(kit),
     }
+    if favorite:
+        entry["favorite"] = favorite
     if kit.get("personality"):
         entry["personality"] = kit["personality"]
     if kit.get("lookNotes"):
