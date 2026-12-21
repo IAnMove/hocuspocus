@@ -201,6 +201,22 @@ def character_voices(kit: dict[str, Any], workspace: str) -> list[dict[str, Any]
     return [voice for voice in voices if voice]
 
 
+def _drawn(asset: Any) -> bool:
+    return isinstance(asset, dict) and isinstance(asset.get("source"), str) and bool(asset["source"].strip())
+
+
+def character_traits(kit: dict[str, Any]) -> dict[str, Any]:
+    """What the kit is ready for, so a list can filter by it: mouth drawings for 2D lip sync, a blink, a 3D model."""
+    mouth = kit.get("mouth") if isinstance(kit.get("mouth"), dict) else {}
+    eyes = kit.get("eyes") if isinstance(kit.get("eyes"), dict) else {}
+    speech3d = kit.get("speech3d") if isinstance(kit.get("speech3d"), dict) else {}
+    return {
+        "mouthShapes": sum(1 for asset in mouth.values() if _drawn(asset)),
+        "blink": _drawn(eyes.get("blink")),
+        "model3d": isinstance(speech3d.get("model"), dict) and bool(speech3d["model"]),
+    }
+
+
 def _created(kit: dict[str, Any], pictures: list[dict[str, Any]], workspace: str, workspace_dir: str,
              library_time: str) -> tuple[str, bool]:
     """``(time, exact)``. Older kits have no ``createdAt``: use their first picture's file time instead."""
@@ -233,6 +249,7 @@ def character_reference(kit: dict[str, Any], workspace: str, workspace_dir: str,
         "cover": pictures[0]["url"] if pictures else "",
         "pictures": pictures,
         "voices": character_voices(kit, workspace),
+        "traits": character_traits(kit),
     }
     if kit.get("personality"):
         entry["personality"] = kit["personality"]

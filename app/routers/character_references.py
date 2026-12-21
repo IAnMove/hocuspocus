@@ -1,7 +1,8 @@
 """Characters as references, for every picker and agent.
 
 * ``GET  /api/v1/character-kits/references`` lists the Character Kits of one workspace (``workspace=<name>``) or of all of
-  them (``workspace=*``, the default), each with its pictures as canonical URLs, its voices and its usage. ``q`` filters by
+  them (``workspace=*``, the default), each with its pictures as canonical URLs, its voices, its usage and ``traits`` (mouth
+  drawings, blink, 3D model). ``q`` filters by
   name or look notes; ``sort`` is created | used | uses | name and ``order`` desc | asc. The "From character" dialog, the
   ``characters.find`` MCP tool and the Wizard read this one route.
 * ``POST /api/v1/character-kits/references/used`` counts one use of a kit (``{workspace, kitId}``). It writes a sidecar

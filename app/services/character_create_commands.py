@@ -45,7 +45,8 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
         [], False,
         "Find saved characters by name or look notes in one workspace, or in all of them when workspace is omitted. "
         "Each result gives its workspace and id, personKind when known, its pictures as reference URLs (base, identity, "
-        "poses, source photos), its voices and how often it was used. For a shot, pass the kit id and desired reference tags to series.shot.direct in its workspace.",
+        "poses, source photos), its voices, how often it was used and traits (mouthShapes for 2D lip sync, blink, model3d). "
+        "For a shot, pass the kit id and desired reference tags to series.shot.direct in its workspace.",
     ),
 }
 
