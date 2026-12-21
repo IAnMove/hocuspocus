@@ -338,6 +338,30 @@ def test_profile_edits_stay_in_original_workspace_and_do_not_replace_the_kit(spa
     assert not read_character_kit_library(ctx.workspace_dir("default"))["kits"]
 
 
+def test_a_kit_saved_before_identities_and_kinds_takes_a_profile_edit(space):
+    """Most kits predate identityId, personKind and createdAt; «View characters» opens them for editing."""
+    from routers.character_create import create_character_create_router
+    from services.character_kit_library import patch_character_kit
+    root, ctx, _ = space
+    pose = {"id": "old-wave", "name": "wave", "source": "old-wave.png", "kind": "image", "alphaStatus": "transparent",
+            "reviewState": "approved"}
+    legacy = {"version": 1, "id": "old", "name": "Old Timer", "style": "cutout", "poses": {"wave": pose}, "mouth": {},
+              "eyes": {}, "anchors": {}, "provenance": []}
+    saved = patch_character_kit(str(root / "serie"), "old", legacy, base_revision=0)
+    assert "identityId" not in saved["kits"]["old"]
+    app = FastAPI()
+    app.include_router(create_character_create_router(
+        workspace_dir=ctx.workspace_dir, list_workspaces=lambda: [{"name": "serie"}, {"name": "default"}],
+        uploads_dir=lambda: ctx.uploads_dir, transcribe=ctx.transcribe))
+    response = TestClient(app).patch("/api/v1/character-kits/library/kits/old/profile", json={
+        "workspace": "serie", "baseRevision": saved["revision"], "name": "Old Timer", "lookNotes": "Grey beard",
+        "personality": "", "personKind": "fictional"})
+    assert response.status_code == 200, response.text
+    kit = response.json()["character"]
+    assert kit["lookNotes"] == "Grey beard" and kit["personKind"] == "fictional"
+    assert kit["poses"]["wave"]["source"] == "old-wave.png"
+
+
 def test_scoped_character_vision_uses_local_images_and_no_text_only_fallback(space, monkeypatch):
     from services.wangp_analysis import character_vision
     from types import SimpleNamespace

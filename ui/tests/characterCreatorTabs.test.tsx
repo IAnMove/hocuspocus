@@ -44,8 +44,14 @@ test('«View characters» lists every character, filters them and opens one for 
   const { CharacterPersonEntry } = await import('../src/features/characters/CharacterPersonEntry')
   const original = globalThis.fetch
   const asked: URLSearchParams[] = []
-  globalThis.fetch = async url => {
+  const patches: { path: string; body: Record<string, unknown> }[] = []
+  globalThis.fetch = async (url, init) => {
     const target = new URL(String(url), 'http://localhost')
+    if (init?.method === 'PATCH') {
+      const body = JSON.parse(String(init.body))
+      patches.push({ path: target.pathname, body })
+      return Response.json({ updated: true, workspace: 'series', revision: 10, character: { ...(libraries.series as { kits: { old: object } }).kits.old, ...body }, warnings: [] })
+    }
     if (target.pathname.endsWith('/references')) {
       asked.push(target.searchParams)
       const workspace = target.searchParams.get('workspace')
@@ -88,5 +94,12 @@ test('«View characters» lists every character, filters them and opens one for 
     assert.ok(screen.getByText('Voices (1)'))
     assert.ok(screen.getByText('9 mouths · Blink'))
     assert.equal(asked.at(-1)?.get('workspace'), 'series')
+
+    // A kit saved before identities and kinds also saves, to its own workspace and library revision.
+    fireEvent.change(screen.getByDisplayValue('Grey beard'), { target: { value: 'Grey beard, red cap' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => screen.getByText('Saved the profile for Old Timer.'))
+    assert.deepEqual(patches, [{ path: '/api/v1/character-kits/library/kits/old/profile',
+      body: { workspace: 'series', name: 'Old Timer', lookNotes: 'Grey beard, red cap', personality: '', baseRevision: 9 } }])
   } finally { globalThis.fetch = original; cleanup() }
 })

@@ -2,7 +2,6 @@ import { lazy, Suspense, useState, type KeyboardEvent, type ReactNode } from 're
 import { UserPlus, Users } from 'lucide-react'
 import { readProfile, type CharacterReference, type LoadedProfile } from '../../api/characterReferences'
 import { useUiTranslation } from '../../i18n'
-import { safeStorageGet, safeStorageSet } from '../../lib/safeStorage'
 
 const Browser = lazy(() => import('./CharacterBrowser').then(module => ({ default: module.CharacterBrowser })))
 
@@ -12,25 +11,24 @@ export type CreateTabProps = { open?: ProfileOpenRequest; onDirtyChange: (dirty:
 
 type Tab = 'create' | 'browse'
 const TABS: Tab[] = ['create', 'browse']
-const STORAGE_KEY = 'hocuspocus.characterCreator.tab.v1'
 const tabId = (id: Tab) => `character-creator-tab-${id}`
 const panelId = (id: Tab) => `character-creator-panel-${id}`
 
 /**
  * Character Creator in two tabs: «Create character» (make one, or edit one) and «View characters» (every character as
  * rows with filters). Both stay mounted once shown, so a drawing or orbit run in «Create» keeps going while browsing.
+ * It always opens on «Create character»: a project, the Wizard or Series Lab that sends someone here means to make or edit.
  */
 export function CharacterCreatorTabs({ workspace, children }: { workspace: string; children: (props: CreateTabProps) => ReactNode }) {
   const { t } = useUiTranslation('characters')
-  const [tab, setTab] = useState<Tab>(() => safeStorageGet('session', STORAGE_KEY) === 'browse' ? 'browse' : 'create')
-  const [browsed, setBrowsed] = useState(tab === 'browse')
+  const [tab, setTab] = useState<Tab>('create')
+  const [browsed, setBrowsed] = useState(false)
   const [open, setOpen] = useState<ProfileOpenRequest>()
   // Unsaved edits in «Create character»: opening another character asks first, like «Load character» does.
   const [dirty, onDirtyChange] = useState(false)
   const choose = (next: Tab) => {
     setTab(next)
     if (next === 'browse') setBrowsed(true)
-    safeStorageSet('session', STORAGE_KEY, next)
   }
   const openRow = async (row: CharacterReference) => {
     if (dirty && !window.confirm(t('profile.unsaved'))) return
