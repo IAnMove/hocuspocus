@@ -308,7 +308,17 @@ def _identity_fields(value: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(value["personKind"], str) or value["personKind"] not in PERSON_KINDS:
             raise ValueError("Character personKind must be fictional, real or inspired")
         result["personKind"] = value["personKind"]
+    if value.get("favoritePicture"):
+        result["favoritePicture"] = favorite_picture(value["favoritePicture"])
     return result
+
+
+def favorite_picture(value: Any) -> str:
+    """The kit's favorite picture: the URL the character index gives one of its pictures (never an outside address).
+    Whether it still is one of them is decided where it is read, so a removed picture never breaks a save."""
+    if not isinstance(value, str) or len(value) > 2000 or not value.startswith(("/api/v1/uploads/", "/api/v1/file/")):
+        raise ValueError("A favorite picture must be one of the character's pictures")
+    return value
 
 
 def normalize_character_kit(value: Any, fallback_id: str = "") -> dict[str, Any]:

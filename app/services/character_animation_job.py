@@ -36,8 +36,10 @@ import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 from services import agent_autonomy
+from services.character_references import canonical_source
 from services.character_animation_checks import failed, sheet_checks, summary
 from services.character_animation_cycle_checks import sibling_sheets
 from services.character_animation_directions import contract_of
@@ -123,9 +125,24 @@ def _kept_pose(made: dict[str, Any], keyed: str) -> dict[str, Any]:
     return {"keyed": keyed, **{key: made[key] for key in ("guide", "gait") if made.get(key)}}
 
 
+def _favorite_drawing(kit: dict[str, Any]) -> dict[str, Any] | None:
+    """The base or identity drawing when the owner made it the kit's favorite picture. A favorite photo or pose is
+    not a drawing of the whole character in its style, so poses are never made from it."""
+    favorite = kit.get("favoritePicture")
+    if not isinstance(favorite, str) or not favorite:
+        return None
+    # A kit source may be a bare file name; it belongs to the workspace the favorite's own URL names.
+    owner = (parse_qs(urlparse(favorite).query).get("workspace") or [""])[0]
+    for asset in (kit.get("base"), kit.get("identityReference")):
+        if isinstance(asset, dict) and canonical_source(asset.get("source"), asset.get("workspace") or owner) == favorite:
+            return asset
+    return None
+
+
 def reference_of(kit: dict[str, Any]) -> str | None:
-    """The picture every pose is made from: the character's own identity, never a pose of one of its animations."""
-    source = ((kit.get("identityReference") or kit.get("base") or {}).get("source") or "")
+    """The picture every pose is made from: the character's own identity, never a pose of one of its animations.
+    The favorite picture decides between the identity drawing and the base drawing when it is one of them."""
+    source = ((_favorite_drawing(kit) or kit.get("identityReference") or kit.get("base") or {}).get("source") or "")
     return source if source and not source.startswith("blob:") else None
 
 

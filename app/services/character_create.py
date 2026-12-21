@@ -37,7 +37,7 @@ from services.character_kit_library import (
     read_character_kit_library,
 )
 from services.character_reference_tags import reference_tags
-from services.character_references import stage_character_picture
+from services.character_references import character_pictures, stage_character_picture
 from services.character_speech_definition import CHARACTER_VOICE_LANGUAGES
 
 MAX_PHOTOS = 8
@@ -145,6 +145,26 @@ def _photos(value: Any, tags: Any, ctx: CreateContext) -> tuple[list[str], dict]
                 raise CharacterCreateError("Duplicate photo has conflicting tags")
             keyed[source] = label
     return photos, keyed
+
+
+def _apply_favorite(kit: dict[str, Any], request: dict[str, Any], workspace: str, ctx: CreateContext) -> None:
+    """``favoritePicture``: one of the kit's pictures after this edit, or empty to clear it. A photo of this same request
+    may be named as it was sent; it is matched to the upload it became. A favorite whose picture left drops out."""
+    urls = {picture["url"] for picture in character_pictures(kit, workspace)}
+    wanted = request.get("favoritePicture", kit.get("favoritePicture"))
+    if not wanted:
+        kit.pop("favoritePicture", None)
+        return
+    if not isinstance(wanted, str):
+        raise CharacterCreateError("favoritePicture must be a picture URL, or empty to clear it")
+    if wanted not in urls and wanted in (request.get("photos") or []):
+        wanted = _stage_photo(wanted, ctx)
+    if wanted in urls:
+        kit["favoritePicture"] = wanted
+    elif "favoritePicture" in request:
+        raise CharacterCreateError("favoritePicture must be one of the character's own pictures")
+    else:
+        kit.pop("favoritePicture", None)
 
 
 def same_name(name: str) -> str:
@@ -366,6 +386,7 @@ def create_character(request: dict[str, Any], ctx: CreateContext) -> dict[str, A
         kit["identityId"] = identity
         if tags:
             kit["portraitTags"] = tags
+        _apply_favorite(kit, request, workspace, ctx)
         try:
             saved = patch_character_kit(folder, kit["id"], kit, base_revision=library["revision"],
                                         make_active=bool(request.get("makeActive", True)))
@@ -420,6 +441,7 @@ def update_character(kit_id: str, request: dict[str, Any], ctx: CreateContext) -
         kit["personKind"] = _person_kind(request)
     if "photos" in request:
         kit["portraitPhotos"], kit["portraitTags"] = _photos(request["photos"], request.get("photoTags", []), ctx)
+    _apply_favorite(kit, request, workspace, ctx)
     report = _edit_voice(kit, request["voice"], ctx) if "voice" in request else None
     kit["updatedAt"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     try:

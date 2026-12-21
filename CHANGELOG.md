@@ -6,6 +6,8 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 ## [Unreleased]
 
+**One favorite picture per character.** In the character details, click **Make favorite** under a drawing, pose or photo. Agents (`characters.find`, the new `characters.favorite`), shot references, the Story Lab still and the «From character» dialog take that picture first. New animations start from it when it is the base or identity drawing. See [The favorite picture](docs/character-kits/HOWUSEIT.md#the-favorite-picture).
+
 **See every character at once.** Character Creator now has two tabs. [Create character](docs/character-kits/HOWUSEIT.md#load-or-create-a-profile) makes or edits a character. View characters lists the characters of every workspace as rows, with filters for workspace, kind, pictures, voices, voice language and model, lip sync, blink and 3D readiness, use, creation date and description. Click a row to edit that character and see its drawings, poses and voices. `GET /api/v1/character-kits/references` and `characters.find` now return `traits`. Characters saved before identities open again instead of reporting that they no longer exist.
 
 **Take a 3D shot to another workspace.** [Transfer project](docs/generation/WORLD_WORKSHOP.md) is available in the Video 3D editor and in both server modes. A scene package can carry the picture for each shot, its models, audio, workspace lighting and colour grade. Importing keeps the open edit intact. The Video Editor now loads each montage thumbnail from the same workspace as its clip, even when another device switches workspaces. The workshop also measures each tree separately so the space between trees stays clear for moving objects.

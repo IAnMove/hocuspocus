@@ -97,9 +97,11 @@ function CharacterList({ t, items, selected, showWorkspace, onSelect }: {
 
 function Pictures({ t, item, busy, onPick }: { t: Translate; item: CharacterReference; busy: boolean; onPick: (url: string) => void }) {
   if (!item.pictures.length) return null
+  // The owner's favorite comes first: it is the picture automatic tasks take for this character.
+  const pictures = [...item.pictures].sort((a, b) => Number(b.url === item.favorite) - Number(a.url === item.favorite))
   return (
     <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5">
-      {item.pictures.map(picture => (
+      {pictures.map(picture => (
         <button key={picture.url} type="button" disabled={busy} onClick={() => onPick(picture.url)}
           title={busy ? t('referencePicker.preparing') : t('referencePicker.useThis', { name: picture.label })}
           className="group overflow-hidden rounded border border-border bg-bg-active text-left hover:border-accent focus:border-accent">
@@ -107,6 +109,7 @@ function Pictures({ t, item, busy, onPick }: { t: Translate; item: CharacterRefe
             <img src={picture.url} alt={picture.label} loading="lazy" className="max-h-full max-w-full object-contain" />
           </span>
           <span className="block truncate px-1 py-0.5 text-[9px] text-text-secondary">
+            {picture.url === item.favorite && <span className="text-amber-300">★ {t('referencePicker.favorite')} · </span>}
             {t(`referencePicker.role.${picture.role}`)} · {picture.label}
             {picture.tags && <span className="block whitespace-normal">{tagFields.flatMap(field => {
               const option = picture.tags?.[field]

@@ -1008,7 +1008,8 @@
     "close": "Close",
     "hint": "A picture of this workspace, or a source photo, is read where it lives. One from another workspace is added once to the uploads folder, like a file from your computer, and reused after that.",
     "preparing": "Preparing the picture…",
-    "pickFailed": "Could not use this picture: {{error}}"
+    "pickFailed": "Could not use this picture: {{error}}",
+    "favorite": "Favorite"
   },
   "referenceTags": {
     "invalid": "Check the character details. Use up to eight local image URLs, one set of labels per photo and a local recording URL for voice. Nothing was saved.",
@@ -1231,13 +1232,20 @@
     "created": "Created",
     "uses": "Use",
     "ready": "Ready for",
-    "pictures": "Drawings and poses ({{count}})",
-    "noDrawings": "No drawings or poses yet. Draw them with the Character Creator tools below.",
-    "photosBelow": "The photos are in the editor below, where you can crop, label and replace them.",
+    "pictures": "Drawings, poses and photos ({{count}})",
+    "noDrawings": "No pictures yet. Draw them with the Character Creator tools below.",
+    "photosBelow": "Crop, tag and change the photos in the editor below.",
     "voices": "Voices ({{count}})",
     "pose": "Pose «{{label}}»",
     "openPicture": "Open {{label}} full size",
     "loading": "Loading the details…",
-    "failed": "Could not load the details: {{error}}"
+    "failed": "Could not load the details: {{error}}",
+    "favorite": "Favorite",
+    "makeFavorite": "Make favorite",
+    "favoriteLabel": "Favorite picture: {{label}}",
+    "favoriteHelp": "The favorite picture is the one automatic tasks and agents take as this character's reference. Without one, they take the first.",
+    "favoriteSaveFirst": "Save or discard the profile changes first",
+    "favoriteSaving": "Saving the favorite…",
+    "favoriteFailed": "Could not save the favorite: {{error}}"
   }
 }

@@ -384,3 +384,85 @@ def test_scoped_character_vision_uses_local_images_and_no_text_only_fallback(spa
     for invalid in ([], [picture] * 5, [dict(picture, kind="video")], [dict(picture, source="https://invalid.example/photo")]):
         with pytest.raises(ValueError):
             run(invalid)
+
+
+def test_the_favorite_picture_is_what_automatic_tasks_take(space):
+    """One favorite per character: the cover agents see, the reference a shot takes when nothing else decides,
+    and the drawing new animations start from when it is the base or identity drawing."""
+    from routers.character_create import create_character_create_router
+    from routers.character_references import create_character_references_router
+    from services.character_animation_job import reference_of
+    from services.character_kit_library import patch_character_kit
+    from services.series_commands import _run_operation
+
+    root, ctx, _ = space
+    names = [letter * 32 + ".png" for letter in "de"]
+    for index, name in enumerate(names):
+        _photo(root / "uploads" / name, (index * 90, 40, 120))
+    photos = [f"/api/v1/uploads/{name}" for name in names]
+    made = create_character({"workspace": "serie", "name": "Vera", "photos": photos, "favoritePicture": photos[1]}, ctx)
+    kit = made["character"]
+    assert kit["favoritePicture"] == photos[1]
+    app = FastAPI()
+    workspaces = lambda: [{"name": "default"}, {"name": "serie"}]  # noqa: E731
+    app.include_router(create_character_create_router(workspace_dir=ctx.workspace_dir, list_workspaces=workspaces,
+                                                      uploads_dir=lambda: ctx.uploads_dir, transcribe=ctx.transcribe))
+    app.include_router(create_character_references_router(workspace_dir=ctx.workspace_dir, list_workspaces=workspaces,
+                                                          uploads_dir=lambda: ctx.uploads_dir))
+    client = TestClient(app)
+
+    def shot():
+        data = {"workspace": "serie", "cast": [{"id": "a", "kitId": kit["id"]}], "duration": 2}
+        return _run_operation("series.shot.direct", data, None, None, lambda: ctx.uploads_dir, ctx.workspace_dir)["references"]["a"]
+
+    def row():
+        return client.get("/api/v1/character-kits/references", params={"workspace": "serie"}).json()["characters"][0]
+
+    assert shot()["selected"]["url"] == photos[1] and shot()["selected"]["favorite"] is True
+    assert row()["favorite"] == row()["cover"] == photos[1]
+    url = f"/api/v1/character-kits/library/kits/{kit['id']}/profile"
+    revision = made["revision"]
+    assert client.patch(url, json={"workspace": "serie", "baseRevision": revision, "favoritePicture": "/api/v1/uploads/x.png"}).status_code == 400
+    moved = client.patch(url, json={"workspace": "serie", "baseRevision": revision, "favoritePicture": photos[0]}).json()
+    assert moved["character"]["favoritePicture"] == photos[0]
+    assert shot()["selected"]["url"] == photos[0] and row()["cover"] == photos[0]
+    # Another profile edit and a whole-kit save keep it; removing that photo lets it go.
+    renamed = client.patch(url, json={"workspace": "serie", "baseRevision": moved["revision"], "lookNotes": "Gafas"}).json()
+    assert renamed["character"]["favoritePicture"] == photos[0]
+    saved = patch_character_kit(ctx.workspace_dir("serie"), kit["id"], renamed["character"], base_revision=renamed["revision"])
+    assert saved["kits"][kit["id"]]["favoritePicture"] == photos[0]
+    dropped = client.patch(url, json={"workspace": "serie", "baseRevision": saved["revision"], "photos": [photos[1]]}).json()
+    assert "favoritePicture" not in dropped["character"] and "favorite" not in row()
+    cleared = client.patch(url, json={"workspace": "serie", "baseRevision": dropped["revision"], "favoritePicture": photos[1]}).json()
+    assert client.patch(url, json={"workspace": "serie", "baseRevision": cleared["revision"], "favoritePicture": ""}).json()["character"].get("favoritePicture") is None
+    # Poses start from the identity drawing unless the base drawing is the favorite; a photo never takes its place.
+    drawn = {"id": "v", "name": "V", "base": {"id": "b", "source": "vera-base.png"}, "identityReference": {"id": "i", "source": "vera-id.png"}}
+    assert reference_of(drawn) == "vera-id.png"
+    assert reference_of({**drawn, "favoritePicture": "/api/v1/file/vera-base.png?workspace=serie"}) == "vera-base.png"
+    assert reference_of({**drawn, "favoritePicture": photos[0]}) == "vera-id.png"
+
+
+def test_the_favorite_mcp_tool_saves_through_the_profile_edit(tmp_path):
+    import asyncio
+    import io
+
+    from services.series_commands import command_handlers
+
+    class Response(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    calls, replies = [], [{"revision": 7, "kits": {}}, {"revision": 8, "character": {"id": "vera", "favoritePicture": "/api/v1/uploads/d.png"}}]
+
+    def opener(request, timeout):
+        calls.append((request.get_method(), request.full_url, json.loads(request.data) if request.data else None))
+        return Response(json.dumps(replies.pop(0)).encode())
+
+    handlers = command_handlers(lambda: "http://127.0.0.1:9", lambda name: str(tmp_path / name), lambda: str(tmp_path / "uploads"), opener=opener)
+    answer = asyncio.run(handlers["characters.favorite"]({"version": 1, "input": {"workspace": "serie", "kitId": "vera", "picture": "/api/v1/uploads/d.png"}}))
+    assert answer["result"] == {"workspace": "serie", "kitId": "vera", "favorite": "/api/v1/uploads/d.png", "revision": 8}
+    assert calls[1] == ("PATCH", "http://127.0.0.1:9/api/v1/character-kits/library/kits/vera/profile",
+                        {"workspace": "serie", "baseRevision": 7, "favoritePicture": "/api/v1/uploads/d.png"})

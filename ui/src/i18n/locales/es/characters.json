@@ -1008,7 +1008,8 @@
     "close": "Cerrar",
     "hint": "Una imagen de este espacio de trabajo, o una foto de origen, se lee donde está. Una de otro espacio se añade una sola vez a la carpeta de subidas, como un archivo de tu ordenador, y se reutiliza después.",
     "preparing": "Preparando la imagen…",
-    "pickFailed": "No se pudo usar esta imagen: {{error}}"
+    "pickFailed": "No se pudo usar esta imagen: {{error}}",
+    "favorite": "Favorita"
   },
   "referenceTags": {
     "invalid": "Revisa los datos del personaje. Usa hasta ocho URL locales de imagen, una ficha de etiquetas por foto y una URL local para la voz. No se ha guardado nada.",
@@ -1231,13 +1232,20 @@
     "created": "Creado",
     "uses": "Uso",
     "ready": "Preparado para",
-    "pictures": "Dibujos y poses ({{count}})",
-    "noDrawings": "Todavía no tiene dibujos ni poses. Dibújalos con las herramientas de Character Creator que hay más abajo.",
-    "photosBelow": "Las fotos están en el editor de abajo, donde puedes recortarlas, etiquetarlas y cambiarlas.",
+    "pictures": "Dibujos, poses y fotos ({{count}})",
+    "noDrawings": "Todavía no tiene imágenes. Dibújalas con las herramientas de Character Creator que hay más abajo.",
+    "photosBelow": "Las fotos se recortan, etiquetan y cambian en el editor de abajo.",
     "voices": "Voces ({{count}})",
     "pose": "Pose «{{label}}»",
     "openPicture": "Abrir {{label}} a tamaño completo",
     "loading": "Cargando los detalles…",
-    "failed": "No se pudieron cargar los detalles: {{error}}"
+    "failed": "No se pudieron cargar los detalles: {{error}}",
+    "favorite": "Favorita",
+    "makeFavorite": "Hacer favorita",
+    "favoriteLabel": "Imagen favorita: {{label}}",
+    "favoriteHelp": "La imagen favorita es la que toman como referencia de este personaje las tareas automáticas y los agentes. Sin favorita, toman la primera.",
+    "favoriteSaveFirst": "Guarda o descarta antes los cambios del perfil",
+    "favoriteSaving": "Guardando la favorita…",
+    "favoriteFailed": "No se pudo guardar la favorita: {{error}}"
   }
 }

@@ -5,6 +5,7 @@ import { usableCharacterAsset, type CharacterKitReviewPolicy } from './character
 import { assertFacePatchPose, facePatchSceneTransform, isFacePatchCompatible, type FacePatchMetadata } from './characterFacePatch'
 import { CHARACTER_MOUTH_STATES, mouthStateForSound, type CharacterMouthState } from './characterMouthStates'
 import { characterRestPoseSource } from './characterRestPose'
+import { characterKitFavorite } from './characterFavorite'
 import { characterVoiceFor, isDesignVoice, isReferenceVoice, speechEngineName } from './characterVoice'
 import type { KitAnimation } from './characterAnimations'
 export type { CharacterMouthState } from './characterMouthStates'
@@ -96,6 +97,8 @@ export interface CharacterKit {
   portraitTags?: Record<string, ReferenceTags>
   /** Who the character is: invented, a real person, or inspired by a real person. */
   personKind?: 'fictional' | 'real' | 'inspired'
+  /** The picture automatic tasks take for this character: one of its pictures, as the character index names it. */
+  favoritePicture?: string
   createdAt?: string
   updatedAt?: string
 }
@@ -130,8 +133,13 @@ export function listCharacterKits(
   return listCharacterKitsFrom(Object.values(library.kits), options)
 }
 
-/** Canonical still for MiniMax / Story identity: identity photo, else the base pose. */
+/**
+ * Canonical still for MiniMax / Story identity: the owner's favorite picture, else the identity photo, else the base
+ * pose. When the favorite is the base drawing, its composed resting face is the still, as before.
+ */
 export function characterKitStillSource(kit: CharacterKit): string | undefined {
+  const favorite = characterKitFavorite(kit)
+  if (favorite && !favorite.isBase) return favorite.source
   const rest = characterRestPoseSource(kit)
   if (rest) return rest
   const asset = kit.identityReference ?? kit.base

@@ -24,7 +24,24 @@ Character Creator has two tabs. **Create character** makes a character or edits 
 lists the characters of every workspace as rows: picture, workspace, kind, photos and poses, voices,
 what it is ready for (mouth drawings, blink, 3D model), use and creation date. Search, sort and filter
 by any of these; each option shows how many characters it would leave. Click a row to open that
-character in **Create character** with its details (drawings, poses, voices) above the editor.
+character in **Create character** with its details (drawings, poses, photos, voices) above the editor.
+
+### The favorite picture
+
+In the character details, click **Make favorite** under one picture: a drawing, a pose or a photo.
+Automatic tasks and agents take the favorite as the character's reference:
+
+* `characters.find` returns it as `favorite`, and as `cover`.
+* `series.shot.direct` picks it when no other picture matches the shot better.
+* The **«From character»** dialog lists it first.
+* Story Lab takes it as the character's still. When the favorite is the base drawing, the still
+  keeps the base with its resting mouth.
+* New animations start from it when it is the base or the identity drawing. A photo or a pose
+  does not replace that drawing.
+
+Click **Favorite** again to clear it. Save or discard the profile changes first: the button
+saves at once. If you remove that picture, the character has no favorite. Without a favorite,
+tasks take the first picture.
 
 You can also go to **Studios → Character Creator → Load character** and search by name, description or workspace.
 The results include kits with no reference pictures. Opening a result reads the original kit.
@@ -153,8 +170,11 @@ The same operation has three doors. All of them post the same body to
   and for the voice, use the form.
 
 The MCP tool `characters.find` searches saved characters by name in one
-workspace or in all of them. It returns their pictures as reference URLs and
-their voices.
+workspace or in all of them. It returns their pictures as reference URLs,
+their voices and the `favorite` picture. To change the favorite, an agent calls
+`characters.favorite` with `workspace`, `kitId` and one of the `pictures[].url`
+values, or `""` to clear it. `characters.create` takes `favoritePicture`, one of
+its `photos`. The Wizard takes the same value as `favorite_photo`.
 
 ### Choose a reference for a shot
 
@@ -196,8 +216,9 @@ expression from mood. Matching style adds 6 points, view 5, framing 4
 and expression 3. Mismatches subtract the same amount. Unknown labels
 contribute zero. Inspect `matched`, `mismatched` and up to three alternatives.
 The Director skips pending and rejected drawings and reports unavailable
-files. With no usable picture, `selected` is null. Selection reads existing
-files only and does not start generation.
+files. With no usable picture, `selected` is null. Between pictures with the
+same score, the character's favorite wins, and `selected.favorite` is `true`.
+Selection reads existing files only and does not start generation.
 
 ## 1. What this system is
 

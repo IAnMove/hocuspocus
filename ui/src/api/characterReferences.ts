@@ -44,6 +44,8 @@ export interface CharacterReference {
   personKind?: 'fictional' | 'real' | 'inspired'
   /** What the kit is ready for: mouth drawings for 2D lip sync, a blink, a 3D model. */
   traits?: { mouthShapes: number; blink: boolean; model3d: boolean }
+  /** The picture the owner chose for automatic tasks; `cover` is this picture when it is set. */
+  favorite?: string
 }
 
 export type CharacterReferenceSort = 'created' | 'used' | 'uses' | 'name'
@@ -148,6 +150,8 @@ export interface CreateCharacterRequest {
   /** Picture URLs: uploads or `/api/v1/file/...?workspace=W`. */
   photos?: string[]
   photoTags?: ReferenceTags[]
+  /** One of the character's pictures (or of `photos`, as sent): the one automatic tasks take. */
+  favoritePicture?: string
   voice?: { audio: string; transcript?: string; language?: string }
   makeActive?: boolean
 }
@@ -171,6 +175,14 @@ export function updateCharacterProfile(id: string, body: Omit<CreateCharacterReq
   baseRevision: number; voice?: CreateCharacterRequest['voice'] | null
 }) {
   return saveProfile(`/library/kits/${encodeURIComponent(id)}/profile`, 'PATCH', body)
+}
+
+/**
+ * Make one of the character's pictures its favorite, or clear it with `''`: the same profile edit as the form and the
+ * MCP tool `characters.favorite`, on the library revision the editor holds.
+ */
+export function saveFavoritePicture(workspace: string, id: string, baseRevision: number, picture: string) {
+  return saveProfile(`/library/kits/${encodeURIComponent(id)}/profile`, 'PATCH', { workspace, baseRevision, favoritePicture: picture })
 }
 
 async function saveProfile(path: string, method: 'POST' | 'PATCH', body: unknown, signal?: AbortSignal): Promise<CreateCharacterResult> {

@@ -53,7 +53,8 @@ export function CharacterPersonEntry({ workspace, initial, onDirtyChange }: {
       t('profile.destination', { name: selected?.kit.name ?? t('profile.new'), workspace: space })}</p>
     {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
     <Suspense fallback={<p role="status">{t('personCreator.loading')}</p>}>
-      {mode === 'profile' && selected && <Overview key={`overview-${session}`} workspace={space} kitId={selected.kit.id} />}
+      {mode === 'profile' && selected && <Overview key={`overview-${session}`} workspace={space} kitId={selected.kit.id}
+        favorite={{ revision: selected.revision, locked: dirty || busy, onSaved: result => show({ workspace: space, kit: result.character, revision: result.revision }) }} />}
       {mode === 'profile' && <Creator key={session}
         workspace={space} initial={selected} notice={notice} onDirtyChange={setDirty} onBusyChange={setBusy}
         onSaved={result => show({ workspace: space, kit: result.character, revision: result.revision }, result)} />}
