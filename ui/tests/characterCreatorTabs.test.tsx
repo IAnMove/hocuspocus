@@ -103,3 +103,22 @@ test('«View characters» lists every character, filters them and opens one for 
       body: { workspace: 'series', name: 'Old Timer', lookNotes: 'Grey beard, red cap', personality: '', baseRevision: 9 } }])
   } finally { globalThis.fetch = original; cleanup() }
 })
+
+test('the whole index is read in pages and a row without pictures or voices gets empty lists', async () => {
+  const { fetchAllCharacterReferences } = await import('../src/api/characterReferences')
+  const original = globalThis.fetch
+  const offsets: string[] = []
+  globalThis.fetch = async url => {
+    const target = new URL(String(url), 'http://localhost')
+    const offset = Number(target.searchParams.get('offset') ?? 0)
+    offsets.push(String(offset))
+    const rows = Array.from({ length: offset ? 1 : 500 }, (_, i) => ({ workspace: 'w', id: `a${offset + i}`, name: `A${offset + i}` }))
+    return Response.json({ total: 501, characters: rows, workspaces: [] })
+  }
+  try {
+    const list = await fetchAllCharacterReferences({ workspace: '*' })
+    assert.deepEqual(offsets, ['0', '500'])
+    assert.equal(list.characters.length, 501)
+    assert.deepEqual([list.characters[500].pictures, list.characters[500].voices], [[], []])
+  } finally { globalThis.fetch = original }
+})

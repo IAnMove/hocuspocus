@@ -73,7 +73,10 @@ export async function fetchCharacterReferences(
   return response.json()
 }
 
-/** Every character of the query, read in pages of the route's largest size, so filters see the whole set. */
+/**
+ * Every character of the query, read in pages of the route's largest size, so filters see the whole set.
+ * A row without pictures or voices (an older or partial reply) gets empty lists, so a list never breaks on it.
+ */
 export async function fetchAllCharacterReferences(
   query: { workspace: string; q?: string; sort?: CharacterReferenceSort; order?: CharacterReferenceOrder },
   signal?: AbortSignal,
@@ -85,7 +88,7 @@ export async function fetchAllCharacterReferences(
     if (!page.characters.length) break
     characters.push(...page.characters)
   }
-  return { ...first, characters }
+  return { ...first, characters: characters.map(row => ({ ...row, pictures: row.pictures ?? [], voices: row.voices ?? [] })) }
 }
 
 /** Count one use for the "last used" and "most used" orders. Losing it never blocks the pick. */
