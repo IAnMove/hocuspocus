@@ -11,3 +11,9 @@ export function onCharacterKitsChanged(workspace: string, reload: () => void): (
   window.addEventListener(EVENT, listener)
   return () => window.removeEventListener(EVENT, listener)
 }
+
+/** Run `reload` when the library of any workspace changes (a list that spans every workspace). */
+export function onAnyCharacterKitsChanged(reload: () => void): () => void {
+  window.addEventListener(EVENT, reload)
+  return () => window.removeEventListener(EVENT, reload)
+}

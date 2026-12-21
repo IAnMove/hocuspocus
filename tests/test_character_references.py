@@ -12,6 +12,7 @@ from services.character_references import (
     USAGE_FILENAME,
     canonical_source,
     character_pictures,
+    character_traits,
     list_character_references,
     read_character_usage,
     record_character_use,
@@ -68,6 +69,16 @@ def test_pictures_come_base_first_then_poses_then_photos_without_overlays_or_dup
         ("pose", "/api/v1/file/ana-wave.png?workspace=w1"),
         ("photo", upload),
     ]
+
+
+def test_traits_say_what_a_kit_is_ready_for():
+    bare = kit("ana", "Ana")
+    assert character_traits(bare) == {"mouthShapes": 0, "blink": False, "model3d": False}
+    rigged = {**bare, "mouth": {"closed": picture("c", "c.png", kind="overlay"), "open": picture("o", "o.png", kind="overlay"),
+                                "wide": {"id": "w", "source": ""}},
+              "eyes": {"blink": picture("b", "b.png", kind="overlay")},
+              "speech3d": {"model": {"url": "/api/v1/file/ana.glb?workspace=w1"}, "digest": "x"}}
+    assert character_traits(rigged) == {"mouthShapes": 2, "blink": True, "model3d": True}
 
 
 def test_the_index_spans_workspaces_filters_and_lists_the_holders(tmp_path):

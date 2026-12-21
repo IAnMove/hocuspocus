@@ -1127,5 +1127,117 @@
     "exists": "{{name}} ya existe en este espacio de trabajo; no se ha cambiado nada.",
     "transcribed": "Transcripción escrita por Whisper: «{{text}}». Corrígela en «Personaje reutilizable · voz y lipsync» si hace falta.",
     "next": "Siguiente: dibuja su ficha en el estilo que quieras, o elige sus fotos con «Desde personaje»."
+  },
+  "tabs": {
+    "label": "Secciones de Character Creator",
+    "create": "Crear personaje",
+    "browse": "Ver personajes"
+  },
+  "browser": {
+    "title": "Ver personajes",
+    "intro": "Todos los personajes de todos los espacios de trabajo. Filtra la lista y haz clic en un personaje para abrirlo y editarlo.",
+    "search": "Buscar por nombre, descripción o espacio de trabajo",
+    "searchHint": "Nombre, descripción o espacio…",
+    "filters": "Filtros",
+    "all": "Todos",
+    "option": "{{label}} ({{count}})",
+    "shown": "{{shown}} de {{total}} personajes",
+    "clear_one": "Quitar {{count}} filtro",
+    "clear_other": "Quitar {{count}} filtros",
+    "refresh": "Actualizar la lista",
+    "noMatch": "Ningún personaje cumple estos filtros.",
+    "none": "Todavía no hay personajes. Crea uno en «Crear personaje».",
+    "opening": "Abriendo a {{name}}…",
+    "openAria": "Editar a {{name}} ({{workspace}})",
+    "columns": {
+      "character": "Personaje",
+      "workspace": "Espacio",
+      "kind": "Tipo",
+      "pictures": "Imágenes",
+      "voices": "Voces",
+      "ready": "Preparado para",
+      "uses": "Uso",
+      "created": "Creado"
+    },
+    "facets": {
+      "workspace": "Espacio de trabajo",
+      "kind": "Tipo",
+      "style": "Estilo",
+      "pictures": "Imágenes",
+      "voice": "Voz",
+      "language": "Idioma de la voz",
+      "voiceModel": "Modelo de voz",
+      "ready": "Preparado para",
+      "usage": "Uso",
+      "created": "Creado",
+      "notes": "Descripción"
+    },
+    "options": {
+      "pictures": {
+        "photos": "Con fotos",
+        "drawing": "Con dibujo base",
+        "poses": "Con poses",
+        "none": "Sin imágenes"
+      },
+      "voice": {
+        "with": "Con voz",
+        "without": "Sin voz"
+      },
+      "language": {
+        "default": "Voz principal"
+      },
+      "ready": {
+        "mouths": "Sincronía labial (bocas)",
+        "blink": "Parpadeo",
+        "model3d": "Modelo 3D",
+        "none": "Nada todavía"
+      },
+      "usage": {
+        "used": "Usados",
+        "never": "Sin usar"
+      },
+      "created": {
+        "7": "Últimos 7 días",
+        "30": "Últimos 30 días",
+        "90": "Últimos 3 meses",
+        "365": "Último año",
+        "older": "Hace más de un año"
+      },
+      "notes": {
+        "with": "Con descripción",
+        "without": "Sin descripción"
+      }
+    },
+    "photos_one": "{{count}} foto",
+    "photos_other": "{{count}} fotos",
+    "poses_one": "{{count}} pose",
+    "poses_other": "{{count}} poses",
+    "drawing": "Dibujo base",
+    "noPictures": "Sin imágenes",
+    "noVoice": "Sin voz",
+    "mouths_one": "{{count}} boca",
+    "mouths_other": "{{count}} bocas",
+    "blink": "Parpadeo",
+    "model3d": "Modelo 3D",
+    "nothingReady": "—",
+    "lastUsed": "Último: {{date}}",
+    "approximate": "Hacia el {{date}} (fecha de su primera imagen)"
+  },
+  "overview": {
+    "title": "Detalles del personaje",
+    "workspace": "Espacio de trabajo",
+    "style": "Estilo",
+    "kind": "Tipo",
+    "created": "Creado",
+    "uses": "Uso",
+    "ready": "Preparado para",
+    "pictures": "Dibujos y poses ({{count}})",
+    "noDrawings": "Todavía no tiene dibujos ni poses. Dibújalos con las herramientas de Character Creator que hay más abajo.",
+    "photosBelow": "Las fotos están en el editor de abajo, donde puedes recortarlas, etiquetarlas y cambiarlas.",
+    "voices": "Voces ({{count}})",
+    "pose": "Pose «{{label}}»",
+    "openPicture": "Abrir {{label}} a tamaño completo",
+    "loading": "Cargando los detalles…",
+    "failed": "No se pudieron cargar los detalles: {{error}}"
   }
 }

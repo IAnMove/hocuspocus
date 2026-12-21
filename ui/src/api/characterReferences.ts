@@ -42,6 +42,8 @@ export interface CharacterReference {
   lookNotes?: string
   personality?: string
   personKind?: 'fictional' | 'real' | 'inspired'
+  /** What the kit is ready for: mouth drawings for 2D lip sync, a blink, a 3D model. */
+  traits?: { mouthShapes: number; blink: boolean; model3d: boolean }
 }
 
 export type CharacterReferenceSort = 'created' | 'used' | 'uses' | 'name'
@@ -55,11 +57,12 @@ export interface CharacterReferenceList {
 
 /** `workspace` is a workspace name, or `*` for every workspace. */
 export async function fetchCharacterReferences(
-  query: { workspace: string; q?: string; offset?: number; picturesOnly?: boolean; sort?: CharacterReferenceSort; order?: CharacterReferenceOrder },
+  query: { workspace: string; q?: string; offset?: number; limit?: number; picturesOnly?: boolean; sort?: CharacterReferenceSort; order?: CharacterReferenceOrder },
   signal?: AbortSignal,
 ): Promise<CharacterReferenceList> {
   const params = new URLSearchParams({ workspace: query.workspace, sort: query.sort ?? 'created', order: query.order ?? 'desc' })
   if (query.offset) params.set('offset', String(query.offset))
+  if (query.limit) params.set('limit', String(query.limit))
   if (query.picturesOnly) params.set('pictures_only', 'true')
   if (query.q?.trim()) params.set('q', query.q.trim())
   const response = await fetch(`${BASE}/api/v1/character-kits/references?${params}`, { signal })
@@ -68,6 +71,24 @@ export async function fetchCharacterReferences(
     throw new Error(typeof error.detail === 'string' ? error.detail : 'Could not load characters')
   }
   return response.json()
+}
+
+/**
+ * Every character of the query, read in pages of the route's largest size, so filters see the whole set.
+ * A row without pictures or voices (an older or partial reply) gets empty lists, so a list never breaks on it.
+ */
+export async function fetchAllCharacterReferences(
+  query: { workspace: string; q?: string; sort?: CharacterReferenceSort; order?: CharacterReferenceOrder },
+  signal?: AbortSignal,
+): Promise<CharacterReferenceList> {
+  const first = await fetchCharacterReferences({ ...query, limit: 500 }, signal)
+  const characters = [...first.characters]
+  while (characters.length < first.total) {
+    const page = await fetchCharacterReferences({ ...query, limit: 500, offset: characters.length }, signal)
+    if (!page.characters.length) break
+    characters.push(...page.characters)
+  }
+  return { ...first, characters: characters.map(row => ({ ...row, pictures: row.pictures ?? [], voices: row.voices ?? [] })) }
 }
 
 /** Count one use for the "last used" and "most used" orders. Losing it never blocks the pick. */
@@ -171,6 +192,8 @@ export type LoadedProfile = { workspace: string; kit: CharacterKit; revision: nu
 export async function readProfile(row: Pick<CharacterReference, 'workspace' | 'id' | 'identityId'>, signal?: AbortSignal) {
   const library = await fetchCharacterKitLibrary(row.workspace, signal)
   const kit = library.kits[row.id]
-  if (!kit || (row.identityId && row.identityId !== kit.identityId)) return
+  // The index names a kit saved before identities as `workspace:id`, the same way the server does.
+  const identity = kit?.identityId ?? `${row.workspace}:${row.id}`
+  if (!kit || (row.identityId && row.identityId !== identity)) return
   return { workspace: row.workspace, kit, revision: library.revision }
 }
