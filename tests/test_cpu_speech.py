@@ -55,8 +55,9 @@ def test_the_take_is_published_like_any_voice_and_never_overwrites(bench):
     assert wave.open(str(out / "vo01.wav")).getframerate() == 48000
     assert job["acquired_resources"] == ["local_cpu:speech"]
     assert seen["request"]["options"] == {"alt_prompt": "a calm voice", "seed": 7, "sampling_steps": 10, "guide_scale": 2.0}
-    assert seen["sidecars"][0][2]["output_filename"] == "vo01.wav" and seen["removed"] == [job]
-    _, again = run(output_filename="vo01")
+    assert seen["sidecars"][0][2]["params"]["seed"] == 7 and seen["sidecars"][0][2]["output_filename"] == "vo01.wav" and seen["removed"] == [job]
+    _, again = run(output_filename="vo01", seed=-1)
+    assert seen["sidecars"][0][2]["params"]["seed"] == seen["request"]["options"]["seed"] >= 0, "a random take keeps the seed it used"
     assert again["output_files"] == ["vo01-2.wav"] and sorted(path.name for path in out.iterdir()) == ["vo01-2.wav", "vo01.wav"]
 
 

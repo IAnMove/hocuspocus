@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import queue
+import random
 import subprocess
 import sys
 import tempfile
@@ -27,8 +28,8 @@ from services.voxcpm2_speech_contract import DEFAULT_GUIDANCE, DEFAULT_STEPS, VO
 WORKER = Path(__file__).with_name("cpu_speech_worker.py")
 APP = Path(__file__).resolve().parents[1]
 LANE = resource_scheduler.cpu_lane("speech")
-WEIGHTS = ("config.json", "model.safetensors", "audiovae.pth", "tokenizer.json")
-_OPTIONS = ("audio_guide2", "alt_prompt", "seed", "audio_prompt_type", "duration_seconds", "pause_seconds", "custom_settings")
+WEIGHTS = ("config.json", "model.safetensors", "audiovae.pth", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json")
+_OPTIONS = ("alt_prompt", "seed", "audio_prompt_type", "duration_seconds", "pause_seconds", "custom_settings")
 _WAITING = "Waiting for another voice on the processor"
 MISSING = "The VoxCPM2 voice is not installed yet. Download it from the model list (or make one voice on the graphics card) and try again."
 
@@ -75,14 +76,26 @@ def _target(folder: Path, params: Mapping[str, Any], job: Mapping[str, Any]) -> 
     return target
 
 
+def _absolute(path: Any) -> str | None:
+    return os.path.abspath(path) if path else None
+
+
+def _with_seed(params: Mapping[str, Any]) -> dict[str, Any]:
+    """A random take gets its seed here, so the saved settings make the same voice again."""
+    seed = params.get("seed")
+    return {**params, "seed": random.randrange(2**31) if seed is None or int(seed) < 0 else int(seed)}
+
+
 def _request(params: Mapping[str, Any], output: Path) -> dict[str, Any]:
     weights = weights_folder()
     if weights is None:
         raise RuntimeError(MISSING)
     return {
-        "app": str(APP), "weights": weights, "model_type": params["model_type"], "threads": threads(), "output": str(output),
-        "text": str(params.get("prompt") or ""), "audio_guide": params.get("audio_guide") or None,
+        # The worker runs in another folder: every path it gets is absolute.
+        "app": str(APP), "weights": os.path.abspath(weights), "model_type": params["model_type"], "threads": threads(), "output": str(output),
+        "text": str(params.get("prompt") or ""), "audio_guide": _absolute(params.get("audio_guide")),
         "options": {**{key: params[key] for key in _OPTIONS if params.get(key) not in (None, "")},
+                    **({"audio_guide2": second} if (second := _absolute(params.get("audio_guide2"))) else {}),
                     "sampling_steps": int(params.get("num_inference_steps") or DEFAULT_STEPS),
                     "guide_scale": float(params.get("guidance_scale") or DEFAULT_GUIDANCE)},
     }
@@ -167,7 +180,8 @@ def _make(job: dict[str, Any], params: Mapping[str, Any], spawn: Callable[..., s
 
 def _sidecar(job: Mapping[str, Any], params: Mapping[str, Any], name: str, started: float) -> dict[str, Any]:
     guides = {key: os.path.basename(str(params[key])) for key in ("audio_guide", "audio_guide2") if params.get(key)}
-    return {"params": dict(params), "upload_filenames": guides, "generation_mode": params.get("generation_mode") or "audio",
+    owner = params.get("_director_pipeline_id")
+    return {**({"director_pipeline_id": owner} if owner else {}), "params": dict(params), "upload_filenames": guides, "generation_mode": params.get("generation_mode") or "audio",
             "job_id": job.get("id"), "task_id": job.get("task_id"), "root_task_id": job.get("root_task_id") or job.get("task_id"),
             "output_filename": name, "generation_time": round(time.time() - started), "created_at": time.time()}
 
@@ -192,7 +206,7 @@ def run_cpu_speech_job(job: dict[str, Any], *, publish_sidecar: Callable[..., An
     try:
         with resource_scheduler.coordinator.acquire(LANE, task_id=str(job.get("task_id") or job.get("id")), description="Voice on the processor",
                                                      cancelled=lambda: is_cancel_requested(job)):
-            return bool(_speak(job, job.get("params") or {}, publish_sidecar, spawn))
+            return bool(_speak(job, _with_seed(job.get("params") or {}), publish_sidecar, spawn))
     except resource_scheduler.ResourceAcquireCancelled:
         return False
     except Exception as error:

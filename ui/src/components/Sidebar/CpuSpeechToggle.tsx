@@ -7,7 +7,8 @@ export function CpuSpeechToggle() {
   const available = useStore(state => state.modelOptions?.supports_cpu_speech)
   const chosen = useStore(state => state.params.speech_device === 'cpu')
   const setParam = useStore(state => state.setParam)
-  if (!available) return null
+  // A choice left from another voice stays visible, so it can be taken back.
+  if (!available && !chosen) return null
   return <div>
     <label className="flex cursor-pointer items-center gap-2 text-xs text-text-secondary">
       <input type="checkbox" aria-label={t('advanced.cpuVoice')} checked={chosen} className="accent-accent-blue"
