@@ -53,6 +53,7 @@ export function WorldWorkshopDrawing({ form, workspace, problem, onChange }: Pro
   })
   const writing = status === 'writing'
   const ready = !!form.idea.trim() && !writing
+  const note = status || (form.idea.trim() ? '' : 'describe')
   return <div className="space-y-2">
     <label className="block space-y-1">
       <span className="text-xs font-medium text-text-secondary">{t('workshop.draw.idea')}</span>
@@ -60,21 +61,21 @@ export function WorldWorkshopDrawing({ form, workspace, problem, onChange }: Pro
         placeholder={t('workshop.draw.example')} onChange={event => onChange({ ...form, idea: event.target.value })} />
     </label>
     <div className="flex flex-wrap gap-2">
-      <button type="button" data-testid="workshop-write" className={BUTTON} disabled={!ready} onClick={() => void write('')}>
+      <button type="button" data-testid="workshop-write" className={BUTTON} aria-describedby="workshop-draw-status" disabled={!ready} onClick={() => void write('')}>
         <PencilLine size={14} aria-hidden="true" />{t('workshop.draw.write')}
       </button>
-      {problem && form.drawing && <button type="button" data-testid="workshop-fix" className={BUTTON} disabled={writing} onClick={() => void write(problem)}>
+      {problem && form.drawing && <button type="button" data-testid="workshop-fix" className={BUTTON} aria-describedby="workshop-draw-status" disabled={writing} onClick={() => void write(problem)}>
         <Wrench size={14} aria-hidden="true" />{t('workshop.draw.fix')}
       </button>}
-      <button type="button" className={BUTTON} disabled={!ready} onClick={() => void copy()}>
+      <button type="button" className={BUTTON} aria-describedby="workshop-draw-status" disabled={!ready} onClick={() => void copy()}>
         <Copy size={14} aria-hidden="true" />{t('workshop.draw.copy')}
       </button>
     </div>
-    {status && <p role="status" className="text-xs text-text-secondary">{t(`workshop.draw.${status}`)}</p>}
+    <p role="status" id="workshop-draw-status" className="text-xs text-text-secondary">{note && t(`workshop.draw.${note}`)}</p>
     {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
     <label className="block space-y-1">
       <span className="text-xs font-medium text-text-secondary">{t('workshop.draw.strokes')}</span>
-      <textarea data-testid="workshop-drawing" rows={7} spellCheck={false} disabled={writing} className={`${BOX} font-mono text-xs`} value={form.drawing}
+      <textarea data-testid="workshop-drawing" rows={7} spellCheck={false} aria-describedby="workshop-draw-status" disabled={writing} className={`${BOX} font-mono text-xs`} value={form.drawing}
         placeholder={t('workshop.draw.paste')} onChange={event => onChange({ ...form, drawing: event.target.value })} />
     </label>
   </div>

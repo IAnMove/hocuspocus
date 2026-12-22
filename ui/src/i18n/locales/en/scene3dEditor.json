@@ -117,7 +117,8 @@
       "writing": "The text model is writing the drawing…",
       "copied": "Copied. Paste the chat's answer in the box below.",
       "strokes": "Drawing (you can edit it)",
-      "paste": "The drawing appears here. You can also paste one."
+      "paste": "The drawing appears here. You can also paste one.",
+      "describe": "Describe the object to use the buttons."
     }
   },
   "faceDecal": {
