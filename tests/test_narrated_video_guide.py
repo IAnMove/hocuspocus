@@ -81,7 +81,8 @@ def test_the_guide_examples_run_as_written(folder):
     slots = {slot["id"]: slot for slot in viewed["document"]["slots"]}
     assert {"tower", "home", "lamp", "tree"} <= set(slots)
     assert not [line for line in viewed["warnings"] if line.startswith("editor_would_refuse")]
-    assert viewed["document"]["camera"]["framing"]["targetSlot"] == "tower"
+    camera = viewed["document"]["camera"]
+    assert camera["family"] == "follow" and camera["framing"]["targetSlot"] in slots and camera["eye"] == camera["framing"]["from"]
 
     saved = commands.execute("montages.save", calls["montages.save"])["result"]
     assert saved["file"] == calls["montages.review"]["input"]["file"]

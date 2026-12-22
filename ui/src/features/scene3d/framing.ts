@@ -13,6 +13,7 @@ export function validFraming(raw: unknown): raw is Scene3DFraming {
     && [f.fovFrom, f.fovTo].every(n => n == null || (n > 8 && n < 140))
     && (f.relativeToFacing == null || typeof f.relativeToFacing === 'boolean')
     && (f.track == null || f.track === 'rest' || f.track === 'pose')
+    && (f.space == null || f.space === 'world')
     && validMoveWindow(f)
 }
 
@@ -51,10 +52,16 @@ export function framingPose(f: Scene3DFraming, anchor: Vec3, slot: Scene3DSlot, 
   const t = framingProgress(f, seconds, duration)
   const yaw = f.relativeToFacing === false ? 0 : slot.rotationY
   const bulge = Math.sin(Math.PI * t) * ((f.yawArc ?? 0) * Math.PI / 180)
+  const roll = ((f.rollFrom ?? 0) + ((f.rollTo ?? f.rollFrom ?? 0) - (f.rollFrom ?? 0)) * t) * Math.PI / 180
+  if (f.space === 'world') {
+    const aim = lerp3(f.lookFrom ?? [0, 0, 0], f.lookTo ?? f.lookFrom ?? [0, 0, 0], t), at = lerp3(f.from, f.to, t)
+    const arm: Vec3 = [at[0] - aim[0], at[1] - aim[1], at[2] - aim[2]]
+    return { eye: vecAdd(aim, turn(arm, (f.orbitTurns ?? 0) * Math.PI * 2 * t + bulge, 1)), look: aim, roll }
+  }
   const offset = turn(lerp3(f.from, f.to, t), yaw + (f.orbitTurns ?? 0) * Math.PI * 2 * t + bulge, slot.scale)
   const look = turn(lerp3(f.lookFrom ?? [0, 0, 0], f.lookTo ?? f.lookFrom ?? [0, 0, 0], t), yaw + bulge, slot.scale)
   return {
     eye: vecAdd(anchor, offset), look: vecAdd(anchor, look),
-    roll: ((f.rollFrom ?? 0) + ((f.rollTo ?? f.rollFrom ?? 0) - (f.rollFrom ?? 0)) * t) * Math.PI / 180,
+    roll,
   }
 }

@@ -67,9 +67,8 @@ Add the objects and the camera in one patch. Distances are metres: x right, y up
     {"object_id": "lamp", "add": true, "furniture": {"kind": "streetlamp"}, "position": [2.6, 0, 1]},
     {"object_id": "tree", "add": true, "furniture": {"kind": "tree"}, "position": [-3.4, 0, 0.5]}
   ],
-  "camera": {"family": "follow", "eye": [1, 1.7, 14], "look": [0, 4.5, -4], "fov": 40, "framing": {
-    "targetSlot": "tower", "anchor": "feet", "track": "rest", "relativeToFacing": false, "ease": "smooth",
-    "from": [1, 1.7, 18], "to": [1, 3.5, 13], "lookFrom": [0, 4, 0], "lookTo": [0, 6, 0]}}
+  "camera": {"fov": 40, "framing": {"space": "world",
+    "from": [1, 1.7, 14], "to": [1, 4, 9], "lookFrom": [-1, 4.5, -4], "lookTo": [0.5, 7.5, -4]}}
 }}
 ```
 
@@ -77,8 +76,9 @@ Add the objects and the camera in one patch. Distances are metres: x right, y up
   Patch the same object again with one number changed to edit it.
 - **Your own GLB:** add `"fit": "native"` to keep its real size. Without it every model is drawn 1.7 m tall.
 - **A person:** make one with `model3d.blob.make`, then add it with `source_url`. To sit: `"rest": {"pose": "sit", "on": "sofa"}`.
-- **A moving camera:** copy the `camera` above. `from`/`to` are where it starts and ends, `lookFrom`/`lookTo` what it looks at,
-  all in metres from the feet of `targetSlot`. It moves for the whole shot.
+- **A moving camera:** copy the `camera` above. `from`/`to` are where it is at the start and at the end,
+  `lookFrom`/`lookTo` the point it looks at. Same metres as the objects. To fill the picture, stand about 1.5 times the height
+  of the subject away from it.
 
 ## 5. Look before you render
 

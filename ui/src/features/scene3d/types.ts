@@ -296,6 +296,9 @@ export type Scene3DFraming = {
   /** `rest` (default) frames the point measured when the model mounted and follows only where the slot places it;
    * `pose` re-reads the head bone or the live bounding box every frame. */
   track?: 'rest' | 'pose'
+  /** `world`: from, to, lookFrom and lookTo are scene metres. Omitted, they are offsets from the anchor of `targetSlot`
+   * multiplied by its scale (1.7 m of model height). */
+  space?: 'world'
 }
 
 export type Scene3DLight = {

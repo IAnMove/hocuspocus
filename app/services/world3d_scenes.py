@@ -35,7 +35,7 @@ from services.world3d_scene_layout import scene_layout
 from services.world3d_scene_motion import bind_motion, retime as retime_motion
 from services.world3d_rest_fields import bind_declared, check_removable
 from services.world3d_rest_place import resolve_placing
-from services.world3d_scene_frame import set_frame
+from services.world3d_scene_frame import set_frame, settle_world_framing
 from services.world3d_world_fx import set_world_fx, world_fx_view
 from services.world3d_stage_cards import is_stage
 from services.world3d_stage_documents import BASE as STAGE_BASE, DUST_ID, stage_document
@@ -228,6 +228,7 @@ def patch_scene(workspace: str, scene_id: str, workspace_dir, changes: dict, bas
     _set_render_look(document, changes)
     _set_modifiers(document, changes)
     _set_look(document, changes)
+    settle_world_framing(document)
     _retarget(document)
     warnings.extend(_turn_pictures(document, stand_ins))
     record["revision"] += 1
