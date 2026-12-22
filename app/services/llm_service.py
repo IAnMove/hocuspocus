@@ -20,6 +20,8 @@ from typing import Optional
 from . import debug_trace
 from .debug_trace import trace_llm_call
 from .minors_rule import with_minors_rule
+from . import anthropic_messages
+from .llm_errors import LLMProviderError, LLMTruncatedResponse
 
 logger = logging.getLogger(__name__)
 
@@ -709,10 +711,8 @@ def get_available_models(provider: str = "local", remote_url: str = "", api_key:
 
     # Anthropic models (curated list — no /models endpoint)
     if provider == "anthropic" and api_key:
-        remote_models.extend([
-            {"id": "claude-sonnet-4-6", "label": "Claude Sonnet 4.6", "size_hint": "anthropic", "provider": "anthropic"},
-            {"id": "claude-haiku-4-5-20251001", "label": "Claude Haiku 4.5", "size_hint": "anthropic", "provider": "anthropic"},
-        ])
+        remote_models.extend({"id": mid, "label": label, "size_hint": "anthropic", "provider": "anthropic"}
+                             for mid, label in anthropic_messages.MODELS)
 
     if provider == "minimax":
         remote_models.extend([
@@ -1894,15 +1894,6 @@ def _current_task_cancel_callback():
     return cancelled
 
 
-class LLMTruncatedResponse(RuntimeError):
-    """The model stopped at max_tokens: the text is cut, and a caller that asked for JSON cannot use it."""
-
-    def __init__(self, provider: str, text: str) -> None:
-        super().__init__(f"{provider} stopped at max_tokens: the response is truncated ({len(text)} chars). "
-                         "Raise max_new_tokens or shorten the prompt.")
-        self.provider, self.partial = provider, text
-
-
 TRUNCATED_FINISH = frozenset({"length", "max_tokens"})
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 RETRY_ATTEMPTS = 3
@@ -1961,22 +1952,6 @@ def _post_with_backoff(url: str, *, provider: str, cancellation_token=None, atte
         print(f"[LLM] {provider}: {reason}; trying again in {delay:.0f} s ({attempt + 2}/{attempts})")
         _sleep_unless_cancelled(delay, cancellation_token, provider)
     raise RuntimeError(f"{provider}: no attempts left")
-
-
-class LLMProviderError(RuntimeError):
-    """A provider call failed: it answered with an error (``status`` is its HTTP status) or not at all.
-
-    A ``RuntimeError`` subclass, so callers that already catch ``RuntimeError`` keep working;
-    the HTTP routes use ``code`` to tell a rejected key from any other provider failure.
-    """
-
-    def __init__(self, message: str, *, status: Optional[int] = None) -> None:
-        super().__init__(message)
-        self.status = status
-
-    @property
-    def code(self) -> str:
-        return "provider_auth_failed" if self.status in (401, 403) else "provider_failed"
 
 
 class LLMRequestCancelled(InterruptedError):
@@ -2377,7 +2352,7 @@ def generate(
     if _provider == "anthropic":
         return _generate_anthropic(
             messages, total_tokens, max(temperature, 0.01), top_p,
-            cancellation_token=cancellation_token,
+            cancellation_token=cancellation_token, json_expected=json_schema is not None,
         )
 
     response_watcher = None
@@ -3061,12 +3036,13 @@ def generate_streaming(
     if _provider == "anthropic":
         return _generate_streaming_anthropic(
             messages, total_tokens, max(temperature, 0.01), top_p,
-            cancellation_token=cancellation_token,
+            cancellation_token=cancellation_token, json_expected=json_schema is not None,
         )
 
     raw_content = ""
     reasoning_content = ""
     stream_usage = {}
+    finish_reason = None
     in_reasoning = False
     response_watcher = None
     try:
@@ -3102,7 +3078,9 @@ def generate_streaming(
                 chunk = _json_mod.loads(data_str)
                 if chunk.get("usage"):
                     stream_usage = chunk["usage"]
-                delta = chunk.get("choices", [{}])[0].get("delta", {})
+                choice = chunk.get("choices", [{}])[0]
+                finish_reason = choice.get("finish_reason") or finish_reason
+                delta = choice.get("delta", {})
 
                 # With --jinja, Qwen3.5 may send reasoning via separate field
                 reasoning_token = delta.get("reasoning_content", "")
@@ -3191,6 +3169,7 @@ def generate_streaming(
     _record_activity_stream(full_raw, True)
     _record_activity_usage(stream_usage)
     _reset_idle_timer()
+    _warn_if_truncated(finish_reason, "llama-server", raw_content, json_expected="response_format" in payload)
     return content.strip()
 
 
@@ -3201,40 +3180,23 @@ def _generate_anthropic(
     top_p: float,
     *,
     cancellation_token=None,
+    json_expected: bool = False,
 ) -> str:
     """Non-streaming generation via Anthropic Messages API."""
-    import re as _re
-    # Anthropic uses system as a top-level param, not in messages
-    system_text = ""
-    api_messages = []
-    for m in messages:
-        if m["role"] == "system":
-            system_text = m["content"]
-        else:
-            api_messages.append(m)
-
-    payload = {
-        "model": _model_id,
-        "max_tokens": max_tokens,
-        "temperature": temperature,
-        "top_p": top_p,
-        "messages": api_messages,
-    }
-    if system_text:
-        payload["system"] = system_text
+    payload = anthropic_messages.build_payload(_model_id, messages, max_tokens, temperature, stream=False)
 
     cancellation_token = _resolve_cancellation_token(cancellation_token)
     _raise_if_token_cancelled(cancellation_token, "Anthropic")
     response_watcher = None
     try:
         resp = _post_with_backoff(
-            "https://api.anthropic.com/v1/messages", provider="Anthropic", cancellation_token=cancellation_token,
+            anthropic_messages.URL, provider="Anthropic", cancellation_token=cancellation_token,
             json=payload,
             headers=_api_headers(),
             timeout=600,
             stream=bool(cancellation_token),
         )
-        resp.raise_for_status()
+        anthropic_messages.raise_for_status(resp)
         response_watcher = _watch_response_for_cancellation(
             resp, cancellation_token, "Anthropic",
         )
@@ -3257,16 +3219,11 @@ def _generate_anthropic(
     finally:
         _stop_response_cancellation_watcher(response_watcher)
 
-    # Anthropic response: {"content": [{"type": "text", "text": "..."}], ...}
-    raw_content = ""
-    for block in data.get("content", []):
-        if block.get("type") == "text":
-            raw_content += block.get("text", "")
-
+    raw_content = anthropic_messages.text_of(data)
     usage = data.get("usage", {})
     _record_activity_usage(usage)
     print(f"[LLM/Anthropic] Response: {usage.get('output_tokens', '?')} tokens (prompt={usage.get('input_tokens', '?')})")
-    _warn_if_truncated(data.get("stop_reason"), "Anthropic", raw_content, json_expected=False)
+    anthropic_messages.check_stop(data.get("stop_reason"), raw_content, json_expected=json_expected)
 
     content = _strip_thinking_tags(raw_content)
     _reset_idle_timer()
@@ -3280,73 +3237,44 @@ def _generate_streaming_anthropic(
     top_p: float,
     *,
     cancellation_token=None,
+    json_expected: bool = False,
 ) -> str:
     """Streaming generation via Anthropic Messages API with SSE."""
     global _stream_buffer, _stream_done
-    import re as _re
 
-    system_text = ""
-    api_messages = []
-    for m in messages:
-        if m["role"] == "system":
-            system_text = m["content"]
-        else:
-            api_messages.append(m)
-
-    payload = {
-        "model": _model_id,
-        "max_tokens": max_tokens,
-        "temperature": temperature,
-        "top_p": top_p,
-        "messages": api_messages,
-        "stream": True,
-    }
-    if system_text:
-        payload["system"] = system_text
+    payload = anthropic_messages.build_payload(_model_id, messages, max_tokens, temperature, stream=True)
 
     raw_content = ""
     stream_usage = {}
+    stop_reason = None
     cancellation_token = _resolve_cancellation_token(cancellation_token)
     _raise_if_token_cancelled(cancellation_token, "Anthropic")
     response_watcher = None
     try:
         resp = _post_with_backoff(
-            "https://api.anthropic.com/v1/messages", provider="Anthropic", cancellation_token=cancellation_token,
+            anthropic_messages.URL, provider="Anthropic", cancellation_token=cancellation_token,
             json=payload,
             headers=_api_headers(),
             timeout=600,
             stream=True,
         )
-        resp.raise_for_status()
+        anthropic_messages.raise_for_status(resp)
         response_watcher = _watch_response_for_cancellation(
             resp, cancellation_token, "Anthropic",
         )
 
-        import json
-        for line in resp.iter_lines():
+        for event in anthropic_messages.stream_events(resp.iter_lines()):
             _raise_if_token_cancelled(
                 cancellation_token,
                 "Anthropic",
                 abort_supported=bool(response_watcher and response_watcher[2].get("abort_supported")),
             )
-            if not line:
-                continue
-            line_str = line.decode("utf-8", errors="replace")
-            if not line_str.startswith("data: "):
-                continue
-            json_str = line_str[6:]
-            if json_str.strip() == "[DONE]":
-                break
-            try:
-                event = json.loads(json_str)
-            except json.JSONDecodeError:
-                continue
-
             event_type = event.get("type", "")
             if event_type == "message_start":
                 stream_usage.update((event.get("message") or {}).get("usage") or {})
             elif event_type == "message_delta":
                 stream_usage.update(event.get("usage") or {})
+                stop_reason = (event.get("delta") or {}).get("stop_reason") or stop_reason
             if event_type == "content_block_delta":
                 delta = event.get("delta", {})
                 if delta.get("type") == "text_delta":
@@ -3355,6 +3283,7 @@ def _generate_streaming_anthropic(
                     with _stream_lock:
                         _stream_buffer = raw_content
                     _record_activity_stream(raw_content, False)
+        anthropic_messages.check_stop(stop_reason, raw_content, json_expected=json_expected)
 
     except LLMRequestCancelled:
         with _stream_lock:
@@ -3374,13 +3303,13 @@ def _generate_streaming_anthropic(
         with _stream_lock:
             _stream_buffer = raw_content or f"Error: {e}"
             _stream_done = True
-        return ""
+        raise LLMProviderError(f"Anthropic request failed: {e}") from e
     except Exception as e:
         print(f"[LLM/Anthropic] Streaming error: {e}")
         with _stream_lock:
             _stream_buffer = raw_content or f"Error: {e}"
             _stream_done = True
-        return ""
+        raise
     finally:
         _stop_response_cancellation_watcher(response_watcher)
 
