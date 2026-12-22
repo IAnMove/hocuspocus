@@ -32,6 +32,7 @@ from typing import Any
 from services.anime_make import make_character, real_guides, slug as name_slug
 from services.character_animation_job import AnimationJobError, JobStore
 from services.character_kit_library import CharacterKitRevisionConflict, patch_character_kit, read_character_kit_library
+from services.character_kit_remake import carried_poses, remade_kit
 from services.local_generation import LocalTools, ToolError, file_url
 from services.make_gates import note
 from services.mcp_intent import intent_digest
@@ -374,8 +375,9 @@ class RealCharacterJobs:
         character = {"version": 1, "id": kit_id, "name": job["name"], "style": "cutout", "base": base, "poses": {"neutral": dict(base)},
                      "mouth": {}, "eyes": {}, "anchors": {},
                      "provenance": [{"method": KIT_METHOD, "operation": OPERATION, "image": face_file, "headKey": head_key}]}
-        revision = _save_kit(str(root), kit_id, character)
-        rigged = (self.deps.rig or rig_character)(str(root), workspace, kit_id, base_revision=revision, style={"mouthStyle": "warp"})
+        revision, others = _save_kit(str(root), kit_id, character)
+        only = {"pose_ids": ["base", *character["poses"]]} if others else {}   # poses the person added keep their own mouths
+        rigged = (self.deps.rig or rig_character)(str(root), workspace, kit_id, base_revision=revision, style={"mouthStyle": "warp"}, **only)
         rig_sidecars(rigged, workspace=workspace, kit_id=kit_id, folder=str(root), request={"poses": None})
         return {**rigged, "kit_id": kit_id, "headKey": head_key, "face": face_file}
 
@@ -432,13 +434,15 @@ def job_summary(job: dict) -> dict:
     return {key: job.get(key) for key in ("jobId", "name", "slug", "status", "stage", "steps", "error", "createdAt", "updatedAt")}
 
 
-def _save_kit(root: str, kit_id: str, character: dict) -> int:
-    """Save the kit as the library is now (a retry on a revision race); the new revision."""
+def _save_kit(root: str, kit_id: str, character: dict) -> tuple[int, list[str]]:
+    """Save the kit as the library is now (a retry on a revision race), over what the kit already had: a new head never
+    takes the person's voices, photos or notes. The new revision and the poses that were kept."""
     for attempt in range(_SAVE_TRIES):
         library = read_character_kit_library(root)
         try:
-            saved = patch_character_kit(root, kit_id, character, base_revision=int(library["revision"]), make_active=False)
-            return int(saved["revision"])
+            before = library["kits"].get(kit_id)
+            saved = patch_character_kit(root, kit_id, remade_kit(before, character, name_given=False), base_revision=int(library["revision"]), make_active=False)
+            return int(saved["revision"]), carried_poses(before, character)
         except CharacterKitRevisionConflict:
             if attempt == _SAVE_TRIES - 1:
                 raise

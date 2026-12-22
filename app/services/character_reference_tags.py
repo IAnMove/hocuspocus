@@ -1,6 +1,8 @@
 """Descriptive metadata shared by source portraits, derived drawings and the shot director."""
 from __future__ import annotations
 
+from .character_files import MAX_PHOTOS
+
 TAGS = {
     "view": ("front", "left", "right", "three-quarter", "back"),
     "framing": ("close", "medium", "full"),
@@ -22,6 +24,6 @@ def reference_tags(value: object) -> dict[str, str]:
 
 def portrait_tags(value: object, photos: list[str]) -> dict[str, dict]:
     """Use the stored URL rather than list position so reordering never mislabels a photo."""
-    if not isinstance(value, dict) or len(value) > 8:
-        raise ValueError("portraitTags must map at most eight source photos to tags")
+    if not isinstance(value, dict) or len(value) > MAX_PHOTOS:
+        raise ValueError("portraitTags must map the source photos to tags")
     return {url: reference_tags(tags) for url, tags in value.items() if url in photos and tags != {}}

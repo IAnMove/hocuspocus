@@ -5,7 +5,7 @@ the CLI can say «these photos and this recording are Juanito») and the Wizard.
 ``POST /api/v1/character-kits/create``.
 
 * Photos are picture URLs of the uploads folder or of a workspace. Each one becomes an upload named by its content,
-  the form a Character Kit keeps in ``portraitPhotos`` (at most 8). A photo is never sent as bytes here: a client
+  the form a Character Kit keeps in ``portraitPhotos`` (500 at most, a sanity cap). A photo is never sent as bytes here: a client
   uploads it first (``/api/v1/upload`` or the MCP ``assets.upload``).
 * The voice is an audio URL. The server makes it the reference recording every voice model reads: mono, 24 kHz,
   16-bit WAV of 3 to 30 seconds. Without a transcript, Whisper (CPU) writes one and the answer returns it, so the
@@ -30,10 +30,12 @@ from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
+from services.character_files import MAX_PHOTOS
 from services.character_models3d import apply_models3d, model_url
 from services.character_kit_library import (
     PERSON_KINDS,
     CharacterKitRevisionConflict,
+    kit_revision,
     patch_character_kit,
     read_character_kit_library,
 )
@@ -41,7 +43,6 @@ from services.character_reference_tags import reference_tags
 from services.character_references import character_pictures, stage_character_picture
 from services.character_speech_definition import CHARACTER_VOICE_LANGUAGES
 
-MAX_PHOTOS = 8
 MIN_VOICE_SECONDS = 3.0
 MAX_VOICE_SECONDS = 30.0
 VOICE_RATE = 24000
@@ -109,7 +110,7 @@ def _style(request: dict[str, Any]) -> str:
 def _notes(request: dict[str, Any], field: str = "lookNotes") -> str:
     if not isinstance(request.get(field, ""), str):
         raise CharacterCreateError(f"{field} must be text")
-    notes = request.get(field, "").strip()
+    notes = " ".join(request.get(field, "").split())  # a kit keeps its notes in one line
     if len(notes) > 4000:
         raise CharacterCreateError(f"{field} has at most 4000 characters")
     return notes
@@ -435,17 +436,24 @@ def _edit_voice(kit: dict, value: Any, ctx: CreateContext) -> dict | None:
     return report
 
 
+def _profile_revision(request: dict[str, Any], library: dict[str, Any], kit: dict[str, Any]) -> int:
+    """The library revision to save on. The edit is current when the library is the one it read, or when this character
+    is (``kitRevision``): saving another character or tool of the page must not refuse this one."""
+    base, own = request.get("baseRevision"), request.get("kitRevision")
+    if type(base) is int and (base == library["revision"] or (type(own) is int and own == kit_revision(kit))):
+        return int(library["revision"])
+    raise CharacterCreateError("The library changed. Reload the character before saving.", 409)
+
+
 def update_character(kit_id: str, request: dict[str, Any], ctx: CreateContext) -> dict[str, Any]:
     """Apply only profile fields to an existing kit. Never retry a stale edit on a newer library."""
     workspace = _workspace(request, ctx)
     folder = ctx.workspace_dir(workspace)
     library = read_character_kit_library(folder)
-    revision = request.get("baseRevision")
-    if type(revision) is not int or revision != library["revision"]:
-        raise CharacterCreateError("The library changed. Reload the character before saving.", 409)
     if kit_id not in library["kits"]:
         raise CharacterCreateError("Character not found", 404)
     kit = dict(library["kits"][kit_id])
+    revision = _profile_revision(request, library, kit)
     if "name" in request:
         kit["name"] = _name(request)
         if any(key != kit_id and same_name(other["name"]) == same_name(kit["name"])
