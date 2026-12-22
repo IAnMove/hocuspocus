@@ -35,15 +35,9 @@ def street_spec(value: dict) -> dict:
     extra = set(value) - allowed
     if extra:
         raise ValueError(f"{kind}: {', '.join(sorted(extra))} does not apply; it takes {', '.join(sorted(allowed - {'kind'}))}")
-    for key, (low, high) in _LIMITS.items():
-        number = value.get(key)
-        if number is not None and (type(number) not in (int, float) or not math.isfinite(number) or not low <= number <= high):
-            raise ValueError(f"furniture.{key} of a {kind} is {low:g}-{high:g} m")
-    color = value.get("color")
-    if color is not None and not (isinstance(color, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", color)):
-        raise ValueError("furniture.color is #rrggbb")
+    _check_sizes_and_colour(value, kind)
     height, width, depth, colour = DEFAULTS[kind]
-    spec = {"kind": kind, "width": float(value.get("width") or width), "depth": float(value.get("depth") or depth), "color": color or colour}
+    spec = {"kind": kind, "width": float(value.get("width") or width), "depth": float(value.get("depth") or depth), "color": value.get("color") or colour}
     if built:
         if spec["width"] < 2 or spec["depth"] < 1:
             raise ValueError(f"a {kind} is at least 2 m wide and 1 m deep")
@@ -54,6 +48,16 @@ def street_spec(value: dict) -> dict:
     if kind != "tree":
         spec["lit"] = _lit(value.get("lit"), spec)
     return spec
+
+
+def _check_sizes_and_colour(value: dict, kind: str) -> None:
+    for key, (low, high) in _LIMITS.items():
+        number = value.get(key)
+        if number is not None and (type(number) not in (int, float) or not math.isfinite(number) or not low <= number <= high):
+            raise ValueError(f"furniture.{key} of a {kind} is {low:g}-{high:g} m")
+    color = value.get("color")
+    if color is not None and not (isinstance(color, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", color)):
+        raise ValueError("furniture.color is #rrggbb")
 
 
 def _floors(value, kind: str) -> int:
@@ -79,9 +83,13 @@ def _lit(value, spec: dict):
         raise ValueError("furniture.lit is a share from 0 to 1" + (", or [[column, floor], ...]" if spec["kind"] in _BUILT else ""))
     wide, tall = columns(spec), spec["floors"]
     for cell in value:
-        if not (isinstance(cell, list) and len(cell) == 2 and all(type(n) is int for n in cell) and 0 <= cell[0] < wide and 0 <= cell[1] < tall):
+        if not _is_window(cell, wide, tall):
             raise ValueError(f"furniture.lit: this {spec['kind']} has columns 0-{wide - 1} and floors 0-{tall - 1}; got {cell}")
     return [list(cell) for cell in value]
+
+
+def _is_window(cell, wide: int, tall: int) -> bool:
+    return isinstance(cell, list) and len(cell) == 2 and all(type(n) is int for n in cell) and 0 <= cell[0] < wide and 0 <= cell[1] < tall
 
 
 def street_glb(spec: dict) -> bytes:

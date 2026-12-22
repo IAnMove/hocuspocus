@@ -61,6 +61,24 @@ export function Scene3DAddSetPiece(props: PieceProps) {
   </section>
 }
 
+const SHARES = [0, .25, .5, .75, 1]
+
+function LitSelect({ slotId, lit = 1, windows, locked, onChange }: {
+  slotId: string; lit?: number | number[][]; windows: boolean; locked: boolean; onChange: (lit: number) => void
+}) {
+  const { t } = useUiTranslation('scene3dEditor')
+  const label = t(windows ? 'setPiece.lit' : 'setPiece.on')
+  const chosen = Array.isArray(lit)
+  return <label>{label}
+    <select aria-label={`${label} ${slotId}`} disabled={locked} className={fieldClass}
+      value={chosen ? 'chosen' : String(lit)} onChange={event => onChange(Number(event.target.value))}>
+      {chosen && <option value="chosen" disabled>{t('setPiece.chosen')}</option>}
+      {!chosen && !SHARES.includes(lit) && <option value={String(lit)}>{Math.round(lit * 100)} %</option>}
+      {(windows ? SHARES : [0, 1]).map(share => <option key={share} value={String(share)}>{windows ? `${share * 100} %` : t(share ? 'setPiece.yes' : 'setPiece.no')}</option>)}
+    </select>
+  </label>
+}
+
 /** Change a placed piece by its numbers; the server makes it again. Nothing for any other object. */
 export function Scene3DSetPieceControls({ slot, ...props }: PieceProps & { slot: Scene3DSlot }) {
   const { t } = useUiTranslation('scene3dEditor')
@@ -82,14 +100,7 @@ export function Scene3DSetPieceControls({ slot, ...props }: PieceProps & { slot:
         {Array.from({ length: floors }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}
       </select>
     </label>}
-    {LIT.includes(piece.kind) && <label>{t(floors ? 'setPiece.lit' : 'setPiece.on')}
-      <select aria-label={`${t(floors ? 'setPiece.lit' : 'setPiece.on')} ${slot.id}`} disabled={locked} className={fieldClass}
-        value={Array.isArray(piece.lit) ? 'chosen' : String(piece.lit ?? 1)} onChange={event => change({ lit: Number(event.target.value) })}>
-        {Array.isArray(piece.lit) && <option value="chosen" disabled>{t('setPiece.chosen')}</option>}
-        {!Array.isArray(piece.lit) && ![0, .25, .5, .75, 1].includes(piece.lit ?? 1) && <option value={String(piece.lit)}>{Math.round((piece.lit ?? 1) * 100)} %</option>}
-        {(floors ? [0, .25, .5, .75, 1] : [0, 1]).map(share => <option key={share} value={String(share)}>{floors ? `${share * 100} %` : t(share ? 'setPiece.yes' : 'setPiece.no')}</option>)}
-      </select>
-    </label>}
+    {LIT.includes(piece.kind) && <LitSelect slotId={slot.id} lit={piece.lit} windows={Boolean(floors)} locked={locked} onChange={lit => change({ lit })} />}
     <label>{t('setPiece.color')}
       <input key={piece.color} type="color" aria-label={`${t('setPiece.color')} ${slot.id}`} disabled={locked} defaultValue={piece.color ?? '#888888'} className="ml-2 h-10 w-12"
         onBlur={event => { if (event.target.value !== piece.color) change({ color: event.target.value }) }} />

@@ -47,12 +47,7 @@ def specification(workspace: dict) -> tuple[dict, list[str], bool, str]:
 def plan(workspace_dir: Callable[[str], str], data: dict) -> dict[str, Any]:
     fps = int(data.get("fps") or 30)
     lead, gap, tail = (_seconds(data, key, default) for key, default in (("lead", .3), ("gap", .25), ("tail", .5)))
-    root = Path(workspace_dir(data["workspace"])).resolve()
-    lines = [_line(root, raw, index) for index, raw in enumerate(_listed(data["lines"], "lines", MAX_LINES))]
-    if not lines:
-        raise MontageError("Give at least one line", code="invalid_narration")
-    if len({line["id"] for line in lines}) != len(lines):
-        raise MontageError("Each line needs its own id", code="invalid_narration")
+    lines = _lines(Path(workspace_dir(data["workspace"])).resolve(), data["lines"])
     order = _order(lines, _listed(data.get("shots") or [], "shots", 100))
     shots, cues, frames_before = [], [], 0
     for shot, minimum in order:
@@ -64,11 +59,25 @@ def plan(workspace_dir: Callable[[str], str], data: dict) -> dict[str, Any]:
         frames = max(1, math.ceil(length * fps - 1e-6))
         start = frames_before / fps
         shots.append({"id": shot, "start": round(start, 4), "duration": round(frames / fps, 4), "frames": frames, "lines": placed})
-        cues += [{"id": line["id"], "name": line["text"][:80] or line["id"], "source": line["file"], "start": round(start + at["start"], 3),
-                  "volume": float(data.get("volume", 1)), "trimStart": 0, "trimEnd": 0} for line, at in zip(spoken, placed) if line["file"]]
+        cues += _cues(spoken, placed, start, float(data.get("volume", 1)))
         frames_before += frames
     return {"fps": fps, "total": round(frames_before / fps, 4), "shots": shots, "audioCues": cues,
             "estimated": [line["id"] for line in lines if not line["file"]]}
+
+
+def _lines(root: Path, value: Any) -> list[dict]:
+    lines = [_line(root, raw, index) for index, raw in enumerate(_listed(value, "lines", MAX_LINES))]
+    if not lines:
+        raise MontageError("Give at least one line", code="invalid_narration")
+    if len({line["id"] for line in lines}) != len(lines):
+        raise MontageError("Each line needs its own id", code="invalid_narration")
+    return lines
+
+
+def _cues(spoken: list[dict], placed: list[dict], start: float, volume: float) -> list[dict]:
+    """The recorded lines of one shot as montage audio cues."""
+    return [{"id": line["id"], "name": line["text"][:80] or line["id"], "source": line["file"], "start": round(start + at["start"], 3),
+             "volume": volume, "trimStart": 0, "trimEnd": 0} for line, at in zip(spoken, placed) if line["file"]]
 
 
 def _listed(value: Any, label: str, limit: int) -> list[dict]:
@@ -118,11 +127,15 @@ def _order(lines: list[dict], shots: list[dict]) -> list[tuple[str, float]]:
     missing = [shot for shot in named if shot not in places]
     if missing:
         raise MontageError(f"Lines name shots that are not in shots: {', '.join(missing)}", code="invalid_narration")
+    _check_speaking_order(lines, places)
+    return order
+
+
+def _check_speaking_order(lines: list[dict], places: dict[str, int]) -> None:
     for before, line in zip(lines, lines[1:]):
         if places[line["shot"]] < places[before["shot"]]:
             raise MontageError(f"Line {line['id']} goes back to shot {line['shot']}: give lines in speaking order, or split the shot in two",
                                code="invalid_narration")
-    return order
 
 
 def _placed(spoken: list[dict], lead: float, gap: float) -> tuple[list[dict], float]:

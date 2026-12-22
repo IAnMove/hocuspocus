@@ -48,17 +48,21 @@ function turn(vector: Vec3, yaw: number, scale: number): Vec3 {
   return [(x * Math.cos(yaw) + z * Math.sin(yaw)) * scale, y * scale, (z * Math.cos(yaw) - x * Math.sin(yaw)) * scale]
 }
 
+/** Written in scene metres: the anchor and the size of the target do not count. */
+function worldPose(f: Scene3DFraming, t: number, turned: number, roll: number) {
+  const aim = lerp3(f.lookFrom ?? [0, 0, 0], f.lookTo ?? f.lookFrom ?? [0, 0, 0], t), at = lerp3(f.from, f.to, t)
+  const arm: Vec3 = [at[0] - aim[0], at[1] - aim[1], at[2] - aim[2]]
+  return { eye: vecAdd(aim, turn(arm, turned, 1)), look: aim, roll }
+}
+
 export function framingPose(f: Scene3DFraming, anchor: Vec3, slot: Scene3DSlot, seconds: number, duration: number) {
   const t = framingProgress(f, seconds, duration)
   const yaw = f.relativeToFacing === false ? 0 : slot.rotationY
   const bulge = Math.sin(Math.PI * t) * ((f.yawArc ?? 0) * Math.PI / 180)
   const roll = ((f.rollFrom ?? 0) + ((f.rollTo ?? f.rollFrom ?? 0) - (f.rollFrom ?? 0)) * t) * Math.PI / 180
-  if (f.space === 'world') {
-    const aim = lerp3(f.lookFrom ?? [0, 0, 0], f.lookTo ?? f.lookFrom ?? [0, 0, 0], t), at = lerp3(f.from, f.to, t)
-    const arm: Vec3 = [at[0] - aim[0], at[1] - aim[1], at[2] - aim[2]]
-    return { eye: vecAdd(aim, turn(arm, (f.orbitTurns ?? 0) * Math.PI * 2 * t + bulge, 1)), look: aim, roll }
-  }
-  const offset = turn(lerp3(f.from, f.to, t), yaw + (f.orbitTurns ?? 0) * Math.PI * 2 * t + bulge, slot.scale)
+  const turned = (f.orbitTurns ?? 0) * Math.PI * 2 * t + bulge
+  if (f.space === 'world') return worldPose(f, t, turned, roll)
+  const offset = turn(lerp3(f.from, f.to, t), yaw + turned, slot.scale)
   const look = turn(lerp3(f.lookFrom ?? [0, 0, 0], f.lookTo ?? f.lookFrom ?? [0, 0, 0], t), yaw + bulge, slot.scale)
   return {
     eye: vecAdd(anchor, offset), look: vecAdd(anchor, look),
