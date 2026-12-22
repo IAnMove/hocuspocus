@@ -28,6 +28,7 @@ from contextlib import nullcontext
 from functools import wraps
 from typing import Any, Callable, Mapping, Optional
 
+from services.llm_device import default_llm_device
 from services.job_lifecycle import (
     GENERATED_MEDIA_EXTENSIONS,
     acknowledge_cancel,
@@ -9023,7 +9024,7 @@ def _director_resource_lanes(params: dict) -> dict:
     else:
         planning_provider = params.get("llm_provider") or services.get("llm_provider", "local")
         planning_url = params.get("llm_remote_url") or services.get("llm_remote_url", "")
-        planning_device = params.get("llm_device") or services.get("llm_device", "cpu")
+        planning_device = params.get("llm_device") or services.get("llm_device") or default_llm_device()
     lanes = {
         "planning": resource_scheduler.llm_lane(
             planning_provider,
@@ -9104,7 +9105,7 @@ def _ensure_llm_loaded(params: dict):
     except Exception:
         profile_text = {}
     desired_model = params.get("llm_model_id") or profile_text.get("model") or services_cfg.get("llm_model_id", "Abhiray/gemma-4-E4B-it-heretic-GGUF")
-    desired_device = params.get("llm_device") or services_cfg.get("llm_device", "cpu")
+    desired_device = params.get("llm_device") or services_cfg.get("llm_device") or default_llm_device()
     desired_provider = params.get("llm_provider") or profile_text.get("provider") or services_cfg.get("llm_provider", "local")
     desired_remote_url = params.get("llm_remote_url") or profile_text.get("base_url") or services_cfg.get("llm_remote_url", "")
     desired_provider, desired_remote_url = llm_service.normalize_minimax_chat_routing(
