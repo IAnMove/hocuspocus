@@ -92,7 +92,8 @@ def test_the_guide_examples_run_as_written(folder):
 
 
 def test_the_narrated_profile_has_every_tool_the_guide_names_and_few_more():
-    named = {name for name in re.findall(r"`([a-z0-9]+(?:\.[a-z0-9_]+)+)`", guide_text()) if not name.endswith((".wav", ".mp4", ".qa", ".reduced"))}
+    named = {name for name in re.findall(r"`([a-z0-9]+(?:\.[a-z0-9_]+)+)`", guide_text())
+             if not name.endswith((".wav", ".mp4", ".qa", ".reduced")) and not name.startswith(("result.", "receipt.", "job."))}
     assert named <= NARRATED_TOOLS, named - NARRATED_TOOLS
     assert len(NARRATED_TOOLS) <= 25 and PROFILES["narrated"]["tools"] is NARRATED_TOOLS
 

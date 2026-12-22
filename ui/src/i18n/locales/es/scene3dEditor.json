@@ -4515,6 +4515,9 @@
     "failed": "No se pudo crear la transición"
   },
   "setPiece": {
+    "wait": "Espera a que termine el cambio o la exportación en curso",
+    "full": "Esta escena ya tiene 64 objetos",
+    "chosenHelp": "Ventanas elegidas una a una desde un agente",
     "title": "Pieza lista",
     "add": "Añadir a la escena",
     "floors": "Plantas",
