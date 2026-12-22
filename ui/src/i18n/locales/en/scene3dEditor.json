@@ -4513,5 +4513,31 @@
     "working": "Building…",
     "done": "Saved",
     "failed": "The transition could not be built"
+  },
+  "setPiece": {
+    "title": "Ready piece",
+    "add": "Add to the scene",
+    "floors": "Floors",
+    "lit": "Lit windows",
+    "on": "Switched on",
+    "chosen": "Chosen one by one",
+    "yes": "Yes",
+    "no": "No",
+    "color": "Colour",
+    "kind": {
+      "building": "Building",
+      "house": "House",
+      "streetlamp": "Street lamp",
+      "tree": "Tree",
+      "tv": "Television",
+      "chair": "Chair",
+      "stool": "Stool",
+      "bench": "Bench",
+      "sofa": "Sofa",
+      "table": "Table",
+      "desk": "Desk",
+      "bed": "Bed",
+      "nightstand": "Bedside table"
+    }
   }
 }

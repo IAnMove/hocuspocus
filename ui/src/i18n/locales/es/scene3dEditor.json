@@ -4513,5 +4513,31 @@
     "working": "Creando…",
     "done": "Guardado",
     "failed": "No se pudo crear la transición"
+  },
+  "setPiece": {
+    "title": "Pieza lista",
+    "add": "Añadir a la escena",
+    "floors": "Plantas",
+    "lit": "Ventanas encendidas",
+    "on": "Encendida",
+    "chosen": "Elegidas una a una",
+    "yes": "Sí",
+    "no": "No",
+    "color": "Color",
+    "kind": {
+      "building": "Edificio",
+      "house": "Casa",
+      "streetlamp": "Farola",
+      "tree": "Árbol",
+      "tv": "Televisor",
+      "chair": "Silla",
+      "stool": "Taburete",
+      "bench": "Banco",
+      "sofa": "Sofá",
+      "table": "Mesa",
+      "desk": "Escritorio",
+      "bed": "Cama",
+      "nightstand": "Mesilla"
+    }
   }
 }

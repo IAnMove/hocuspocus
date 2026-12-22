@@ -151,6 +151,30 @@ export async function deriveMontage(workspace: string, file: string, input: {
   return readJson(res, 'Could not derive montage')
 }
 
+/** The codes of ``montages.review`` (app/services/montage_review.py). */
+export const MONTAGE_FINDINGS = ['same_picture', 'black_shot', 'still_shot', 'late_start', 'unreadable', 'voice_overlap', 'voice_over_cut', 'voice_past_end'] as const
+
+export interface MontageFinding {
+  code: string
+  clip?: string | null
+  cue?: string
+  name?: string
+  t: number
+  advice: string
+}
+
+export interface MontageReview {
+  shots: number
+  duration: number
+  verdict: 'ok' | 'look'
+  findings: MontageFinding[]
+}
+
+export async function reviewMontage(workspace: string, file: string): Promise<MontageReview> {
+  const res = await fetch(`${BASE}/api/v1/montages/${encodeURIComponent(file)}/review?workspace=${encodeURIComponent(workspace)}`)
+  return readJson(res, 'Could not review montage')
+}
+
 export async function exportMontage(workspace: string, file: string): Promise<{ file: string; job: VideoEditorExportJob }> {
   const res = await fetch(`${BASE}/api/v1/montages/${encodeURIComponent(file)}/export?workspace=${encodeURIComponent(workspace)}`, { method: 'POST' })
   return readJson(res, 'Could not export montage')

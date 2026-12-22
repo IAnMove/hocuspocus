@@ -51,8 +51,9 @@ def examples() -> list[tuple[str, dict]]:
 
 
 def test_every_example_is_a_call_the_tool_accepts():
+    from routers.wangp_mcp import _command_tool
     from services import montage_commands, studio_speech_commands, world3d_export, world3d_template_commands
-    tools = {item["name"]: item["inputSchema"] for item in (*montage_commands.command_catalog(), *world3d_export.command_catalog(),
+    tools = {item["name"]: _command_tool(item)["inputSchema"] for item in (*montage_commands.command_catalog(), *world3d_export.command_catalog(),
                                                             *world3d_template_commands.command_catalog(), studio_speech_commands.speech_command_catalog())}
     calls = examples()
     assert len(calls) == 11 and {name for name, _ in calls} <= NARRATED_TOOLS

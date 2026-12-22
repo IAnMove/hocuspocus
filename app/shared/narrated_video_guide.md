@@ -17,21 +17,21 @@ One job per line. The first line invents the voice from a description:
 
 <!-- call: generation.speech -->
 ```json
-{"version": 2, "operation": "generation.speech", "intent_id": "vo01-a", "input": {"workspace": "demo", "params": {
+{"version": 2, "intent_id": "vo01-a", "output_name": "vo01", "input": {"workspace": "demo", "params": {
   "model_type": "voxcpm2_voicedesign", "prompt": "Every window has gone dark.",
-  "alt_prompt": "woman of forty, calm and warm voice, clear diction", "seed": 7}}}
+  "alt_prompt": "woman of forty, calm and warm voice, clear diction", "seed": 7, "resolution": "1x1"}}}
 ```
 
 Every other line copies that voice, so the whole video has one speaker. `alt_prompt` is now the exact text of the first line:
 
 <!-- call: generation.speech -->
 ```json
-{"version": 2, "operation": "generation.speech", "intent_id": "vo02-a", "input": {"workspace": "demo", "params": {
+{"version": 2, "intent_id": "vo02-a", "output_name": "vo02", "input": {"workspace": "demo", "params": {
   "model_type": "voxcpm2_base", "prompt": "Every window except one.", "audio_prompt_type": "A",
-  "audio_guide": "/api/v1/file/vo01.wav?workspace=demo", "alt_prompt": "Every window has gone dark.", "seed": 7}}}
+  "audio_guide": "/api/v1/file/vo01.wav?workspace=demo", "alt_prompt": "Every window has gone dark.", "seed": 7, "resolution": "1x1"}}}
 ```
 
-Wait for each with `jobs.wait` (the `job_id` of the reply). Its result has the real file name. Where these examples say `vo01.wav`, `vo02.wav`, `street.mp4`, write the real names.
+(`resolution` means nothing for a voice, but the tool asks for it.) Wait for each with `jobs.wait` (the `job_id` of the reply). Its result has the real file name. Where these examples say `vo01.wav`, `vo02.wav`, `street.mp4`, write the real names.
 Check each with `qa.speech` `{workspace, file, text}`; if it warns about the words, record the line again with another `seed`.
 
 ## 3. Get the durations

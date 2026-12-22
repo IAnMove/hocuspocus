@@ -248,7 +248,7 @@ export type Scene3DSlot = {
   /** Placed next to another object by their boxes (`world3d.scene.patch` beside), re-solved on every patch. */
   beside?: { object: string; side?: number | string; gap?: number; offset?: number; facing?: string | number }
   /** A plain piece the server made in the workspace (`world3d.scene.patch` furniture). */
-  furniture?: { kind: string; height?: number; seat?: number; width?: number; depth?: number; color?: string }
+  furniture?: { kind: string; height?: number; seat?: number; width?: number; depth?: number; color?: string; floors?: number; lit?: number | number[][] }
 }
 
 export type Scene3DRest = { pose: 'sit'; on: string; at?: string; surface?: { part: string | number } | { point: Vec3 }; facing?: number | string; hands?: boolean }
