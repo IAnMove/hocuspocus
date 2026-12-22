@@ -145,5 +145,6 @@ Leave `transition` out: a crossfade shortens the video and moves every line afte
 ```
 
 For each finding: fix that scene, export it, save the montage again (`file` and `expected_revision`), review again.
-When the findings are gone, or are what you want: `montages.export`, poll `montages.export.status`, and read `job.qa`.
+When the findings are gone, or are what you want: `montages.export` with the same `input`, then `montages.export.status` with the `result.job_id` it returned
+until `job.status` is `completed`, and read `job.qa`.
 Tell the user the file name, and any finding you left on purpose.

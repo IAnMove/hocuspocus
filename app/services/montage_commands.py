@@ -174,7 +174,8 @@ class MontageCommands:
             raise MontageError("montages.shot.regenerate is asynchronous; use execute_async", code="invalid_command")
         elif name == "montages.export":
             saved = self.store.get(payload["workspace"], payload["file"])
-            result = {"file": saved["file"], "job": self.start_export(_linked_export(saved, payload["workspace"]))}
+            job = self.start_export(_linked_export(saved, payload["workspace"]))
+            result = {"file": saved["file"], "job_id": job.get("job_id"), "job": job}
         elif name == "montages.derive":
             from services.montage_derive import derive_saved
             result = derive_saved(self.store, payload)
