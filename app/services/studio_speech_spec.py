@@ -196,6 +196,7 @@ SUPPORTED_INPUT_FIELDS = (
     "prompt_enhancer",
     "model_mode",
     "custom_settings",
+    "speech_device",
     "tts_dynaudnorm",
     "tts_comp_threshold",
     "tts_comp_attack",
@@ -414,6 +415,11 @@ class StudioSpeechParams(_ClosedModel):
     prompt_enhancer: Literal["", None] = ""
     model_mode: _ModelMode | None = None
     custom_settings: StudioSpeechCustomSettings | None = None
+
+    # "cpu" makes a VoxCPM2 voice in its own process on the processor: slower, and the graphics card stays free.
+    speech_device: Literal["gpu", "cpu"] | None = Field(None, description=(
+        "cpu makes the voice on the processor, without the graphics card or its queue (voxcpm2_voicedesign and voxcpm2_base only; "
+        "about ten times slower than real time). Use it when the card is busy or full. Default gpu."))
 
     # Studio's audio UI currently serializes this checkbox as integer 0/1;
     # older snapshots may contain a JSON boolean.  Both are typed and bounded.

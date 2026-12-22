@@ -9,6 +9,7 @@ from __future__ import annotations
 from fastapi import HTTPException
 
 from services import minimax_h3_service, model3d_service, remote_image_generation
+from services.cpu_speech import supports_cpu
 
 wgp = None
 _is_legacy_h3_model = None
@@ -265,6 +266,7 @@ def get_model_options(model_type: str):
         "pause_between_sentences": md.get("pause_between_sentences", False),
         "temperature_enabled": md.get("temperature", False),
         "custom_settings_def": md.get("custom_settings"),
+        "supports_cpu_speech": supports_cpu(model_type),
         # Voice-count-driven audio mode (KugelAudio + Scenema): the UI hides
         # the manual Audio Mode ChoiceControl when this is True, since the
         # voice-slot buttons are the sole source of truth for audio_prompt_type.

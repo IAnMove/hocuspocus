@@ -479,6 +479,8 @@
     "twoHint": "Detecta 2 hablantes; conserva la música de fondo y el silencio. El primero → Voz A, el segundo → Voz B."
   },
   "advanced": {
+    "cpuVoice": "Hacer esta voz con el procesador",
+    "cpuVoiceHelp": "Unas diez veces más lento que el tiempo real, pero la tarjeta gráfica queda libre. Usa hasta 9 GB de memoria mientras trabaja.",
     "title": "Ajustes avanzados",
     "presets": "Presets",
     "saveCurrent": "Guardar actual",
