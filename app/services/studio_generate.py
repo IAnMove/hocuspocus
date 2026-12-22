@@ -8,6 +8,7 @@ here when it builds it.
 
 import os
 import threading
+from functools import partial
 
 from fastapi import HTTPException, Request
 
@@ -77,7 +78,11 @@ async def generate(request: Request):
     # Imported here so the launch-runtime contract test, which execs this function alone, can see it.
     from services.remote_image_generation import is_remote_image_params
     if not is_sfx and is_remote_image_params(body):
-        return _submit_remote_image(request, body, provenance, requested_workspace)
+        submit_remote = partial(_submit_remote_image, request, body, provenance, requested_workspace)
+        if callable(getattr(request, "admit_generation_command", None)):
+            return submit_remote()
+        from services.ordered_thread import run_submission
+        return await run_submission(submit_remote)
     # SFX virtual models (mmaudio_*) are frontend-only; skip backend model validation
     if not is_sfx and wgp.get_model_def(body["model_type"]) is None:
         raise HTTPException(status_code=400, detail=f"Unknown model: {body['model_type']}")
@@ -558,55 +563,63 @@ async def generate(request: Request):
     # Capture workspace at submission time — NOT at execution time
     workspace = body.pop("workspace", None) or _get_active_workspace()
     leftovers = globals().get("_job_leftovers")
-    if leftovers is not None:
-        duplicate = leftovers.duplicate_for_submit(body, workspace)
-        if duplicate is not None:
-            if callable(getattr(request, "admit_generation_command", None)):
-                raise HTTPException(status_code=409, detail=duplicate)
-            return duplicate
     admission = getattr(request, "admit_generation_command", None)
     if callable(admission):
+        duplicate = leftovers.duplicate_for_submit(body, workspace) if leftovers is not None else None
+        if duplicate is not None:
+            raise HTTPException(status_code=409, detail=duplicate)
         return admission(body, workspace, provenance)
-    job_out_dir = _workspace_dir(workspace)
 
-    h3_preplan_pending = isinstance(
-        body.get("_h3_window_plan_pending"), dict,
-    )
-    job = _new_generation_job(
-        body,
-        workspace,
-        reserve_generation=not h3_preplan_pending,
-        provenance=provenance,
-    )
-    job_id = job["id"]
-    job["out_dir"] = job_out_dir
-    _jobs[job_id] = job
-    # Persist before the worker starts so a power loss in the tiny gap between
-    # API acknowledgement and thread scheduling cannot lose the request.
-    _persist_generation_job(job)
+    def submit():
+        # The duplicate check and the registration stay together on one thread.
+        if leftovers is not None:
+            duplicate = leftovers.duplicate_for_submit(body, workspace)
+            if duplicate is not None:
+                return duplicate
+        job_out_dir = _workspace_dir(workspace)
 
-    # Cancel the matching runtime release as soon as work enters FIFO.
-    if legacy_h3:
-        minimax_h3_service.cancel_idle_shutdown()
-    _cancel_h3_idle_release()
+        h3_preplan_pending = isinstance(
+            body.get("_h3_window_plan_pending"), dict,
+        )
+        job = _new_generation_job(
+            body,
+            workspace,
+            reserve_generation=not h3_preplan_pending,
+            provenance=provenance,
+        )
+        job_id = job["id"]
+        job["out_dir"] = job_out_dir
+        _jobs[job_id] = job
+        # Persist before the worker starts so a power loss in the tiny gap between
+        # API acknowledgement and thread scheduling cannot lose the request.
+        _persist_generation_job(job)
 
-    # Non-daemon so generation survives browser disconnect during overnight runs
-    thread = threading.Thread(
-        target=_run_generation_with_preparation,
-        args=(job_id,),
-        daemon=False,
-    )
-    thread.start()
+        # Cancel the matching runtime release as soon as work enters FIFO.
+        if legacy_h3:
+            minimax_h3_service.cancel_idle_shutdown()
+        _cancel_h3_idle_release()
 
-    response = {
-        "job_id": job_id,
-        "task_id": job.get("task_id"),
-        "root_task_id": job.get("root_task_id") or job.get("task_id"),
-        "status": "queued",
-    }
-    if h3_window_plan_response is not None:
-        response["h3_window_plan"] = h3_window_plan_response
-    return response
+        # Non-daemon so generation survives browser disconnect during overnight runs
+        thread = threading.Thread(
+            target=_run_generation_with_preparation,
+            args=(job_id,),
+            daemon=False,
+        )
+        thread.start()
+
+        response = {
+            "job_id": job_id,
+            "task_id": job.get("task_id"),
+            "root_task_id": job.get("root_task_id") or job.get("task_id"),
+            "status": "queued",
+        }
+        if h3_window_plan_response is not None:
+            response["h3_window_plan"] = h3_window_plan_response
+        return response
+
+    # Job registry and durable queue writes block; keep them off the event loop.
+    from services.ordered_thread import run_submission
+    return await run_submission(submit)
 
 
 def _submit_remote_image(request, body, provenance, workspace):
