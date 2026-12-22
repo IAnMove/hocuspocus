@@ -4519,6 +4519,7 @@
     "add": "Add to the scene",
     "floors": "Floors",
     "lit": "Lit windows",
+    "daylight": "Daylight in the window",
     "on": "Switched on",
     "chosen": "Chosen one by one",
     "yes": "Yes",
@@ -4527,6 +4528,7 @@
     "kind": {
       "building": "Building",
       "house": "House",
+      "room": "Room (three walls)",
       "streetlamp": "Street lamp",
       "tree": "Tree",
       "tv": "Television",

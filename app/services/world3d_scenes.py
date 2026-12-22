@@ -32,6 +32,7 @@ from services.world3d_scene_collisions import scene_collisions
 from services.world3d_scene_contacts import scene_contacts
 from services.world3d_scene_placement import placement_warnings
 from services.world3d_scene_layout import scene_layout
+from services.world3d_furniture import floating_pieces
 from services.world3d_scene_motion import bind_motion, retime as retime_motion
 from services.world3d_rest_fields import bind_declared, check_removable
 from services.world3d_rest_place import resolve_placing
@@ -866,7 +867,7 @@ def _view(scene_id: str, record: dict, workspace: str | None = None, workspace_d
     return {
         "sceneId": scene_id, "revision": record["revision"], "templateId": record["templateId"],
         "document": document, "objects": _objects(document), "pending": _pending(document), "worldFx": world_fx_view(document),
-        "warnings": [*(record.get("warnings") or []), *editor_warnings(document), *passes["warnings"], *contacts["warnings"], *placement_warnings(shown["layout"].get("placement") or [], shown["layout"]["items"])], "traits": _traits(document),
+        "warnings": [*(record.get("warnings") or []), *editor_warnings(document), *floating_pieces(document), *passes["warnings"], *contacts["warnings"], *placement_warnings(shown["layout"].get("placement") or [], shown["layout"]["items"])], "traits": _traits(document),
         **shown,
         "editable": ["sourceUrl", "sourceRef", "clip", "clipPlayback", "clips", "hold", "appearance", "directional", "position", "rotationX", "rotationY", "rotationZ", "scale",
                      "height", "beside", "rest", "furniture",

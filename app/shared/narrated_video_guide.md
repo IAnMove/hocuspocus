@@ -31,7 +31,8 @@ Every other line copies that voice, so the whole video has one speaker. `alt_pro
   "audio_guide": "/api/v1/file/vo01.wav?workspace=demo", "alt_prompt": "Every window has gone dark.", "seed": 7, "resolution": "1x1"}}}
 ```
 
-(`resolution` means nothing for a voice, but the tool asks for it.) Wait for each with `jobs.wait` (the `job_id` of the reply). Its result has the real file name. Where these examples say `vo01.wav`, `vo02.wav`, `street.mp4`, write the real names.
+(`resolution` means nothing for a voice, but the tool asks for it.)
+Wait for each with `jobs.wait` (the `job_id` of the reply). Its result has the real file name. Where these examples say `vo01.wav`, `vo02.wav`, `street.mp4`, write the real names.
 Check each with `qa.speech` `{workspace, file, text}`; if it warns about the words, record the line again with another `seed`.
 
 ## 3. Get the durations
@@ -44,6 +45,9 @@ Check each with `qa.speech` `{workspace, file, text}`; if it warns about the wor
 ]}}
 ```
 
+A shot lasts as long as its lines need. For a longer one, or a silent one, add
+`"shots": [{"id": "street", "min_duration": 6}, {"id": "room"}]` with every shot in order.
+
 Keep the reply. `shots[].duration` is the exact length of each scene (steps 4 and 7) and `audioCues` goes unchanged into step 7.
 
 ## 4. Build each shot
@@ -55,7 +59,7 @@ Start from an empty stage, with the duration from step 3:
 {"version": 1, "intent_id": "street-new", "input": {"workspace": "demo", "template_id": "blank", "width": 1920, "height": 1080, "duration": 4.5}}
 ```
 
-`SCENE_ID` below is the reply's `scene` → `sceneId`, and `base_revision` its `revision`; every patch returns the next one.
+`SCENE_ID` below is the reply's `result.scene.sceneId`, and `base_revision` its `result.scene.revision`; every patch returns the next one.
 Add the objects and the camera in one patch. Distances are metres: x right, y up, z toward the camera.
 
 <!-- call: world3d.scene.patch -->
@@ -73,14 +77,19 @@ Add the objects and the camera in one patch. Distances are metres: x right, y up
 }}
 ```
 
-- `furniture` makes ready objects at real size: `chair stool bench sofa table desk bed nightstand building house streetlamp tree tv`.
+- `furniture` makes ready objects at real size: `chair stool bench sofa table desk bed nightstand building house room streetlamp tree tv`.
   Patch the same object again with one number changed to edit it.
+- **Windows:** `lit` is a share from 0 to 1, or exact windows `[column, floor]` counted from 0: column 0 is on the left, floor 0 is
+  the street. An error says how many the building has.
+- **One thing on another:** same `x` and `z` as the piece below, and `y` = the height of that piece. A `table` and a `desk` are 0.75
+  high: a tv on a desk at `[0, 0, -4]` goes at `[0, 0.75, -4]`. The warning `piece_floating` means it missed.
 - **Your own GLB:** add `"fit": "native"` to keep its real size. Without it every model is drawn 1.7 m tall.
 - **A person:** make one with `model3d.blob.make`, then add it with `source_url`. To sit: `"rest": {"pose": "sit", "on": "sofa"}`.
 - **Light and sky:** `light` is a name (`noon golden overcast dusk night moonlight candle`...). It does not change the sky or the
   floor: set `sky` and `ground` to match.
-- **A room:** the empty stage has no walls. Fill the background with furniture, keep the camera close, and choose a `sky` colour
-  that reads as a wall.
+- **A room:** add `{"object_id": "walls", "add": true, "furniture": {"kind": "room", "width": 6, "depth": 5, "color": "#cdb99a"}, "position": [0, 0, -2]}`.
+  It is three walls, 2.7 m high, open toward the camera, with `position` at the middle of its floor. Here the floor goes from z -4.5 to
+  0.5: put the furniture inside, against the walls, and the camera at the open side, lower than the walls. `lit: 0` makes the window dark.
 - **A moving camera:** copy the `camera` above. `from`/`to` are where it is at the start and at the end,
   `lookFrom`/`lookTo` the point it looks at. Same metres as the objects. To fill the picture, stand about 1.5 times the height
   of the subject away from it.
@@ -101,7 +110,7 @@ Look at the first and the last moment: is the subject big, complete and lit? Fix
 {"version": 1, "intent_id": "street-publish-1", "input": {"workspace": "demo", "scene_id": "SCENE_ID", "name": "street"}}
 ```
 
-Put the `document` of that reply, complete and unchanged, where the example has `{}`. `draft` is fast; use `final` at the end.
+Put the `result.scene.document` of that reply, complete and unchanged, where the example has `{}`. `draft` is fast; use `final` at the end.
 
 <!-- call: scenes.world3d.export -->
 ```json
@@ -113,7 +122,7 @@ Put the `document` of that reply, complete and unchanged, where the example has 
 {"version": 1, "input": {"workspace": "demo", "intent_id": "street-render-1"}}
 ```
 
-Export one shot at a time. Ask for the receipt again until it is completed. Then read three fields:
+Export one shot at a time. Ask for the receipt again until `receipt.status` is `completed`. Then read three fields of `receipt`:
 
 | Field | Meaning | Do this |
 |---|---|---|
@@ -134,7 +143,7 @@ Export one shot at a time. Ask for the receipt again until it is completed. Then
 }}}
 ```
 
-Use the whole `audioCues` list of step 3. Music is optional: `"soundtrack": {"source": "music.wav", "volume": 0.3}`.
+The reply's `result.file` is the montage file name for step 8. Use the whole `audioCues` list of step 3. Music is optional: `"soundtrack": {"source": "music.wav", "volume": 0.3}`.
 Leave `transition` out: a crossfade shortens the video and moves every line after it.
 
 ## 8. Review, fix, export

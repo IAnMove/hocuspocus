@@ -4,10 +4,10 @@ import { arrangeWorld3DDocument } from '../../api/world3dWorkspace'
 import { parseScene3DDocument } from './document'
 import type { Scene3DDocument, Scene3DSlot } from './types.ts'
 
-const KINDS = ['building', 'house', 'streetlamp', 'tree', 'tv', 'chair', 'stool', 'bench', 'sofa', 'table', 'desk', 'bed', 'nightstand'] as const
+const KINDS = ['building', 'house', 'room', 'streetlamp', 'tree', 'tv', 'chair', 'stool', 'bench', 'sofa', 'table', 'desk', 'bed', 'nightstand'] as const
 type Kind = typeof KINDS[number]
 const FLOORS: Partial<Record<Kind, number>> = { building: 12, house: 3 }
-const LIT: readonly string[] = ['building', 'house', 'streetlamp', 'tv']
+const LIT: readonly string[] = ['building', 'house', 'room', 'streetlamp', 'tv']
 const fieldClass = 'ml-2 min-h-10 rounded border border-border bg-bg-tertiary px-2 text-xs'
 
 interface PieceProps {
@@ -63,11 +63,11 @@ export function Scene3DAddSetPiece(props: PieceProps) {
 
 const SHARES = [0, .25, .5, .75, 1]
 
-function LitSelect({ slotId, lit = 1, windows, locked, onChange }: {
-  slotId: string; lit?: number | number[][]; windows: boolean; locked: boolean; onChange: (lit: number) => void
+function LitSelect({ slotId, kind, lit = 1, windows, locked, onChange }: {
+  slotId: string; kind: string; lit?: number | number[][]; windows: boolean; locked: boolean; onChange: (lit: number) => void
 }) {
   const { t } = useUiTranslation('scene3dEditor')
-  const label = t(windows ? 'setPiece.lit' : 'setPiece.on')
+  const label = t(windows ? 'setPiece.lit' : kind === 'room' ? 'setPiece.daylight' : 'setPiece.on')
   const chosen = Array.isArray(lit)
   return <label>{label}
     <select aria-label={`${label} ${slotId}`} disabled={locked} className={fieldClass}
@@ -100,7 +100,7 @@ export function Scene3DSetPieceControls({ slot, ...props }: PieceProps & { slot:
         {Array.from({ length: floors }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}
       </select>
     </label>}
-    {LIT.includes(piece.kind) && <LitSelect slotId={slot.id} lit={piece.lit} windows={Boolean(floors)} locked={locked} onChange={lit => change({ lit })} />}
+    {LIT.includes(piece.kind) && <LitSelect slotId={slot.id} kind={piece.kind} lit={piece.lit} windows={Boolean(floors)} locked={locked} onChange={lit => change({ lit })} />}
     <label>{t('setPiece.color')}
       <input key={piece.color} type="color" aria-label={`${t('setPiece.color')} ${slot.id}`} disabled={locked} defaultValue={piece.color ?? '#888888'} className="ml-2 h-10 w-12"
         onBlur={event => { if (event.target.value !== piece.color) change({ color: event.target.value }) }} />

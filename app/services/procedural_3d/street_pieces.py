@@ -1,4 +1,5 @@
-"""Plain set pieces at real size, beside the furniture: a building, a house, a street lamp, a tree, a television.
+"""Plain set pieces at real size, beside the furniture: a building, a house, a street lamp, a tree, a television,
+and a room: three walls open to the front, with a window.
 
 Same frame as ``furniture``: metres, y up, the floor at y = 0, the footprint centred, the front at +z. The numbers are
 the piece: a scene keeps them, and changing one (a floor more, another window lit) makes the file again.
@@ -16,11 +17,13 @@ from services.procedural_3d.furniture import _box, _pack
 DEFAULTS = {
     "building": (None, 6.0, 4.0, "#5e79b8"), "house": (None, 5.0, 4.0, "#d8a25a"),
     "streetlamp": (3.2, 0.5, 0.5, "#2a3350"), "tree": (3.5, 2.4, 2.4, "#3f9a68"), "tv": (0.75, 0.95, 0.45, "#e8765a"),
+    "room": (2.7, 6.0, 5.0, "#cdb99a"),
 }
 KINDS = tuple(DEFAULTS)
 FLOOR_M, BASE_M, WINDOW_PITCH_M = 2.9, 0.3, 1.6
 FRAME, DARK, WOOD, ROOF, GLASS = "#e9e2d2", "#1d2440", "#5d3d2c", "#a3483f", "#141b36"
-WARM, SCREEN = "#ffc26b", "#8fc4ff"
+WARM, SCREEN, DAY = "#ffc26b", "#8fc4ff", "#dcebf7"
+WALL_M = 0.12
 _BUILT = ("building", "house")
 _FLOORS = {"building": (1, 12, 4), "house": (1, 3, 2)}
 _LIMITS = {"height": (0.3, 12.0), "width": (0.3, 30.0), "depth": (0.2, 30.0)}
@@ -45,6 +48,8 @@ def street_spec(value: dict) -> dict:
         spec["height"] = round(BASE_M + spec["floors"] * FLOOR_M, 4)
     else:
         spec["height"] = float(value.get("height") or height)
+        if kind == "room" and min(spec["height"], spec["width"], spec["depth"]) < 2:
+            raise ValueError("a room is at least 2 m wide, deep and high")
     if kind != "tree":
         spec["lit"] = _lit(value.get("lit"), spec)
     return spec
@@ -183,4 +188,18 @@ def _tv(spec: dict) -> list[tuple]:
             *(_slab(f"foot_{index + 1}", (x - .03, x + .03), (0, feet), (-d * .6, d * .6), WOOD) for index, x in enumerate((-w * .7, w * .7)))]
 
 
-_BUILDERS = {"building": _building, "house": _house, "streetlamp": _streetlamp, "tree": _tree, "tv": _tv}
+def _room(spec: dict) -> list[tuple]:
+    """Three walls outside the given width and depth, open toward the camera; the scene's ground is its floor."""
+    w, d, h, on = spec["width"] / 2, spec["depth"] / 2, spec["height"], spec["lit"] > 0
+    x, half = -w * .45, min(.7, w * .35)          # the window is off the middle, where the furniture usually stands
+    return [_slab("wall_back", (-w - WALL_M, w + WALL_M), (0, h), (-d - WALL_M, -d), spec["color"]),
+            _slab("wall_left", (-w - WALL_M, -w), (0, h), (-d, d), spec["color"]),
+            _slab("wall_right", (w, w + WALL_M), (0, h), (-d, d), spec["color"]),
+            _slab("skirting_back", (-w, w), (0, .1), (-d, -d + .02), FRAME),
+            _slab("skirting_left", (-w, -w + .02), (0, .1), (-d, d), FRAME),
+            _slab("skirting_right", (w - .02, w), (0, .1), (-d, d), FRAME),
+            _slab("window_frame", (x - half - .07, x + half + .07), (h * .35 - .07, h * .8 + .07), (-d, -d + .04), FRAME),
+            _slab("window", (x - half, x + half), (h * .35, h * .8), (-d + .04, -d + .06), DAY if on else GLASS, on)]
+
+
+_BUILDERS = {"building": _building, "house": _house, "streetlamp": _streetlamp, "tree": _tree, "tv": _tv, "room": _room}

@@ -164,3 +164,16 @@ def test_the_review_hears_lines_that_overlap_cross_a_cut_or_pass_the_end(folder)
     assert looked_at(folder, clips, cues(.2, .6)) == [("voice_overlap", "0.6")]
     assert looked_at(folder, clips, cues(1.5)) == [("voice_over_cut", "1.5")]
     assert looked_at(folder, clips, cues(3.5)) == [("voice_past_end", "3.5")]
+
+
+def test_a_montage_export_gives_its_job_id_where_the_description_says(tmp_path):
+    import asyncio
+    from services.montage_commands import MontageCommands
+    from services.montage_documents import MontageStore
+    commands = MontageCommands(MontageStore(lambda workspace="": str(tmp_path)), start_export=lambda body: {"job_id": "job-1", "status": "queued"},
+                               get_export=lambda job: {"job_id": job, "status": "completed"}).handlers()
+    (tmp_path / "a.mp4").write_bytes(b"0")
+    saved = asyncio.run(commands["montages.save"]({"version": 1, "input": {"workspace": "demo", "montage": {
+        "version": 1, "name": "Film", "width": 1920, "height": 1080, "fps": 30, "clips": [{"id": "a", "name": "a", "source": "a.mp4"}]}}}))
+    reply = asyncio.run(commands["montages.export"]({"version": 1, "input": {"workspace": "demo", "file": saved["result"]["file"]}}))
+    assert reply["result"]["job_id"] == reply["result"]["job"]["job_id"] == "job-1"

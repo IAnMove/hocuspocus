@@ -4519,6 +4519,7 @@
     "add": "Añadir a la escena",
     "floors": "Plantas",
     "lit": "Ventanas encendidas",
+    "daylight": "Luz de día en la ventana",
     "on": "Encendida",
     "chosen": "Elegidas una a una",
     "yes": "Sí",
@@ -4527,6 +4528,7 @@
     "kind": {
       "building": "Edificio",
       "house": "Casa",
+      "room": "Habitación (tres paredes)",
       "streetlamp": "Farola",
       "tree": "Árbol",
       "tv": "Televisor",

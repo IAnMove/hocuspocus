@@ -40,7 +40,7 @@ def test_exact_windows_are_lit_and_a_larger_share_only_adds():
     ({"kind": "building", "height": 9}, "height does not apply"), ({"kind": "tree", "lit": 1}, "lit does not apply"),
     ({"kind": "building", "floors": 40}, "from 1 to 12"), ({"kind": "building", "lit": [[9, 0]]}, "columns 0-3"),
     ({"kind": "tv", "lit": [[0, 0]]}, "share from 0 to 1"), ({"kind": "tv", "color": "red"}, "#rrggbb"),
-    ({"kind": "building", "width": 1}, "at least 2 m"),
+    ({"kind": "building", "width": 1}, "at least 2 m"), ({"kind": "room", "depth": 1}, "at least 2 m"),
 ])
 def test_a_number_that_does_not_fit_says_which(value, said):
     with pytest.raises(ValueError, match=said):
@@ -61,3 +61,26 @@ def test_a_scene_keeps_the_numbers_and_one_changed_number_makes_the_piece_again(
     assert tower(first)["furniture"]["floors"] == 3 and tower(second)["furniture"]["floors"] == 5
     assert tower(first)["sourceUrl"] != tower(second)["sourceUrl"]
     assert tower(second)["scale"] / tower(first)["scale"] == pytest.approx((.3 + 5 * 2.9 + .2) / (.3 + 3 * 2.9 + .2), abs=.01)
+
+
+def test_a_piece_in_the_air_is_reported_and_one_on_a_desk_is_not(tmp_path):
+    (tmp_path / "town").mkdir()
+
+    def put(z, wall=False):
+        scene = store_working_scene("town", blank_scene({}), lambda workspace="": str(tmp_path / workspace), template_id="blank")
+        room = [{"object_id": "walls", "add": True, "furniture": {"kind": "room"}, "position": [0, 0, -2]}]
+        viewed = patch_scene("town", scene["sceneId"], lambda workspace="": str(tmp_path / workspace), {"bindings": [
+            {"object_id": "desk", "add": True, "furniture": {"kind": "desk"}, "position": [0, 0, -3], "rotationY": 1.5708},
+            {"object_id": "tv", "add": True, "furniture": {"kind": "tv"}, "position": [0, .75, z]}, *room]}, 1)
+        return [warning for warning in viewed["warnings"] if warning.startswith("piece_floating")]
+    assert put(-3) == [] and put(-3.5) == []          # the desk is turned: its length runs along z
+    found = put(-4.4)
+    assert len(found) == 1 and "tv is 0.75 m up" in found[0]
+
+
+def test_a_room_is_three_walls_around_its_inside():
+    spec = street_spec({"kind": "room", "width": 4, "depth": 3, "lit": 0})
+    document = read(street_glb(spec))
+    names = {node["name"] for node in document["nodes"] if "mesh" in node}
+    assert {"wall_back", "wall_left", "wall_right", "window"} <= names and "wall_front" not in names and not lit(document)
+    assert lit(read(street_glb(street_spec({"kind": "room"})))) == {"window"}
