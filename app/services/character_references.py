@@ -25,6 +25,7 @@ from typing import Any
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from .character_kit_library import CHARACTER_KIT_LIBRARY_FILENAME, read_character_kit_library
+from .character_models3d import character_models3d
 
 USAGE_FILENAME = ".character-kit-usage-v1.json"
 SORTS = ("created", "used", "uses", "name")
@@ -261,6 +262,9 @@ def character_reference(kit: dict[str, Any], workspace: str, workspace_dir: str,
     }
     if favorite:
         entry["favorite"] = favorite
+    models = character_models3d(kit)
+    if models:
+        entry["models3d"] = models
     if kit.get("personality"):
         entry["personality"] = kit["personality"]
     if kit.get("lookNotes"):

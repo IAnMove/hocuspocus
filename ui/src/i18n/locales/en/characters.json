@@ -1190,7 +1190,9 @@
       "ready": {
         "mouths": "Lip sync (mouths)",
         "blink": "Blink",
-        "model3d": "3D model",
+        "model3d": "Video 3D model",
+        "bust3d": "3D bust",
+        "body3d": "3D body",
         "none": "Nothing yet"
       },
       "usage": {
@@ -1219,7 +1221,9 @@
     "mouths_one": "{{count}} mouth",
     "mouths_other": "{{count}} mouths",
     "blink": "Blink",
-    "model3d": "3D model",
+    "model3d": "Video 3D model",
+    "bust3d": "3D bust",
+    "body3d": "3D body",
     "nothingReady": "—",
     "lastUsed": "Last {{date}}",
     "approximate": "About {{date}} (date of its first picture)"
@@ -1246,6 +1250,24 @@
     "favoriteHelp": "The favorite picture is the one automatic tasks and agents take as this character's reference. Without one, they take the first.",
     "favoriteSaveFirst": "Save or discard the profile changes first",
     "favoriteSaving": "Saving the favorite…",
-    "favoriteFailed": "Could not save the favorite: {{error}}"
+    "favoriteFailed": "Could not save the favorite: {{error}}",
+    "models3d": {
+      "title": "3D models",
+      "help": "Your own GLB models of this character, apart from its photos. Each file stays where it is. They are not its Video 3D model.",
+      "bust": "Bust · portrait",
+      "bustHint": "Head and shoulders, to see the likeness from every side.",
+      "body": "Body · T or A pose",
+      "bodyHint": "The whole body standing with the arms open: the pose a rig needs to animate it.",
+      "none": "No model yet",
+      "add": "Add a GLB: {{slot}}",
+      "change": "Change the GLB: {{slot}}",
+      "pick": "A .glb file from the computer or from HocusPocus",
+      "remove": "Remove",
+      "removeLabel": "Remove the 3D model: {{slot}}",
+      "alt": "{{slot}} of {{name}} in 3D",
+      "missing": "The GLB file cannot be opened: it was moved or deleted. Choose another one or remove it.",
+      "saving": "Saving the 3D model…",
+      "failed": "Could not save the 3D model: {{error}}"
+    }
   }
 }

@@ -46,6 +46,8 @@ export interface CharacterReference {
   traits?: { mouthShapes: number; blink: boolean; model3d: boolean }
   /** The picture the owner chose for automatic tasks; `cover` is this picture when it is set. */
   favorite?: string
+  /** The character's own 3D models (GLB URLs), when it has them: a bust and a full body in a T or A pose. */
+  models3d?: CharacterModels3d
 }
 
 export type CharacterReferenceSort = 'created' | 'used' | 'uses' | 'name'
@@ -140,6 +142,9 @@ export async function chooseCharacterPicture(url: string, sourceWorkspace: strin
   return { ...base, name: staged.filename, url: staged.url, thumbnail_url: staged.url, workspace_id: scope ?? fieldWorkspace, path: staged.path }
 }
 
+export type CharacterModel3dSlot = 'bust' | 'body'
+export type CharacterModels3d = Partial<Record<CharacterModel3dSlot, string>>
+
 export interface CreateCharacterRequest {
   workspace: string
   name: string
@@ -152,6 +157,8 @@ export interface CreateCharacterRequest {
   photoTags?: ReferenceTags[]
   /** One of the character's pictures (or of `photos`, as sent): the one automatic tasks take. */
   favoritePicture?: string
+  /** Each slot a .glb URL (upload or `/api/v1/file/...?workspace=W`), or `''` to remove it. */
+  models3d?: CharacterModels3d
   voice?: { audio: string; transcript?: string; language?: string }
   makeActive?: boolean
 }
@@ -183,6 +190,14 @@ export function updateCharacterProfile(id: string, body: Omit<CreateCharacterReq
  */
 export function saveFavoritePicture(workspace: string, id: string, baseRevision: number, picture: string) {
   return saveProfile(`/library/kits/${encodeURIComponent(id)}/profile`, 'PATCH', { workspace, baseRevision, favoritePicture: picture })
+}
+
+/**
+ * Give the character its own 3D bust or body (a .glb URL), or remove it with `''`: the same profile edit as the form and
+ * the MCP tool `characters.model3d`, on the library revision the editor holds. The file is referenced where it is.
+ */
+export function saveCharacterModel3d(workspace: string, id: string, baseRevision: number, slot: CharacterModel3dSlot, model: string) {
+  return saveProfile(`/library/kits/${encodeURIComponent(id)}/profile`, 'PATCH', { workspace, baseRevision, models3d: { [slot]: model } })
 }
 
 async function saveProfile(path: string, method: 'POST' | 'PATCH', body: unknown, signal?: AbortSignal): Promise<CreateCharacterResult> {

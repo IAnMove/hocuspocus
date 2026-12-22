@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Play } from 'lucide-react'
 import { ImagePreview } from '../../components/common/ImagePreview'
+import { GlbViewer } from '../../components/common/GlbViewer'
 import { useUiTranslation } from '../../i18n'
 import type { PickerItem } from './types.ts'
 import {
@@ -20,18 +21,7 @@ function pauseMedia(element: HTMLMediaElement | null) {
 
 function GlbPreview({ url }: { url: string }) {
   const { t } = useUiTranslation('common')
-  const [ready, setReady] = useState(false)
-  useEffect(() => {
-    let cancelled = false
-    void import('@google/model-viewer').then(() => {
-      if (!cancelled) setReady(true)
-    }).catch(() => {
-      if (!cancelled) setReady(false)
-    })
-    return () => { cancelled = true }
-  }, [url])
-  if (!ready) return <p className="p-2 text-center text-[10px] text-text-muted">{t('explorer.loading')}</p>
-  return <model-viewer key={url} src={url} camera-controls className="h-full w-full" data-testid="asset-preview-glb" />
+  return <GlbViewer src={url} className="h-full w-full" loadingLabel={t('explorer.loading')} testId="asset-preview-glb" />
 }
 
 export function AssetPreviewPlayer({

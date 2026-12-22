@@ -7,6 +7,7 @@ import {
 } from '../../api/characterReferences'
 import { useUiTranslation } from '../../i18n'
 import { voiceModelName } from './characterBrowserFilters'
+import { CharacterModels3d } from './CharacterModels3d'
 import { notifyCharacterKitsChanged } from './characterKitEvents'
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -24,6 +25,8 @@ function Facts({ row }: { row: CharacterReference }) {
     traits?.mouthShapes ? t('browser.mouths', { count: traits.mouthShapes }) : '',
     traits?.blink ? t('browser.blink') : '',
     traits?.model3d ? t('browser.model3d') : '',
+    row.models3d?.bust ? t('browser.bust3d') : '',
+    row.models3d?.body ? t('browser.body3d') : '',
   ].filter(Boolean)
   return <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3 lg:grid-cols-6">
     <Fact label={t('overview.workspace')}>{row.workspace}</Fact>
@@ -114,9 +117,10 @@ function Voices({ row }: { row: CharacterReference }) {
 }
 
 /**
- * Everything the index knows about the open character: where it lives, what it is ready for, its drawings and poses
- * and its voices. Read fresh from the server each time the editor opens it, so a save shows here too. With `favorite`
- * each picture can be made the character's favorite, the reference automatic tasks take.
+ * Everything the index knows about the open character: where it lives, what it is ready for, its drawings and poses,
+ * its own 3D models and its voices. Read fresh from the server each time the editor opens it, so a save shows here too.
+ * With `favorite` each picture can be made the character's favorite, the reference automatic tasks take, and its 3D
+ * bust and body can be added, changed or removed.
  */
 export function CharacterProfileOverview({ workspace, kitId, favorite }: { workspace: string; kitId: string; favorite?: FavoriteControl }) {
   const { t } = useUiTranslation('characters')
@@ -137,6 +141,7 @@ export function CharacterProfileOverview({ workspace, kitId, favorite }: { works
       {row && <>
         <Facts row={row} />
         <Pictures row={row} favorite={favorite} />
+        <CharacterModels3d row={row} control={favorite} />
         <Voices row={row} />
       </>}
     </div>
