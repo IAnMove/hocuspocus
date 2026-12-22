@@ -1,5 +1,5 @@
-"""MCP tools to make a person once, find it by name and choose its favorite picture (``characters.create``,
-``characters.find``, ``characters.favorite``).
+"""MCP tools to make a person once, find it by name, choose its favorite picture and give it 3D models
+(``characters.create``, ``characters.find``, ``characters.favorite``, ``characters.model3d``).
 
 Thin projections of ``POST /api/v1/character-kits/create`` and ``GET /api/v1/character-kits/references``, the
 routes the Character Creator form, the «From character» dialog and the Wizard use. Merged into ``series_commands``
@@ -14,6 +14,8 @@ from services.character_reference_tags import TAG_SCHEMA
 
 _WORKSPACE = {"type": "string", "minLength": 1, "maxLength": 120}
 _URL = {"type": "string", "minLength": 1, "maxLength": 1200}
+_MODEL = {"type": "string", "maxLength": 1200,
+          "description": "A .glb URL (/api/v1/uploads/... from assets.upload, or /api/v1/file/...?workspace=W), or \"\" to remove it."}
 _LANGUAGES = ["auto", "spanish", "english", "french", "german", "italian", "portuguese", "russian", "japanese", "korean", "chinese"]
 
 OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
@@ -27,6 +29,8 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
                        "description": "One entry per photo, in the same order. Use {} when unknown."},
          "photos": {"type": "array", "maxItems": 8, "items": _URL},
          "favoritePicture": {**_URL, "description": "One of photos, as sent: the picture automatic tasks take for this character."},
+         "models3d": {"type": "object", "additionalProperties": False, "properties": {"bust": _MODEL, "body": _MODEL},
+                      "description": "The character's own 3D models, if the user gave them (see characters.model3d)."},
          "voice": {"type": "object", "additionalProperties": False, "required": ["audio"],
                    "properties": {"audio": _URL, "transcript": {"type": "string", "maxLength": 4000},
                                   "language": {"enum": _LANGUAGES}}},
@@ -49,7 +53,11 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
         [], False,
         "Find saved characters by name or look notes in one workspace, or in all of them when workspace is omitted. "
         "Each result gives its workspace and id, personKind when known, its pictures as reference URLs (base, identity, "
-        "poses, source photos), its voices, how often it was used and traits (mouthShapes for 2D lip sync, blink, model3d). "
+        "poses, source photos), its voices, how often it was used and traits (mouthShapes for 2D lip sync, blink, and model3d: "
+        "it has a Video 3D model, the GLB its 3D speech is set up on). models3d, when present, gives the character's own "
+        "GLB models: bust (head and shoulders, for its likeness) and body (full body in the T or A pose model3d.rig "
+        "detects). To rig the body, give model3d.rig an upload URL as source as it is, or for /api/v1/file/<name>?workspace=W "
+        "the source <name> in workspace W. "
         "favorite is the picture the owner chose for automatic tasks (cover is that picture when it is set): take it as "
         "the character's reference when the request does not ask for another view, framing or expression. "
         "For a shot, pass the kit id and desired reference tags to series.shot.direct in its workspace; it prefers "
@@ -64,12 +72,22 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
         "returns it as favorite and cover, series.shot.direct prefers it among equally good pictures, and new "
         "animations are drawn from it when it is the base or identity drawing. Only change it when the user asks.",
     ),
+    "characters.model3d": (
+        {"workspace": _WORKSPACE, "kitId": {"type": "string", "minLength": 1, "maxLength": 120},
+         "slot": {"enum": ["bust", "body"], "description": "bust: head and shoulders. body: full body in a T or A pose."},
+         "model": _MODEL},
+        ["workspace", "kitId", "slot", "model"], True,
+        "Give a character one of its own 3D models, or remove it: a bust or a full body, each a GLB the user made or "
+        "chose. The file stays where it is. The details of the character in Character Creator show it in 3D, and "
+        "characters.find returns it under models3d. It is not the character's Video 3D model (traits.model3d). "
+        "Only change it when the user asks.",
+    ),
 }
 
 
 def _create(data: dict[str, Any], request: Callable[..., Any], **_extra: Any) -> dict[str, Any]:
     keys = ("workspace", "name", "personKind", "style", "lookNotes", "personality", "photos", "photoTags", "favoritePicture",
-            "voice", "makeActive")
+            "models3d", "voice", "makeActive")
     return request("POST", "/api/v1/character-kits/create", body={key: data[key] for key in keys if key in data})
 
 
@@ -89,4 +107,15 @@ def _favorite(data: dict[str, Any], request: Callable[..., Any], **_extra: Any) 
             "revision": saved["revision"]}
 
 
-RUNNERS: dict[str, Callable[..., Any]] = {"characters.create": _create, "characters.find": _find, "characters.favorite": _favorite}
+def _model3d(data: dict[str, Any], request: Callable[..., Any], **_extra: Any) -> dict[str, Any]:
+    """The same profile edit Character Creator saves, on the library revision just read."""
+    workspace, slot = data["workspace"], data["slot"]
+    library = request("GET", "/api/v1/character-kits/library", query={"workspace": workspace})
+    body = {"workspace": workspace, "baseRevision": library["revision"], "models3d": {slot: data.get("model") or ""}}
+    saved = request("PATCH", f"/api/v1/character-kits/library/kits/{quote(data['kitId'], safe='')}/profile", body=body)
+    return {"workspace": workspace, "kitId": data["kitId"], "models3d": saved["character"].get("models3d", {}),
+            "revision": saved["revision"]}
+
+
+RUNNERS: dict[str, Callable[..., Any]] = {"characters.create": _create, "characters.find": _find, "characters.favorite": _favorite,
+                                          "characters.model3d": _model3d}

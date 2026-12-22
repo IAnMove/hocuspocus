@@ -22,26 +22,10 @@ Face Rig cleanup is a different endpoint).
 
 Character Creator has two tabs. **Create character** makes a character or edits one. **View characters**
 lists the characters of every workspace as rows: picture, workspace, kind, photos and poses, voices,
-what it is ready for (mouth drawings, blink, 3D model), use and creation date. Search, sort and filter
-by any of these; each option shows how many characters it would leave. Click a row to open that
-character in **Create character** with its details (drawings, poses, photos, voices) above the editor.
-
-### The favorite picture
-
-In the character details, click **Make favorite** under one picture: a drawing, a pose or a photo.
-Automatic tasks and agents take the favorite as the character's reference:
-
-* `characters.find` returns it as `favorite`, and as `cover`.
-* `series.shot.direct` picks it when no other picture matches the shot better.
-* The **«From character»** dialog lists it first.
-* Story Lab takes it as the character's still. When the favorite is the base drawing, the still
-  keeps the base with its resting mouth.
-* New animations start from it when it is the base or the identity drawing. A photo or a pose
-  does not replace that drawing.
-
-Click **Favorite** again to clear it. Save or discard the profile changes first: the button
-saves at once. If you remove that picture, the character has no favorite. Without a favorite,
-tasks take the first picture.
+what it is ready for (mouth drawings, blink, a Video 3D model, a 3D bust or body), use and creation date.
+Search, sort and filter by any of these; each option shows how many characters it would leave. Click a
+row to open that character in **Create character** with its details (drawings, poses, photos, 3D models,
+voices) above the editor.
 
 You can also go to **Studios → Character Creator → Load character** and search by name, description or workspace.
 The results include kits with no reference pictures. Opening a result reads the original kit.
@@ -67,6 +51,49 @@ photos or `voice: null` to remove the primary voice. A stale revision yields HTT
 The default vision provider is the one configured for multimedia prompts. To use a dedicated
 OpenAI-compatible loopback service for these suggestions, set `HOCUS_CHARACTER_VISION_URL`,
 `HOCUS_CHARACTER_VISION_MODEL` and optionally `HOCUS_CHARACTER_VISION_KEY_FILE` on the server.
+
+### The favorite picture
+
+In the character details, click **Make favorite** under one picture: a drawing, a pose or a photo.
+Automatic tasks and agents take the favorite as the character's reference:
+
+* `characters.find` returns it as `favorite`, and as `cover`.
+* `series.shot.direct` picks it when no other picture matches the shot better.
+* The **«From character»** dialog lists it first.
+* Story Lab takes it as the character's still. When the favorite is the base drawing, the still
+  keeps the base with its resting mouth.
+* New animations start from it when it is the base or the identity drawing. A photo or a pose
+  does not replace that drawing.
+
+Click **Favorite** again to clear it. Save or discard the profile changes first: the button
+saves at once. If you remove that picture, the character has no favorite. Without a favorite,
+tasks take the first picture.
+
+### The character's own 3D models
+
+The character details have a **3D models** section with two places, both optional and
+independent of the photos:
+
+* **Bust · portrait**: the head and shoulders. Turn it to see the likeness from every side.
+* **Body · T or A pose**: the whole body standing with the arms open. This is the pose
+  `model3d.rig` detects when it adds a skeleton and animation clips. A bust cannot be rigged
+  to walk.
+
+Each one is a `.glb` file. Choose it from the computer (it is uploaded) or from HocusPocus. The
+file stays where it is and is not copied. The section shows each model in 3D: drag to turn it.
+**Remove** takes it away from the character and does not delete the file. If the file was moved or
+deleted, the section says so. Save or discard the profile changes first: these buttons save at once.
+
+These models are not the character's Video 3D model (`speech3d`, the GLB its 3D speech is set up
+on, the «Video 3D model» filter). A bust is never offered for 3D speech. The **View characters**
+tab filters by «3D bust» and «3D body». To rig the body, give `model3d.rig` an upload URL as
+`source` as it is. For a workspace file (`/api/v1/file/<name>?workspace=W`), give `<name>` with
+that workspace.
+
+The same profile edit is open to agents. MCP `characters.model3d` takes `workspace`, `kitId`,
+`slot` (`bust` or `body`) and `model` (a `.glb` URL, or `""` to remove it). `characters.create`
+takes `models3d`, and `characters.find` returns `models3d` for each character. The Wizard
+action is `set_character_model3d`.
 
 ## Make a recurring character from photos
 
@@ -303,6 +330,8 @@ CharacterKit
     design: { provider: local, model: drama3_voicedesign, voiceId: "design", name, language, instructions? }
   lookNotes?
   speech3d? { model, digest, settings? }
+  favoritePicture?  one picture URL of the character index
+  models3d? { bust?, body? }  GLB URLs (uploads or /api/v1/file/...?workspace=W), referenced in place
   anchors { [poseId]: { mouth, mouthStates?, eyes?, blink?, blinkSource?, mouthSources?, layers? } }
   animations? { [animationId]: { sheet, frames[], fps, loop, facing, reviewState, view?, prompt?, model?, createdAt? } }
   provenance[]

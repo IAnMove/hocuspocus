@@ -99,6 +99,8 @@ export interface CharacterKit {
   personKind?: 'fictional' | 'real' | 'inspired'
   /** The picture automatic tasks take for this character: one of its pictures, as the character index names it. */
   favoritePicture?: string
+  /** The character's own 3D models (GLB URLs as the character index names them): a bust and a full body in a T or A pose. */
+  models3d?: { bust?: string; body?: string }
   createdAt?: string
   updatedAt?: string
 }

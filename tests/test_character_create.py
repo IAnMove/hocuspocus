@@ -466,3 +466,97 @@ def test_the_favorite_mcp_tool_saves_through_the_profile_edit(tmp_path):
     assert answer["result"] == {"workspace": "serie", "kitId": "vera", "favorite": "/api/v1/uploads/d.png", "revision": 8}
     assert calls[1] == ("PATCH", "http://127.0.0.1:9/api/v1/character-kits/library/kits/vera/profile",
                         {"workspace": "serie", "baseRevision": 7, "favoritePicture": "/api/v1/uploads/d.png"})
+
+
+def _glb(path: Path) -> None:
+    """The smallest file that starts like a binary glTF: magic, version 2, total length."""
+    path.write_bytes(b"glTF" + (2).to_bytes(4, "little") + (12).to_bytes(4, "little"))
+
+
+def test_a_character_keeps_its_own_3d_bust_and_body(space):
+    """A bust and a body GLB per character, referenced where they live: set at creation or with the profile edit, kept by
+    other edits and whole-kit saves, listed by the index, and never taken for the GLB the character talks with."""
+    from routers.character_create import create_character_create_router
+    from routers.character_references import create_character_references_router
+    from services.character_kit_library import patch_character_kit
+
+    root, ctx, _ = space
+    _glb(root / "uploads" / "busto.glb")
+    _glb(root / "serie" / "cuerpo en T.glb")
+    _glb(root / "default" / "otro.glb")
+    (root / "uploads" / "fake.glb").write_bytes(b"not a model")
+    _photo(root / "uploads" / ("a" * 32 + ".png"))
+    bust, body = "/api/v1/uploads/busto.glb", "/api/v1/file/cuerpo%20en%20T.glb?workspace=serie"
+    made = create_character({"workspace": "serie", "name": "Vera", "models3d": {"bust": bust}}, ctx)
+    kit = made["character"]
+    assert kit["models3d"] == {"bust": bust} and "speech3d" not in kit
+    app = FastAPI()
+    workspaces = lambda: [{"name": "default"}, {"name": "serie"}]  # noqa: E731
+    app.include_router(create_character_create_router(workspace_dir=ctx.workspace_dir, list_workspaces=workspaces,
+                                                      uploads_dir=lambda: ctx.uploads_dir, transcribe=ctx.transcribe))
+    app.include_router(create_character_references_router(workspace_dir=ctx.workspace_dir, list_workspaces=workspaces,
+                                                          uploads_dir=lambda: ctx.uploads_dir))
+    client = TestClient(app)
+    url = f"/api/v1/character-kits/library/kits/{kit['id']}/profile"
+
+    def edit(revision, **fields):
+        return client.patch(url, json={"workspace": "serie", "baseRevision": revision, **fields})
+
+    def row():
+        return client.get("/api/v1/character-kits/references", params={"workspace": "serie"}).json()["characters"][0]
+
+    # A bare name is a file of the character's workspace; the other slot is kept.
+    both = edit(made["revision"], models3d={"body": "cuerpo en T.glb"}).json()
+    assert both["character"]["models3d"] == {"bust": bust, "body": body}
+    assert row()["models3d"] == {"bust": bust, "body": body} and row()["traits"]["model3d"] is False
+    # Not a model, not there, not a slot, or an address outside HocusPocus: refused, nothing changes.
+    revision = both["revision"]
+    assert edit(revision, models3d={"bust": "/api/v1/uploads/fake.glb"}).status_code == 400
+    assert edit(revision, models3d={"bust": "/api/v1/uploads/" + "a" * 32 + ".png"}).status_code == 400
+    assert edit(revision, models3d={"bust": "/api/v1/uploads/gone.glb"}).status_code == 404
+    assert edit(revision, models3d={"head": bust}).status_code == 400
+    assert edit(revision, models3d={"bust": "https://example.com/m.glb"}).status_code == 400
+    assert row()["models3d"] == {"bust": bust, "body": body}
+    # Another workspace's file is referenced in place, never copied.
+    other = edit(revision, models3d={"bust": "/api/v1/file/otro.glb?workspace=default"}).json()
+    assert other["character"]["models3d"]["bust"] == "/api/v1/file/otro.glb?workspace=default"
+    assert sorted(path.name for path in (root / "uploads").iterdir()) == sorted(["busto.glb", "fake.glb", "a" * 32 + ".png"])
+    # Another profile edit and a whole-kit save keep both.
+    noted = edit(other["revision"], lookNotes="Gafas").json()
+    assert noted["character"]["models3d"]["body"] == body
+    saved = patch_character_kit(ctx.workspace_dir("serie"), kit["id"], noted["character"], base_revision=noted["revision"])
+    assert saved["kits"][kit["id"]]["models3d"]["body"] == body
+    # "" removes one slot; removing the last drops the field.
+    only_body = edit(saved["revision"], models3d={"bust": ""}).json()
+    assert only_body["character"]["models3d"] == {"body": body}
+    empty = edit(only_body["revision"], models3d={"body": ""}).json()
+    assert "models3d" not in empty["character"] and "models3d" not in row()
+    with pytest.raises(ValueError):
+        normalize_character_kit({"id": "x", "name": "X", "models3d": {"bust": "https://example.com/m.glb"}})
+
+
+def test_the_model3d_mcp_tool_saves_through_the_profile_edit(tmp_path):
+    import asyncio
+    import io
+
+    from services.series_commands import command_handlers
+
+    class Response(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    calls, replies = [], [{"revision": 3, "kits": {}}, {"revision": 4, "character": {"id": "vera", "models3d": {"bust": "/api/v1/uploads/b.glb"}}}]
+
+    def opener(request, timeout):
+        calls.append((request.get_method(), request.full_url, json.loads(request.data) if request.data else None))
+        return Response(json.dumps(replies.pop(0)).encode())
+
+    handlers = command_handlers(lambda: "http://127.0.0.1:9", lambda name: str(tmp_path / name), lambda: str(tmp_path / "uploads"), opener=opener)
+    answer = asyncio.run(handlers["characters.model3d"]({"version": 1, "input": {"workspace": "serie", "kitId": "vera", "slot": "bust",
+                                                                                  "model": "/api/v1/uploads/b.glb"}}))
+    assert answer["result"] == {"workspace": "serie", "kitId": "vera", "models3d": {"bust": "/api/v1/uploads/b.glb"}, "revision": 4}
+    assert calls[1] == ("PATCH", "http://127.0.0.1:9/api/v1/character-kits/library/kits/vera/profile",
+                        {"workspace": "serie", "baseRevision": 3, "models3d": {"bust": "/api/v1/uploads/b.glb"}})
