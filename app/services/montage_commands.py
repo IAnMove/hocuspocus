@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Callable
 
-from services import montage_narration, montage_review
+from services import montage_guide, montage_narration, montage_review
 from services.montage_documents import MontageError, MontageStore, export_body
 from services.montage_shots import ShotBoard
 
@@ -88,6 +88,7 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
                                "the finished file (black or held picture, silence, clipped or very quiet sound, each with the clip's "
                                "name). completed means the file is written; read qa before calling it done. "
                                "workspace is optional, same string as the other montage commands; job_id still selects the job."),
+    montage_guide.OPERATION: montage_guide.SPECIFICATION,
     montage_narration.OPERATION: montage_narration.specification(WORKSPACE),
     montage_review.OPERATION: montage_review.specification(WORKSPACE, FILE),
 }
@@ -177,6 +178,8 @@ class MontageCommands:
         elif name == "montages.derive":
             from services.montage_derive import derive_saved
             result = derive_saved(self.store, payload)
+        elif name == montage_guide.OPERATION:
+            result = {"guide": montage_guide.guide_text()}
         elif name == montage_narration.OPERATION:
             result = montage_narration.plan(self.store.workspace_dir, payload)
         elif name == montage_review.OPERATION:
