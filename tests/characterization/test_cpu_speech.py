@@ -4,10 +4,12 @@ Run alone like the rest of this package: ``python -m pytest tests/characterizati
 """
 from __future__ import annotations
 
+import importlib
 import json
 from pathlib import Path
 import sys
 import time
+import types
 import wave
 
 import pytest
@@ -24,6 +26,16 @@ with wave.open(request["output"], "wb") as sound:
 '''
 
 
+def voxcpm2_model_def(model: str) -> dict:
+    """Load the VoxCPM2 handler without models/TTS/__init__, which imports every voice handler (and gradio)."""
+    alias = "_cpu_speech_test_tts"
+    if alias not in sys.modules:
+        package = types.ModuleType(alias)
+        package.__path__ = [str(Path(__file__).resolve().parents[2] / "app/models/TTS")]
+        sys.modules[alias] = package
+    return importlib.import_module(f"{alias}.voxcpm2_handler").get_voxcpm2_model_def(model)
+
+
 MODEL = "voxcpm2_voicedesign"
 CLONE = "voxcpm2_base"
 COMMAND = {"version": 2, "operation": "generation.speech", "intent_id": "vo01-a", "output_name": "vo01", "input": {"workspace": "default", "params": {
@@ -32,7 +44,6 @@ COMMAND = {"version": 2, "operation": "generation.speech", "intent_id": "vo01-a"
 
 @pytest.fixture
 def voice(server, monkeypatch, tmp_path):
-    from models.TTS.voxcpm2_handler import get_voxcpm2_model_def
     from services import cpu_speech
 
     script = tmp_path / "fake.py"
@@ -40,7 +51,7 @@ def voice(server, monkeypatch, tmp_path):
     monkeypatch.setattr(cpu_speech, "weights_folder", lambda: "/weights/voxcpm2")
     monkeypatch.setattr(cpu_speech, "WORKER", script)
     attributes = catalog_attributes()
-    definition = {model: {"name": "VoxCPM2", "architecture": model, "audio_only": True, **get_voxcpm2_model_def(model)} for model in (MODEL, CLONE)}
+    definition = {model: {"name": "VoxCPM2", "architecture": model, "audio_only": True, **voxcpm2_model_def(model)} for model in (MODEL, CLONE)}
     attributes.update(get_model_def=lambda model: dict(definition[model]) if model in definition else None, get_lora_search_dirs=lambda _model: [], primary_settings={})
     for name, value in attributes.items():
         monkeypatch.setattr(server.wgp, name, value, raising=False)
