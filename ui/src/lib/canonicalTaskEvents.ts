@@ -101,7 +101,8 @@ export function applyCanonicalTaskEvent<T extends CanonicalTaskLike>(
       return { tasks, needsRefresh: false }
     }
     const next = [...tasks]
-    next[index] = { ...existing, ...event.changes } as T
+    // Any event is news from the task: it is no longer quiet.
+    next[index] = { ...existing, idle_seconds: undefined, ...event.changes } as T
     return { tasks: next, needsRefresh: false }
   }
 

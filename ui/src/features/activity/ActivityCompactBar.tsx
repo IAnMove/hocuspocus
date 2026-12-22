@@ -224,7 +224,9 @@ export function ActivityCompactBar({
   const tActivity = asTranslate(tActivityRaw)
   const isActive = liveCount > 0
   const hasError = compactHasError(isActive, primary, primaryGroup)
-  const message = compactMessage(primary, tActivity('ready'))
+  const message = primary?.idle_seconds
+    ? tActivity('stalled.notice', { minutes: Math.floor(primary.idle_seconds / 60) })
+    : compactMessage(primary, tActivity('ready'))
   const messageClass = hasError ? 'text-red-400' : isActive ? 'text-text-secondary' : 'text-text-muted'
   return (
     <>

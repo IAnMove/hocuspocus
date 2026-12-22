@@ -16,6 +16,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
+from services.task_idle import mark_idle
 from services.task_summary import summarize_task
 from services.task_identity import canonical_client_task_identity
 from services.task_manager import ACTIVE_STATUSES, ALL_STATUSES, bounded_task_preview
@@ -101,6 +102,7 @@ def create_canonical_tasks_router(
             limit=limit,
             **({"origin": origin} if origin else {}),
         )
+        mark_idle(tasks)
         return {
             "workspace": target,
             "tasks": [summarize_task(task) for task in tasks] if view == "summary" else tasks,

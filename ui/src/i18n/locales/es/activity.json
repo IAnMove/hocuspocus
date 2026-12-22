@@ -1,4 +1,8 @@
 {
+  "stalled": {
+    "notice": "Sin avances desde hace {{minutes}} min. La carga o descarga de un modelo puede tardar así; si debería estar generando, puedes detenerlo.",
+    "stop": "Detener"
+  },
   "settingsUnavailable": "No se pudieron recuperar los ajustes guardados. Selecciona el archivo de nuevo.",
   "extendBlendRestoreUnavailable": "Las salidas de Extender y Fusión aún no se pueden restaurar, así que Cargar ajustes y Regenerar están desactivados. Usa Extender este vídeo, o empieza un Extender o una Fusión nuevos.",
   "title": "Actividad",

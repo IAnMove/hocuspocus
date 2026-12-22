@@ -42,6 +42,8 @@ export interface CanonicalTask {
   recoverable: boolean
   error?: { message?: string; retryable?: boolean } | null
   result_refs?: string[]
+  /** Seconds a running generation has been quiet, only when long. Set by the list, cleared by any event. */
+  idle_seconds?: number
   metadata?: Record<string, unknown>
 }
 
