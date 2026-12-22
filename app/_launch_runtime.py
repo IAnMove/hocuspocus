@@ -290,11 +290,11 @@ api.middleware("http")(protect_cross_origin_mutations)
 api.middleware("http")(trace_user_mutations)
 
 
-# Who a loopback call (an MCP tool through these routes) or the Wizard says it is
-# for, in the caller scope: what a route records (take approvals, rig sidecars)
-# names it. Attribution only (services/agent_activity.py).
+# Who a loopback call or the Wizard says it is for: attribution only (services/agent_activity.py).
 from services.agent_activity import ActorHeaderMiddleware
 api.add_middleware(ActorHeaderMiddleware)
+from services.malformed_json import MalformedJsonMiddleware
+api.add_middleware(MalformedJsonMiddleware)  # unreadable JSON bodies answer 400
 
 # Registered after decorator-based middleware so Starlette places LAN auth at
 # the outside of the stack. Unauthenticated remote requests are rejected
