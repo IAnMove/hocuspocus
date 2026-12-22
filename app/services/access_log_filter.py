@@ -21,6 +21,7 @@ QUIET_POLL_PATHS = frozenset(
         "/api/v1/outputs",
         "/api/v1/sam/status",
         "/api/v1/system-stats",
+        "/api/v1/tasks",
     }
 )
 
