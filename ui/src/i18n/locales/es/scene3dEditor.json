@@ -18,7 +18,8 @@
     "mode": {
       "world": "Montar un plano",
       "actor": "Añadir personaje",
-      "prop": "Añadir objeto"
+      "prop": "Añadir objeto",
+      "draw": "Dibujar objeto"
     },
     "none": "Ninguno",
     "paths": "Al andar o correr, los personajes cruzan el plano. Puedes ajustar su recorrido en el editor.",
@@ -41,7 +42,9 @@
       "mood": "Expresión",
       "setting": "Lugar",
       "light": "Iluminación",
-      "framing": "Cámara"
+      "framing": "Cámara",
+      "finish": "Acabado",
+      "subject": "Tipo"
     },
     "options": {
       "still": "Inmóvil",
@@ -93,7 +96,28 @@
       "windmill": "Molino",
       "walker": "Robot caminante",
       "factory": "Fábrica",
-      "invention": "Invento"
+      "invention": "Invento",
+      "psx": "PS1",
+      "ps2": "PS2",
+      "ps2plus": "Ilustrado (PS2+)",
+      "ps3": "Metal y brillo (PS3)",
+      "object": "Objeto",
+      "actor": "Personaje en una pose",
+      "set": "Decorado"
+    },
+    "finishPlain": "Original",
+    "finishAuto": "Ilustrado (recomendado)",
+    "undrawn": "Describe lo que quieres y escribe el dibujo, o pega uno.",
+    "draw": {
+      "idea": "Qué quieres dibujar",
+      "example": "Un televisor antiguo de madera con antena y dos mandos",
+      "write": "Escribir el dibujo",
+      "fix": "Corregir el dibujo",
+      "copy": "Copiar instrucciones para otro chat",
+      "writing": "El modelo de texto está escribiendo el dibujo…",
+      "copied": "Copiado. Pega la respuesta del chat en el cuadro de abajo.",
+      "strokes": "Dibujo (puedes editarlo)",
+      "paste": "Aquí aparece el dibujo. También puedes pegar uno."
     }
   },
   "faceDecal": {

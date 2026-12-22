@@ -6,13 +6,14 @@ import { pathToFileURL } from 'node:url'
 
 const [root, folder] = process.argv.slice(2)
 const entry = pathToFileURL(join(root, 'object-api.js'))
-const { capabilities, compile, sampleMotion } = await import(entry.href)
+const { capabilities, compile, sampleMotion, draw, drawingGuide, exportGLB } = await import(entry.href)
 const { Matrix4, Quaternion, Vector3 } = createRequire(entry)('three')
 const request = JSON.parse(readFileSync(join(folder, 'request.json'), 'utf8'))
 
 function catalog() {
   const { templates, shapes, components, limits } = capabilities({ compact: true })
-  return { presets: templates.map(t => t.id), shapes, components: components.map(c => c.id ?? c), limits }
+  return { presets: templates.map(t => t.id), shapes, components: components.map(c => c.id ?? c), limits,
+    drawing: Boolean(draw && drawingGuide && exportGLB) }
 }
 
 function track(frames, index) {
@@ -41,6 +42,21 @@ function motion(design) {
   return { times, tracks: Object.fromEntries(pieces.map((id, i) => [id, track(frames, i)])) }
 }
 
+function refusal({ issues }) {
+  return { error: 'design', issues: issues?.slice(0, 4).map(({ code, path, piece, suggestion }) => ({ code, path, piece, suggestion })) }
+}
+
+// A drawing or a chosen finish keeps the project's own export, with its painted and metal surfaces.
+function finished({ design, finish, subject, animate }) {
+  const drawn = design.draw ? draw(design, { profile: subject, finish }) : null
+  if (drawn && !drawn.ok) return refusal(drawn)
+  const recipe = drawn ? drawn.design : { ...design, finish }
+  const result = exportGLB(recipe, { animation: animate })
+  if (!result.ok) return refusal(result)
+  writeFileSync(join(folder, 'frames.bin'), result.glb)
+  return { glb: true, bounds: result.bounds, triangles: result.stats.triangles }
+}
+
 function make({ design, animate }) {
   const model = compile(design)
   if (!model.ok) return { error: 'design', issues: model.issues?.slice(0, 4).map(issue => issue.code) }
@@ -52,7 +68,9 @@ function make({ design, animate }) {
 
 let result
 try {
-  result = request.catalog ? catalog() : make(request)
+  if (request.catalog) result = catalog()
+  else if (request.guide) result = { guide: drawingGuide(request.guide, request.finish, request.technique) }
+  else result = request.finish ? finished(request) : make(request)
 } catch {
   result = { error: 'design' }
 }

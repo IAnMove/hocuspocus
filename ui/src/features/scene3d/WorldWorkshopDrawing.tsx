@@ -1,0 +1,81 @@
+import { useEffect, useRef, useState } from 'react'
+import { Copy, PencilLine, Wrench } from 'lucide-react'
+import { generateLlmText } from '../../api/llm'
+import { templateCommand } from '../../api/world3dWorkspace'
+import { useUiTranslation } from '../../i18n'
+import { drawingPrompt, drawingText, type WorkshopForm } from './worldWorkshop'
+
+type Props = { form: WorkshopForm; workspace: string; problem: string; onChange: (form: WorkshopForm) => void }
+
+const BOX = 'block w-full rounded-lg border border-border bg-bg-primary p-2 text-sm text-text-primary'
+const BUTTON = 'inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-xs font-medium disabled:opacity-50'
+
+/** Describe an object, let the configured text model write its strokes, and build them. Any other chat works too: copy, paste. */
+export function WorldWorkshopDrawing({ form, workspace, problem, onChange }: Props) {
+  const { t } = useUiTranslation('scene3dEditor')
+  const active = useRef<AbortController | null>(null)
+  const latest = useRef(form)
+  const [status, setStatus] = useState<'' | 'writing' | 'copied'>('')
+  const [error, setError] = useState('')
+  useEffect(() => { latest.current = form })
+  useEffect(() => () => active.current?.abort(), [])
+
+  const run = async (work: (guide: string, signal: AbortSignal) => Promise<void>) => {
+    if (active.current) return
+    const controller = new AbortController()
+    active.current = controller
+    setError('')
+    try {
+      const { guide } = await templateCommand<{ guide: string }>('world3d.workshop.catalog',
+        { workspace, guide: form.subject, finish: form.finish || 'ps2plus' }, t('workshop.error'), controller.signal)
+      await work(guide, controller.signal)
+    } catch (reason) {
+      setStatus('')
+      if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : String(reason))
+    } finally {
+      active.current = null
+    }
+  }
+  const write = (fix: string) => {
+    setStatus('writing')
+    return run(async (guide, signal) => {
+      const text = await generateLlmText({
+        system_prompt: guide, prompt: drawingPrompt(form, fix), max_new_tokens: 8000, temperature: 0.6, signal,
+      })
+      if (signal.aborted) return
+      onChange({ ...latest.current, drawing: drawingText(text) })
+      setStatus('')
+    })
+  }
+  const copy = () => run(async guide => {
+    await navigator.clipboard.writeText(`${guide}\n\n${drawingPrompt(form, '')}`)
+    setStatus('copied')
+  })
+  const writing = status === 'writing'
+  const ready = !!form.idea.trim() && !writing
+  return <div className="space-y-2">
+    <label className="block space-y-1">
+      <span className="text-xs font-medium text-text-secondary">{t('workshop.draw.idea')}</span>
+      <textarea data-testid="workshop-idea" rows={2} maxLength={1000} className={BOX} value={form.idea}
+        placeholder={t('workshop.draw.example')} onChange={event => onChange({ ...form, idea: event.target.value })} />
+    </label>
+    <div className="flex flex-wrap gap-2">
+      <button type="button" data-testid="workshop-write" className={BUTTON} disabled={!ready} onClick={() => void write('')}>
+        <PencilLine size={14} aria-hidden="true" />{t('workshop.draw.write')}
+      </button>
+      {problem && form.drawing && <button type="button" data-testid="workshop-fix" className={BUTTON} disabled={writing} onClick={() => void write(problem)}>
+        <Wrench size={14} aria-hidden="true" />{t('workshop.draw.fix')}
+      </button>}
+      <button type="button" className={BUTTON} disabled={!ready} onClick={() => void copy()}>
+        <Copy size={14} aria-hidden="true" />{t('workshop.draw.copy')}
+      </button>
+    </div>
+    {status && <p role="status" className="text-xs text-text-secondary">{t(`workshop.draw.${status}`)}</p>}
+    {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
+    <label className="block space-y-1">
+      <span className="text-xs font-medium text-text-secondary">{t('workshop.draw.strokes')}</span>
+      <textarea data-testid="workshop-drawing" rows={7} spellCheck={false} disabled={writing} className={`${BOX} font-mono text-xs`} value={form.drawing}
+        placeholder={t('workshop.draw.paste')} onChange={event => onChange({ ...form, drawing: event.target.value })} />
+    </label>
+  </div>
+}

@@ -18,7 +18,8 @@
     "mode": {
       "world": "Stage a shot",
       "actor": "Add character",
-      "prop": "Add object"
+      "prop": "Add object",
+      "draw": "Draw an object"
     },
     "none": "None",
     "paths": "Walking and running characters cross the shot. Adjust their paths in the editor.",
@@ -41,7 +42,9 @@
       "mood": "Expression",
       "setting": "Setting",
       "light": "Lighting",
-      "framing": "Camera"
+      "framing": "Camera",
+      "finish": "Finish",
+      "subject": "Kind"
     },
     "options": {
       "still": "Still",
@@ -93,7 +96,28 @@
       "windmill": "Windmill",
       "walker": "Walking robot",
       "factory": "Factory",
-      "invention": "Invention"
+      "invention": "Invention",
+      "psx": "PS1",
+      "ps2": "PS2",
+      "ps2plus": "Illustrated (PS2+)",
+      "ps3": "Metal and shine (PS3)",
+      "object": "Object",
+      "actor": "Character in a pose",
+      "set": "Set"
+    },
+    "finishPlain": "Original",
+    "finishAuto": "Illustrated (recommended)",
+    "undrawn": "Describe what you want and write the drawing, or paste one.",
+    "draw": {
+      "idea": "What to draw",
+      "example": "An old wooden television with an aerial and two knobs",
+      "write": "Write the drawing",
+      "fix": "Fix the drawing",
+      "copy": "Copy instructions for another chat",
+      "writing": "The text model is writing the drawing…",
+      "copied": "Copied. Paste the chat's answer in the box below.",
+      "strokes": "Drawing (you can edit it)",
+      "paste": "The drawing appears here. You can also paste one."
     }
   },
   "faceDecal": {
