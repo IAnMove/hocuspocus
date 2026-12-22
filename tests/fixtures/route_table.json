@@ -3892,6 +3892,26 @@
       "ordinal": 388
     },
     {
+      "method": "POST",
+      "path": "/api/v1/montages/narration/plan",
+      "endpoint": "plan_narration",
+      "status_code": null,
+      "response_model": null,
+      "include_in_schema": null,
+      "source": "app/routers/montages.py",
+      "ordinal": 389
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/montages/{file}/review",
+      "endpoint": "review_montage",
+      "status_code": null,
+      "response_model": null,
+      "include_in_schema": null,
+      "source": "app/routers/montages.py",
+      "ordinal": 390
+    },
+    {
       "method": "GET",
       "path": "/api/v1/templates/commands",
       "endpoint": "catalog",
@@ -3899,7 +3919,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/templates.py",
-      "ordinal": 389
+      "ordinal": 391
     },
     {
       "method": "GET",
@@ -3909,7 +3929,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/templates.py",
-      "ordinal": 390
+      "ordinal": 392
     },
     {
       "method": "POST",
@@ -3919,7 +3939,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/templates.py",
-      "ordinal": 391
+      "ordinal": 393
     },
     {
       "method": "POST",
@@ -3929,7 +3949,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/templates.py",
-      "ordinal": 392
+      "ordinal": 394
     },
     {
       "method": "POST",
@@ -3939,7 +3959,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/templates.py",
-      "ordinal": 393
+      "ordinal": 395
     },
     {
       "method": "GET",
@@ -3949,7 +3969,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/templates.py",
-      "ordinal": 394
+      "ordinal": 396
     },
     {
       "method": "POST",
@@ -3959,7 +3979,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/templates.py",
-      "ordinal": 395
+      "ordinal": 397
     },
     {
       "method": "GET",
@@ -3969,7 +3989,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/templates.py",
-      "ordinal": 396
+      "ordinal": 398
     },
     {
       "method": "DELETE",
@@ -3979,7 +3999,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/templates.py",
-      "ordinal": 397
+      "ordinal": 399
     },
     {
       "method": "POST",
@@ -3989,7 +4009,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/templates.py",
-      "ordinal": 398
+      "ordinal": 400
     },
     {
       "method": "GET",
@@ -3999,7 +4019,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/templates.py",
-      "ordinal": 399
+      "ordinal": 401
     },
     {
       "method": "GET",
@@ -4009,7 +4029,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/templates.py",
-      "ordinal": 400
+      "ordinal": 402
     },
     {
       "method": "GET",
@@ -4019,7 +4039,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/templates.py",
-      "ordinal": 401
+      "ordinal": 403
     },
     {
       "method": "GET",
@@ -4029,7 +4049,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/video2d_catalog.py",
-      "ordinal": 402
+      "ordinal": 404
     },
     {
       "method": "POST",
@@ -4039,7 +4059,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/video2d_catalog.py",
-      "ordinal": 403
+      "ordinal": 405
     },
     {
       "method": "GET",
@@ -4049,7 +4069,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/video2d_edit.py",
-      "ordinal": 404
+      "ordinal": 406
     },
     {
       "method": "POST",
@@ -4059,7 +4079,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/video2d_edit.py",
-      "ordinal": 405
+      "ordinal": 407
     },
     {
       "method": "GET",
@@ -4069,7 +4089,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/mcp_access.py",
-      "ordinal": 406
+      "ordinal": 408
     },
     {
       "method": "PUT",
@@ -4079,7 +4099,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/mcp_access.py",
-      "ordinal": 407
+      "ordinal": 409
     },
     {
       "method": "GET",
@@ -4089,7 +4109,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/mcp_oauth.py",
-      "ordinal": 408
+      "ordinal": 410
     },
     {
       "method": "GET",
@@ -4099,7 +4119,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/mcp_oauth.py",
-      "ordinal": 409
+      "ordinal": 411
     },
     {
       "method": "GET",
@@ -4109,7 +4129,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/mcp_oauth.py",
-      "ordinal": 410
+      "ordinal": 412
     },
     {
       "method": "GET",
@@ -4119,7 +4139,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/mcp_oauth.py",
-      "ordinal": 411
+      "ordinal": 413
     },
     {
       "method": "GET",
@@ -4129,7 +4149,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/mcp_oauth.py",
-      "ordinal": 412
+      "ordinal": 414
     },
     {
       "method": "POST",
@@ -4139,7 +4159,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/mcp_oauth.py",
-      "ordinal": 413
+      "ordinal": 415
     },
     {
       "method": "GET",
@@ -4149,7 +4169,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/mcp_oauth.py",
-      "ordinal": 414
+      "ordinal": 416
     },
     {
       "method": "POST",
@@ -4159,7 +4179,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/mcp_oauth.py",
-      "ordinal": 415
+      "ordinal": 417
     },
     {
       "method": "POST",
@@ -4169,7 +4189,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/mcp_oauth.py",
-      "ordinal": 416
+      "ordinal": 418
     },
     {
       "method": "GET",
@@ -4179,7 +4199,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/music_productions.py",
-      "ordinal": 417
+      "ordinal": 419
     },
     {
       "method": "GET",
@@ -4189,7 +4209,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/music_productions.py",
-      "ordinal": 418
+      "ordinal": 420
     },
     {
       "method": "POST",
@@ -4199,7 +4219,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/music_productions.py",
-      "ordinal": 419
+      "ordinal": 421
     },
     {
       "method": "POST",
@@ -4209,7 +4229,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/music_productions.py",
-      "ordinal": 420
+      "ordinal": 422
     },
     {
       "method": "POST",
@@ -4219,7 +4239,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/music_productions.py",
-      "ordinal": 421
+      "ordinal": 423
     },
     {
       "method": "POST",
@@ -4229,7 +4249,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/music_productions.py",
-      "ordinal": 422
+      "ordinal": 424
     },
     {
       "method": "POST",
@@ -4239,7 +4259,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/music_productions.py",
-      "ordinal": 423
+      "ordinal": 425
     },
     {
       "method": "POST",
@@ -4249,7 +4269,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/music_productions.py",
-      "ordinal": 424
+      "ordinal": 426
     },
     {
       "method": "POST",
@@ -4259,7 +4279,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/music_productions.py",
-      "ordinal": 425
+      "ordinal": 427
     },
     {
       "method": "POST",
@@ -4269,7 +4289,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/music_productions.py",
-      "ordinal": 426
+      "ordinal": 428
     },
     {
       "method": "GET",
@@ -4279,7 +4299,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/image_generation_commands.py",
-      "ordinal": 427
+      "ordinal": 429
     },
     {
       "method": "POST",
@@ -4289,7 +4309,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/image_generation_commands.py",
-      "ordinal": 428
+      "ordinal": 430
     },
     {
       "method": "GET",
@@ -4299,7 +4319,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/image_generation_commands.py",
-      "ordinal": 429
+      "ordinal": 431
     },
     {
       "method": "POST",
@@ -4309,7 +4329,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/image_generation_commands.py",
-      "ordinal": 430
+      "ordinal": 432
     },
     {
       "method": "GET",
@@ -4319,7 +4339,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/wizard_workflow_executor.py",
-      "ordinal": 431
+      "ordinal": 433
     },
     {
       "method": "GET",
@@ -4329,7 +4349,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/wizard_workflow_executor.py",
-      "ordinal": 432
+      "ordinal": 434
     },
     {
       "method": "GET",
@@ -4339,7 +4359,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/wizard_workflow_executor.py",
-      "ordinal": 433
+      "ordinal": 435
     },
     {
       "method": "POST",
@@ -4349,7 +4369,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/wizard_workflow_executor.py",
-      "ordinal": 434
+      "ordinal": 436
     },
     {
       "method": "POST",
@@ -4359,7 +4379,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/wizard_workflow_executor.py",
-      "ordinal": 435
+      "ordinal": 437
     },
     {
       "method": "POST",
@@ -4369,7 +4389,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/wizard_workflow_executor.py",
-      "ordinal": 436
+      "ordinal": 438
     },
     {
       "method": "POST",
@@ -4379,7 +4399,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/wizard_workflow_executor.py",
-      "ordinal": 437
+      "ordinal": 439
     },
     {
       "method": "POST",
@@ -4389,7 +4409,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/audio_shorten.py",
-      "ordinal": 438
+      "ordinal": 440
     },
     {
       "method": "POST",
@@ -4399,7 +4419,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/publish_presets.py",
-      "ordinal": 439
+      "ordinal": 441
     },
     {
       "method": "POST",
@@ -4409,7 +4429,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/publish_presets.py",
-      "ordinal": 440
+      "ordinal": 442
     },
     {
       "method": "GET",
@@ -4419,7 +4439,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/production_media.py",
-      "ordinal": 441
+      "ordinal": 443
     },
     {
       "method": "POST",
@@ -4429,7 +4449,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/production_media.py",
-      "ordinal": 442
+      "ordinal": 444
     },
     {
       "method": "POST",
@@ -4439,7 +4459,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/character_tools.py",
-      "ordinal": 443
+      "ordinal": 445
     },
     {
       "method": "POST",
@@ -4449,7 +4469,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/character_tools.py",
-      "ordinal": 444
+      "ordinal": 446
     },
     {
       "method": "POST",
@@ -4459,7 +4479,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/character_tools.py",
-      "ordinal": 445
+      "ordinal": 447
     },
     {
       "method": "POST",
@@ -4469,7 +4489,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/model3d_compose.py",
-      "ordinal": 446
+      "ordinal": 448
     },
     {
       "method": "POST",
@@ -4479,7 +4499,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/model3d_blob.py",
-      "ordinal": 447
+      "ordinal": 449
     },
     {
       "method": "POST",
@@ -4489,7 +4509,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/model3d_blob.py",
-      "ordinal": 448
+      "ordinal": 450
     },
     {
       "method": "POST",
@@ -4499,7 +4519,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/model3d_blob.py",
-      "ordinal": 449
+      "ordinal": 451
     },
     {
       "method": "POST",
@@ -4509,7 +4529,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/model3d_real.py",
-      "ordinal": 450
+      "ordinal": 452
     },
     {
       "method": "POST",
@@ -4519,7 +4539,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/model3d_real.py",
-      "ordinal": 451
+      "ordinal": 453
     },
     {
       "method": "POST",
@@ -4529,7 +4549,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/model3d_real.py",
-      "ordinal": 452
+      "ordinal": 454
     },
     {
       "method": "POST",
@@ -4539,7 +4559,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/model3d_real.py",
-      "ordinal": 453
+      "ordinal": 455
     },
     {
       "method": "POST",
@@ -4549,7 +4569,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/model3d_real.py",
-      "ordinal": 454
+      "ordinal": 456
     },
     {
       "method": "POST",
@@ -4559,7 +4579,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/model3d_real.py",
-      "ordinal": 455
+      "ordinal": 457
     },
     {
       "method": "POST",
@@ -4569,7 +4589,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/model3d_animate.py",
-      "ordinal": 456
+      "ordinal": 458
     },
     {
       "method": "GET",
@@ -4579,7 +4599,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/model3d_animate.py",
-      "ordinal": 457
+      "ordinal": 459
     },
     {
       "method": "POST",
@@ -4589,7 +4609,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/model3d_animate.py",
-      "ordinal": 458
+      "ordinal": 460
     },
     {
       "method": "PUT",
@@ -4599,7 +4619,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_language_versions.py",
-      "ordinal": 459
+      "ordinal": 461
     },
     {
       "method": "POST",
@@ -4609,7 +4629,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_language_versions.py",
-      "ordinal": 460
+      "ordinal": 462
     },
     {
       "method": "DELETE",
@@ -4619,7 +4639,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_language_versions.py",
-      "ordinal": 461
+      "ordinal": 463
     },
     {
       "method": "GET",
@@ -4629,7 +4649,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_review.py",
-      "ordinal": 462
+      "ordinal": 464
     },
     {
       "method": "POST",
@@ -4639,7 +4659,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_review.py",
-      "ordinal": 463
+      "ordinal": 465
     },
     {
       "method": "POST",
@@ -4649,7 +4669,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_native_render.py",
-      "ordinal": 464
+      "ordinal": 466
     },
     {
       "method": "GET",
@@ -4659,7 +4679,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_native_render.py",
-      "ordinal": 465
+      "ordinal": 467
     },
     {
       "method": "POST",
@@ -4669,7 +4689,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_native_render.py",
-      "ordinal": 466
+      "ordinal": 468
     },
     {
       "method": "POST",
@@ -4679,7 +4699,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_native_render.py",
-      "ordinal": 467
+      "ordinal": 469
     },
     {
       "method": "GET",
@@ -4689,7 +4709,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_native_render.py",
-      "ordinal": 468
+      "ordinal": 470
     },
     {
       "method": "POST",
@@ -4699,7 +4719,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_shot_edit.py",
-      "ordinal": 469
+      "ordinal": 471
     },
     {
       "method": "GET",
@@ -4709,7 +4729,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_shot_edit.py",
-      "ordinal": 470
+      "ordinal": 472
     },
     {
       "method": "GET",
@@ -4719,7 +4739,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_preparation.py",
-      "ordinal": 471
+      "ordinal": 473
     },
     {
       "method": "POST",
@@ -4729,7 +4749,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_preparation.py",
-      "ordinal": 472
+      "ordinal": 474
     },
     {
       "method": "POST",
@@ -4739,7 +4759,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_stage.py",
-      "ordinal": 473
+      "ordinal": 475
     },
     {
       "method": "POST",
@@ -4749,7 +4769,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_stage.py",
-      "ordinal": 474
+      "ordinal": 476
     },
     {
       "method": "POST",
@@ -4759,7 +4779,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_shot_card.py",
-      "ordinal": 475
+      "ordinal": 477
     },
     {
       "method": "GET",
@@ -4769,7 +4789,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_shot_inspector.py",
-      "ordinal": 476
+      "ordinal": 478
     },
     {
       "method": "GET",
@@ -4779,7 +4799,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_shot_inspector.py",
-      "ordinal": 477
+      "ordinal": 479
     },
     {
       "method": "POST",
@@ -4789,7 +4809,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_shot_inspector.py",
-      "ordinal": 478
+      "ordinal": 480
     },
     {
       "method": "GET",
@@ -4799,7 +4819,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_shot_inspector.py",
-      "ordinal": 479
+      "ordinal": 481
     },
     {
       "method": "POST",
@@ -4809,7 +4829,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_shot_inspector.py",
-      "ordinal": 480
+      "ordinal": 482
     },
     {
       "method": "POST",
@@ -4819,7 +4839,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_shot_inspector.py",
-      "ordinal": 481
+      "ordinal": 483
     },
     {
       "method": "GET",
@@ -4829,7 +4849,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_guide.py",
-      "ordinal": 482
+      "ordinal": 484
     },
     {
       "method": "GET",
@@ -4839,7 +4859,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_guide.py",
-      "ordinal": 483
+      "ordinal": 485
     },
     {
       "method": "GET",
@@ -4849,7 +4869,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_guide.py",
-      "ordinal": 484
+      "ordinal": 486
     },
     {
       "method": "POST",
@@ -4859,7 +4879,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_produce.py",
-      "ordinal": 485
+      "ordinal": 487
     },
     {
       "method": "GET",
@@ -4869,7 +4889,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_produce.py",
-      "ordinal": 486
+      "ordinal": 488
     },
     {
       "method": "GET",
@@ -4879,7 +4899,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_produce.py",
-      "ordinal": 487
+      "ordinal": 489
     },
     {
       "method": "POST",
@@ -4889,7 +4909,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_produce.py",
-      "ordinal": 488
+      "ordinal": 490
     },
     {
       "method": "POST",
@@ -4899,7 +4919,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_produce.py",
-      "ordinal": 489
+      "ordinal": 491
     },
     {
       "method": "GET",
@@ -4909,7 +4929,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_produce.py",
-      "ordinal": 490
+      "ordinal": 492
     },
     {
       "method": "GET",
@@ -4919,7 +4939,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_produce.py",
-      "ordinal": 491
+      "ordinal": 493
     },
     {
       "method": "POST",
@@ -4929,7 +4949,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_produce.py",
-      "ordinal": 492
+      "ordinal": 494
     },
     {
       "method": "POST",
@@ -4939,7 +4959,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_produce.py",
-      "ordinal": 493
+      "ordinal": 495
     },
     {
       "method": "POST",
@@ -4949,7 +4969,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_plates.py",
-      "ordinal": 494
+      "ordinal": 496
     },
     {
       "method": "GET",
@@ -4959,7 +4979,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_plates.py",
-      "ordinal": 495
+      "ordinal": 497
     },
     {
       "method": "POST",
@@ -4969,7 +4989,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/image_remove_background.py",
-      "ordinal": 496
+      "ordinal": 498
     },
     {
       "method": "POST",
@@ -4979,7 +4999,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/series_sets.py",
-      "ordinal": 497
+      "ordinal": 499
     },
     {
       "method": "POST",
@@ -4989,7 +5009,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/props.py",
-      "ordinal": 498
+      "ordinal": 500
     },
     {
       "method": "POST",
@@ -4999,7 +5019,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/scene3d_items.py",
-      "ordinal": 499
+      "ordinal": 501
     },
     {
       "method": "GET",
@@ -5009,7 +5029,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/set_catalog.py",
-      "ordinal": 500
+      "ordinal": 502
     },
     {
       "method": "POST",
@@ -5019,7 +5039,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/set_catalog.py",
-      "ordinal": 501
+      "ordinal": 503
     },
     {
       "method": "POST",
@@ -5029,7 +5049,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/wizard_activity.py",
-      "ordinal": 502
+      "ordinal": 504
     },
     {
       "method": "POST",
@@ -5039,7 +5059,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/wangp_mcp.py",
-      "ordinal": 503
+      "ordinal": 505
     },
     {
       "method": "POST",
@@ -5049,7 +5069,7 @@
       "response_model": null,
       "include_in_schema": false,
       "source": "app/routers/wangp_mcp.py",
-      "ordinal": 504
+      "ordinal": 506
     },
     {
       "method": "POST",
@@ -5059,7 +5079,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/wangp_mcp.py",
-      "ordinal": 505
+      "ordinal": 507
     },
     {
       "method": "GET",
@@ -5069,7 +5089,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/wangp_mcp.py",
-      "ordinal": 506
+      "ordinal": 508
     },
     {
       "method": "GET",
@@ -5079,7 +5099,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/wangp_mcp.py",
-      "ordinal": 507
+      "ordinal": 509
     },
     {
       "method": "GET",
@@ -5089,7 +5109,7 @@
       "response_model": null,
       "include_in_schema": false,
       "source": "app/routers/wangp_mcp.py",
-      "ordinal": 508
+      "ordinal": 510
     },
     {
       "method": "GET",
@@ -5099,7 +5119,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/system_capabilities.py",
-      "ordinal": 509
+      "ordinal": 511
     },
     {
       "method": "GET",
@@ -5109,7 +5129,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/install_manager.py",
-      "ordinal": 510
+      "ordinal": 512
     },
     {
       "method": "POST",
@@ -5119,7 +5139,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/install_manager.py",
-      "ordinal": 511
+      "ordinal": 513
     },
     {
       "method": "POST",
@@ -5129,7 +5149,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/install_manager.py",
-      "ordinal": 512
+      "ordinal": 514
     },
     {
       "method": "GET",
@@ -5139,7 +5159,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/install_manager.py",
-      "ordinal": 513
+      "ordinal": 515
     },
     {
       "method": "GET",
@@ -5149,7 +5169,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/about.py",
-      "ordinal": 514
+      "ordinal": 516
     },
     {
       "method": "GET",
@@ -5159,7 +5179,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/game_library.py",
-      "ordinal": 515
+      "ordinal": 517
     },
     {
       "method": "GET",
@@ -5169,7 +5189,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/game_library.py",
-      "ordinal": 516
+      "ordinal": 518
     },
     {
       "method": "POST",
@@ -5179,7 +5199,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/game_library.py",
-      "ordinal": 517
+      "ordinal": 519
     },
     {
       "method": "GET",
@@ -5189,7 +5209,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/game_library.py",
-      "ordinal": 518
+      "ordinal": 520
     },
     {
       "method": "PUT",
@@ -5199,7 +5219,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/game_library.py",
-      "ordinal": 519
+      "ordinal": 521
     },
     {
       "method": "DELETE",
@@ -5209,7 +5229,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/game_library.py",
-      "ordinal": 520
+      "ordinal": 522
     },
     {
       "method": "POST",
@@ -5219,7 +5239,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/game_library.py",
-      "ordinal": 521
+      "ordinal": 523
     },
     {
       "method": "PATCH",
@@ -5229,7 +5249,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/game_library.py",
-      "ordinal": 522
+      "ordinal": 524
     },
     {
       "method": "POST",
@@ -5239,7 +5259,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/game_library.py",
-      "ordinal": 523
+      "ordinal": 525
     },
     {
       "method": "POST",
@@ -5249,7 +5269,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/game_library.py",
-      "ordinal": 524
+      "ordinal": 526
     },
     {
       "method": "POST",
@@ -5259,7 +5279,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/game_library.py",
-      "ordinal": 525
+      "ordinal": 527
     },
     {
       "method": "POST",
@@ -5269,7 +5289,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/game_library.py",
-      "ordinal": 526
+      "ordinal": 528
     },
     {
       "method": "POST",
@@ -5279,7 +5299,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/game_produce.py",
-      "ordinal": 527
+      "ordinal": 529
     },
     {
       "method": "POST",
@@ -5289,7 +5309,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/game_produce.py",
-      "ordinal": 528
+      "ordinal": 530
     },
     {
       "method": "GET",
@@ -5299,7 +5319,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/game_produce.py",
-      "ordinal": 529
+      "ordinal": 531
     },
     {
       "method": "POST",
@@ -5309,7 +5329,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/game_produce.py",
-      "ordinal": 530
+      "ordinal": 532
     },
     {
       "method": "POST",
@@ -5319,7 +5339,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/game_produce.py",
-      "ordinal": 531
+      "ordinal": 533
     },
     {
       "method": "POST",
@@ -5329,7 +5349,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/game_produce.py",
-      "ordinal": 532
+      "ordinal": 534
     },
     {
       "method": "GET",
@@ -5339,7 +5359,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/example_assets.py",
-      "ordinal": 533
+      "ordinal": 535
     },
     {
       "method": "POST",
@@ -5349,7 +5369,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/example_assets.py",
-      "ordinal": 534
+      "ordinal": 536
     },
     {
       "method": "DELETE",
@@ -5359,7 +5379,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/example_assets.py",
-      "ordinal": 535
+      "ordinal": 537
     },
     {
       "method": "HEAD",
@@ -5369,7 +5389,7 @@
       "response_model": null,
       "include_in_schema": false,
       "source": "app/routers/example_assets.py",
-      "ordinal": 536
+      "ordinal": 538
     },
     {
       "method": "GET",
@@ -5379,7 +5399,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/example_assets.py",
-      "ordinal": 537
+      "ordinal": 539
     },
     {
       "method": "GET",
@@ -5389,7 +5409,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/asset_library.py",
-      "ordinal": 538
+      "ordinal": 540
     },
     {
       "method": "POST",
@@ -5399,7 +5419,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/asset_library.py",
-      "ordinal": 539
+      "ordinal": 541
     },
     {
       "method": "DELETE",
@@ -5409,7 +5429,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/asset_library.py",
-      "ordinal": 540
+      "ordinal": 542
     },
     {
       "method": "HEAD",
@@ -5419,7 +5439,7 @@
       "response_model": null,
       "include_in_schema": false,
       "source": "app/routers/asset_library.py",
-      "ordinal": 541
+      "ordinal": 543
     },
     {
       "method": "GET",
@@ -5429,7 +5449,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/asset_library.py",
-      "ordinal": 542
+      "ordinal": 544
     },
     {
       "method": "POST",
@@ -5439,7 +5459,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/writing_guide.py",
-      "ordinal": 543
+      "ordinal": 545
     },
     {
       "method": "GET",
@@ -5449,7 +5469,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/scene_packages.py",
-      "ordinal": 544
+      "ordinal": 546
     },
     {
       "method": "POST",
@@ -5459,7 +5479,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/scene_packages.py",
-      "ordinal": 545
+      "ordinal": 547
     },
     {
       "method": "POST",
@@ -5469,7 +5489,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/scene_packages.py",
-      "ordinal": 546
+      "ordinal": 548
     },
     {
       "method": "POST",
@@ -5479,7 +5499,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/routers/scene_packages.py",
-      "ordinal": 547
+      "ordinal": 549
     },
     {
       "method": "GET",
@@ -5489,7 +5509,7 @@
       "response_model": null,
       "include_in_schema": null,
       "source": "app/_launch_runtime.py",
-      "ordinal": 548
+      "ordinal": 550
     }
   ]
 }
