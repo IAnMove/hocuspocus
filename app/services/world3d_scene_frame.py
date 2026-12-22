@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 import math
+import re
 
 from services.world3d_blank_scene import CAMERA_FAMILIES, blank_document
 
@@ -63,6 +64,22 @@ def set_frame(document: dict, changes: dict) -> None:
         if changes["fps"] not in FPS:
             raise _refuse("invalid_frame", "fps is 24, 30 or 60")
         document["fps"] = changes["fps"]
+
+
+def _hex(value, key: str) -> str:
+    if not (isinstance(value, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", value)):
+        raise ValueError(f"{key} is a colour #rrggbb")
+    return value
+
+
+def set_sky(document: dict, value) -> None:
+    """The plain colour behind the scene. A named light only changes the lamps, so a night needs a dark sky too."""
+    document["screenBackdrop"] = {"sfx": [], **(document.get("screenBackdrop") or {}), "color": _hex(value, "sky")}
+
+
+def set_ground(document: dict, value) -> None:
+    document["environment"] = {"reflectiveFloor": False, "platform": False, "bloom": 0, **(document.get("environment") or {}),
+                               "floorColor": _hex(value, "ground")}
 
 
 def settle_world_framing(document: dict) -> None:

@@ -35,7 +35,7 @@ from services.world3d_scene_layout import scene_layout
 from services.world3d_scene_motion import bind_motion, retime as retime_motion
 from services.world3d_rest_fields import bind_declared, check_removable
 from services.world3d_rest_place import resolve_placing
-from services.world3d_scene_frame import set_frame, settle_world_framing
+from services.world3d_scene_frame import set_frame, set_ground, set_sky, settle_world_framing
 from services.world3d_world_fx import set_world_fx, world_fx_view
 from services.world3d_stage_cards import is_stage
 from services.world3d_stage_documents import BASE as STAGE_BASE, DUST_ID, stage_document
@@ -283,7 +283,8 @@ def _set_camera_template(document: dict, template_id) -> list[str]:
     return apply_camera_template(document, compile_template_document(template_id))
 
 
-_MODIFIERS = (("light", set_light, "invalid_light"), ("lens", apply_lens, "invalid_lens"), ("grade", apply_grade, "invalid_grade"))
+_MODIFIERS = (("light", set_light, "invalid_light"), ("lens", apply_lens, "invalid_lens"), ("grade", apply_grade, "invalid_grade"),
+              ("sky", set_sky, "invalid_sky"), ("ground", set_ground, "invalid_ground"))
 
 
 def _set_modifiers(document: dict, changes: dict) -> None:

@@ -67,6 +67,7 @@ Add the objects and the camera in one patch. Distances are metres: x right, y up
     {"object_id": "lamp", "add": true, "furniture": {"kind": "streetlamp"}, "position": [2.6, 0, 1]},
     {"object_id": "tree", "add": true, "furniture": {"kind": "tree"}, "position": [-3.4, 0, 0.5]}
   ],
+  "light": "night", "sky": "#1b2a5c", "ground": "#2a3354",
   "camera": {"fov": 40, "framing": {"space": "world",
     "from": [1, 1.7, 14], "to": [1, 4, 9], "lookFrom": [-1, 4.5, -4], "lookTo": [0.5, 7.5, -4]}}
 }}
@@ -76,6 +77,10 @@ Add the objects and the camera in one patch. Distances are metres: x right, y up
   Patch the same object again with one number changed to edit it.
 - **Your own GLB:** add `"fit": "native"` to keep its real size. Without it every model is drawn 1.7 m tall.
 - **A person:** make one with `model3d.blob.make`, then add it with `source_url`. To sit: `"rest": {"pose": "sit", "on": "sofa"}`.
+- **Light and sky:** `light` is a name (`noon golden overcast dusk night moonlight candle`...). It does not change the sky or the
+  floor: set `sky` and `ground` to match.
+- **A room:** the empty stage has no walls. Fill the background with furniture, keep the camera close, and choose a `sky` colour
+  that reads as a wall.
 - **A moving camera:** copy the `camera` above. `from`/`to` are where it is at the start and at the end,
   `lookFrom`/`lookTo` the point it looks at. Same metres as the objects. To fill the picture, stand about 1.5 times the height
   of the subject away from it.
