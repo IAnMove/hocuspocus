@@ -31,6 +31,7 @@ export const AGENT_ACTION_TYPES = [
   'review_character_animation',
   'set_voice_band',
   'create_character',
+  'set_character_model3d',
   'media_tool',
   'lipsync_redo',
   'open_story_section',

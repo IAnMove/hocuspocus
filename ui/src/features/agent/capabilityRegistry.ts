@@ -55,6 +55,7 @@ import { registerCharacterAnimationCapabilities } from './characterAnimationCapa
 import { registerCharacterFaceCapabilities } from './characterFaceCapabilities'
 import { registerVoiceBandCapabilities } from './voiceBandCapabilities'
 import { registerCharacterCreateCapabilities } from './characterCreateCapabilities'
+import { registerCharacterModel3dCapabilities } from './characterModel3dCapabilities'
 import { registerMediaToolCapabilities } from './mediaToolCapabilities'
 import { registerLipsyncRedoCapabilities } from './lipsyncRedoCapabilities'
 import { registerWorld3DTemplateCapabilities } from './world3dTemplateCapabilities'
@@ -1234,6 +1235,7 @@ registerCharacterAnimationCapabilities(defineCapability)
 registerCharacterFaceCapabilities(defineCapability)
 registerVoiceBandCapabilities(defineCapability)
 registerCharacterCreateCapabilities(defineCapability)
+registerCharacterModel3dCapabilities(defineCapability)
 registerMediaToolCapabilities(defineCapability)
 registerLipsyncRedoCapabilities(defineCapability)
 registerStudioCapabilities(defineCapability)

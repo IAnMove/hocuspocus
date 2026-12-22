@@ -44,9 +44,23 @@ def _design(item: dict, data: dict) -> dict:
         design["template"] = preset
     if "template" in design and design["template"] not in data["presets"]:
         raise World3DSceneError("workshop_preset", "Choose a LowPoly64 preset from world3d.workshop.catalog")
-    if not any(design.get(key) for key in ("template", "parts", "program")):
-        raise World3DSceneError("workshop_design", "Use a preset or a LowPoly64 design with parts or a program")
-    return {"design": design, "animate": item.get("action") != "still"}
+    if not any(design.get(key) for key in ("template", "parts", "program", "draw")):
+        raise World3DSceneError("workshop_design", "Use a preset or a LowPoly64 design with draw, parts or a program")
+    return {"design": design, "animate": item.get("action") != "still", **_surface(item, design, data)}
+
+
+def _surface(item: dict, design: dict, data: dict) -> dict:
+    """The fields a drawing or a finish adds. A recipe without them builds exactly the model it always did."""
+    drawn = "draw" in design
+    if drawn and {"template", "parts", "program"} & set(design):
+        raise World3DSceneError("workshop_design", "A drawing takes name, palette, anchors and draw, without preset, parts or program")
+    if "subject" in item and not drawn:
+        raise World3DSceneError("workshop_recipe", "subject belongs to a design with draw")
+    if not drawn and "finish" not in item:
+        return {}
+    catalog.need_drawing(data)
+    chosen = {"finish": item.get("finish", catalog.FINISH)}
+    return {**chosen, "subject": item.get("subject", "object")} if drawn else chosen
 
 
 def _customize(recipe: dict, changes: dict) -> dict:
@@ -60,7 +74,7 @@ def _customize(recipe: dict, changes: dict) -> dict:
 
 
 def _actor(item: dict, tool: runtime.Provider, data: dict) -> dict:
-    if "design" in item or item.get("action") == "motion":
+    if {"design", "finish", "subject"} & set(item) or item.get("action") == "motion":
         raise World3DSceneError("workshop_recipe", "Skell takes an actor recipe and an action from its catalog")
     preset = item.get("preset")
     if not preset and not item.get("recipe"):
@@ -90,7 +104,7 @@ def generate(tool: runtime.Provider, payload: dict, name: str):
     report, frames = runtime.invoke(tool, payload)
     try:
         if tool.source == "lowpoly64":
-            return lowpoly(name, report)
+            return lowpoly(name, report, frames)
         return skell(name, payload["action"], report, frames)
     except World3DSceneError:
         raise

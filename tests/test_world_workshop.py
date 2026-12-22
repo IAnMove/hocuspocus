@@ -13,7 +13,7 @@ from services.world3d_template_commands import command_catalog
 from services.world_workshop import catalog, production, runtime
 from services.world_workshop.commands import CATALOG, COMPOSE, MAKE
 from tests.test_world3d_templates import call, client_for, post
-from tests.test_world_workshop_models import actor_report, object_report, unpack
+from tests.test_world_workshop_models import STROKES, actor_report, drawn_glb, object_report, unpack
 
 
 @pytest.fixture
@@ -204,3 +204,27 @@ def test_terminal_submits_the_same_intent_and_selected_workspace(tmp_path, monke
                       {"operation": COMPOSE, "version": 1, "intent_id": "repeat",
                        "input": {"workspace": "studio", "items": [{"id": "luz", **LUZ}]}})]
     assert "repeat" in capsys.readouterr().err
+
+
+def test_a_drawing_goes_from_the_guide_to_a_model_through_the_shared_commands(lab, monkeypatch):
+    client, folder, _ = lab
+    sent = []
+
+    def tool(_, request):
+        sent.append(request)
+        if "guide" in request:
+            return {"guide": "Draw with strokes."}, b""
+        return {"glb": True, "bounds": {"size": [1, 1, 0]}, "triangles": 1}, drawn_glb(clip=True)
+
+    monkeypatch.setattr(runtime, "invoke", tool)
+    monkeypatch.setattr(catalog, "features", lambda _: {"presets": ["windmill"], "shapes": [], "components": [], "limits": {}, "drawing": True})
+    guide = call(client, CATALOG, {"guide": "object"}, mcp=True)["result"]
+    assert guide == {"subject": "object", "finish": "ps2plus", "technique": "relief", "guide": "Draw with strokes."}
+    listed = call(client, CATALOG, {"source": "lowpoly64"})["result"]["providers"]["lowpoly64"]
+    assert "ps3" in listed["finishes"] and listed["subjects"] == ["object", "actor", "set"]
+    args = {"source": "lowpoly64", "design": STROKES, "finish": "ps3", "height": 2}
+    made = call(client, MAKE, args, "box", mcp=True)["result"]
+    assert sent[-1] == {"design": STROKES, "animate": True, "finish": "ps3", "subject": "object"}
+    assert (folder / made["model"]["file"]).read_bytes() == drawn_glb(clip=True)
+    assert made["binding"]["height"] == 2 and made["binding"]["clipPlayback"]["loop"] is True
+    assert post(client, MAKE, {**LUZ, "finish": "ps3"}, "actor").status_code == 422

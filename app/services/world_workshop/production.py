@@ -47,7 +47,9 @@ def _description(item: dict, asset: Asset, workspace: str) -> dict:
     if model.style:
         result["style"] = model.style
     if model.clip:
-        result.update(clip={"index": 0, "name": model.clip}, action=model.clip.lower(), seconds=model.seconds)
+        # LowPoly64 names a clip after its moving part. It is always the object's own cycle.
+        action = "motion" if asset.source == "lowpoly64" else model.clip.lower()
+        result.update(clip={"index": 0, "name": model.clip}, action=action, seconds=model.seconds)
     if model.speed:
         result["pace"] = round(model.speed * ratio, 5)
     return result

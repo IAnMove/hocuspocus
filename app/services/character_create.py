@@ -30,6 +30,7 @@ from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
+from services.character_models3d import apply_models3d, model_url
 from services.character_kit_library import (
     PERSON_KINDS,
     CharacterKitRevisionConflict,
@@ -165,6 +166,19 @@ def _apply_favorite(kit: dict[str, Any], request: dict[str, Any], workspace: str
         raise CharacterCreateError("favoritePicture must be one of the character's own pictures")
     else:
         kit.pop("favoritePicture", None)
+
+
+def _apply_models3d(kit: dict[str, Any], request: dict[str, Any], workspace: str, ctx: CreateContext) -> None:
+    """``models3d``: the character's bust and body GLB, each set to a model URL or removed with ``""``."""
+    if "models3d" not in request:
+        return
+    try:
+        apply_models3d(kit, request["models3d"],
+                       lambda url: model_url(url, workspace, ctx.workspace_dir, ctx.workspace_names, ctx.uploads_dir))
+    except FileNotFoundError as exc:
+        raise CharacterCreateError(f"3D model not found: {exc}", 404) from exc
+    except ValueError as exc:
+        raise CharacterCreateError(str(exc)) from exc
 
 
 def same_name(name: str) -> str:
@@ -375,6 +389,8 @@ def create_character(request: dict[str, Any], ctx: CreateContext) -> dict[str, A
     if not isinstance(request.get("makeActive", True), bool):
         raise CharacterCreateError("makeActive must be boolean")
     photos, tags = _photos(request.get("photos", []), request.get("photoTags", []), ctx)
+    models: dict[str, Any] = {}
+    _apply_models3d(models, request, workspace, ctx)
     identity = uuid.uuid4().hex
     voice, voice_report, warnings = _voice(request.get("voice"), name, ctx)
     for _attempt in range(3):
@@ -387,6 +403,7 @@ def create_character(request: dict[str, Any], ctx: CreateContext) -> dict[str, A
         if tags:
             kit["portraitTags"] = tags
         _apply_favorite(kit, request, workspace, ctx)
+        kit.update(models)
         try:
             saved = patch_character_kit(folder, kit["id"], kit, base_revision=library["revision"],
                                         make_active=bool(request.get("makeActive", True)))
@@ -442,6 +459,7 @@ def update_character(kit_id: str, request: dict[str, Any], ctx: CreateContext) -
     if "photos" in request:
         kit["portraitPhotos"], kit["portraitTags"] = _photos(request["photos"], request.get("photoTags", []), ctx)
     _apply_favorite(kit, request, workspace, ctx)
+    _apply_models3d(kit, request, workspace, ctx)
     report = _edit_voice(kit, request["voice"], ctx) if "voice" in request else None
     kit["updatedAt"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     try:
