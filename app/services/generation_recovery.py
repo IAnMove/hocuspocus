@@ -8,8 +8,7 @@ is a forwarder: tests replace that name on the server module after import.
 import threading
 import time
 
-from services.cpu_speech import is_cpu_speech_params
-from services.remote_image_generation import is_remote_image_params
+from services.generation_lane import leaves_gpu_alone
 
 # Injected by bind(); None until the full server binds them.
 _cancel_h3_idle_release = None
@@ -102,19 +101,14 @@ def _queue_recovered_generation(record: dict):
         recovered=True,
         reserve_generation=not isinstance(
             params.get("_h3_window_plan_pending"), dict,
-        ) and not _leaves_gpu_alone(params),
+        ) and not leaves_gpu_alone(params),
         provenance=record.get("provenance") if isinstance(record.get("provenance"), dict) else None,
     )
     _jobs[job_id] = job
     _persist_generation_job(job)
-    if not _leaves_gpu_alone(params):
+    if not leaves_gpu_alone(params):
         _cancel_h3_idle_release()
     return job, True
-
-def _leaves_gpu_alone(params) -> bool:
-    """A remote picture or a voice on the processor: neither waits for the local GPU queue nor wakes it."""
-    return is_remote_image_params(params) or is_cpu_speech_params(params)
-
 
 def resume_generation_queue():
     """Requeue persisted requests in their original submission order.
