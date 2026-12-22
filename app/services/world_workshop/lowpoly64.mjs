@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 
 const [root, folder] = process.argv.slice(2)
 const entry = pathToFileURL(join(root, 'object-api.js'))
-const { capabilities, compile, sampleMotion, draw, drawingGuide, exportGLB } = await import(entry.href)
+const { capabilities, compile, inspect, sampleMotion, draw, drawingGuide, exportGLB } = await import(entry.href)
 const { Matrix4, Quaternion, Vector3 } = createRequire(entry)('three')
 const request = JSON.parse(readFileSync(join(folder, 'request.json'), 'utf8'))
 
@@ -54,7 +54,7 @@ function finished({ design, finish, subject, animate }) {
   const result = exportGLB(recipe, { animation: animate })
   if (!result.ok) return refusal(result)
   writeFileSync(join(folder, 'frames.bin'), result.glb)
-  return { glb: true, bounds: result.bounds, triangles: result.stats.triangles }
+  return { glb: true, bounds: (drawn ?? inspect(recipe)).bounds, triangles: result.stats.triangles }
 }
 
 function make({ design, animate }) {
