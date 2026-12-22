@@ -8,6 +8,11 @@ from __future__ import annotations
 import json
 import os
 
+from services.short_cache import ShortCache
+
+# The report walks every output folder and weight file (seconds), so it is reused briefly.
+usage_cache = ShortCache(ttl=60.0)
+
 
 def configure(
     *,
@@ -27,6 +32,12 @@ def configure(
     _variant_group_filenames = variant_group_filenames
     _resolve_lora_root = resolve_lora_root
     _linked_lora_roots = linked_lora_roots
+
+
+def cached_storage_usage(refresh: bool = False):
+    """``storage_usage`` reused for a minute. ``refresh`` scans again."""
+    base = str(wgp.server_config.get("save_path", "outputs"))
+    return usage_cache.get(base, storage_usage, refresh=refresh)
 
 
 def storage_usage():
