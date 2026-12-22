@@ -57,6 +57,8 @@ def check_cpu_speech(params: dict[str, Any]) -> None:
         raise ValueError(f"speech_device cpu works with {' and '.join(sorted(VOXCPM2_MODELS))}")
     if params.get("tts_dynaudnorm"):
         raise ValueError("Smooth speaker volumes is not available for a voice made on the processor")
+    if params.get("voice_clone_enabled"):
+        raise ValueError("Voice conversion (SeedVC) needs the graphics card: turn it off for a voice made on the processor")
     if int(params.get("repeat_generation") or 1) != 1:
         raise ValueError("A voice made on the processor is one take per job")
     if not execution_mode.policy().simulated and weights_folder() is None:

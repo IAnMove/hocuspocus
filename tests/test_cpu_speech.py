@@ -91,7 +91,7 @@ def test_the_real_process_cannot_see_the_graphics_card_or_the_network(monkeypatc
 
 @pytest.mark.parametrize("params, said", [
     ({"model_type": "qwen3_tts_base"}, "voxcpm2_base"), ({"model_type": "voxcpm2_base", "tts_dynaudnorm": True}, "Smooth"),
-    ({"model_type": "voxcpm2_base", "repeat_generation": 3}, "one take"),
+    ({"model_type": "voxcpm2_base", "repeat_generation": 3}, "one take"), ({"model_type": "voxcpm2_base", "voice_clone_enabled": True}, "SeedVC"),
 ])
 def test_what_the_processor_cannot_do_is_refused_before_a_job_exists(monkeypatch, params, said):
     monkeypatch.setattr(cpu_speech, "weights_folder", lambda: "/weights")

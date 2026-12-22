@@ -28,3 +28,10 @@ test('Only a voice that can be made on the processor offers it, and the choice r
   assert.equal(useStore.getState().params.speech_device, undefined)
   cleanup()
 })
+
+test('a choice left in the form does not travel with other work', async () => {
+  const { speechDeviceFor } = await import('../src/features/studio/speechDevice.ts')
+  const form = (generationMode: string, audioSubMode: string) => speechDeviceFor({ generationMode, audioSubMode, params: { speech_device: 'cpu' } })
+  assert.equal(form('audio', 'speech'), 'cpu')
+  for (const [mode, sub] of [['image', 'speech'], ['video', 'speech'], ['audio', 'music'], ['audio', 'sfx']]) assert.equal(form(mode, sub), undefined)
+})

@@ -480,7 +480,7 @@
   },
   "advanced": {
     "cpuVoice": "Hacer esta voz con el procesador",
-    "cpuVoiceHelp": "Unas diez veces más lento que el tiempo real, pero la tarjeta gráfica queda libre. Usa hasta 9 GB de memoria mientras trabaja.",
+    "cpuVoiceHelp": "Unas diez veces más lento que el tiempo real, pero la tarjeta gráfica queda libre. Usa unos 12 GB de memoria mientras trabaja.",
     "title": "Ajustes avanzados",
     "presets": "Presets",
     "saveCurrent": "Guardar actual",
