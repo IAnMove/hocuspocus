@@ -8,6 +8,7 @@ const GEOMETRY_KEYS = {
   intersects: 'geometryIntersects',
   camera_inside: 'geometryCameraInside',
   out_of_frame: 'geometryOutOfFrame',
+  hidden: 'geometryHidden',
 } as const
 
 const QA_KEYS = {

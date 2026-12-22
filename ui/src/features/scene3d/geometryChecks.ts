@@ -22,7 +22,7 @@ export type GeometrySlotSample = {
   visible: boolean
 }
 export type GeometrySample = { t: number; camera: Vec3; slots: GeometrySlotSample[] }
-export type GeometryCode = 'below_floor' | 'floating' | 'intersects' | 'camera_inside' | 'out_of_frame'
+export type GeometryCode = 'below_floor' | 'floating' | 'intersects' | 'camera_inside' | 'out_of_frame' | 'hidden'
 export type GeometryWarning = {
   code: GeometryCode
   severity: 'watch' | 'fail'
@@ -39,8 +39,10 @@ const FLOAT = 0.04          // of the character's height over its ground
 const FLOAT_HOLD = 0.6      // seconds in the air before it is floating rather than a jump
 const OVERLAP = 0.25        // of the smaller box's volume shared with another body
 const OUT_HOLD = 0.5        // seconds out of frame before it is worth a warning
+const HIDDEN_HOLD = 0.5     // seconds behind something before it is worth a warning
+const SIGHT_HEIGHTS = [0.9, 0.7, 0.5]   // of the character's height: the head, the chest and the waist
 const SEVERITY: Record<GeometryCode, 'watch' | 'fail'> = {
-  below_floor: 'fail', camera_inside: 'fail', floating: 'watch', intersects: 'watch', out_of_frame: 'watch',
+  below_floor: 'fail', camera_inside: 'fail', floating: 'watch', intersects: 'watch', out_of_frame: 'watch', hidden: 'watch',
 }
 
 /** Sample times: every quarter second, at most 240 samples, always including the last moment. */
@@ -70,13 +72,15 @@ export function checkGeometry(samples: readonly GeometrySample[], rests: Record<
     entry.times.push(t)
     flags.set(key, entry)
   }
-  for (const sample of samples) {
+  for (const raw of samples) {
+    const sample = withoutPlaces(raw)
     for (const slot of sample.slots) {
       checkGround(slot, sample.t, flag)
       if (slot.character && !slot.visible) flag('out_of_frame', slot.id, sample.t, 'the character is outside the camera view')
       if (containsCamera(sample.camera, slot)) flag('camera_inside', slot.id, sample.t, 'the camera is inside this model')
     }
     checkOverlaps(sample, flag, rests)
+    checkHidden(sample, flag)
   }
   const step = stepOf(samples)
   const warnings = [...flags.values()].flatMap(entry => intervals(entry.times, step)
@@ -85,6 +89,14 @@ export function checkGeometry(samples: readonly GeometrySample[], rests: Record<
   warnings.sort((a, b) => a.start - b.start || a.code.localeCompare(b.code))
   const verdict = warnings.some(item => item.severity === 'fail') ? 'fail' : warnings.length ? 'watch' : 'ok'
   return { verdict, samples: samples.length, warnings }
+}
+
+/** A part around both the camera and a character is the place they are in (a room or a street in one mesh), not an obstacle. */
+function withoutPlaces(sample: GeometrySample): GeometrySample {
+  const middles = sample.slots.filter(slot => slot.character)
+    .map(({ min, max }): Vec3 => [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2])
+  const place = (part: GeometryPart) => inside(sample.camera, part, 0) && middles.some(middle => inside(middle, part, 0))
+  return { ...sample, slots: sample.slots.map(slot => slot.parts?.some(place) ? { ...slot, parts: slot.parts.filter(part => !place(part)) } : slot) }
 }
 
 type Flag = (code: GeometryCode, slot: string, t: number, detail: string, other?: string) => void
@@ -110,6 +122,38 @@ function checkOverlaps(sample: GeometrySample, flag: Flag, rests: Record<string,
       }
     }
   }
+}
+
+/** A visible character whose head, chest and waist are all behind other models. */
+function checkHidden({ camera, slots, t }: GeometrySample, flag: Flag) {
+  for (const slot of slots) {
+    if (!slot.character || !slot.visible) continue
+    const middle = (axis: number) => (slot.min[axis] + slot.max[axis]) / 2
+    const targets = SIGHT_HEIGHTS.map((share): Vec3 => [middle(0), slot.min[1] + (slot.max[1] - slot.min[1]) * share, middle(2)])
+    const others = slots.filter(other => other.id !== slot.id)
+    const blockers = targets.map(target => others.find(other => blocksSight(camera, target, other)))
+    if (blockers.every(Boolean)) flag('hidden', slot.id, t, 'something stands between the camera and this character', blockers[0]!.id)
+  }
+}
+
+/** Only solid parts block. A model without parts is one loose box, and a box around either end (a room, a street) is not in between. */
+function blocksSight(camera: Vec3, target: Vec3, other: GeometrySlotSample): boolean {
+  return (other.parts ?? []).some(part => !inside(camera, part, 0) && !inside(target, part, 0) && crosses(camera, target, part))
+}
+
+function crosses(from: Vec3, to: Vec3, box: GeometryPart): boolean {
+  let enter = 0, leave = 1
+  for (let axis = 0; axis < 3; axis++) {
+    const step = to[axis] - from[axis]
+    if (Math.abs(step) < 1e-9) {
+      if (from[axis] < box.min[axis] || from[axis] > box.max[axis]) return false
+      continue
+    }
+    const a = (box.min[axis] - from[axis]) / step, b = (box.max[axis] - from[axis]) / step
+    enter = Math.max(enter, Math.min(a, b))
+    leave = Math.min(leave, Math.max(a, b))
+  }
+  return enter < leave
 }
 
 function containsCamera(camera: Vec3, slot: GeometrySlotSample) {
@@ -159,5 +203,6 @@ function intervals(times: readonly number[], step: number): [number, number][] {
 function long(code: GeometryCode, length: number): boolean {
   if (code === 'floating') return length >= FLOAT_HOLD
   if (code === 'out_of_frame') return length >= OUT_HOLD
+  if (code === 'hidden') return length >= HIDDEN_HOLD
   return true
 }

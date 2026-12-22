@@ -82,7 +82,9 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
                               "montage, including comic.frame and comic.text, are montages.save. Export ignores comic."),
     "montages.export.status": ({"job_id": {"type": "string", "minLength": 1, "maxLength": 80}, "workspace": WORKSPACE},
                                ["job_id"], False,
-                               "Read a montage export job: status, progress, filename and url when completed. "
+                               "Read a montage export job: status, progress, filename and url when completed, and qa: the automatic check of "
+                               "the finished file (black or held picture, silence, clipped or very quiet sound, each with the clip's "
+                               "name). completed means the file is written; read qa before calling it done. "
                                "workspace is optional, same string as the other montage commands; job_id still selects the job."),
 }
 

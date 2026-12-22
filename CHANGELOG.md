@@ -6,6 +6,8 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 ## [Unreleased]
 
+**A 3D export no longer comes out black.** When the graphics card drops the picture, the export starts again with less antialiasing, and fails with a clear message if that is not enough. Finished scenes and montages are now [checked by themselves](docs/development/VIDEO3D_GEOMETRY_CHECKS.md) for black or still pictures and wrong length; the result is in the task message, the review panel and the receipt. The review also says when a character is hidden behind something.
+
 **One favorite picture per character.** In the character details, click **Make favorite** under a drawing, pose or photo. Agents (`characters.find`, the new `characters.favorite`), shot references, the Story Lab still and the «From character» dialog take that picture first. New animations start from it when it is the base or identity drawing. See [The favorite picture](docs/character-kits/HOWUSEIT.md#the-favorite-picture).
 
 **See every character at once.** Character Creator now has two tabs. [Create character](docs/character-kits/HOWUSEIT.md#load-or-create-a-profile) makes or edits a character. View characters lists the characters of every workspace as rows, with filters for workspace, kind, pictures, voices, voice language and model, lip sync, blink and 3D readiness, use, creation date and description. Click a row to edit that character and see its drawings, poses and voices. `GET /api/v1/character-kits/references` and `characters.find` now return `traits`. Characters saved before identities open again instead of reporting that they no longer exist.

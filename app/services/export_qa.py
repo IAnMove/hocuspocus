@@ -37,6 +37,9 @@ _BLACK_MAX_CHANNEL = 12
 _AUDIO_FILTER = "silencedetect=n=-50dB:d=0.4,astats=metadata=1:reset=0,ebur128"
 
 
+_PROBE_SECONDS = 120.0
+
+
 class ExportQaError(ValueError):
     def __init__(self, code: str, message: str, status: int = 422) -> None:
         super().__init__(message)
@@ -77,8 +80,9 @@ def probe(
     target_lufs: float = TARGET_LUFS,
     expected_duration: float | None = None,
     expected_fps: int | None = None,
+    sound: bool = True,
 ) -> dict[str, Any]:
-    """Run the file probes. Never raises for a bad picture or a bad mix."""
+    """Run the file probes. Never raises for a bad picture or a bad mix. ``sound=False`` leaves the mix unjudged."""
     ffmpeg, ffprobe = ffmpeg_bin(), ffprobe_bin()
     if not ffmpeg or not ffprobe or not os.path.isfile(path):
         return _unreliable("probe_unavailable")
@@ -90,6 +94,7 @@ def probe(
     reported_fps = media.get("fps")
     window_fps = float(reported_fps if isinstance(reported_fps, (int, float)) else expected_fps or 25.0)
     windows = _shots(shots, duration)
+    patience = max(_PROBE_SECONDS, duration * 4)      # a long episode or a 4K master decodes slowly
     warnings: list[dict[str, Any]] = []
     notes: list[dict[str, Any]] = []
     measured: dict[str, Any] = {"duration": round(duration, 3)}
@@ -97,20 +102,20 @@ def probe(
         measured["fps"] = round(float(reported_fps), 3)
     if media.get("video"):
         try:
-            found, dark = _video_warnings(path, ffmpeg, windows, window_fps)
+            found, dark = _video_warnings(path, ffmpeg, windows, window_fps, patience)
         except (OSError, subprocess.TimeoutExpired):
             return _unreliable("probe_failed")
         warnings.extend(found)
         notes.extend(dark)
-    if media.get("audio"):
+    if sound and media.get("audio"):
         try:
-            audio_warnings, levels = _audio_warnings(path, ffmpeg, windows, float(target_lufs))
+            audio_warnings, levels = _audio_warnings(path, ffmpeg, windows, float(target_lufs), patience)
         except (OSError, subprocess.TimeoutExpired):
             return _unreliable("probe_failed")
         warnings.extend(audio_warnings)
         measured.update(levels)
     warnings.extend(_timing_warnings(media, expected_duration, expected_fps))
-    report: dict[str, Any] = {"verdict": _verdict(warnings), "warnings": warnings, "measured": measured}
+    report: dict[str, Any] = {"verdict": verdict_of(warnings), "warnings": warnings, "measured": measured}
     if notes:
         report["notes"] = notes
     return report
@@ -210,7 +215,7 @@ def _unreliable(reason: str) -> dict[str, Any]:
     return {"verdict": "unreliable", "warnings": [], "measured": {}, "reason": reason}
 
 
-def _verdict(warnings: list[dict[str, Any]]) -> str:
+def verdict_of(warnings: list[dict[str, Any]]) -> str:
     codes = {item["code"] for item in warnings}
     if codes & FAIL_CODES:
         return "fail"
@@ -313,7 +318,7 @@ def _ratio(value: str) -> float | None:
         return None
 
 
-def _run(binary: str, args: list[str], timeout: int = 120) -> subprocess.CompletedProcess[str]:
+def _run(binary: str, args: list[str], timeout: float = _PROBE_SECONDS) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [binary, *args],
         stdout=subprocess.PIPE,
@@ -332,9 +337,9 @@ def _message(line: str) -> str:
 
 
 def _video_warnings(
-    path: str, ffmpeg: str, windows: list[dict], fps: float,
+    path: str, ffmpeg: str, windows: list[dict], fps: float, timeout: float,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    result = _run(ffmpeg, ["-hide_banner", "-i", path, "-vf", _VIDEO_FILTER, "-an", "-f", "null", "-"])
+    result = _run(ffmpeg, ["-hide_banner", "-i", path, "-vf", _VIDEO_FILTER, "-an", "-f", "null", "-"], timeout)
     if result.returncode != 0:
         raise OSError("video probe failed")
     lines = result.stderr.splitlines()
@@ -442,9 +447,9 @@ def _jump_warnings(lines: list[str], windows: list[dict], fps: float) -> list[di
 
 
 def _audio_warnings(
-    path: str, ffmpeg: str, windows: list[dict], target_lufs: float,
+    path: str, ffmpeg: str, windows: list[dict], target_lufs: float, timeout: float,
 ) -> tuple[list[dict[str, Any]], dict[str, float]]:
-    result = _run(ffmpeg, ["-hide_banner", "-i", path, "-af", _AUDIO_FILTER, "-vn", "-f", "null", "-"])
+    result = _run(ffmpeg, ["-hide_banner", "-i", path, "-af", _AUDIO_FILTER, "-vn", "-f", "null", "-"], timeout)
     if result.returncode != 0:
         raise OSError("audio probe failed")
     lines = result.stderr.splitlines()
