@@ -16,6 +16,7 @@ from typing import Any
 
 from .character_animations import CharacterAnimationError, normalize_kit_animations
 from .character_face_patch import normalize_character_face_patch
+from .character_models3d import stored_models3d
 from .character_reference_tags import portrait_tags, reference_tags
 from .character_speech_definition import normalize_speech3d, normalize_character_voice, normalize_character_voices_by_language
 from .pose_facing import normalize_facing
@@ -310,6 +311,8 @@ def _identity_fields(value: dict[str, Any]) -> dict[str, Any]:
         result["personKind"] = value["personKind"]
     if value.get("favoritePicture"):
         result["favoritePicture"] = favorite_picture(value["favoritePicture"])
+    if value.get("models3d"):
+        result["models3d"] = stored_models3d(value["models3d"])
     return result
 
 

@@ -134,3 +134,48 @@ test('the whole index is read in pages and a row without pictures or voices gets
     assert.deepEqual([list.characters[500].pictures, list.characters[500].voices], [[], []])
   } finally { globalThis.fetch = original }
 })
+
+test('the details show the character’s own 3D bust and body and add or remove each one with the profile edit', async () => {
+  const { render, screen, fireEvent, waitFor, cleanup } = await import('@testing-library/react')
+  const { CharacterProfileOverview } = await import('../src/features/characters/CharacterProfileOverview')
+  const row = { workspace: 'series', id: 'old', identityId: 'series:old', name: 'Old Timer', style: 'cutout', createdAt: '2026-09-01T00:00:00Z',
+    createdAtExact: true, useCount: 0, lastUsedAt: '', cover: '', pictures: [], voices: [],
+    traits: { mouthShapes: 0, blink: false, model3d: false }, models3d: { bust: '/api/v1/uploads/bust.glb' } }
+  const original = globalThis.fetch
+  const patches: Record<string, unknown>[] = [], saved: number[] = []
+  globalThis.fetch = async (url, init) => {
+    const target = new URL(String(url), 'http://localhost')
+    if (target.pathname === '/api/v1/upload') return Response.json({ filename: 'u.glb', path: '/uploads/u.glb', url: '/api/v1/uploads/u.glb' })
+    if (init?.method === 'PATCH') {
+      patches.push(JSON.parse(String(init.body)))
+      return Response.json({ updated: true, workspace: 'series', revision: 5 + patches.length, character: { id: 'old', name: 'Old Timer' }, warnings: [] })
+    }
+    if (target.pathname.endsWith('/references')) return Response.json({ total: 1, characters: [row], workspaces: [] })
+    throw new Error(`unexpected ${target}`)
+  }
+  try {
+    const control = { revision: 5, locked: false, onSaved: (result: { revision: number }) => { saved.push(result.revision) } }
+    const view = render(<CharacterProfileOverview workspace="series" kitId="old" favorite={control} />)
+    assert.ok(await screen.findByText('3D models'))
+    assert.ok(screen.getByText('Bust · portrait') && screen.getByText('Body · T or A pose'))
+    assert.ok(screen.getByText('3D bust'))
+    assert.ok(screen.getByText('No model yet'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the 3D model: Bust · portrait' }))
+    await waitFor(() => assert.equal(patches.length, 1))
+    assert.deepEqual(patches[0], { workspace: 'series', baseRevision: 5, models3d: { bust: '' } })
+
+    // A GLB from the computer is uploaded first, then the body points at it.
+    const input = screen.getByLabelText('Add a GLB: Body · T or A pose', { selector: 'input' })
+    fireEvent.change(input, { target: { files: [new File([new Uint8Array([103, 108, 84, 70])], 'cuerpo.glb')] } })
+    await waitFor(() => assert.equal(patches.length, 2))
+    assert.deepEqual(patches[1], { workspace: 'series', baseRevision: 5, models3d: { body: '/api/v1/uploads/u.glb' } })
+    assert.deepEqual(saved, [6, 7])
+
+    // Unsaved profile edits lock them, and say why.
+    view.rerender(<CharacterProfileOverview workspace="series" kitId="old" favorite={{ ...control, locked: true }} />)
+    const remove = screen.getByRole('button', { name: 'Remove the 3D model: Bust · portrait' }) as HTMLButtonElement
+    assert.equal(remove.disabled, true)
+    assert.equal(remove.title, 'Save or discard the profile changes first')
+  } finally { globalThis.fetch = original; cleanup() }
+})

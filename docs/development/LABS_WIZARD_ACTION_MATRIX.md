@@ -1419,6 +1419,13 @@ registered by `registerCharacterCreateCapabilities` in `ui/src/features/agent/ch
 the recording as URLs (uploads or workspace files). A name that already exists returns that character. Without a
 transcript, Whisper writes one. Coverage is in `ui/tests/agentCapabilityPorts.test.mjs`, `ui/tests/characterPersonCreator.test.tsx`
 and `tests/test_character_create.py`.
+`characters.model3d` (`set_character_model3d`) gives a saved character its own 3D bust or full body, or removes it, through
+`characterKit.setModel3d`, registered by `registerCharacterModel3dCapabilities` in
+`ui/src/features/agent/characterModel3dCapabilities.ts`. It sends `models3d` to
+`PATCH /api/v1/character-kits/library/kits/{kit_id}/profile`, the profile edit behind the MCP tool `characters.model3d` and
+the character details in Character Creator (`app/services/character_models3d.py`). The GLB stays where it is. It is not the
+`speech3d` Video 3D model. Coverage is in `ui/tests/characterModel3dWizard.test.ts`, `ui/tests/characterCreatorTabs.test.tsx`
+and `tests/test_character_create.py`.
 
 ## Media tools
 

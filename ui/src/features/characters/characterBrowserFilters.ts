@@ -20,7 +20,7 @@ export const FIXED_ORDER: Partial<Record<Facet, readonly string[]>> = {
   kind: ['real', 'inspired', 'fictional'],
   pictures: ['photos', 'drawing', 'poses', 'none'],
   voice: ['with', 'without'],
-  ready: ['mouths', 'blink', 'model3d', 'none'],
+  ready: ['mouths', 'blink', 'model3d', 'bust3d', 'body3d', 'none'],
   usage: ['used', 'never'],
   created: ['7', '30', '90', '365', 'older'],
   notes: ['with', 'without'],
@@ -44,6 +44,8 @@ function readyValues(row: CharacterReference): string[] {
     row.traits.mouthShapes > 0 && 'mouths',
     row.traits.blink && 'blink',
     row.traits.model3d && 'model3d',
+    row.models3d?.bust && 'bust3d',
+    row.models3d?.body && 'body3d',
   ].filter((value): value is string => Boolean(value))
   return values.length ? values : ['none']
 }

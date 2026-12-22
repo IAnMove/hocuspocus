@@ -128,11 +128,16 @@ function Voices({ row }: { row: CharacterReference }) {
 function Ready({ row }: { row: CharacterReference }) {
   const { t } = useUiTranslation('characters')
   const traits = row.traits
-  if (!traits || (!traits.mouthShapes && !traits.blink && !traits.model3d)) return <span className="text-text-muted">{t('browser.nothingReady')}</span>
+  const models = row.models3d ?? {}
+  if (!traits || (!traits.mouthShapes && !traits.blink && !traits.model3d && !models.bust && !models.body)) {
+    return <span className="text-text-muted">{t('browser.nothingReady')}</span>
+  }
   return <span className="inline-flex flex-wrap gap-x-2 gap-y-0.5">
     {traits.mouthShapes > 0 && <span className="inline-flex items-center gap-1"><MessageCircle size={11} aria-hidden />{t('browser.mouths', { count: traits.mouthShapes })}</span>}
     {traits.blink && <span className="inline-flex items-center gap-1"><Eye size={11} aria-hidden />{t('browser.blink')}</span>}
     {traits.model3d && <span className="inline-flex items-center gap-1"><Box size={11} aria-hidden />{t('browser.model3d')}</span>}
+    {models.bust && <span className="inline-flex items-center gap-1"><Box size={11} aria-hidden />{t('browser.bust3d')}</span>}
+    {models.body && <span className="inline-flex items-center gap-1"><Box size={11} aria-hidden />{t('browser.body3d')}</span>}
   </span>
 }
 

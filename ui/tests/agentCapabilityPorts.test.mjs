@@ -55,6 +55,7 @@ const AGENT_ACTIONS_IMPORTS = [
   './characterCreateCapabilities',
   './characterFaceCapabilities',
   './characterKitActions',
+  './characterModel3dCapabilities',
   './commandContract',
   // Action type only. Execution stays on the lipsyncRedo adapter.
   './lipsyncRedoCapabilities',
@@ -240,7 +241,7 @@ test('capabilities execute through adapters except the frozen legacy executors',
   )
   assert.ok(registered.some(item => item.name === 'prepare_series_episode' && item.risk === 'read'))
   assert.ok(registered.some(item => item.name === 'stage_series_episode' && item.confirmation === 'required'))
-  assert.equal(registered.length, 107) // create_character uses the Character Kit adapter; plan_3d_templates uses the world3dTemplates adapter; make_real_character, make_character_face, blob_make and anime_make use the Character Kit and model3d doors; room_sets stores a metric room; speech_analysis_engine uses the Video3D adapter; set_voice_band and make_character_animation_set use the Character Kit adapter; the two stage actions use the Series stage adapter; lipsync_redo uses the lipsyncRedo adapter.
+  assert.equal(registered.length, 108) // create_character and set_character_model3d use the Character Kit adapter; plan_3d_templates uses the world3dTemplates adapter; make_real_character, make_character_face, blob_make and anime_make use the Character Kit and model3d doors; room_sets stores a metric room; speech_analysis_engine uses the Video3D adapter; set_voice_band and make_character_animation_set use the Character Kit adapter; the two stage actions use the Series stage adapter; lipsync_redo uses the lipsyncRedo adapter.
   assert.ok(registered.some(item => item.name === 'set_voice_band'))
   assert.ok(registered.some(item => item.name === 'create_character'))
   assert.equal(legacy.length, 0)
