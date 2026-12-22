@@ -13,7 +13,7 @@ must move in every shot (the camera counts). Do not use the same place with the 
 
 ## 2. Record the lines
 
-One job per line. The first line invents the voice from a description:
+One job per line. If the graphics card is busy or full, add `"speech_device": "cpu"` to `params`: slower, same voice. The first line invents the voice from a description:
 
 <!-- call: generation.speech -->
 ```json
