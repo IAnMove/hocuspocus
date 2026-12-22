@@ -409,6 +409,7 @@ export async function prepareAudio(action: PrepareAudioCommand): Promise<Command
       prompt: action.prompt,
       negative_prompt: action.negativePrompt || '',
     }
+    if (action.speechDevice) params.speech_device = action.speechDevice === 'cpu' ? 'cpu' : undefined
     if (music) {
       params.alt_prompt = action.altPrompt ?? ''
       if (action.seed !== undefined) params.seed = action.seed
