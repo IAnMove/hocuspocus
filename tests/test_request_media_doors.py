@@ -9,9 +9,10 @@ import pytest
 from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
-from routers import blend, director
+from routers import blend, director, director_v2, llm, llm_director
 from routers.llm import create_llm_prompt_router
-from services import core_workspace, llm_service
+from services import core_workspace, director_v2_plan, llm_service
+from services.kernel import paths as kernel_paths
 from services.model3d_input_path import resolve_model3d_input_path
 from services.request_references import clean_pipeline_start, clean_visual_references, picture_list
 
@@ -98,6 +99,9 @@ def test_pipeline_start_refuses_essential_files_and_drops_the_rest(box, bad: str
     assert shot["image_path"] == box.upload and shot["prepared_keyframe_path"] is None
     assert shot["metadata"]["provided_image_path"] is None
     assert body["planned_clips"][0]["prepared_keyframe_path"] is None
+    server_named = {"planned_clips": [{"prepared_keyframe_path": "keyframe_001.png"}]}
+    clean_pipeline_start(server_named, "work", workspace_dir=box.workspace_dir)
+    assert server_named["planned_clips"][0]["prepared_keyframe_path"] == "keyframe_001.png"
 
 
 def _blend(box, monkeypatch, clip_a: str, clip_b: str):
@@ -200,20 +204,134 @@ def test_pipeline_start_route_checks_the_body_before_starting(box, monkeypatch) 
     assert started[0]["reference_image_path"] == box.shot and started[0]["character_ref_paths"] == []
 
 
+CASES = (("upload", "upload"), ("shot", "shot"), ("outside", None), ("link", None), ("dots", None))
+
+
+def _sent(box, case: str):
+    return "shot.png" if case == "shot" else getattr(box, case)
+
+
+def _wanted(box, expected) -> list[str]:
+    return [getattr(box, expected)] if expected else []
+
+
+@pytest.mark.parametrize("case,expected", CASES)
+@pytest.mark.parametrize("enhancer", [0, 1])
+def test_enhance_prompt_sends_only_permitted_pictures(box, monkeypatch, case, expected, enhancer) -> None:
+    seen: list = []
+
+    async def wangp(*_args, image_paths, **_kwargs):
+        seen.append(image_paths)
+        return {"enhanced": "y"}
+
+    monkeypatch.setattr(llm, "_run_llm_enhance", lambda *args: seen.append(args[6]) or {"enhanced": "y"})
+    monkeypatch.setattr(llm, "_resolve_enhance_llm", lambda *_a: (None, None, False))
+    client = _prompt_app(box, get_enhancer_enabled=lambda: enhancer, enhance_with_wangp=wangp,
+                         get_model_def=lambda _m: {})
+    body = {"prompt": "p", "workspace": "work", "image_path": _sent(box, case)}
+    assert client.post("/api/v1/llm/enhance-prompt", json=body).status_code == 200
+    assert seen == [_wanted(box, expected)]
+
+
+@pytest.mark.parametrize("case,expected", CASES)
+def test_write_song_sends_only_permitted_pictures(box, monkeypatch, case, expected) -> None:
+    seen: list = []
+    monkeypatch.setattr(llm, "_song_writer_prompts", lambda *_a: ("s", "u", False))
+    monkeypatch.setattr(llm, "_generate_song_writer_text", lambda *args: seen.append(args[-1]) or "raw")
+    monkeypatch.setattr(llm, "_song_writer_payload", lambda *_a: {})
+    app = FastAPI()
+    app.include_router(llm.create_llm_router(
+        get_services_config=lambda: {}, effective_llm_routing=lambda _s: ("local", "m", ""),
+        llm_provider_credentials=lambda *_a, **_k: ("", ""), llm_default_device=lambda: "cpu",
+        default_llm_repo="r", ensure_llm_loaded=lambda: None, comic_writing_llm=lambda _b: None,
+        workspace_dir=box.workspace_dir,
+    ))
+    body = {"description": "d", "workspace": "work", "reference_image_path": _sent(box, case)}
+    assert TestClient(app).post("/api/v1/llm/write-song", json=body).status_code == 200
+    assert seen == [_wanted(box, expected)]
+
+
+@pytest.mark.parametrize("case,expected", CASES)
+def test_h3_window_planner_sends_only_permitted_pictures(box, monkeypatch, case, expected) -> None:
+    from models.minimax_h3 import minimax_h3_handler
+    from services import h3_window_planner
+
+    seen: list = []
+    monkeypatch.setattr(minimax_h3_handler, "apply_h3_window_memory_policy", lambda *_a: None)
+    monkeypatch.setattr(h3_window_planner, "plan_h3_sliding_windows",
+                        lambda *_a, image_paths, **_k: seen.append(image_paths) or {})
+    client = _prompt_app(box, get_model_def=lambda _m: {"architecture": "minimax_h3", "fps": 24})
+    body = {"prompt": "p", "model_type": "minimax_h3", "workspace": "work", "image_paths": [_sent(box, case)],
+            "total_frames": 241, "window_frames": 121, "video_length": 241, "sliding_window_size": 121}
+    answer = client.post("/api/v1/llm/plan-h3-windows", json=body)
+    assert answer.status_code == 200, answer.text
+    assert seen == [_wanted(box, expected) or None]
+
+
+@pytest.mark.parametrize("case,expected", CASES)
+def test_director_music_sends_only_permitted_pictures(box, monkeypatch, case, expected) -> None:
+    from services import llm_service as service
+
+    seen: list = []
+
+    def generate(*_args, **kwargs):
+        seen.append(kwargs.get("image_paths"))
+        raise RuntimeError("stop here")
+
+    monkeypatch.setattr(service, "generate", generate)
+    for name, value in {
+        "wgp": SimpleNamespace(get_model_def=lambda _m: {"architecture": "ace_step"}, server_config={}),
+        "_get_active_workspace": lambda: "work", "_workspace_dir": box.workspace_dir,
+        "_ensure_llm_loaded": lambda: None, "_init_pipeline": lambda: None,
+    }.items():
+        monkeypatch.setattr(llm_director, name, value, raising=False)
+    monkeypatch.setattr(llm_director.execution_mode, "validate_generation", lambda _w: None)
+    app = FastAPI()
+    app.add_api_route("/music", llm_director.director_generate_music, methods=["POST"])
+    body = {"description": "d", "model_type": "ace", "reference_image_path": _sent(box, case)}
+    TestClient(app, raise_server_exceptions=False).post("/music", json=body)
+    assert seen == [_wanted(box, expected) or None]
+
+
+@pytest.mark.parametrize("case,expected", CASES)
+def test_director_v2_checks_new_requests_and_leaves_resumed_jobs(box, monkeypatch, case, expected) -> None:
+    seen: list[dict] = []
+
+    async def plan(body):
+        seen.append(body)
+        return {}
+
+    monkeypatch.setattr(director_v2, "_director_v2_plan_body", plan)
+    monkeypatch.setattr(director_v2_plan, "_get_active_workspace", lambda: "work")
+    monkeypatch.setattr(director_v2_plan, "_workspace_dir", box.workspace_dir)
+    stored = {"reference_image_path": "gone.png"}
+    job = {"status": "failed", "request": stored}
+    monkeypatch.setattr(director_v2, "_director_plan_job_store", lambda _w: SimpleNamespace(load=lambda _j: job))
+    app = FastAPI()
+    app.include_router(director_v2.create_director_v2_router())
+    client = TestClient(app)
+    client.post("/api/v1/director/v2/plan", json={"character_ref_paths": [_sent(box, case)]})
+    assert seen[0]["character_ref_paths"] == _wanted(box, expected)
+    client.post("/api/v1/director/v2/plan/jobs/j1/resume", json={})
+    assert seen[1]["reference_image_path"] == "gone.png"
+
+
 # -- doors that were already confined --------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("bad", REFUSED)
-def test_model3d_resolvers_do_not_leave_the_media_folders(box, monkeypatch, bad: str) -> None:
+@pytest.mark.parametrize("join", [core_workspace.safe_join, kernel_paths.safe_join])
+def test_model3d_resolvers_do_not_leave_the_media_folders(box, monkeypatch, bad: str, join) -> None:
     value = getattr(box, bad)
 
     def model3d(item):
-        return resolve_model3d_input_path(item, "work", safe_join=core_workspace.safe_join,
+        return resolve_model3d_input_path(item, "work", safe_join=join,
                                           workspace_dir=box.workspace_dir, save_path=lambda: str(box.outputs))
 
     assert model3d(box.upload) == os.path.realpath(box.upload)
     assert os.path.realpath(model3d("shot.png")) == os.path.realpath(box.shot)
-    found = model3d(value)
-    assert not found or not os.path.isfile(found) or os.path.realpath(found).startswith(str(box.root.resolve()))
+    for sent in (value, "link.png", "/api/v1/uploads/link.png"):
+        found = model3d(sent)
+        assert not found or not os.path.isfile(found) or os.path.realpath(found).startswith(str(box.root.resolve()))
     monkeypatch.setattr(core_workspace, "uploads_dir", lambda: str(box.uploads))
     monkeypatch.setattr(core_workspace, "workspace_dir", box.workspace_dir)
     try:

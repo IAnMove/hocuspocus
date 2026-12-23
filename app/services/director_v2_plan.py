@@ -58,6 +58,12 @@ def _director_v2_planner_kwargs(body: dict) -> dict:
     return {key: body[key] for key in _DIRECTOR_V2_PLANNER_KEYS if key in body}
 
 
+def check_director_v2_references(body: dict) -> None:
+    """The door check for a new plan request; a resumed job keeps what it was accepted with."""
+    workspace = str(body.get("workspace") or _get_active_workspace())
+    clean_visual_references(body, workspace, workspace_dir=_workspace_dir)
+
+
 async def _director_v2_plan_body(body: dict):
     """Plan using the new Director v2 architecture (planners + renderers + validators).
 
@@ -93,7 +99,6 @@ async def _director_v2_plan_body(body: dict):
     plan_job = None
     plan_job_id = ""
     workspace = str(body.get("workspace") or _get_active_workspace())
-    clean_visual_references(body, workspace, workspace_dir=_workspace_dir)
     if skill_type == "music_video":
         from services.director_plan_jobs import (
             DirectorPlanJobStore,

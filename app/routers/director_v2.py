@@ -10,12 +10,18 @@ import copy
 
 from fastapi import APIRouter, HTTPException, Request
 
-from services.director_v2_plan import _director_plan_job_store, _director_v2_plan_body
+from services.director_v2_plan import (
+    _director_plan_job_store,
+    _director_v2_plan_body,
+    check_director_v2_references,
+)
 
 
 async def director_v2_plan(request: Request):
     """Run a Director plan while checkpointing bounded music-video batches."""
-    return await _director_v2_plan_body(await request.json())
+    body = await request.json()
+    check_director_v2_references(body)
+    return await _director_v2_plan_body(body)
 
 
 def list_director_v2_plan_jobs(workspace: str = "default"):

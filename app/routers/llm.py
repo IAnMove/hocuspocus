@@ -548,6 +548,7 @@ async def _maybe_enhance_with_wangp(
     needs_h3_context_ir: bool,
     enhancer_enabled: int,
     enhance_with_wangp: Callable[..., Any],
+    workspace_dir: Callable[[str | None], str],
 ) -> tuple[bool, Any]:
     """Use Wan2GP when enabled, except MiniMax H3 which needs Context-IR."""
     if enhancer_enabled > 0 and not needs_h3_context_ir:
@@ -825,7 +826,7 @@ def create_llm_prompt_router(
         )
         enhancer_enabled = get_enhancer_enabled()
         used_wangp, wangp_result = await _maybe_enhance_with_wangp(
-            body, prompt, generation_mode, needs_h3_context_ir, enhancer_enabled, enhance_with_wangp,
+            body, prompt, generation_mode, needs_h3_context_ir, enhancer_enabled, enhance_with_wangp, workspace_dir,
         )
         if used_wangp:
             return wangp_result

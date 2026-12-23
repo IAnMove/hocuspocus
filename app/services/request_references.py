@@ -8,6 +8,7 @@ inside the pipeline and are not checked again.
 """
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 
 from fastapi import HTTPException
@@ -144,5 +145,11 @@ def _clean_shots(shots, workspace, workspace_dir) -> None:
             if not isinstance(holder, dict):
                 continue
             for key in _SHOT_FILES:
-                if holder.get(key):
-                    holder[key] = usable_file(holder[key], workspace, workspace_dir=workspace_dir)
+                value = holder.get(key)
+                if value and not _bare_name(value):
+                    holder[key] = usable_file(value, workspace, workspace_dir=workspace_dir)
+
+
+def _bare_name(value) -> bool:
+    """A file name alone: the server's own keyframes are named this way, relative to the run folder."""
+    return isinstance(value, str) and value == os.path.basename(value.replace("\\", "/")) and value != ".."
