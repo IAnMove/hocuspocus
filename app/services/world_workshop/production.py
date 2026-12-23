@@ -11,7 +11,7 @@ from services.asset_manifest import publish_generation_sidecar, sidecar_path
 from services.mcp_intent import intent_digest
 from services.world3d_scenes import World3DSceneError, inspect_scene, store_working_scene
 from services.world_workshop import recipes, staging
-from services.world_workshop.catalog import HEIGHTS
+from services.world_workshop.catalog import HEIGHTS, PUPPET_HEIGHT
 from services.world_workshop.commands import COMPOSE, MAKE
 from services.world_workshop.convert import Product
 from services.world_workshop.landscape import PALETTES, landscape
@@ -34,7 +34,8 @@ def _asset(source: str, payload: dict, model: Product, label: str) -> Asset:
     digest = hashlib.sha256(model.data + intent_digest(payload).encode()).hexdigest()[:20]
     name = f"workshop-{source}-{label}-{digest}.glb"
     preset = payload.get("design", {}).get("template", "")
-    return Asset(name, model, source, payload, HEIGHTS.get(preset, model.size[1]))
+    height = PUPPET_HEIGHT if "puppet" in payload else HEIGHTS.get(preset, model.size[1])
+    return Asset(name, model, source, payload, height)
 
 
 def _description(item: dict, asset: Asset, workspace: str) -> dict:

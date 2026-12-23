@@ -27,8 +27,8 @@ class Query(BaseModel):
 
 class Search(Query):
     source: Source | None = None
-    guide: Literal[catalog.SUBJECTS] | None = Field(
-        default=None, description="Return only the instructions for drawing this subject from scratch with LowPoly64")
+    guide: Literal[catalog.GUIDES] | None = Field(
+        default=None, description="Return only the instructions for drawing this subject from scratch with LowPoly64, or for the card of a new foam puppet")
     finish: Literal[catalog.FINISHES] | None = Field(default=None, description="Finish the guide writes for")
     technique: Literal[catalog.TECHNIQUES] | None = Field(default=None, description="Another way to explain the strokes")
 
@@ -39,7 +39,7 @@ class ModelSpec(BaseModel):
     preset: KEY | None = None
     action: Literal[catalog.ACTIONS] | None = None
     mood: Literal[catalog.MOODS] | None = None
-    design: dict | None = Field(default=None, description="LowPoly64 object design: name and draw (strokes, see catalog guide), or name and parts or program")
+    design: dict | None = Field(default=None, description="LowPoly64 object design: name and draw (strokes, see catalog guide), or name and parts or program, or only puppet (a card, see guide puppet)")
     finish: Literal[catalog.FINISHES] | None = Field(default=None, description="LowPoly64 surface. A drawing uses ps2plus by default")
     subject: Literal[catalog.SUBJECTS] | None = Field(default=None, description="What a drawing shows. Default object")
     recipe: dict | None = Field(default=None, description="Skell appearance, e.g. pintor, semilla, piezas and colores")
@@ -72,9 +72,9 @@ class Composition(Query):
 _MODELS = {CATALOG: Search, MAKE: Make, COMPOSE: Composition}
 _HELP = {
     CATALOG: "List enabled local 3D tools, preset ids, actions, moods, styles, shapes and scene settings. No model is made. "
-             "With guide it returns only the instructions to draw a new object, actor in a pose or diorama.",
+             "With guide it returns only the instructions to draw a new object, actor in a pose, diorama or talking foam puppet.",
     MAKE: "Create a reusable workspace GLB on CPU. Use an installed LowPoly64 prop or Skell character from catalog. "
-          "Pass a preset or a recipe. For something no preset has, read catalog with guide and send its JSON as design. The reply includes its file, clip and placement for world3d.scene.patch.",
+          "Pass a preset or a recipe. For something no preset has, read catalog with guide and send its JSON as design. A LowPoly64 puppet id, or design {puppet: card}, makes a foam puppet that looks around and talks with the speech of its object, without lips or face calibration. The reply includes its file, clip and placement for world3d.scene.patch.",
     COMPOSE: "Build a NEW editable Video 3D scene from local LowPoly64 objects and Skell characters. "
              "Start with world3d.workshop.catalog. Give each item a unique id, source and preset. "
              "Use e.g. skell action walk with position [-2,0,1] and to [2,0,1]. "

@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { puppetGuide, puppetList, puppetReport } from './puppet.mjs'
 
 const [root, folder] = process.argv.slice(2)
 const entry = pathToFileURL(join(root, 'object-api.js'))
@@ -10,10 +11,10 @@ const { capabilities, compile, inspect, sampleMotion, draw, drawingGuide, export
 const { Matrix4, Quaternion, Vector3 } = createRequire(entry)('three')
 const request = JSON.parse(readFileSync(join(folder, 'request.json'), 'utf8'))
 
-function catalog() {
+async function catalog() {
   const { templates, shapes, components, limits } = capabilities({ compact: true })
   return { presets: templates.map(t => t.id), shapes, components: components.map(c => c.id ?? c), limits,
-    drawing: Boolean(draw && drawingGuide && exportGLB) }
+    drawing: Boolean(draw && drawingGuide && exportGLB), puppets: await puppetList(root) }
 }
 
 function track(frames, index) {
@@ -68,7 +69,9 @@ function make({ design, animate }) {
 
 let result
 try {
-  if (request.catalog) result = catalog()
+  if (request.catalog) result = await catalog()
+  else if (request.puppet) result = await puppetReport(root, request.puppet)
+  else if (request.guide === 'puppet') result = { guide: await puppetGuide(root) }
   else if (request.guide) result = { guide: drawingGuide(request.guide, request.finish, request.technique) }
   else result = request.finish ? finished(request) : make(request)
 } catch {

@@ -17,6 +17,8 @@ ACTIONS = ("still", "motion", "idle", "walk", "run", *GESTURES)
 FINISHES = ("psx", "ps2", "ps2plus", "ps3")
 FINISH = "ps2plus"
 SUBJECTS = ("object", "actor", "set")
+GUIDES = (*SUBJECTS, "puppet")
+PUPPET_HEIGHT = 1.2
 TECHNIQUES = ("sections", "curves", "relief", "contour", "anchors", "paint")
 TECHNIQUE = "relief"
 MOODS = ("normal", "contento", "sorprendido", "enfadado", "triste", "pensativo")
@@ -69,16 +71,26 @@ def need_drawing(data: dict) -> None:
         raise World3DSceneError("workshop_update", "Free drawing and finishes need LowPoly64 0.10 or later. Update it and configure it again.", 503)
 
 
+def puppet_ids(data: dict) -> set[str]:
+    return {row["id"] for row in data.get("puppets") or []}
+
+
+def need_puppets(data: dict) -> None:
+    if not data.get("puppets"):
+        raise World3DSceneError("workshop_update", "Puppets need a LowPoly64 with the puppet studio. Update it and configure it again.", 503)
+
+
 def guide(tool: runtime.Provider, subject: str, finish: str, technique: str) -> str:
     """The stroke grammar in LowPoly64's own words, for the text model that writes the drawing."""
-    need_drawing(features(tool))
+    (need_puppets if subject == "puppet" else need_drawing)(features(tool))
     return runtime.invoke(tool, {"guide": subject, "finish": finish, "technique": technique})[0]["guide"]
 
 
 def _lowpoly(data: dict) -> dict:
     cards = [{"id": name, "height": HEIGHTS.get(name, 1.0)} for name in data["presets"] if ID.fullmatch(name)]
     drawing = {"finishes": list(FINISHES), "subjects": list(SUBJECTS)} if data.get("drawing") else {}
-    return {"presets": cards, "actions": ["motion", "still"], **drawing,
+    puppets = [row for row in data.get("puppets") or [] if ID.fullmatch(row["id"])]
+    return {"presets": cards, "actions": ["motion", "still"], **drawing, **({"puppets": puppets} if puppets else {}),
             **{key: data[key] for key in ("shapes", "components", "limits")}}
 
 
