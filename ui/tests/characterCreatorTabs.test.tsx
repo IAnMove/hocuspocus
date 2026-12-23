@@ -120,8 +120,9 @@ test('«View characters» lists every character, filters them and opens one for 
     await waitFor(() => assert.equal(keptDrafts('series').length, 1))
     dom.window.confirm = () => true
     fireEvent.click(screen.getByRole('tab', { name: 'View characters' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Cora (here)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Old Timer (series)' }))
     await waitFor(() => assert.deepEqual(keptDrafts('series'), []))
+    await waitFor(() => assert.equal(screen.queryByDisplayValue('Discard me'), null))
   } finally { globalThis.fetch = original; cleanup() }
 })
 
