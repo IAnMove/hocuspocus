@@ -104,7 +104,7 @@ SCENE_TRACK_PREFIX = "scene-"
 
 def _set_soundtrack(document: dict, tracks, workspace: str) -> None:
     """Replace the scene's own tracks (``scene-*``: ambience, stinger, music); talk tracks and others stay."""
-    from services.world3d_talk import TalkError, _audio
+    from services.world3d_talk import TalkError, line_audio
     if not isinstance(tracks, list) or len(tracks) > 32:
         raise World3DSceneError("invalid_soundtrack", "soundtrack must be a list of at most 32 tracks")
     kept = [track for track in document.get("soundtrack") or [] if not str(track.get("id", "")).startswith(SCENE_TRACK_PREFIX)]
@@ -113,7 +113,7 @@ def _set_soundtrack(document: dict, tracks, workspace: str) -> None:
         if not isinstance(track, dict) or not isinstance(track.get("id"), str) or not track["id"].startswith(SCENE_TRACK_PREFIX):
             raise World3DSceneError("invalid_soundtrack", f"soundtrack[{index}] needs an id starting with {SCENE_TRACK_PREFIX}")
         try:
-            audio = _audio(track, index, workspace)
+            audio = line_audio(track, index, workspace)
         except TalkError as error:
             raise World3DSceneError("invalid_soundtrack", str(error)) from error
         if audio is None:

@@ -6,7 +6,7 @@ talks without a Character Kit, lips or a calibrated face: each line only needs i
 from __future__ import annotations
 
 from services import world3d_talk as talk
-from services.procedural_3d.glb_bounds import read_document
+from services.procedural_3d.glb_bounds import MAX_JSON_BYTES, _read_document
 from services.world3d_scene_bounds import resolve_workspace_glb
 
 MARK = "hocusPuppet"
@@ -21,7 +21,7 @@ def is_puppet(slot: dict, workspace: str, workspace_dir) -> bool:
     if path is None:
         return False
     try:
-        document = read_document(path)
+        document = _read_document(path, MAX_JSON_BYTES)
         scene = document["scenes"][document.get("scene", 0)]
     except (ValueError, OSError, LookupError, TypeError):
         return False
