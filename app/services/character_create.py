@@ -468,6 +468,8 @@ def update_character(kit_id: str, request: dict[str, Any], ctx: CreateContext) -
         kit["portraitPhotos"], kit["portraitTags"] = _photos(request["photos"], request.get("photoTags", []), ctx)
     _apply_favorite(kit, request, workspace, ctx)
     _apply_models3d(kit, request, workspace, ctx)
+    if "files" in request:
+        kit["files"] = request["files"]   # the whole list: what is left out leaves the character, never the disk
     report = _edit_voice(kit, request["voice"], ctx) if "voice" in request else None
     kit["updatedAt"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     try:

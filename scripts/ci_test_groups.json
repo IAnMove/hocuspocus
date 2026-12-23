@@ -400,6 +400,7 @@
         "tests/test_character_language_voices.py",
         "tests/test_character_references.py",
         "tests/test_character_create.py",
+        "tests/test_character_intake.py",
         "tests/test_character_sheet.py",
         "tests/test_character_speech_definition.py",
         "tests/test_ci_shards.py",

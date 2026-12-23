@@ -2,11 +2,12 @@ import i18n from '../../i18n'
 import { isReferenceTags, referenceOptions, type ReferenceTags } from '../../lib/characterReferenceTags'
 import { notifyCharacterKitsChanged } from '../characters/characterKitEvents'
 import type { defineCapability } from './capabilityRegistry'
-import { createCharacter, type CreateCharacterRequest } from '../../api/characterReferences'
+import { addToCharacter, type AddToCharacterRequest, type AddToCharacterResult } from '../../api/characterReferences'
+import { MAX_PHOTOS } from '../characters/portraitProfile'
 
 /**
- * "Esta es Juanita, estas son sus fotos y su voz": make a person or character once.
- * One operation behind the Wizard, MCP `characters.create`, the Character Creator form and POST /api/v1/character-kits/create.
+ * "Esta es Juanita, estas son sus fotos y su voz": make a person or character, or add to the one with that name.
+ * One operation behind the Wizard, MCP `characters.add` and POST /api/v1/character-kits/add. Nothing the character has is lost.
  * The Wizard passes photos and the recording as URLs (uploads or workspace files); files from the computer go through
  * the Character Creator form, which uploads them first.
  */
@@ -35,7 +36,7 @@ const localUrl = (value: unknown): string => {
 }
 
 function checkReferences(action: AgentCreateCharacterAction) {
-  if (action.invalidReferences || action.photos.length > 8 || action.photos.some(url => !localUrl(url))
+  if (action.invalidReferences || action.photos.length > MAX_PHOTOS || action.photos.some(url => !localUrl(url))
     || (action.voiceAudio !== undefined && !localUrl(action.voiceAudio))
     || (!action.voiceAudio && (action.transcript || action.language))
     || (action.photoTags && (action.photoTags.length !== action.photos.length || !action.photoTags.every(isReferenceTags)))
@@ -44,21 +45,31 @@ function checkReferences(action: AgentCreateCharacterAction) {
   }
 }
 
+function outcomeMessage({ created, updated, added, character: { name } }: AddToCharacterResult): string {
+  if (created) return `${name} was created.`
+  if (!updated) return `${name} already has all of this; nothing was changed.`
+  const parts = [
+    added.photos && `${added.photos} photo(s)`, added.files && `${added.files} file(s)`, added.voice && 'the voice', added.favorite && 'the favorite picture',
+    added.kind && 'who it is', ...added.models3d.map(slot => `the 3D ${slot}`), ...added.texts.map(text => text === 'personality' ? 'personality' : 'notes'),
+  ].filter(Boolean)
+  return `${name} already existed; added ${parts.join(', ')}.`
+}
+
 export async function executeCreateCharacter(action: AgentCreateCharacterAction, workspace?: string) {
   checkReferences(action)
-  const body: CreateCharacterRequest = { workspace: workspace || 'default', name: action.name, photos: action.photos }
+  const body: AddToCharacterRequest = { workspace: workspace || 'default', name: action.name, photos: action.photos }
   if (action.photoTags) body.photoTags = action.photoTags
   if (action.favoritePicture) body.favoritePicture = action.favoritePicture
   if (action.personKind) body.personKind = action.personKind
   if (action.personality) body.personality = action.personality
   if (action.lookNotes) body.lookNotes = action.lookNotes
   if (action.voiceAudio) body.voice = { audio: action.voiceAudio, ...(action.transcript ? { transcript: action.transcript } : {}), ...(action.language ? { language: action.language } : {}) }
-  const made = await createCharacter(body)
-  if (made.created) notifyCharacterKitsChanged(body.workspace)
+  const made = await addToCharacter(body)
+  if (made.created || made.updated) notifyCharacterKitsChanged(body.workspace)
   const heard = made.voice?.transcribed && made.voice.transcript ? ` Whisper heard: «${made.voice.transcript}».` : ''
-  const warnings = made.warnings.filter(warning => warning.code !== 'exists').map(warning => ` ${warning.message}`).join('')
+  const warnings = made.warnings.map(warning => ` ${warning.message}`).join('')
   return {
-    message: made.created ? `${made.character.name} was created.${heard}${warnings}` : `${made.character.name} already exists; nothing was changed.`,
+    message: `${outcomeMessage(made)}${heard}${warnings}`,
     metadata: made as unknown as Record<string, unknown>,
     target: { kind: 'character_kit' as const, id: made.character.id, title: made.character.name },
   }
@@ -67,17 +78,17 @@ export async function executeCreateCharacter(action: AgentCreateCharacterAction,
 export function registerCharacterCreateCapabilities(register: typeof defineCapability) {
   register<AgentCreateCharacterAction>({
     name: 'create_character',
-    title: 'Create a person or character from photos and voice',
-    description: 'Make one person or character in the active workspace in one go: a name, whether it is a real person, inspired by one or fictional, up to 8 photo URLs and an optional voice recording URL (/api/v1/uploads/... or /api/v1/file/...?workspace=W). Optional photo_tags describe each photo in the same order, with {} for unknown labels. Optional favorite_photo is one of photos: the picture automatic tasks take for this character. Without a transcript the server transcribes the recording with Whisper. A name that already exists returns that character and changes nothing. An image the user attached as visual evidence lists its source URL in the evidence: put that URL in photos. A voice recording cannot be attached here; take its URL, or send the user to Character Creator › "A person or character from photos and voice" for files on the computer.',
-    useWhen: 'The user says who someone is and gives their photos or voice ("esta es Juanita, usa estas fotos", "crea a mi abuelo con esta grabación") or asks to save a person to reuse later.',
+    title: 'Create or complete a person or character from photos and voice',
+    description: 'Make one person or character in the active workspace in one go: a name, whether it is a real person, inspired by one or fictional, any number of photo URLs and an optional voice recording URL (/api/v1/uploads/... or /api/v1/file/...?workspace=W). Optional photo_tags describe each photo in the same order, with {} for unknown labels. Optional favorite_photo is one of photos: the picture automatic tasks take for this character. Without a transcript the server transcribes the recording with Whisper. A name that already exists is completed: photos, notes and personality are added to what it has, and a voice fills an empty place. An image the user attached as visual evidence lists its source URL in the evidence: put that URL in photos. A voice recording cannot be attached here; take its URL, or send the user to Character Creator for files on the computer: "New character" for one person, "Import folder" for many people in files named after them.',
+    useWhen: 'The user says who someone is and gives their photos or voice ("esta es Juanita, usa estas fotos", "crea a mi abuelo con esta grabación") asks to save a person to reuse later, or tells more about one already saved.',
     parameters: ['name', 'person_kind', 'photos', 'photo_tags', 'favorite_photo', 'voice_audio', 'transcript', 'language', 'look_notes'],
     inputSchema: {
       type: 'object', additionalProperties: false,
       properties: {
         type: { const: 'create_character' }, name: { type: 'string', maxLength: 240 },
         person_kind: { enum: [...KINDS] },
-        photos: { type: 'array', maxItems: 8, items: { type: 'string', maxLength: 1200 } },
-        photo_tags: { type: 'array', maxItems: 8, items: {
+        photos: { type: 'array', maxItems: MAX_PHOTOS, items: { type: 'string', maxLength: 1200 } },
+        photo_tags: { type: 'array', maxItems: MAX_PHOTOS, items: {
           type: 'object', additionalProperties: false,
           properties: Object.fromEntries(Object.entries(referenceOptions).map(([field, options]) => [field, { enum: [...options] }])),
         } },

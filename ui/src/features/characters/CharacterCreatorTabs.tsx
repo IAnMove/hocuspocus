@@ -24,6 +24,9 @@ export function CharacterCreatorTabs({ workspace, children }: { workspace: strin
   const [tab, setTab] = useState<Tab>('create')
   const [browsed, setBrowsed] = useState(false)
   const [open, setOpen] = useState<ProfileOpenRequest>()
+  // A pick belongs to one visit: coming back to its workspace later must not reopen the version read back then.
+  const [visited, setVisited] = useState(workspace)
+  if (visited !== workspace) { setVisited(workspace); setOpen(undefined) }
   // Unsaved edits in «Create character»: opening another character asks first, like «Load character» does.
   const [dirty, onDirtyChange] = useState(false)
   const choose = (next: Tab) => {

@@ -6,6 +6,10 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 ## [Unreleased]
 
+**Add people by the folder, or by telling an agent.** Name files after each person (`Rosa.jpg`, `Rosa_voz.mp3`, `Rosa busto.glb`, `Rosa notas.txt`) and add them all with **Import folder** in Character Creator, `scripts/import_characters.py`, or the new MCP tools `characters.add` and `characters.import`. You see who each file goes to before anything is saved, a repeat adds nothing twice, and a character that exists is completed. The Wizard adds to saved characters too. See [Add many people](docs/character-kits/HOWUSEIT.md#add-many-people-or-let-an-agent-do-it).
+
+**Keep everything about a character.** The limit of 8 photos is gone, and **Other files** in the character details holds any number of 3D models, recordings, videos and documents. Making a 3D character or its drawn face again now keeps its voices, photos, notes, models, animations and own poses. Unsaved profile edits survive leaving Characters or changing workspace, and saving another character no longer blocks the one you are editing.
+
 **A 3D bust and a 3D body per character.** The character details have a 3D models section: a bust (head and shoulders) and a full body in a T or A pose, each a `.glb` from the computer or from HocusPocus, shown in 3D and kept where it lives. `characters.find` returns them as `models3d`. The new MCP tool `characters.model3d` and the Wizard action `set_character_model3d` set or remove them through the same profile edit. They are separate from the character's Video 3D model. See [The character's own 3D models](docs/character-kits/HOWUSEIT.md#the-characters-own-3d-models).
 
 **One favorite picture per character.** In the character details, click **Make favorite** under a drawing, pose or photo. Agents (`characters.find`, the new `characters.favorite`), shot references, the Story Lab still and the «From character» dialog take that picture first. New animations start from it when it is the base or identity drawing. See [The favorite picture](docs/character-kits/HOWUSEIT.md#the-favorite-picture).

@@ -78,7 +78,7 @@ def _grouped(*names: str, assigned=None):
 def test_file_names_say_who_each_file_belongs_to():
     people, left = _grouped("María.jpg", "maria 2.jpg", "maria 10.jpg", "Maria_voz.mp3", "Maria-cuerpo.glb", "Maria notas.txt", "Ana María.png",
                             "Jean-Luc.jpg", "tia rosa.jpg", "Abuelo (2).jpg")
-    assert people["María"] == ["María.jpg", "Maria notas.txt", "maria 2.jpg", "maria 10.jpg", "Maria_voz.mp3", "Maria-cuerpo.glb"]
+    assert people["María"] == ["María.jpg", "maria 2.jpg", "maria 10.jpg", "Maria notas.txt", "Maria_voz.mp3", "Maria-cuerpo.glb"]
     assert set(people) == {"Abuelo", "Ana María", "Jean-Luc", "María", "Tia Rosa"} and len(people["María"]) == 6 and not left
 
 
