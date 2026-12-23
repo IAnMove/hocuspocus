@@ -1,7 +1,7 @@
 """Old finished work leaves the job list and the task database; anything still needed stays."""
 from __future__ import annotations
 
-from services.job_retention import evict_finished_jobs
+from services.kernel.job_retention import evict_finished_jobs
 from services.task_manager import TaskRegistry
 from services.task_retention import apply_retention
 

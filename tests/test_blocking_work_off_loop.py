@@ -64,12 +64,11 @@ def test_a_generation_is_written_off_the_loop_in_arrival_order(monkeypatch) -> N
     threads: list = []
     jobs: dict = {}
     _bind_studio(monkeypatch, threads, jobs)
-    for path, stub in (
-        ("services.install_selection.require_mode", lambda _m: None),
-        ("services.wangp_submission.prepare_generation_inputs", lambda *a, **k: None),
-        ("services.library_media_paths.resolve_library_names", lambda *a, **k: None),
-    ):
-        monkeypatch.setattr(path, stub)
+    from services import install_selection, library_media_paths, wangp_submission
+
+    monkeypatch.setattr(install_selection, "require_mode", lambda _m: None)
+    monkeypatch.setattr(wangp_submission, "prepare_generation_inputs", lambda *a, **k: None)
+    monkeypatch.setattr(library_media_paths, "resolve_library_names", lambda *a, **k: None)
 
     async def submit():
         loop_thread = threading.get_ident()

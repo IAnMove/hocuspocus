@@ -26,7 +26,7 @@ from services import resource_scheduler
 from services.creation_model_catalog import MODEL_TYPES as CREATION_MODEL_TYPES
 from services.durable_generation_queue import DurableGenerationQueue
 from services.generation import get_wgp
-from services.job_retention import evict_finished_jobs
+from services.kernel.job_retention import evict_finished_jobs
 from services.job_lifecycle import (
     generation_slot,
     register_generation_job,

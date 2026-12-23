@@ -82,9 +82,14 @@ export const useUiTranslation: typeof useTranslation = ((...args) => {
   return useTranslation(...args)
 }) as typeof useTranslation
 
+let latestSwitch = 0
+
 export async function setUiLanguage(language: UiLanguage): Promise<void> {
   const instance = ensureUiI18n()
-  await loadUiLanguage(language)
+  const request = ++latestSwitch
+  // Loaded texts switch at once; otherwise wait for them, and let a newer choice win.
+  if (!loaded[language]) await loadUiLanguage(language)
+  if (request !== latestSwitch) return
   await instance.changeLanguage(language)
   persistUiLanguage(language)
 }
