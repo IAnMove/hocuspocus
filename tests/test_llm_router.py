@@ -37,6 +37,7 @@ def _core_router(**overrides):
         default_llm_repo="test-repo",
         ensure_llm_loaded=lambda: None,
         comic_writing_llm=lambda _body: None,
+        workspace_dir=lambda _workspace: "outputs",
     )
     kwargs.update(overrides)
     return create_llm_router(**kwargs)
@@ -52,6 +53,7 @@ def _prompt_router(**overrides):
         get_lora_dir=lambda _model_type: "/tmp",
         get_cached_hardware=lambda: {"gpu_vram_gb": 0.0},
         get_enhancer_enabled=lambda: 0,
+        workspace_dir=lambda _workspace: "outputs",
         enhance_with_wangp=lambda *_args, **_kwargs: {"original": "x", "enhanced": "y"},
     )
     kwargs.update(overrides)

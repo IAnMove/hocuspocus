@@ -504,7 +504,7 @@ api.include_router(create_llm_router(
     effective_llm_routing=core_production.effective_llm_routing,
     llm_provider_credentials=core_production.llm_provider_credentials,
     llm_default_device=lambda: "cpu",
-    default_llm_repo="MiniMax-M3",
+    default_llm_repo="MiniMax-M3", workspace_dir=core.workspace_dir_or_400,
     ensure_llm_loaded=core_production.ensure_llm_loaded,
     comic_writing_llm=core_production.comic_writing_llm,
     resolve_visual_media=core_production.resolve_visual_media,
@@ -519,7 +519,7 @@ api.include_router(create_llm_prompt_router(
     get_lora_dir=lambda _name: "",
     get_cached_hardware=lambda: {},
     get_enhancer_enabled=lambda: 0,
-    enhance_with_wangp=_hidden_wangp_enhance,
+    enhance_with_wangp=_hidden_wangp_enhance, workspace_dir=core.workspace_dir_or_400,
     plan_h3_gate=lambda: require_capability_http("wangp_local"),
 ))
 

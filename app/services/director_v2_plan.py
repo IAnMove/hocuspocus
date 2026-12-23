@@ -14,6 +14,8 @@ import time
 
 from fastapi import HTTPException
 
+from services.request_references import clean_visual_references
+
 # Injected by bind_director_v2_plan. None until the full server binds them.
 # ``_PUBLIC_LLM_PROVIDERS`` is that server's set, not a copy.
 _PUBLIC_LLM_PROVIDERS = None
@@ -54,6 +56,14 @@ def _check_planner_shapes(body: dict) -> None:
 def _director_v2_planner_kwargs(body: dict) -> dict:
     """Keep every supported Director input, including Story Lab visual refs."""
     return {key: body[key] for key in _DIRECTOR_V2_PLANNER_KEYS if key in body}
+
+
+def check_director_v2_references(body: dict) -> None:
+    """The door check for a new plan request; a resumed job keeps what it was accepted with."""
+    if not isinstance(body, dict):
+        return  # the plan itself answers for a body that is not an object
+    workspace = str(body.get("workspace") or _get_active_workspace())
+    clean_visual_references(body, workspace, workspace_dir=_workspace_dir)
 
 
 async def _director_v2_plan_body(body: dict):

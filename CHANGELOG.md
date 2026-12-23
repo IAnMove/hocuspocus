@@ -6,6 +6,8 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 ## [Unreleased]
 
+**Fixed: more requests that could read any file on the computer.** Blend, the AI prompt tools and the Director now take pictures, videos and sound only from uploads and workspaces, also through `..` or a symlink. Starting a Director film now stops with an error that names the field and the file when a reference, voice, soundtrack or comic panel you chose is missing or not allowed, instead of rendering without it. Editing the plans of a paused run checks the files you change. Blend and the picture to describe also answer with an error. Elsewhere, and for leftovers in the generation settings, the file is left out and the log says so.
+
 **Resume right after a failure works.** Resuming a Series episode render in the instant its previous run was closing did nothing and gave no message. It now starts.
 
 **Fixed: a batch of small defects from the December review.** Storage reclaim compares the whole files before it deletes one. The log no longer fills with successful task polls. Anthropic errors, refusals and truncated replies are reported instead of turning into empty text, the model list has Claude Sonnet 5.6, Opus 5.6 and Haiku 5.5, and each request carries only what its model accepts. The Director reports streamed replies cut at the length limit, reads «not anime» as not anime and uses the graphics card for its local text model when none was chosen. Files in the Uploads view open, an oversized upload stops while it arrives, the CivitAI key goes only to CivitAI, an unreadable JSON body answers 400 instead of 500 and What's New reaches December. Reset also removes See-through, the anime face model and the template-search weights.

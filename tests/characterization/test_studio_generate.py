@@ -888,8 +888,8 @@ def test_official_outpaint_detects_one_shot_then_generates(rig, golden, tmp_path
 def test_blend_hands_the_worker_the_transition_job(rig, golden, tmp_path, monkeypatch) -> None:
     """Two stills. Overlap is longer than a still, so assembly keeps the generated transition and does not concat."""
     _block_network(monkeypatch)
-    clip_a = media.image(tmp_path / "blend-a.png", size=(64, 64))
-    clip_b = media.image(tmp_path / "blend-b.png", size=(64, 64))
+    clip_a = media.image(_uploaded(rig, "blend-a.png"), size=(64, 64))
+    clip_b = media.image(_uploaded(rig, "blend-b.png"), size=(64, 64))
     accepted = _accept(rig, "/api/v1/blend", {
         "clip_a_path": str(clip_a),
         "clip_b_path": str(clip_b),

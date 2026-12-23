@@ -59,7 +59,7 @@ def _scrub(body, *pairs: tuple[str, str]):
 
 
 def _source(tmp_path: Path, name: str) -> Path:
-    """Outpaint reads media only from a workspace, uploads or outputs, so its sources live in uploads."""
+    """Outpaint and blend read media only from a workspace, uploads or outputs, so its sources live in uploads."""
     (tmp_path / "uploads").mkdir(exist_ok=True)
     return tmp_path / "uploads" / name
 
@@ -67,7 +67,8 @@ def _source(tmp_path: Path, name: str) -> Path:
 def _sources(tmp_path: Path) -> list[tuple[str, str]]:
     """The goldens name those sources as before."""
     return [(str(tmp_path / "uploads" / name), f"<TMP>/{name}")
-            for name in ("two-shots.mp4", "still.png", "clip.mp4", "long.mp4", "fail.mp4")]
+            for name in ("two-shots.mp4", "still.png", "clip.mp4", "long.mp4", "fail.mp4", "a.png", "b.png",
+                         "a.mp4", "b.mp4", "tiny.png", "audio-a.mp4", "silent-b.mp4")]
 
 
 class _TempDirs:
@@ -680,11 +681,11 @@ def test_blend_hands_the_worker_each_mode(rig, golden, tmp_path, monkeypatch) ->
     _block_network(monkeypatch)
     temp = _TempDirs(monkeypatch)
     started = _capture_workers(rig)
-    still_a = media.image(tmp_path / "a.png", size=(64, 64))
-    still_b = media.image(tmp_path / "b.png", size=(96, 64))
-    video_a = media.video(tmp_path / "a.mp4", seconds=2, size="64x48", fps=8)
-    video_b = media.video(tmp_path / "b.mp4", seconds=2, size="80x48", fps=8)
-    tiny = media.image(tmp_path / "tiny.png", size=(16, 40))
+    still_a = media.image(_source(tmp_path, "a.png"), size=(64, 64))
+    still_b = media.image(_source(tmp_path, "b.png"), size=(96, 64))
+    video_a = media.video(_source(tmp_path, "a.mp4"), seconds=2, size="64x48", fps=8)
+    video_b = media.video(_source(tmp_path, "b.mp4"), seconds=2, size="80x48", fps=8)
+    tiny = media.image(_source(tmp_path, "tiny.png"), size=(16, 40))
     (rig.server.root / "uploads").mkdir(exist_ok=True)
     media.image(rig.server.root / "uploads" / "uploaded-a.png", size=(64, 32))
     media.image(rig.server.outputs / "workspace-b.png", size=(64, 32))
@@ -717,7 +718,7 @@ def test_blend_hands_the_worker_each_mode(rig, golden, tmp_path, monkeypatch) ->
         },
         "clip A too small": {"clip_a_path": str(tiny), "clip_b_path": str(still_b), "model_type": "fake_t2v"},
         "names found in uploads and the workspace": {
-            "clip_a_path": "somewhere/uploaded-a.png", "clip_b_path": "workspace-b.png", "model_type": "fake_t2v",
+            "clip_a_path": "uploaded-a.png", "clip_b_path": "workspace-b.png", "model_type": "fake_t2v",
             "motion_prefix_sec": 0, "motion_suffix_sec": 0, "workspace": "",
         },
     }
@@ -733,7 +734,7 @@ def test_blend_hands_the_worker_each_mode(rig, golden, tmp_path, monkeypatch) ->
             "clip_a_path": str(still_a), "clip_b_path": str(still_b), "model_type": "fake_t2v", **extra})
         answers[case] = {"status": refused.status_code, "answer": refused.json()}
     answers["temp folders made, and still there"] = temp.left()
-    rig.check(golden, "blend hands the worker each mode", _scrub(answers, (str(tmp_path), "<TMP>"), *temp.pairs()))
+    rig.check(golden, "blend hands the worker each mode", _scrub(answers, *_sources(tmp_path), (str(tmp_path), "<TMP>"), *temp.pairs()))
 
 
 def test_blend_refuses_a_value_that_is_not_a_number(rig, golden, tmp_path, monkeypatch) -> None:
@@ -741,8 +742,8 @@ def test_blend_refuses_a_value_that_is_not_a_number(rig, golden, tmp_path, monke
     _block_network(monkeypatch)
     temp = _TempDirs(monkeypatch)
     started = _capture_workers(rig)
-    still_a = media.image(tmp_path / "a.png", size=(64, 64))
-    still_b = media.image(tmp_path / "b.png", size=(96, 64))
+    still_a = media.image(_source(tmp_path, "a.png"), size=(64, 64))
+    still_b = media.image(_source(tmp_path, "b.png"), size=(96, 64))
     base = {"clip_a_path": str(still_a), "clip_b_path": str(still_b), "model_type": "fake_t2v"}
     jobs_before = set(rig.launch._jobs)
     answers = {}
@@ -810,8 +811,8 @@ def test_blend_assembles_a_before_the_transition_and_b_after(rig, golden, tmp_pa
     """Two three-second clips: A's head, the generated transition and B's tail go to one ffmpeg concat."""
     _block_network(monkeypatch)
     temp = _TempDirs(monkeypatch)
-    clip_a = media.video(tmp_path / "audio-a.mp4", seconds=3, size="64x36", fps=8)
-    clip_b = media.video(tmp_path / "silent-b.mp4", seconds=3, size="64x36", fps=8)
+    clip_a = media.video(_source(tmp_path, "audio-a.mp4"), seconds=3, size="64x36", fps=8)
+    clip_b = media.video(_source(tmp_path, "silent-b.mp4"), seconds=3, size="64x36", fps=8)
     tools = _blend_tools(monkeypatch, audio_in=("audio-",), concat_ok=case == "assembled")
     status, answer = _submit(rig, "/api/v1/blend", _blend_body(clip_a, clip_b))
     assert status == 200, answer
@@ -819,7 +820,7 @@ def test_blend_assembles_a_before_the_transition_and_b_after(rig, golden, tmp_pa
     job_id = answer["job_id"]
     rig.check(golden, f"blend run: {case}", _scrub({
         **rig.observe(job_id), "tools": tools, "temp folders left": temp.left(),
-    }, (str(tmp_path), "<TMP>"), *temp.pairs()))
+    }, *_sources(tmp_path), (str(tmp_path), "<TMP>"), *temp.pairs()))
 
 
 def test_blend_transition_is_as_long_as_the_overlap_it_announces(rig, tmp_path, monkeypatch) -> None:
@@ -829,8 +830,8 @@ def test_blend_transition_is_as_long_as_the_overlap_it_announces(rig, tmp_path, 
     _block_network(monkeypatch)
     temp = _TempDirs(monkeypatch)
     started = _capture_workers(rig)
-    clip_a = media.video(tmp_path / "a.mp4", seconds=3, size="64x36", fps=25)
-    clip_b = media.video(tmp_path / "b.mp4", seconds=3, size="64x36", fps=25)
+    clip_a = media.video(_source(tmp_path, "a.mp4"), seconds=3, size="64x36", fps=25)
+    clip_b = media.video(_source(tmp_path, "b.mp4"), seconds=3, size="64x36", fps=25)
     for overlap_sec, expected in ((1.0, 25), (2.0, 57), (0.4, 17)):
         for prefix_sec in (0, 0.4, 1.0):
             observed = _hand_off(rig, "/api/v1/blend", _blend_body(
@@ -849,8 +850,8 @@ def test_blend_transition_is_not_trimmed_at_the_tail(rig, tmp_path, monkeypatch)
     """The tail trim of a single start+end generation would cut 8 landing frames off every transition."""
     _block_network(monkeypatch)
     temp = _TempDirs(monkeypatch)
-    clip_a = media.video(tmp_path / "a.mp4", seconds=3, size="64x36", fps=8)
-    clip_b = media.video(tmp_path / "b.mp4", seconds=3, size="64x36", fps=8)
+    clip_a = media.video(_source(tmp_path, "a.mp4"), seconds=3, size="64x36", fps=8)
+    clip_b = media.video(_source(tmp_path, "b.mp4"), seconds=3, size="64x36", fps=8)
     _blend_tools(monkeypatch, audio_in=(), concat_ok=True)
     status, answer = _submit(rig, "/api/v1/blend", _blend_body(clip_a, clip_b))
     assert status == 200, answer
@@ -900,8 +901,8 @@ def test_blend_insert_generates_a_transition_between_the_two_whole_clips(
     as the slider says, with no motion prefix/suffix or hints (they would replay frames that A and B keep)."""
     _block_network(monkeypatch)
     started = _capture_workers(rig)
-    clip_a = _moving_clip(tmp_path / "a.mp4", "testsrc")
-    clip_b = _moving_clip(tmp_path / "b.mp4", "testsrc2")
+    clip_a = _moving_clip(_source(tmp_path, "a.mp4"), "testsrc")
+    clip_b = _moving_clip(_source(tmp_path, "b.mp4"), "testsrc2")
     body = _blend_body(clip_a, clip_b, blend_mode="insert", motion_prefix_sec=1.0, motion_suffix_sec=1.0,
                        anchor_frames=2, **seconds_field)
     status, answer = _submit(rig, "/api/v1/blend", body)
@@ -922,8 +923,8 @@ def test_blend_insert_assembles_a_whole_then_the_transition_then_b_whole(rig, tm
     """Nothing is trimmed in Insert: the overlap's ``-t`` on A and ``-ss`` on B are not in the concat command, so the
     result is A + transition + B (an overlap Blend is A + B - overlap)."""
     _block_network(monkeypatch)
-    clip_a = media.video(tmp_path / "a.mp4", seconds=3, size="64x36", fps=8)
-    clip_b = media.video(tmp_path / "b.mp4", seconds=3, size="64x36", fps=8)
+    clip_a = media.video(_source(tmp_path, "a.mp4"), seconds=3, size="64x36", fps=8)
+    clip_b = media.video(_source(tmp_path, "b.mp4"), seconds=3, size="64x36", fps=8)
     commands = _blend_tools(monkeypatch, audio_in=(), concat_ok=True)
     commands_by_mode = {}
     for mode in ("insert", "overlap"):
@@ -944,8 +945,8 @@ def test_blend_insert_assembles_a_whole_then_the_transition_then_b_whole(rig, tm
 def test_blend_cancelled_while_the_transition_renders(rig, golden, tmp_path, monkeypatch) -> None:
     _block_network(monkeypatch)
     temp = _TempDirs(monkeypatch)
-    clip_a = media.video(tmp_path / "a.mp4", seconds=3, size="64x36", fps=8)
-    clip_b = media.video(tmp_path / "b.mp4", seconds=3, size="64x36", fps=8)
+    clip_a = media.video(_source(tmp_path, "a.mp4"), seconds=3, size="64x36", fps=8)
+    clip_b = media.video(_source(tmp_path, "b.mp4"), seconds=3, size="64x36", fps=8)
     tools = _blend_tools(monkeypatch, audio_in=(), concat_ok=True)
     release = rig.event()
 
@@ -966,7 +967,7 @@ def test_blend_cancelled_while_the_transition_renders(rig, golden, tmp_path, mon
     _join_route_workers(rig)
     rig.check(golden, "blend run: cancelled", _scrub({
         "cancel": cancelled, **rig.observe(job_id), "tools": tools, "temp folders left": temp.left(),
-    }, (str(tmp_path), "<TMP>"), *temp.pairs()))
+    }, *_sources(tmp_path), (str(tmp_path), "<TMP>"), *temp.pairs()))
 
 
 def _shot_outpaint(rig, tmp_path, monkeypatch, *, shot_frames: int | None, concat=True, timeline_frames=24):
