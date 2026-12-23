@@ -22,9 +22,9 @@ export const DEEPSEEK_TEXT_MODELS: CatalogOption[] = [
 ]
 
 export const ANTHROPIC_TEXT_MODELS: CatalogOption[] = [
-  { id: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' },
-  { id: 'claude-opus-5-6', label: 'Claude Opus 5.6' },
-  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' },
+  { id: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' }, // i18n-ok: model name
+  { id: 'claude-opus-5-6', label: 'Claude Opus 5.6' }, // i18n-ok: model name
+  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' }, // i18n-ok: model name
   { id: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6' },
   { id: 'claude-haiku-4-5', label: 'Claude Haiku 4.5' },
 ]

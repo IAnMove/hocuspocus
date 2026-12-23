@@ -70,8 +70,11 @@ def local_stream(monkeypatch):
     return use
 
 
-def test_a_truncated_json_stream_is_reported(local_stream):
+@pytest.mark.parametrize("name", ["local", "remote", "openai"])
+def test_a_truncated_json_stream_is_reported(local_stream, monkeypatch, name):
     local_stream("length")
+    monkeypatch.setattr(llm_service, "_provider", name)
+    monkeypatch.setattr(llm_service, "_remote_url", "http://127.0.0.1:9")
     with pytest.raises(llm_service.LLMTruncatedResponse):
         llm_service.generate_streaming("p", json_schema={"type": "object"})
     assert llm_service.get_stream_status()["done"] is True

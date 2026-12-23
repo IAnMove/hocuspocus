@@ -3169,7 +3169,7 @@ def generate_streaming(
     _record_activity_stream(full_raw, True)
     _record_activity_usage(stream_usage)
     _reset_idle_timer()
-    _warn_if_truncated(finish_reason, "llama-server", raw_content, json_expected="response_format" in payload)
+    _warn_if_truncated(finish_reason, "llama-server", raw_content, json_expected=json_schema is not None)
     return content.strip()
 
 
