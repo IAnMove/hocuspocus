@@ -78,7 +78,7 @@ def _workspace(request: dict[str, Any], ctx: CreateContext) -> str:
     if not isinstance(name, str):
         raise CharacterCreateError("workspace must be a string")
     if not (name == "default" or _WORKSPACE.fullmatch(name)) or name not in set(ctx.workspace_names):
-        raise CharacterCreateError("Unknown workspace", 404)
+        raise CharacterCreateError(f"Unknown workspace: {name}. Create it first, in the app or with workspaces.create", 404)
     return name
 
 

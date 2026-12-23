@@ -87,6 +87,14 @@ def test_a_subfolder_is_one_person_whatever_its_files_are_called():
     assert {name: len(files) for name, files in people.items()} == {"Rosa": 3, "Leo": 1} and not left
 
 
+def test_a_document_or_a_model_named_after_someone_is_theirs_but_a_photo_may_be_another_person():
+    people, _left = _grouped("Rosa.jpg", "Rosa historia.pdf", "Rosa sentada.glb", "Rosa María.jpg", "Rosa María diario.pdf", "Barco.glb", "Rosa Gil/x.pdf")
+    assert people == {"Barco": ["Barco.glb"], "Rosa": ["Rosa.jpg", "Rosa historia.pdf", "Rosa sentada.glb"], "Rosa Gil": ["Rosa Gil/x.pdf"],
+                      "Rosa María": ["Rosa María.jpg", "Rosa María diario.pdf"]}
+    groups, _left = group_files([{"name": "rosa sentada.glb"}, {"name": "rosa jardin.jpg"}], saved=["Rosa"])
+    assert [(group.name, len(group.files)) for group in groups] == [("Rosa", 1), ("Rosa Jardin", 1)]
+
+
 def test_a_camera_name_or_an_unknown_type_never_makes_a_person():
     people, left = _grouped("IMG_1234.jpg", "20240101_120000.jpg", "WhatsApp Image 2026-01-02 at 10.20.30.jpeg", "Rosa.heic", "foto 3.jpg", "Leo.jpg")
     assert list(people) == ["Leo"]
@@ -332,4 +340,6 @@ def test_the_folder_script_shows_a_plan_then_saves_and_sends_nothing_twice(space
     rosa = _kit(root, "rosa")
     assert len(rosa["portraitPhotos"]) == 2 and rosa["personality"] == "Siempre bromea" and rosa["personKind"] == "real"
     Server.sent.clear()
-    assert script.main([*command, "--apply"]) == 0 and not Server.sent and capsys.readouterr().out.count("unchanged") == 2
+    assert script.main([*command, "--apply"]) == 0 and not Server.sent
+    again = capsys.readouterr().out
+    assert again.count("unchanged") == 2 and "note:" not in again

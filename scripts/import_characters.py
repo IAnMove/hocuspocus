@@ -119,7 +119,7 @@ def apply(server: Server, options: dict, plan: dict, files: dict[str, Path], peo
         print(f"[{index}/{len(plan['people'])}] {person['name']} ... ", end="", flush=True)
         try:
             known = set(person.get("have", []))
-            sent = [{"name": name, **({} if name in known else {"url": server.upload(files[name])})} for name in names_of(person)]
+            sent = [{"name": name, "url": server.upload(files[name])} for name in names_of(person) if name not in known]
             own = {**details.get(person["name"].casefold(), {"name": person["name"]}), "name": person["name"]}
             own["fileNames"] = [item["name"] for item in sent]   # already decided by the plan
             row = server.post("/api/v1/character-kits/import", {**options, "files": sent, "people": [own]})["people"][0]

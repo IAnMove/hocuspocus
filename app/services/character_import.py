@@ -211,13 +211,13 @@ def _checked_request(request: dict[str, Any], ctx: CreateContext) -> str:
     return workspace
 
 
-def _people(request: dict[str, Any]) -> tuple[list[Group], list[dict[str, str]], dict[str, dict[str, Any]]]:
+def _people(request: dict[str, Any], library: dict[str, Any]) -> tuple[list[Group], list[dict[str, str]], dict[str, dict[str, Any]]]:
     """(the people of the files and of the list, the files of nobody, what the list says of each person)."""
     files, people = _checked_files(request.get("files", [])), _checked_people(request.get("people", []))
     if not files and not people:
         raise CharacterCreateError("Send files, people or both")
     assigned = {name: person["name"].strip() for person in people for name in person.get("fileNames", [])}
-    groups, left_out = group_files(files, assigned)
+    groups, left_out = group_files(files, assigned, [kit["name"] for kit in library["kits"].values()])
     details = {person_key(person["name"]): person for person in people}
     known = {person_key(group.name) for group in groups}
     groups += [Group(person["name"].strip()) for person in people if person_key(person["name"]) not in known]
@@ -242,8 +242,8 @@ def _import_person(group: Group, own: dict[str, Any], library: dict[str, Any], r
 def import_characters(request: dict[str, Any], ctx: CreateContext) -> dict[str, Any]:
     """Group the files by person, then add each person. See the module text."""
     workspace = _checked_request(request, ctx)
-    groups, left_out, details = _people(request)
     library = read_character_kit_library(ctx.workspace_dir(workspace))
+    groups, left_out, details = _people(request, library)
     rows = [_import_person(group, details.get(person_key(group.name), {}), library, request, ctx) for group in groups]
     counts = {status: sum(1 for row in rows if row.get("status") == status) for status in ("created", "updated", "unchanged", "failed")}
     return {"workspace": workspace, "dryRun": bool(request.get("dryRun")), "people": rows, "unassigned": left_out,

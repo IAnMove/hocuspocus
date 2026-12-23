@@ -220,7 +220,8 @@ Name the files after the person:
 | `Rosa notas.txt`, `Rosa personalidad.txt` | her notes and personality |
 | any other model, recording, video or document | **Other files** in her details |
 
-A subfolder is one person. Capitals and accents do not make another person. A camera name such as
+A document, 3D model or video such as `Rosa sentada.glb` is Rosa's when there is a Rosa. A photo named
+`Rosa María.jpg` makes another person. A subfolder is one person. Capitals and accents do not make another person. A camera name such as
 `IMG_1234.jpg` is left out and listed, unless you say whose it is. HEIC photos are not supported:
 export them as JPEG.
 
@@ -232,6 +233,7 @@ cannot be transcribed is kept as a file too.
 **With an agent or a terminal on the same computer:**
 
 ```bash
+# the workspace must exist: create it in the app, or with the MCP tool workspaces.create
 python scripts/import_characters.py ~/Pictures/family --workspace family           # shows the plan
 python scripts/import_characters.py ~/Pictures/family --workspace family --apply   # uploads and saves
 ```

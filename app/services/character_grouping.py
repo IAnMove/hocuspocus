@@ -14,7 +14,7 @@ import re
 import unicodedata
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Iterable
 
 from services.character_files import file_kind
 
@@ -92,14 +92,19 @@ def _split(path: str) -> tuple[str, str]:
     return (parts[0] if len(parts) > 1 else ""), " ".join(stem.replace("_", " ").split())
 
 
+_BELONGINGS = frozenset({"document", "model3d", "video"})
+
+
 def _names_nobody(person: str) -> bool:
     """A camera's name (IMG_1234) or a number says nothing of who is in the picture."""
     return bool(_CAMERA.fullmatch(person_key(person))) or not re.search(r"[^\W\d]", person)
 
 
-def group_files(files: list[dict[str, Any]], assigned: dict[str, str] | None = None) -> tuple[list[Group], list[dict[str, str]]]:
+def group_files(files: list[dict[str, Any]], assigned: dict[str, str] | None = None,
+                saved: Iterable[str] = ()) -> tuple[list[Group], list[dict[str, str]]]:
     """(one group per person, the files left out with the reason). Each file is ``{name: path in the folder, ...}``;
-    ``assigned`` maps a file name to the person the user said it is, over any rule."""
+    ``assigned`` maps a file name to the person the user said it is, over any rule. ``saved`` are
+    the names of the characters that already exist."""
     assigned = assigned or {}
     read: list[tuple[str, NamedFile]] = []
     left_out: list[dict[str, str]] = []
@@ -121,10 +126,29 @@ def group_files(files: list[dict[str, Any]], assigned: dict[str, str] | None = N
             left_out.append({"name": path, "reason": "no_person_name"})
             continue
         read.append((person, named))
-    return _merge(read, set(assigned.values())), left_out
+    return _merge(read, set(assigned.values()), {person_key(name): name for name in saved}), left_out
 
 
-def _merge(read: list[tuple[str, NamedFile]], fixed: set[str]) -> list[Group]:
+def _only_belongings(group: Group) -> bool:
+    return all(item.kind in _BELONGINGS and not item.role and not _split(item.path)[0] for item in group.files)
+
+
+def _with_owner(groups: dict[str, Group], fixed: set[str], saved: dict[str, str]) -> dict[str, Group]:
+    """«Rosa historia.pdf» and «Rosa sentada.glb» are Rosa's when there is a Rosa, here or among the ``saved`` people:
+    nobody else has a document or a model and no face. A photo or a voice keeps its own name, because «Rosa María.jpg»
+    may well be another person."""
+    owned = {person_key(name) for name in fixed} | set(saved)
+    for key in sorted(groups, key=len, reverse=True):
+        words = key.split(" ")
+        starts = (" ".join(words[:count]) for count in range(len(words) - 1, 0, -1))
+        owner = next((start for start in starts if start in groups or start in saved), None)
+        if owner and key not in owned and _only_belongings(groups[key]):
+            files = groups.pop(key).files
+            groups.setdefault(owner, Group(saved.get(owner, ""))).files += files
+    return groups
+
+
+def _merge(read: list[tuple[str, NamedFile]], fixed: set[str], saved: dict[str, str]) -> list[Group]:
     # «Juan1, Juan2» are one person, but a lone «Eva3» keeps its number: it may be part of the name.
     bases = Counter(person_key(_GLUED.sub("", person)) for person, _file in read)
     groups: dict[str, Group] = {}
@@ -139,7 +163,9 @@ def _merge(read: list[tuple[str, NamedFile]], fixed: set[str]) -> list[Group]:
             groups[key].name = shown if shown in fixed else _better(groups[key].name, shown)
         order[key].append(named)
     for key, group in groups.items():
-        group.files = sorted(order[key], key=lambda item: _natural(item.path))
+        group.files = order[key]
+    for group in _with_owner(groups, fixed, saved).values():
+        group.files.sort(key=lambda item: _natural(item.path))
     return sorted(groups.values(), key=lambda group: person_key(group.name))
 
 
