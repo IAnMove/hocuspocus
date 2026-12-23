@@ -14,8 +14,6 @@ Object.assign(globalThis, {
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator })
 
 const { cleanup, fireEvent, render, waitFor } = await import('@testing-library/react')
-const { initializeI18n } = await import('../src/i18n/index.ts')
-await initializeI18n('en')
 const { profileFrom } = await import('../src/features/characters/characterProfile.ts')
 const drafts = await import('../src/features/characters/characterProfileDraft.ts')
 const { pathInFolder } = await import('../src/features/characters/folderPath.ts')

@@ -19,7 +19,7 @@ function PersonRow({ person, state, included, onToggle, locked }: {
   const done = state === 'working' ? undefined : state
   return <li className="space-y-1 rounded-lg border border-border bg-bg-secondary p-2 text-[11px]">
     <label className="flex items-center gap-2 text-xs text-text-primary">
-      <input type="checkbox" checked={included} disabled={locked} onChange={onToggle} />
+      <input type="checkbox" checked={included} disabled={locked} title={locked ? t('folderImport.working') : undefined} onChange={onToggle} />
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{person.name}</span>
       {state === 'working' && <Loader2 size={12} className="animate-spin" aria-label={t('folderImport.working')} />}
       <span className={done?.status === 'failed' ? 'text-red-300' : 'text-text-muted'}>
@@ -90,7 +90,7 @@ export function CharacterFolderImport({ workspace, onBusyChange }: { workspace: 
       </button>
       <input ref={node => { picker.current = node; node?.setAttribute('webkitdirectory', '') }} type="file" multiple className="hidden"
         aria-label={t('folderImport.choose')} onChange={event => void read(event.target.files)} />
-      <select aria-label={t('personCreator.kind')} value={kind} disabled={busy} onChange={event => setKind(event.target.value as typeof kind)}
+      <select aria-label={t('personCreator.kind')} value={kind} disabled={busy} title={busy ? t('folderImport.working') : undefined} onChange={event => setKind(event.target.value as typeof kind)}
         className="rounded border border-border bg-bg-primary px-2 py-2 text-xs text-text-primary">
         {KINDS.map(option => <option key={option} value={option}>{t(`personCreator.kinds.${option}`)}</option>)}
       </select>
