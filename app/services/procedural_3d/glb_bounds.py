@@ -43,7 +43,7 @@ def glb_bounds(path, *, max_json_bytes: int = MAX_JSON_BYTES) -> dict:
     ``invalid_json``, ``missing_min_max``, ``no_meshes``, ``bad_reference``, ``bad_transform``, ``cyclic_nodes``,
     ``too_many_nodes``, ``non_finite``, ``unreadable``."""
     try:
-        low, high = _measure(_read_document(Path(path), max_json_bytes))
+        low, high = _measure(read_document(Path(path), max_json_bytes))
         return _result(low, high)
     except _Refused as refusal:
         return _refused(str(refusal))
@@ -67,7 +67,7 @@ def _result(low: list[float], high: list[float]) -> dict:
             "bottomY": round(low[1], _DIGITS), "reason": None}
 
 
-def _read_document(path: Path, max_json_bytes: int) -> dict:
+def read_document(path: Path, max_json_bytes: int = MAX_JSON_BYTES) -> dict:
     with path.open("rb") as handle:
         head = handle.read(_HEADER)
         if len(head) < 12 or struct.unpack_from("<I", head, 0)[0] != _GLB_MAGIC:

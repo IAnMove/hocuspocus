@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from services.procedural_3d.glb_bounds import MAX_JSON_BYTES, _read_document
+from services.procedural_3d.glb_bounds import MAX_JSON_BYTES, read_document
 
 _IDLE = re.compile(r"\b(idle|stand(ing)?|rest)\b|idle", re.IGNORECASE)
 
@@ -15,7 +15,7 @@ _IDLE = re.compile(r"\b(idle|stand(ing)?|rest)\b|idle", re.IGNORECASE)
 def glb_clips(path, *, max_json_bytes: int = MAX_JSON_BYTES) -> list[str]:
     """The clip names in file order (an unnamed clip is ``clip_<index>``)."""
     try:
-        document = _read_document(Path(path), max_json_bytes)
+        document = read_document(Path(path), max_json_bytes)
     except Exception:  # noqa: BLE001 - the contract is that a bad file never raises
         return []
     animations = document.get("animations") if isinstance(document, dict) else None

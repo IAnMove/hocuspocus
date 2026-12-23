@@ -74,7 +74,7 @@ KNOWN_SLOT_KEYS = frozenset({
     "id", "slot", "position", "rotationX", "rotationY", "rotationZ", "scale", "sourceUrl", "sourceRef",
     "speech", "media", "screen", "surface", "appearance", "textureRepeat",
     "performance", "grounded", "clip", "clipPlayback", "motion", "loop",
-    "character",
+    "character", "gaze",
 })
 CINEMA_FIELD_NAMES = ("cinema", "cinemaExtension", "cinemaRuntime")
 

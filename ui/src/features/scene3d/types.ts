@@ -227,6 +227,8 @@ export type Scene3DSlot = {
   /** Its clip plays on the spot: the root's travel across the floor is dropped (a runner on a scrolling set). */
   inPlace?: boolean
   performance?: 'typing' | 'idle'
+  /** Where a foam puppet looks: `camera`, `front` or the id of another object. Without it, at whoever is talking. */
+  gaze?: string
   grounded?: boolean
   clip: Scene3DClipRef | null
   clipPlayback?: Scene3DClipPlayback

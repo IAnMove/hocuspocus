@@ -17,6 +17,7 @@ import { Box3, Frustum, Matrix4, TextureLoader } from 'three'
 import { estimateFace, manualFace, FACE_PROFILES, type PlacementMode } from './speech/calibration'
 import type { FacePlacement } from './speech/types'
 import { pickFace } from './speech/pickFace'
+import { mountPuppet } from './puppet/puppetActor'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { adoptCafeMaps, loadCafeMaps } from './cafeSet.ts'
 import { syncDressing } from './dressing.ts'
@@ -156,6 +157,7 @@ function loadSlotGltf(
       gltf.scene.userData.speechPlacements = { ...Object.fromEntries(FACE_PROFILES.map(profile => [profile, estimateFace(gltf.scene, profile)])), bounds: manualFace(gltf.scene) }
       const baseScale = fitGltf(gltf.scene, live)
       placeSlot(world, live, gltf.scene, gltf.animations, baseScale, true)
+      mountPuppet(gltf.scene, live.id)
       onLoaded(live, gltf)
       onClips?.(live.id, catalogFromClips(gltf.animations))
     },

@@ -1,3 +1,4 @@
+import { isPuppetPart } from './puppet/puppetActor'
 import { Color, Fog, Material, Mesh, NearestFilter, Scene, Texture } from 'three'
 import type { Scene3DDocument } from './types'
 import { defaultPixelWorld } from './pixel/pixelWorld'
@@ -48,7 +49,7 @@ function materialLook(material: ShadedMaterial, enabled: boolean) {
 export function applyN64Look(scene: Scene, enabled: boolean) {
   if (!enabled && !fogs.has(scene)) return
   scene.traverse(object => {
-    if (!(object instanceof Mesh)) return
+    if (!(object instanceof Mesh) || isPuppetPart(object)) return
     const materials = Array.isArray(object.material) ? object.material : [object.material]
     for (const material of materials) materialLook(material, enabled)
   })
