@@ -7,6 +7,7 @@ import {
 } from '../../api/characterReferences'
 import { useUiTranslation } from '../../i18n'
 import { voiceModelName } from './characterBrowserFilters'
+import { CharacterFiles } from './CharacterFiles'
 import { CharacterModels3d } from './CharacterModels3d'
 import { notifyCharacterKitsChanged } from './characterKitEvents'
 
@@ -44,7 +45,7 @@ function pictureLabel(t: TFunction<'characters'>, picture: CharacterReferencePic
   return picture.role === 'pose' ? t('overview.pose', { label: picture.label }) : t(`referencePicker.role.${picture.role}`)
 }
 
-export type FavoriteControl = { revision: number; locked: boolean; onSaved: (result: CreateCharacterResult) => void }
+export type FavoriteControl = { revision: number; kitRevision?: number; locked: boolean; onSaved: (result: CreateCharacterResult) => void }
 
 function FavoriteButton({ row, picture, label, control }: {
   row: CharacterReference; picture: CharacterReferencePicture; label: string; control: FavoriteControl
@@ -55,7 +56,7 @@ function FavoriteButton({ row, picture, label, control }: {
   const save = async () => {
     setBusy(true); setError('')
     try {
-      const saved = await saveFavoritePicture(row.workspace, row.id, control.revision, chosen ? '' : picture.url)
+      const saved = await saveFavoritePicture(row.workspace, row.id, control.revision, chosen ? '' : picture.url, control.kitRevision)
       notifyCharacterKitsChanged(row.workspace)
       control.onSaved(saved)
     } catch (cause) { setError(t('overview.favoriteFailed', { error: cause instanceof Error ? cause.message : String(cause) })) } finally { setBusy(false) }
@@ -143,6 +144,7 @@ export function CharacterProfileOverview({ workspace, kitId, favorite }: { works
         <Pictures row={row} favorite={favorite} />
         <CharacterModels3d row={row} control={favorite} />
         <Voices row={row} />
+        <CharacterFiles row={row} control={favorite} />
       </>}
     </div>
   </details>

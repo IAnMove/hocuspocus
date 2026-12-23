@@ -93,8 +93,8 @@ class FakeRig:
     def __init__(self) -> None:
         self.calls, self.fail = [], False
 
-    def __call__(self, root, workspace, kit_id, *, base_revision, style):
-        self.calls.append({"kit_id": kit_id, "style": style})
+    def __call__(self, root, workspace, kit_id, *, base_revision, style, pose_ids=None):
+        self.calls.append({"kit_id": kit_id, "style": style, **({"pose_ids": pose_ids} if pose_ids else {})})
         if self.fail:
             raise FlatRigError("mouth_not_found", "Pose base: no mouth found", 422)
         kit = read_character_kit_library(root)["kits"][kit_id]
@@ -185,6 +185,26 @@ def test_a_new_outfit_repaints_only_the_body_and_keeps_the_face_kit(world):
     assert len(world["rig"].calls) == 1 and _kit(world) == kit_before
     stored = latest(world["root"], "Marta")
     assert stored["input"]["face_prompt"] == FACE and stored["input"]["seed"] == 11 and stored["input"]["outfit_prompt"].startswith("A charcoal")
+
+
+def test_a_new_face_keeps_what_the_person_added_to_the_kit(world):
+    _first(world)
+    root, photo = str(world["root"]), f"/api/v1/uploads/{'a' * 32}.png"
+    library = read_character_kit_library(root)
+    mine = {**library["kits"]["real-marta"], "name": "Tía Marta", "personality": "Siempre bromea", "lookNotes": "Gafas", "portraitPhotos": [photo],
+            "favoritePicture": photo, "models3d": {"bust": "/api/v1/uploads/b.glb"},
+            "files": [{"url": "/api/v1/uploads/c.glb", "kind": "model3d", "name": "c.glb"}],
+            "voice": {"provider": "local", "model": "voxcpm2_base", "voiceId": "reference", "name": "Marta", "referenceAudio": "/api/v1/uploads/v.wav",
+                      "transcript": "hola", "language": "spanish"}}
+    mine["poses"] = {**mine["poses"], "salto": {"id": "salto", "name": "salto", "source": "/api/v1/file/salto.png?workspace=studio"}}
+    patch_character_kit(root, "real-marta", mine, base_revision=library["revision"])
+    old = _kit(world)
+    assert _make(world, face_prompt="A woman in her sixties, short white hair, green eyes.")["status"] == "completed"
+    kit = _kit(world)
+    for key in ("name", "personality", "lookNotes", "portraitPhotos", "favoritePicture", "models3d", "files", "voice"):
+        assert kit[key] == old[key], key
+    assert kit["poses"]["salto"] == old["poses"]["salto"] and kit["base"]["source"] != old["base"]["source"]
+    assert world["rig"].calls[-1]["pose_ids"] == ["base", "neutral"], "the pose the person added is not rigged with the new face"
 
 
 def test_a_new_face_repaints_the_head_and_refreshes_the_kit(world):

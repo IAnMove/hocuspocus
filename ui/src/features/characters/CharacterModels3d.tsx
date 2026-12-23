@@ -13,7 +13,7 @@ const SLOTS: readonly CharacterModel3dSlot[] = ['bust', 'body']
 const CONSTRAINTS = { kinds: ['model3d'], maxCount: 1, optional: false } as const
 
 /** Saving from the details: the library revision the editor holds, whether the form has unsaved edits, and what to do after. */
-type ProfileControl = { revision: number; locked: boolean; onSaved: (result: CreateCharacterResult) => void }
+export type ProfileControl = { revision: number; kitRevision?: number; locked: boolean; onSaved: (result: CreateCharacterResult) => void }
 
 function ModelSlot({ row, slot, control }: { row: CharacterReference; slot: CharacterModel3dSlot; control?: ProfileControl }) {
   const { t } = useUiTranslation('characters')
@@ -24,7 +24,7 @@ function ModelSlot({ row, slot, control }: { row: CharacterReference; slot: Char
     if (!control) return
     setBusy(true); setError('')
     try {
-      const saved = await saveCharacterModel3d(row.workspace, row.id, control.revision, slot, model)
+      const saved = await saveCharacterModel3d(row.workspace, row.id, control.revision, slot, model, control.kitRevision)
       notifyCharacterKitsChanged(row.workspace)
       control.onSaved(saved)
     } catch (cause) {
