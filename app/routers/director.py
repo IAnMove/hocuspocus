@@ -329,7 +329,7 @@ async def director_pipeline_continue(pid: str, request: Request):
     _init_pipeline()
     from services.director_pipeline import continue_pipeline, get_pipeline
     body = await request.json() if request.headers.get("content-length", "0") != "0" else {}
-    check_edited_plans((body or {}).get("clip_plans"), get_pipeline(pid), "clip_plans",
+    check_edited_plans(body, "clip_plans", lambda: get_pipeline(pid),
                        workspace_dir=_workspace_dir, workspace=_get_active_workspace())
     ok = continue_pipeline(pid, body or None)
     if not ok:
@@ -381,7 +381,7 @@ async def director_pipeline_update_preview(pid: str, request: Request):
     )
 
     body = await request.json()
-    check_edited_plans(body.get("clips"), get_pipeline(pid), "clips",
+    check_edited_plans(body, "clips", lambda: get_pipeline(pid),
                        workspace_dir=_workspace_dir, workspace=_get_active_workspace())
     base = wgp.server_config.get("save_path", "outputs")
     ok, message = update_comic_preview(

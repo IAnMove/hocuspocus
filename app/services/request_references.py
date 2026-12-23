@@ -217,9 +217,13 @@ def _held_files(state) -> Iterator[str]:
         yield from _held_files(value)
 
 
-def check_edited_plans(plans, stored: dict | None, field: str, *, workspace_dir: Callable,
+def check_edited_plans(body, field: str, load: Callable[[], dict | None], *, workspace_dir: Callable,
                        workspace=None) -> None:
     """Edited plans of a stored run: what it already holds passes; a new file must be usable."""
+    plans = body.get(field) if isinstance(body, dict) else None
+    if not isinstance(plans, list) or not plans:
+        return
+    stored = load()
     held = set(_held_files(stored or {}))
     files = _Files((stored or {}).get("workspace") or workspace, workspace_dir)
 
@@ -228,7 +232,7 @@ def check_edited_plans(plans, stored: dict | None, field: str, *, workspace_dir:
             return value
         return files.one(value, name, kinds, True)
 
-    for plan in plans if isinstance(plans, list) else []:
+    for plan in plans:
         for holder in _holders(plan):
             for key, kinds in _PLAN_FILES.items():
                 value = holder.get(key)

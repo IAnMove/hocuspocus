@@ -60,6 +60,8 @@ def _director_v2_planner_kwargs(body: dict) -> dict:
 
 def check_director_v2_references(body: dict) -> None:
     """The door check for a new plan request; a resumed job keeps what it was accepted with."""
+    if not isinstance(body, dict):
+        return  # the plan itself answers for a body that is not an object
     workspace = str(body.get("workspace") or _get_active_workspace())
     clean_visual_references(body, workspace, workspace_dir=_workspace_dir)
 
