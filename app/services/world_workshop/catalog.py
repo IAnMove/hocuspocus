@@ -13,6 +13,12 @@ ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}")
 GESTURES = ("wave", "point", "nod", "shake", "shrug", "cheer", "dance")
 LOOPS = ("motion", "idle", "walk", "run", "dance")
 ACTIONS = ("still", "motion", "idle", "walk", "run", *GESTURES)
+# How a LowPoly64 model is painted, and the ways of explaining the drawing strokes to a text model.
+FINISHES = ("psx", "ps2", "ps2plus", "ps3")
+FINISH = "ps2plus"
+SUBJECTS = ("object", "actor", "set")
+TECHNIQUES = ("sections", "curves", "relief", "contour", "anchors", "paint")
+TECHNIQUE = "relief"
 MOODS = ("normal", "contento", "sorprendido", "enfadado", "triste", "pensativo")
 # Useful starting sizes, in metres. The object editor's native units are deliberately stylised.
 HEIGHTS = {"stool": .48, "lantern": .42, "radio": .32, "camera": .22, "arcade": 1.8, "fan": .65,
@@ -58,9 +64,21 @@ def features(tool: runtime.Provider) -> dict:
     return _features(tool, (tool.root / marker).stat().st_mtime_ns)
 
 
+def need_drawing(data: dict) -> None:
+    if not data.get("drawing"):
+        raise World3DSceneError("workshop_update", "Free drawing and finishes need LowPoly64 0.10 or later. Update it and configure it again.", 503)
+
+
+def guide(tool: runtime.Provider, subject: str, finish: str, technique: str) -> str:
+    """The stroke grammar in LowPoly64's own words, for the text model that writes the drawing."""
+    need_drawing(features(tool))
+    return runtime.invoke(tool, {"guide": subject, "finish": finish, "technique": technique})[0]["guide"]
+
+
 def _lowpoly(data: dict) -> dict:
     cards = [{"id": name, "height": HEIGHTS.get(name, 1.0)} for name in data["presets"] if ID.fullmatch(name)]
-    return {"presets": cards, "actions": ["motion", "still"],
+    drawing = {"finishes": list(FINISHES), "subjects": list(SUBJECTS)} if data.get("drawing") else {}
+    return {"presets": cards, "actions": ["motion", "still"], **drawing,
             **{key: data[key] for key in ("shapes", "components", "limits")}}
 
 

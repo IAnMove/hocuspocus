@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from services.procedural_3d.glb_inspector import inspect_glb_bytes
 from services.world3d_scenes import World3DSceneError
 from services.world_workshop.gltf import Model, linear
 
@@ -43,10 +44,29 @@ def _articulate(model: Model, nodes: dict, motion: dict) -> tuple[str, float]:
     return ("Motion", motion["times"][-1]) if channels else ("", 0.0)
 
 
-def lowpoly(name: str, report: dict) -> Product:
+def _reason(issue) -> str:
+    """One problem in the words of LowPoly64: which part, what is wrong and what to change."""
+    if not isinstance(issue, dict):
+        return str(issue)
+    words = [str(issue[key])[:240] for key in ("piece", "path", "code", "suggestion") if issue.get(key)]
+    return " · ".join(words)
+
+
+def _exported(report: dict, data: bytes) -> Product:
+    model = inspect_glb_bytes(data)
+    if model.status != "valid":
+        raise ValueError("Invalid exported model")
+    clip = model.animations[0] if model.animations else None
+    return Product(data, report["bounds"]["size"], report["triangles"], clip.name if clip else "",
+                   (clip.duration_seconds or 0.0) if clip else 0.0)
+
+
+def lowpoly(name: str, report: dict, data: bytes = b"") -> Product:
     if report.get("error"):
-        reasons = ", ".join(str(item) for item in report.get("issues", []) if item)
+        reasons = "; ".join(filter(None, map(_reason, report.get("issues") or [])))
         raise World3DSceneError("workshop_design", f"Check the LowPoly64 recipe. {reasons}".strip())
+    if report.get("glb"):
+        return _exported(report, data)
     model = Model(name)
     materials = {m["id"]: model.material(m["id"], m["color"], m.get("texture")) for m in report["materials"]}
     nodes = {p["id"]: _part(model, p, materials[p["material"]]) for p in report["pieces"]}

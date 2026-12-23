@@ -2,13 +2,15 @@ import { parseScene3DDocument } from './document'
 import type { Scene3DDocument, Scene3DSlot } from './types'
 
 export type WorkshopSource = 'lowpoly64' | 'skell'
-export type WorkshopMode = 'world' | 'actor' | 'prop'
+export type WorkshopMode = 'world' | 'actor' | 'prop' | 'draw'
 export type WorkshopProvider = {
   available: boolean
   reason?: string
   presets?: { id: string; style?: string; height?: number }[]
   actions?: string[]
   moods?: string[]
+  finishes?: string[]
+  subjects?: string[]
 }
 export type WorkshopCatalog = {
   providers: Record<WorkshopSource, WorkshopProvider>
@@ -28,6 +30,10 @@ export type WorkshopForm = {
   setting: string
   light: string
   framing: string
+  finish: string
+  subject: string
+  idea: string
+  drawing: string
 }
 export type WorkshopReply = { scene?: { document: unknown; sceneId: string }; slot?: Scene3DSlot }
 
@@ -43,13 +49,27 @@ export function starter(catalog: WorkshopCatalog): WorkshopForm {
     mood: skell.moods?.includes('contento') ? 'contento' : 'normal',
     prop: props.includes('windmill') ? 'windmill' : props[0] ?? '', movement: 'motion',
     setting: 'meadow', light: 'day', framing: 'push',
+    finish: '', subject: 'object', idea: '', drawing: '',
   }
 }
 
 export function canBuild(form: WorkshopForm): boolean {
   if (form.mode === 'actor') return !!form.actor
   if (form.mode === 'prop') return !!form.prop
+  if (form.mode === 'draw') return !!form.drawing.trim()
   return !!(form.actor || form.guest || form.prop)
+}
+
+/** The JSON a text model wrote, without the fence or the sentence some of them put around it. */
+export function drawingText(reply: string): string {
+  const start = reply.indexOf('{')
+  const end = reply.lastIndexOf('}')
+  return start < 0 || end < start ? reply.trim() : reply.slice(start, end + 1)
+}
+
+export function drawingPrompt(form: WorkshopForm, problem: string): string {
+  if (!problem) return form.idea.trim()
+  return `${form.idea.trim()}\n\nYour previous drawing:\n${form.drawing}\n\nIt was refused: ${problem}\nReturn the complete corrected JSON.`
 }
 
 function walking(action: string) {
@@ -74,7 +94,11 @@ function cast(form: WorkshopForm) {
 }
 
 export function workshopRequest(form: WorkshopForm, document: Scene3DDocument) {
-  const prop = { source: 'lowpoly64', preset: form.prop, action: form.movement }
+  if (form.mode === 'draw') return {
+    operation: 'world3d.workshop.make',
+    input: { source: 'lowpoly64', design: JSON.parse(drawingText(form.drawing)), subject: form.subject, finish: form.finish || 'ps2plus' },
+  }
+  const prop = { source: 'lowpoly64', preset: form.prop, action: form.movement, ...(form.finish ? { finish: form.finish } : {}) }
   if (form.mode === 'actor') return {
     operation: 'world3d.workshop.make', input: { source: 'skell', preset: form.actor, action: form.action, mood: form.mood },
   }
