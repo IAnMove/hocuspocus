@@ -6,6 +6,14 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 ## [Unreleased]
 
+**A 3D export no longer comes out black.** When the graphics card drops the picture, the export starts again with less antialiasing, and fails with a clear message if that is not enough. Finished scenes and montages are now [checked by themselves](docs/development/VIDEO3D_GEOMETRY_CHECKS.md) for black or still pictures and wrong length; the result is in the task message, the review panel and the receipt. The review also says when a character is hidden behind something.
+
+**A narrated video in eight steps, for any agent.** `montages.guide` explains the whole job with examples that can be copied, and `/api/v1/mcp/narrated` offers only the tools it uses, for small models. `montages.narration.plan` turns the recorded lines into the length of every shot and the start of every line. `montages.review` (**Review** in the Video Editor) looks at a montage before the export: the same picture on both sides of a cut, black or still shots, and lines that overlap, cross a cut or pass the end. See [the montage guide](docs/video-editor/MONTAGES.md#3-http-and-mcp).
+
+**Ready pieces for a 3D scene.** A building, a house, a room with three walls, a street lamp, a tree and a television join the furniture, at real size: choose the floors and which windows are lit, and change them later. A piece left in the air is reported. They are in **Add › Props** in Video 3D, and in `furniture` of `world3d.scene.patch`. A camera move can now be written in scene metres (`framing.space: "world"`), and `sky` and `ground` set the colours a named light leaves alone.
+
+**Voices without the graphics card.** VoxCPM2 can speak on the processor: tick **Make this voice on the processor**, or send `speech_device: "cpu"` to `generation.speech`. It is about ten times slower than real time, never waits in the graphics card's queue and does not touch its memory.
+
 **Add people by the folder, or by telling an agent.** Name files after each person (`Rosa.jpg`, `Rosa_voz.mp3`, `Rosa busto.glb`, `Rosa notas.txt`) and add them all with **Import folder** in Character Creator, `scripts/import_characters.py`, or the new MCP tools `characters.add` and `characters.import`. You see who each file goes to before anything is saved, a repeat adds nothing twice, and a character that exists is completed. The Wizard adds to saved characters too. See [Add many people](docs/character-kits/HOWUSEIT.md#add-many-people-or-let-an-agent-do-it).
 
 **Keep everything about a character.** The limit of 8 photos is gone, and **Other files** in the character details holds any number of 3D models, recordings, videos and documents. Making a 3D character or its drawn face again now keeps its voices, photos, notes, models, animations and own poses. Unsaved profile edits survive leaving Characters or changing workspace, and saving another character no longer blocks the one you are editing.

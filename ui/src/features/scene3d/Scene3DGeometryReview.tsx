@@ -11,6 +11,7 @@ const CODE_KEY = {
   intersects: 'geometryIntersects',
   camera_inside: 'geometryCameraInside',
   out_of_frame: 'geometryOutOfFrame',
+  hidden: 'geometryHidden',
 } as const
 
 /** Lists checkGeometry warnings for the open shot. Seeking jumps the playhead. Export stays available. */

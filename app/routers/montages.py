@@ -90,6 +90,14 @@ def create_montages_router(commands: MontageCommands) -> APIRouter:
         allowed = {"workspace", "format", "fit", "output_file", "expected_revision"}
         return await run("montages.derive", {"file": file, **{key: value for key, value in payload.items() if key in allowed}})
 
+    @router.post("/api/v1/montages/narration/plan")
+    async def plan_narration(request: Request):
+        return await run("montages.narration.plan", await body(request))
+
+    @router.get("/api/v1/montages/{file}/review")
+    async def review_montage(file: str, workspace: str):
+        return await run("montages.review", {"workspace": workspace, "file": file})
+
     return router
 
 

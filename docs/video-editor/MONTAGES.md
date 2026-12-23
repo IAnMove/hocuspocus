@@ -86,6 +86,9 @@ and `duck`.
 | `montages.derive` | `POST /api/v1/montages/{file}/derive` `{workspace, format: 9:16\|1:1\|4:5, fit: blur\|fill, output_file?, expected_revision?}` saves a new montage. The source file stays as it is. |
 | `montages.export.status` | `GET /api/v1/video-editor/export/{job_id}` |
 | `montages.preview` | MCP only. One contact sheet of up to 8 instants across the whole montage. `{workspace, file, times?, count?}`. The PNG is saved in the workspace; the reply is `{file, url, sha256, times}` and never the PNG bytes. |
+| `montages.guide` | MCP only. Eight steps with a complete example (`app/shared/narrated_video_guide.md`). `/api/v1/mcp/narrated` lists only the tools it uses. |
+| `montages.narration.plan` | `POST /api/v1/montages/narration/plan` `{workspace, lines: [{id, shot, file?, text?, pause?}], shots?, fps?, lead?, gap?, tail?, volume?}`. The length of every shot and the ready `audioCues`, from the recordings. Read-only. |
+| `montages.review` | `GET /api/v1/montages/{file}/review?workspace=`. The picture on both sides of every cut, black, still or late shots, and voice cues that overlap, cross a cut or pass the end. The editor's **Review** button. Read-only advice. |
 | `montages.shots.get`, `montages.shot.regenerate`, `montages.shot.select` | see §5 |
 | `montages.comic.panels` | `POST /api/v1/montages/{file}/comic/panels` `{workspace, clip_ids?, frames?}`. One raw frame and one printed frame per clip (at most 24). Cached in the workspace. This is a view, not a new comic. Edits, including `comic.frame` and `comic.text`, are `montages.save`. Export ignores `comic`. |
 | `scenes.document.save` / `.get` | — (MCP; the UI keeps its existing save routes) |

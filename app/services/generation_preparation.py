@@ -129,6 +129,11 @@ def _run_generation_with_preparation(job_id: str) -> bool:
             publish_sidecar=_publish_generation_sidecar_for_studio_job,
             remove_persisted=_remove_persisted_generation_job,
         )
+    from services.cpu_speech import run_cpu_speech_job
+    from services.generation_lane import speaks_on_processor
+    if speaks_on_processor(job.get("params")):
+        # A voice on the processor: its own lane and process, never the local generation queue.
+        return run_cpu_speech_job(job, publish_sidecar=_publish_generation_sidecar_for_studio_job, remove_persisted=_remove_persisted_generation_job)
     try:
         native_worker = _image_generation_commands.native_worker(job)
     except HTTPException as error:

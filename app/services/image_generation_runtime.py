@@ -5,6 +5,7 @@ import threading
 
 from services.image_generation_commands import ImageGenerationCommands, validate_image_model, command_error
 from services.job_lifecycle import register_generation_job, request_cancel
+from services.generation_lane import leaves_gpu_alone
 from services.remote_image_generation import is_remote_image_params, prepare_remote_image
 
 
@@ -20,14 +21,14 @@ def create_image_generation_commands(runtime):
         try:
             runtime["_jobs"][job["id"]] = job
             params = job.get("params") if isinstance(job.get("params"), dict) else {}
-            # A remote model (MiniMax Image-01) never uses the GPU: it must not wait in the local queue.
-            remote = is_remote_image_params(params)
+            # A remote model (MiniMax Image-01) or a voice on the processor must not wait in the local GPU queue.
+            waits_for_gpu = not leaves_gpu_alone(params)
             # Studio generate and recovery leave a pending H3 window plan off
             # the GPU FIFO so LLM planning does not block later jobs. Command
             # admission also uses generate(), which can set this marker.
-            if not remote and not isinstance(params.get("_h3_window_plan_pending"), dict):
+            if waits_for_gpu and not isinstance(params.get("_h3_window_plan_pending"), dict):
                 register_generation_job(runtime["_gen_lock"], job)
-            if not remote:
+            if waits_for_gpu:
                 runtime["_cancel_h3_idle_release"]()
             thread.start()
         except Exception:

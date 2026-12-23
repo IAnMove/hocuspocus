@@ -15,13 +15,27 @@ measures every loaded model in its current pose. Skinned meshes are measured ski
 | `intersects` | watch | A character's box shares more than 25 % of the smaller box's volume with another model (a prop or another character). |
 | `camera_inside` | fail | The camera is inside a model's box, shrunk by 5 %. |
 | `out_of_frame` | watch | A character's box stays outside the camera frustum for 0.5 s or longer. |
+| `hidden` | watch | Solid parts of other models stand between the camera and the character's head, chest and waist at once, for 0.5 s or longer. A part that contains the camera or the character (a room, a street in one mesh) is not counted, so a set made of one big mesh can hide a character without a warning. |
 
 - **Characters and props.** Characters are models with animations; models without them are props. Images and screens
   are not checked.
+- **Places.** A static part that contains both the camera and a character is the place they are in (a street in one
+  mesh). It is left out of every check.
 - **Which ground counts.** A grounded slot stands on its own height. A character placed between −1 m and +0.25 m is
   meant to stand on the world floor. One placed higher is taken as flying on purpose and its ground is not checked.
 - **Results.** Consecutive flagged samples become `{code, severity, slot, other?, start, end, detail}` intervals. The
   verdict is the worst severity: `ok`, `watch` or `fail`.
+
+## The picture check and the graphics context
+
+Every server export of Video 3D and Video 2D now runs the `qa.export` picture probe by itself and stores it as
+`receipt.qa`; a montage export stores it as `qa` on its job. A failed check adds `CHECK IT: ...` to the finished task's
+message. It still warns and never blocks. The sound of one scene is not judged, only the final mix of a montage.
+
+When the headless browser loses its WebGL context the canvas reads back empty. That used to publish a black MP4 marked
+completed. The render page now stops, and the export starts a new browser with 2 antialiasing samples, then with none
+and no supersampling. `receipt.render` says `{attempts, samples, supersample, reduced, reason?}`. If every attempt loses
+the context the export fails and publishes nothing.
 
 ## Where it shows
 

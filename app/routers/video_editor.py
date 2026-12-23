@@ -25,6 +25,7 @@ from fastapi.responses import FileResponse
 from services import resource_scheduler, task_controls, workspace_busy
 from services.agent_activity import agent_attribution, requested_by as export_requested_by
 from services.asset_manifest import publish_generation_sidecar
+from services.export_review import review_montage_export, review_summary
 from services.media_refs import parse_media_ref
 from services.media_thumbnails import ensure_media_thumbnail
 from services.montage_documents import montage_link
@@ -806,13 +807,16 @@ def _finalize_completed_export(
         body, resolved_clips, job_id, task_id, root_task_id, workspace,
     )
     _write_video_editor_export_sidecar(output_path, sidecar, workspace)
+    _video_editor_job_update(job_id, phase="checking", message="Checking the finished video…")
+    review = review_montage_export(output_path, resolved_clips, int(body.get("fps") or 0) or None)
     completed = _video_editor_job_update(
         job_id,
         status="completed",
         phase="completed",
         progress=100,
         current=100,
-        message="Video export complete",
+        message=f"Video export complete{review_summary(review, stills=False)}",
+        qa=review,
         filename=output_name,
         url=f"/api/v1/file/{output_name}",
         output_files=[output_name],
