@@ -724,10 +724,16 @@ class CoreRuntimeTests(unittest.TestCase):
         self.assertEqual(enhanced.status_code, 200, enhanced.text)
         self.assertEqual(enhanced.json(), {"original": "a cat", "enhanced": "a talking cat"})
         enhance.assert_called_once()
-        with patch("services.llm_service.is_loaded", return_value=False), patch(
-            "services.llm_service.load_model",
-        ), patch("services.llm_service.describe_image", return_value="a red cube") as describe:
-            described = self.client.post("/api/v1/llm/describe-image", json={"image_path": "/tmp/cube.png"})
+        folder, previous = self._in_temp_workspace()
+        try:
+            Path("uploads").mkdir(exist_ok=True)
+            Path("uploads", "cube.png").write_bytes(b"picture")
+            with patch("services.llm_service.is_loaded", return_value=False), patch(
+                "services.llm_service.load_model",
+            ), patch("services.llm_service.describe_image", return_value="a red cube") as describe:
+                described = self.client.post("/api/v1/llm/describe-image", json={"image_path": "cube.png"})
+        finally:
+            self._leave_temp_workspace(folder, previous)
         self.assertEqual(described.status_code, 200, described.text)
         self.assertEqual(described.json(), {"description": "a red cube"})
         describe.assert_called_once()
