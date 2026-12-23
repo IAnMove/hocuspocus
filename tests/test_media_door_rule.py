@@ -319,3 +319,68 @@ def test_an_encoded_climb_in_a_media_url_is_refused(roots, monkeypatch, door, va
     _file(roots.outside / "secret.mp4")
     with pytest.raises(HTTPException):
         DOORS[door](monkeypatch, value)
+
+
+def test_a_name_with_a_folder_is_not_answered_by_another_folder(roots, monkeypatch):
+    _file(roots.outputs / "elsewhere.mp4")
+    _file(roots.outputs / "film" / "a.mp4")
+    for value in ("nothere/elsewhere.mp4", "nothere/a.mp4"):
+        with pytest.raises(HTTPException):
+            DOORS["retake"](monkeypatch, value)
+
+
+def test_a_deleted_mask_is_made_again_and_an_outside_one_is_refused(roots):
+    from services.request_media import optional_source
+
+    def workspace_dir(name):
+        return str(roots.outputs if name in (None, "default") else roots.outputs / name)
+
+    assert optional_source(str(roots.outputs / "film" / ".masks" / "gone.npy"), "film",
+                           workspace_dir=workspace_dir, kinds=("mask",)) is None
+    mask = _file(roots.outside / "mask.npy")
+    with pytest.raises(HTTPException) as refused:
+        optional_source(str(mask), "film", workspace_dir=workspace_dir, kinds=("mask",))
+    assert refused.value.status_code == 400
+
+
+@pytest.mark.parametrize("failure", ["unavailable", "no mask", "crash"])
+def test_inpaint_segments_a_deleted_mask_again_and_leaves_no_sam_copy(roots, monkeypatch, failure):
+    from services import inpaint_service
+
+    source = _file(roots.uploads / "drop.mp4")
+    _probe(monkeypatch, [])
+    asked: list = []
+
+    def segment_video(**kwargs):
+        asked.append(Path(kwargs["video_path"]))
+        assert asked[0].is_file()
+        if failure == "crash":
+            raise RuntimeError("out of memory")
+        return {}
+
+    monkeypatch.setattr(inpaint_service, "ensure_sam_running", lambda: failure != "unavailable")
+    monkeypatch.setattr(inpaint_service, "segment_video", segment_video)
+    monkeypatch.setattr(subprocess, "run", lambda command, **_k: Path(command[-1]).write_bytes(b"scaled"))
+    monkeypatch.setitem(sys.modules, "decord", SimpleNamespace(VideoReader=_WideVideo))
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(studio_edit_requests.inpaint_endpoint(_request({
+            "video_path": str(source), "workspace": "film", "model_type": "m", "description": "d",
+            "sam_target": "sky", "resolution": "640x360",
+            "masks_path": str(roots.outputs / "film" / ".masks" / "gone.npy")})))
+    assert error.value.status_code == (500 if failure == "no mask" else 503)
+    assert bool(asked) == (failure != "unavailable")
+    assert [path.name for path in roots.uploads.iterdir()] == ["drop.mp4"]
+
+
+class _WideVideo:
+    def __init__(self, _path):
+        pass
+
+    def __len__(self):
+        return 8
+
+    def __getitem__(self, _index):
+        return SimpleNamespace(shape=(1080, 1920, 3))
+
+    def get_avg_fps(self):
+        return 8.0

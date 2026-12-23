@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 
 import pytest
 from fastapi import HTTPException
@@ -11,8 +12,10 @@ from tests.test_scene3d_comic import (
 )
 
 from services import world3d_template_commands as commands
+from services.comic_boundary_frames import discard_boundary_frames
 from services.montage_documents import MontageError, MontageStore
 from services.scene3d_comic import _LiveExporter, bind_comic_exporter
+from services.scene3d_comic_cutout import bind_comic_cutout, cutout_panel
 from services.world3d_scenes import World3DSceneError
 
 
@@ -149,3 +152,83 @@ def test_a_save_landing_between_the_check_and_the_write_still_keeps_the_result(t
     montage = _montage_call(tmp_path, "cuts.montage.json", 0, mode="insert")["result"]["montage"]
     assert montage["conflict"] is True and montage["file"] != "cuts.montage.json"
     assert len(json.loads((tmp_path / "studio" / montage["file"]).read_text())["clips"]) == 4
+
+
+def _two_cuts(tmp_path):
+    _movie(tmp_path)
+    clip = {"source": "clip.mp4", "transition": "none"}
+    _save_montage(tmp_path, "cuts.montage.json", [
+        {"id": "a", "name": "A", "trimStart": 0, "trimEnd": 2, **clip},
+        {"id": "b", "name": "B", "trimStart": 2, "trimEnd": 4, **clip},
+    ])
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_a_transition_leaves_no_boundary_frames(tmp_path, fails):
+    _two_cuts(tmp_path)
+
+    class Export(_FakeExport):
+        def export_clip(self, workspace, document, output_name):
+            if fails:
+                raise World3DSceneError("export_failed", "no", 500)
+            return super().export_clip(workspace, document, output_name)
+
+    bind_comic_exporter(Export())
+    mine = tmp_path / "studio" / "comic-boundary-old-0.png"
+    mine.write_bytes(b"another call's frame")
+    if fails:
+        with pytest.raises(HTTPException):
+            _montage_call(tmp_path, "cuts.montage.json", 0, mode="insert")
+    else:
+        _montage_call(tmp_path, "cuts.montage.json", 0, mode="insert")
+    assert list((tmp_path / "studio").glob("comic-boundary-*")) == [mine]
+
+
+def test_a_boundary_frame_that_a_saved_document_names_is_kept(tmp_path):
+    named, loose = tmp_path / "comic-boundary-a-0.png", tmp_path / "comic-boundary-a-1.png"
+    named.write_bytes(b"1")
+    loose.write_bytes(b"2")
+    (tmp_path / "kept.scene.json").write_text(json.dumps({"url": f"/api/v1/file/{named.name}?workspace=w"}))
+    discard_boundary_frames(tmp_path, [str(named), str(loose)])
+    assert named.exists() and not loose.exists()
+
+
+def test_two_stores_cannot_both_save_over_the_same_revision(tmp_path, monkeypatch):
+    _two_cuts(tmp_path)
+    folder = lambda workspace: str(tmp_path / workspace)  # noqa: E731
+    document = MontageStore(folder).get("studio", "cuts.montage.json")["montage"]
+    real = MontageStore._read
+
+    def slow(self, path):
+        found = real(self, path)
+        time.sleep(0.2)
+        return found
+
+    monkeypatch.setattr(MontageStore, "_read", slow)
+    runs = [_in_thread(MontageStore(folder).save, "studio", document, file="cuts.montage.json",
+                       expected_revision=document["revision"]) for _ in range(2)]
+    for thread, _box in runs:
+        thread.join(30)
+    errors = [box["error"] for _thread, box in runs if "error" in box]
+    assert [error.code for error in errors] == ["revision_conflict"]
+    assert not list((tmp_path / "studio").glob("*.tmp"))
+
+
+def test_two_cutouts_never_run_the_matte_at_once(tmp_path):
+    inside, seen = threading.Semaphore(1), []
+
+    def produce(_source, _dest):
+        alone = inside.acquire(blocking=False)
+        seen.append(alone)
+        time.sleep(0.2)
+        if alone:
+            inside.release()
+
+    bind_comic_cutout(produce)
+    try:
+        runs = [_in_thread(cutout_panel, tmp_path / "a.png", tmp_path / f"{n}.png", "studio", str) for n in range(2)]
+        for thread, _box in runs:
+            thread.join(30)
+    finally:
+        bind_comic_cutout(None)
+    assert seen == [True, True]

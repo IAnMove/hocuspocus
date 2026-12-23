@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import subprocess
 import uuid
+from contextlib import contextmanager
 
 
 def scale_for_sam(video_path: str, resolution: str, src_w: int, src_h: int) -> str | None:
@@ -39,6 +40,16 @@ def scale_for_sam(video_path: str, resolution: str, src_w: int, src_h: int) -> s
         return None
     print(f"[Inpaint] Pre-scaled video for SAM: {src_w}x{src_h} → {size[0]}x{size[1]}")
     return scaled
+
+
+@contextmanager
+def scaled_for_sam(video_path: str, resolution: str, src_w: int, src_h: int):
+    """The video SAM should read; a scaled copy is removed however the block ends."""
+    scaled = scale_for_sam(video_path, resolution, src_w, src_h)
+    try:
+        yield scaled or video_path
+    finally:
+        discard_scaled(scaled)
 
 
 def discard_scaled(path: str | None) -> None:

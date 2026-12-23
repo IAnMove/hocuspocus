@@ -70,12 +70,26 @@ def _resolve_url(raw: str, workspace, workspace_dir, uploads: str, outputs: str,
 
 
 def _named_candidates(raw: str, order: tuple[str, str, str]) -> Iterator[str]:
-    """Each folder in ``order``, the current directory, then the bare name in each folder."""
+    """Each folder in ``order``, then the current directory.
+
+    A name with a folder part is looked up only as written: dropping the folder
+    could pick a same-named file of another workspace.
+    """
     for base in order:
         yield os.path.join(base, raw)
     yield os.path.abspath(raw)
-    for base in order:
-        yield os.path.join(base, os.path.basename(raw))
+
+
+def optional_source(value, workspace: str | None, *, workspace_dir: Callable, kinds) -> str | None:
+    """For a file the server can make again: ``None`` when it is gone, a 400 when it is not allowed."""
+    from fastapi import HTTPException
+
+    try:
+        return resolve_source(value, workspace, workspace_dir=workspace_dir, kinds=kinds)
+    except MediaPathNotAllowed:
+        raise HTTPException(status_code=400, detail="Media path is not allowed") from None
+    except (FileNotFoundError, OSError):
+        return None
 
 
 def request_source(value, workspace: str | None, *, workspace_dir: Callable, kinds=VIDEO, what="Video") -> str:

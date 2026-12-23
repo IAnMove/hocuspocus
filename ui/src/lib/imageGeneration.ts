@@ -351,11 +351,36 @@ async function runLocalImage(
   return localAsset(name, prompt, selected, identity, workspace)
 }
 
+const uploadedReferenceKey = (intentId: string) => `hocuspocus-minimax-reference:${intentId}`
+
+/** A retry of one intent must send the same reference URL, or the server takes it for another request. */
+function uploadedReference(intentId: string | undefined, reference: string): string | undefined {
+  if (!intentId) return undefined
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(uploadedReferenceKey(intentId)) || 'null') as
+      { reference: string; url: string } | null
+    return stored?.reference === reference ? stored.url : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function rememberUploadedReference(intentId: string | undefined, value: { reference: string; url: string } | null): void {
+  if (!intentId) return
+  try {
+    if (value) window.localStorage.setItem(uploadedReferenceKey(intentId), JSON.stringify(value))
+    else window.localStorage.removeItem(uploadedReferenceKey(intentId))
+  } catch {
+    // Without storage a retry uploads the reference again.
+  }
+}
+
 /** MiniMax only accepts workspace files, uploads, data URLs or public http(s). Bundled /examples stills are uploaded first. */
 export async function persistMiniMaxSubjectReference(
   reference: string | undefined,
   workspace: string,
   signal?: AbortSignal,
+  intentId?: string,
 ): Promise<string | undefined> {
   throwIfImageObservationAborted(signal)
   if (!reference) return undefined
@@ -370,6 +395,8 @@ export async function persistMiniMaxSubjectReference(
   if (reference.startsWith('/api/v1/uploads/') || reference.startsWith('data:image/') || /^https?:\/\//.test(reference)) {
     return reference
   }
+  const earlier = uploadedReference(intentId, reference)
+  if (earlier) return earlier
   const response = await fetch(reference, { signal })
   if (!response.ok) throw new Error(i18n.t('comics:messages.referenceGone'))
   const blob = await response.blob()
@@ -378,7 +405,9 @@ export async function persistMiniMaxSubjectReference(
     [blob], fileName(decodeURIComponent(reference)) || 'identity.png',
     { type: blob.type || 'image/png' },
   ))
-  return uploaded.url || `/api/v1/uploads/${uploaded.filename}`
+  const url = uploaded.url || `/api/v1/uploads/${uploaded.filename}`
+  rememberUploadedReference(intentId, { reference, url })
+  return url
 }
 
 function miniMaxResult(job: api.MiniMaxImageJob, identity: ImageTaskIdentity, requestedWorkspace: string): ComicAsset {
@@ -414,7 +443,7 @@ async function runMiniMaxImage(
   if (existingJobId) {
     job = await observeImageRequest(api.fetchMiniMaxImageJob(existingJobId), signal)
   } else {
-    const subjectReference = await observeImageRequest(persistMiniMaxSubjectReference(reference, requestedWorkspace, signal), signal)
+    const subjectReference = await observeImageRequest(persistMiniMaxSubjectReference(reference, requestedWorkspace, signal, options.intentId), signal)
     throwIfImageObservationAborted(signal)
     job = await api.startMiniMaxImageJob({
       prompt: compactProviderPrompt(prompt),
@@ -423,6 +452,7 @@ async function runMiniMaxImage(
       workspace: requestedWorkspace,
       ...(options.intentId ? { intent_id: options.intentId } : {}),
     })
+    rememberUploadedReference(options.intentId, null)
     options.onJobSubmitted?.(job.jobId)
   }
   throwIfImageObservationAborted(signal)

@@ -13,6 +13,7 @@ import uuid
 from functools import partial
 from pathlib import Path
 
+from services.comic_boundary_frames import discard_boundary_frames
 from services.montage_documents import SUFFIX, MontageError, MontageStore
 from services.scene3d_comic import _read_path, _timing
 from services.video_editor import extract_frame, probe_media
@@ -51,7 +52,25 @@ def _place(data: dict, workspace_dir, transition) -> dict:
     kind, index, cut = _locate(clips, spans, starts, data.get("between"))
     anchor, split, from_source, to_source = _plan(kind, index, cut, mode, exit_d, enter_d, starts, spans)
     samples = _samples(clips, anchor, split, from_source, to_source, root, cache)
-    panels = _extract(samples, root, cache)
+    made: list[str] = []
+    try:
+        panels = _extract(samples, root, cache, made)
+        built = _render(data, workspace, workspace_dir, root, cache, samples, panels, mode,
+                                      (exit_d, enter_d, hold), transition)
+    finally:
+        discard_boundary_frames(root, made)
+    edited = _assemble(clips, anchor, split, from_source, to_source, built, exit_d, enter_d)
+    # insert grows the timeline; lifting clip audio into a soundtrack of the old
+    # length mutes the remaining shots and leaves their picture silent.
+    _audio(loaded, edited, clips, spans, anchor, _duration(clips, spans), root, cache, lift=mode == "replace")
+    saved = _keep(store, root, workspace, file, previous, revision, loaded, pristine)
+    warnings = _repeats(list(built.get("warnings") or []), samples)
+    return {**built, "warnings": warnings, "montage": saved}
+
+
+def _render(data, workspace, workspace_dir, root, cache, samples, panels, mode, timing, transition) -> dict:
+    """Stage the two comic scenes from the boundary frames."""
+    exit_d, enter_d, hold = timing
     if mode == "replace":
         # The entering panel plays the frames the trim removed, so it moves in time with the song.
         panels[2] = {"video": str(_probe(samples[2][0], root, cache)["path"]), "at": float(samples[2][1])}
@@ -61,13 +80,7 @@ def _place(data: dict, workspace_dir, transition) -> dict:
         if key in data:
             inner[key] = data[key]
     built = transition(inner, workspace_dir)
-    edited = _assemble(clips, anchor, split, from_source, to_source, built, exit_d, enter_d)
-    # insert grows the timeline; lifting clip audio into a soundtrack of the old
-    # length mutes the remaining shots and leaves their picture silent.
-    _audio(loaded, edited, clips, spans, anchor, _duration(clips, spans), root, cache, lift=mode == "replace")
-    saved = _keep(store, root, workspace, file, previous, revision, loaded, pristine)
-    warnings = _repeats(list(built.get("warnings") or []), samples)
-    return {**built, "warnings": warnings, "montage": saved}
+    return built
 
 
 def _mode(value) -> str:
@@ -265,13 +278,14 @@ def _samples(clips, anchor, split, from_source, to_source, root, cache):
     return [(left, before), (left, from_source), (right, to_source), (right, after)]
 
 
-def _extract(samples, root: Path, cache: dict) -> list[str]:
+def _extract(samples, root: Path, cache: dict, made: list[str]) -> list[str]:
     panels = []
     root.mkdir(parents=True, exist_ok=True)
     token = uuid.uuid4().hex[:10]  # transitions render side by side
     for index, (source, at) in enumerate(samples):
         dest = root / f"comic-boundary-{token}-{index}.png"
         path = _probe(source, root, cache)["path"]
+        made.append(str(dest))
         try:
             extract_frame(str(path), str(dest), float(at))
         except (RuntimeError, ValueError, OSError) as exc:

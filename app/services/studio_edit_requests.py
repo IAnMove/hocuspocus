@@ -13,8 +13,8 @@ import uuid
 
 from fastapi import HTTPException, Request
 
-from services.request_media import STILL, request_source
-from services.sam_prescale import discard_scaled, scale_for_sam
+from services.request_media import STILL, optional_source, request_source
+from services.sam_prescale import scaled_for_sam
 
 # Bound by the router factories. None until the full server mounts the routes.
 _generation_job_acceptance = None
@@ -410,8 +410,9 @@ async def inpaint_endpoint(request: Request):
     video_path = request_source(video_path, body.get("workspace"), workspace_dir=_workspace_dir)
     cached_masks_path = body.get("masks_path")
     if cached_masks_path:
-        cached_masks_path = request_source(cached_masks_path, body.get("workspace"), workspace_dir=_workspace_dir,
-                                           kinds=("mask",), what="Mask")
+        # A restored mask that was deleted is segmented again.
+        cached_masks_path = optional_source(cached_masks_path, body.get("workspace"), workspace_dir=_workspace_dir,
+                                            kinds=("mask",))
 
     # Read the source size up front: SAM pre-scaling below needs it.
     try:
@@ -459,41 +460,37 @@ async def inpaint_endpoint(request: Request):
 
     # Pre-scale video for SAM if user selected a lower resolution
     # This reduces SAM VRAM/time and produces a correctly-sized mask for LTX
-    _sam_scaled_path = scale_for_sam(video_path, body.get("resolution", ""), src_w, src_h)
-    sam_video_path = _sam_scaled_path or video_path
-
-    # Step 2: SAM segmentation (skip if cached mask provided)
-    if cached_masks_path:
-        masks_path = cached_masks_path
-        print(f"[Inpaint] Using cached mask: {masks_path}")
-    else:
-        # Start SAM on demand if needed
-        import asyncio
-        sam_ready = await asyncio.to_thread(ensure_sam_running)
-        if not sam_ready:
-            raise HTTPException(status_code=503, detail="SAM service not available. Check installation.")
-        try:
-            seg_result = await asyncio.to_thread(
-                segment_video,
-                video_path=sam_video_path,
-                text=sam_target,
-                start_time=start_time,
-                end_time=end_time,
-                mask_padding=mask_padding,
-            )
-            masks_path = seg_result.get("masks_path")
-            if not masks_path:
-                raise HTTPException(status_code=500, detail="SAM returned no mask data")
-            # Invert mask if requested
-            if body.get("invert_mask") and os.path.isfile(masks_path):
-                import numpy as _np
-                mask = _np.load(masks_path)
-                _np.save(masks_path, ~mask)
-                print(f"[Inpaint] Mask inverted (selecting everything except '{sam_target}')")
-        except RuntimeError as e:
-            raise HTTPException(status_code=503, detail=str(e))
-
-    discard_scaled(_sam_scaled_path)
+    with scaled_for_sam(video_path, body.get("resolution", ""), src_w, src_h) as sam_video_path:
+        # Step 2: SAM segmentation (skip if cached mask provided)
+        if cached_masks_path:
+            masks_path = cached_masks_path
+            print(f"[Inpaint] Using cached mask: {masks_path}")
+        else:
+            # Start SAM on demand if needed
+            import asyncio
+            sam_ready = await asyncio.to_thread(ensure_sam_running)
+            if not sam_ready:
+                raise HTTPException(status_code=503, detail="SAM service not available. Check installation.")
+            try:
+                seg_result = await asyncio.to_thread(
+                    segment_video,
+                    video_path=sam_video_path,
+                    text=sam_target,
+                    start_time=start_time,
+                    end_time=end_time,
+                    mask_padding=mask_padding,
+                )
+                masks_path = seg_result.get("masks_path")
+                if not masks_path:
+                    raise HTTPException(status_code=500, detail="SAM returned no mask data")
+                # Invert mask if requested
+                if body.get("invert_mask") and os.path.isfile(masks_path):
+                    import numpy as _np
+                    mask = _np.load(masks_path)
+                    _np.save(masks_path, ~mask)
+                    print(f"[Inpaint] Mask inverted (selecting everything except '{sam_target}')")
+            except RuntimeError as e:
+                raise HTTPException(status_code=503, detail=str(e))
 
     # Step 2b: Shut down SAM completely to free all VRAM (including CUDA context)
     try:

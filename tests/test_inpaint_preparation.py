@@ -12,8 +12,8 @@ from unittest.mock import Mock
 import pytest
 from fastapi import HTTPException
 
-from services.request_media import STILL, request_source
-from services.sam_prescale import discard_scaled, scale_for_sam
+from services.request_media import STILL, optional_source, request_source
+from services.sam_prescale import scaled_for_sam
 
 
 @pytest.mark.parametrize('resolution, scaled', [('960x544', True), ('', False)])
@@ -152,8 +152,8 @@ def _inpaint(tmp_path, monkeypatch, resolution, *, source=None, body=None, works
         monkeypatch.setattr(os, 'getcwd', lambda: str(cwd))
     jobs = []
     namespace = {
-        'os': os, 'request_source': request_source, 'STILL': STILL, 'scale_for_sam': scale_for_sam,
-        'discard_scaled': discard_scaled, 'time': time, 'uuid': uuid, 'Request': object, 'HTTPException': HTTPException,
+        'os': os, 'request_source': request_source, 'STILL': STILL, 'scaled_for_sam': scaled_for_sam, 'optional_source': optional_source,
+        'time': time, 'uuid': uuid, 'Request': object, 'HTTPException': HTTPException,
         'api': SimpleNamespace(post=lambda *_: lambda fn: fn),
         'threading': SimpleNamespace(Thread=lambda **_: SimpleNamespace(start=lambda: None)),
         '_get_active_workspace': lambda: 'default',
