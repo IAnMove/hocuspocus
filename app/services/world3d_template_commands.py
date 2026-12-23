@@ -16,6 +16,8 @@ from services.world3d_grades import GRADE_NAMES
 from services.world3d_look import RENDER_LOOKS
 from services.world3d_modifiers import LENS_NAMES, LIGHT_NAMES
 from services.scene3d_comic import comic_transition
+from services.unlocked_intent import run_unlocked
+from services.world3d_scene_lock import SCENE_LOCK
 from services.world3d_blank_scene import WARNING_DOC
 from services.world3d_scene_fit import FIT_DOC
 from services.world3d_beats import BEATS_DOC, VERBS as BEAT_VERBS, beat_scene
@@ -39,7 +41,7 @@ from services.world3d_template_plan import OPERATION as PLAN_OPERATION, plan_tem
 from services.world3d_template_plan_input import MAX_AVOID, MAX_SHOTS, MAX_TEXT
 from services.world3d_template_vocabulary import FORMATS, KINDS, MOVES, SHOT_SIZES, USES
 
-_LOCK = threading.RLock()
+_LOCK = SCENE_LOCK
 _WORKSHOP_LOCK = threading.RLock()
 _ID = {"type": "string", "minLength": 1, "maxLength": 120}
 _WORKSPACE = {"type": "string", "pattern": WORKSPACE_RE.pattern}
@@ -381,6 +383,9 @@ def _mutate(name, arguments, data, workspace_dir):
     intent = check_intent_id(arguments.get("intent_id"))
     digest = intent_digest(data)
     root = Path(workspace_dir(data["workspace"]))
+    if name == "scene3d.comic.transition":  # renders for minutes: locks only its writes
+        result, replayed = run_unlocked(root, name, intent, digest, lambda: _effect(name, data, workspace_dir))
+        return _completed(name, result, replayed=replayed)
     # Sampling a local character must not hold up ordinary scene edits.
     building = name in workshop.MUTATIONS
     with _WORKSHOP_LOCK if building else _LOCK:

@@ -1,3 +1,4 @@
+import i18n from '../i18n'
 import { BASE } from './http'
 import type { VideoEditorExportJob } from './video-editor'
 import { documentSaveHeaders } from '../lib/documentSaveActor'
@@ -143,8 +144,8 @@ export async function generateComicWithMiniMax(params: {
     body: JSON.stringify(params),
   })
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: 'MiniMax generation failed' }))
-    throw new Error(`HTTP ${res.status}: ${err.detail || 'MiniMax generation failed'}`)
+    const err = await res.json().catch(() => ({ detail: i18n.t('comics:messages.minimaxFailed') }))
+    throw new Error(`HTTP ${res.status}: ${err.detail || i18n.t('comics:messages.minimaxFailed')}`)
   }
   return res.json()
 }
@@ -154,6 +155,8 @@ export async function startMiniMaxImageJob(params: {
   aspect_ratio: string
   subject_reference?: string
   workspace: string
+  /** The same id sent again returns the job it already started instead of paying twice. */
+  intent_id?: string
 }): Promise<MiniMaxImageJob> {
   const res = await fetch(`${BASE}/api/v1/comics/generate/minimax/jobs`, {
     method: 'POST',
@@ -161,8 +164,8 @@ export async function startMiniMaxImageJob(params: {
     body: JSON.stringify(params),
   })
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: 'MiniMax generation failed' }))
-    throw new Error(`HTTP ${res.status}: ${err.detail || 'MiniMax generation failed'}`)
+    const err = await res.json().catch(() => ({ detail: i18n.t('comics:messages.minimaxFailed') }))
+    throw new Error(`HTTP ${res.status}: ${err.detail || i18n.t('comics:messages.minimaxFailed')}`)
   }
   return res.json()
 }
@@ -170,8 +173,8 @@ export async function startMiniMaxImageJob(params: {
 export async function fetchMiniMaxImageJob(jobId: string): Promise<MiniMaxImageJob> {
   const res = await fetch(`${BASE}/api/v1/comics/generate/minimax/jobs/${encodeURIComponent(jobId)}`)
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: 'MiniMax image job not found' }))
-    throw new Error(`HTTP ${res.status}: ${err.detail || 'MiniMax image job not found'}`)
+    const err = await res.json().catch(() => ({ detail: i18n.t('comics:messages.minimaxMissing') }))
+    throw new Error(`HTTP ${res.status}: ${err.detail || i18n.t('comics:messages.minimaxMissing')}`)
   }
   return res.json()
 }
@@ -180,7 +183,7 @@ export type ComicPlanProgress = {
   jobId?: string
   taskId?: string | null
   rootTaskId?: string | null
-  status: 'queued' | 'loading_llm' | 'planning' | 'planning_bible' | 'planning_page' | 'completed' | 'failed'
+  status: 'queued' | 'loading_llm' | 'planning' | 'planning_bible' | 'planning_page' | 'completed' | 'failed' | 'cancelled'
   message: string
   provider?: string
   model?: string
@@ -203,8 +206,8 @@ export async function planComic(
     signal,
   })
   if (!start.ok) {
-    const err = await start.json().catch(() => ({ detail: 'Comic planning failed to start' }))
-    throw new Error(err.detail || 'Comic planning failed')
+    const err = await start.json().catch(() => ({ detail: i18n.t('comics:messages.planStartFailed') }))
+    throw new Error(err.detail || i18n.t('comics:messages.planFailed'))
   }
   const accepted = await start.json() as ComicPlanProgress & { jobId: string }
   try {
@@ -217,7 +220,7 @@ export async function planComic(
     await new Promise<void>((resolve, reject) => {
       const onAbort = () => {
         window.clearTimeout(timer)
-        reject(new DOMException('Comic planning cancelled', 'AbortError'))
+        reject(new DOMException(i18n.t('comics:messages.planCancelled'), 'AbortError'))
       }
       const timer = window.setTimeout(() => {
         signal?.removeEventListener('abort', onAbort)
@@ -230,17 +233,18 @@ export async function planComic(
       { signal },
     )
     if (!response.ok) {
-      const err = await response.json().catch(() => ({ detail: 'Could not read comic planning status' }))
-      throw new Error(err.detail || 'Could not read comic planning status')
+      const err = await response.json().catch(() => ({ detail: i18n.t('comics:messages.planStatusFailed') }))
+      throw new Error(err.detail || i18n.t('comics:messages.planStatusFailed'))
     }
     const status = await response.json() as ComicPlanProgress & {
       error?: string
       result?: { plan: import('../features/comics/types').ComicPlan }
     }
     onProgress?.(status)
+    if (status.status === 'cancelled') throw new Error(i18n.t('comics:messages.planCancelled'))
     if (status.status === 'failed') throw new Error(status.error || status.message)
     if (status.status === 'completed') {
-      if (!status.result?.plan) throw new Error('Comic Director completed without a plan')
+      if (!status.result?.plan) throw new Error(i18n.t('comics:messages.planWithoutPlan'))
       try {
         window.localStorage.setItem('maestro-last-comic-plan-result', JSON.stringify({
           jobId: accepted.jobId,
@@ -266,8 +270,8 @@ export async function fetchComicPlanJob(jobId: string): Promise<{
     `${BASE}/api/v1/director/comic/plan/status/${encodeURIComponent(jobId)}`,
   )
   if (!response.ok) {
-    const error = await response.json().catch(() => ({ detail: 'Comic planning job not found' }))
-    throw new Error(error.detail || 'Comic planning job not found')
+    const error = await response.json().catch(() => ({ detail: i18n.t('comics:messages.planMissing') }))
+    throw new Error(error.detail || i18n.t('comics:messages.planMissing'))
   }
   return response.json()
 }
@@ -282,8 +286,8 @@ export async function resumeComicPlanJob(jobId: string): Promise<{
     { method: 'POST' },
   )
   if (!response.ok) {
-    const error = await response.json().catch(() => ({ detail: 'Could not resume comic planning' }))
-    throw new Error(error.detail || 'Could not resume comic planning')
+    const error = await response.json().catch(() => ({ detail: i18n.t('comics:messages.planResumeFailed') }))
+    throw new Error(error.detail || i18n.t('comics:messages.planResumeFailed'))
   }
   return response.json()
 }
@@ -296,9 +300,10 @@ export async function waitForComicPlanJob(
     await new Promise(resolve => window.setTimeout(resolve, 1000))
     const job = await fetchComicPlanJob(jobId)
     onProgress?.(job)
+    if (job.status === 'cancelled') throw new Error(i18n.t('comics:messages.planCancelled'))
     if (job.status === 'failed') throw new Error(job.error || job.message)
     if (job.status === 'completed') {
-      if (!job.result?.plan) throw new Error('Comic Director completed without a plan')
+      if (!job.result?.plan) throw new Error(i18n.t('comics:messages.planWithoutPlan'))
       try {
         window.localStorage.setItem('maestro-last-comic-plan-result', JSON.stringify({
           jobId,
@@ -320,8 +325,8 @@ export async function fetchLatestCompletedComicPlan(): Promise<{
 }> {
   const response = await fetch(`${BASE}/api/v1/director/comic/plan/recent/completed`)
   if (!response.ok) {
-    const error = await response.json().catch(() => ({ detail: 'No completed comic plan is available' }))
-    throw new Error(error.detail || 'No completed comic plan is available')
+    const error = await response.json().catch(() => ({ detail: i18n.t('comics:messages.planNoneCompleted') }))
+    throw new Error(error.detail || i18n.t('comics:messages.planNoneCompleted'))
   }
   return response.json()
 }

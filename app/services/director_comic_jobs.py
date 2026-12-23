@@ -90,11 +90,25 @@ def _load_comic_plan_job(job_id: str, workspace: str | None = None) -> dict | No
         return None
 
 
+class ComicPlanCancelled(HTTPException):
+    """Raised out of the planner at its next step. An HTTPException, so the planner does not wrap it."""
+
+    def __init__(self) -> None:
+        super().__init__(status_code=409, detail="Comic planning cancelled.")
+
+
 def _comic_plan_job_update(job_id: str, **patch) -> None:
     snapshot = None
     with _comic_plan_jobs_lock:
         job = _comic_plan_jobs.get(job_id)
         if job is not None:
+            if job.get("status") == "cancelled" and patch.get("status") != "queued":
+                if patch.get("status") == "failed":
+                    return  # the cancelled run giving up
+                if patch.get("status") or "result" in patch:
+                    raise ComicPlanCancelled()  # before the planner's next model call
+                # A page already written stays in the checkpoint, so Resume does not pay for it again.
+                patch = {key: value for key, value in patch.items() if key == "planningCheckpoint"}
             job.update(patch)
             job["updatedAt"] = time.time()
             snapshot = copy.deepcopy(job)
@@ -106,6 +120,22 @@ def _comic_plan_job_update(job_id: str, **patch) -> None:
                 publisher(snapshot, "comic-plan")
             except Exception as exc:
                 print(f"[Task registry] Could not publish comic plan {job_id}: {exc}")
+
+
+def cancel_comic_plan_job(job_id: str, workspace: str) -> dict:
+    """Activity's Cancel. The planner's model call watches the task status; its late answer is dropped."""
+    with _comic_plan_jobs_lock:
+        job = _comic_plan_jobs.get(job_id)
+    if job is None:
+        job = _load_comic_plan_job(job_id, workspace)
+        if job is None:
+            raise HTTPException(status_code=404, detail="Comic planning job not found")
+        with _comic_plan_jobs_lock:
+            job = _comic_plan_jobs.setdefault(job_id, job)
+    if job.get("status") in {"completed", "failed"}:
+        raise HTTPException(status_code=409, detail="This comic plan already finished")
+    _comic_plan_job_update(job_id, status="cancelled", message="Comic planning cancelled.", finishedAt=time.time())
+    return {"jobId": job_id, "status": "cancelled"}
 
 
 def _run_comic_plan_job_inner(job_id: str, body: dict) -> None:
@@ -148,6 +178,8 @@ def _run_comic_plan_job_inner(job_id: str, body: dict) -> None:
             finishedAt=time.time(),
         )
         print(f"[Comic Director {job_id}] Plan completed")
+    except ComicPlanCancelled:
+        print(f"[Comic Director {job_id}] Plan cancelled")
     except HTTPException as exc:
         print(f"[Comic Director {job_id}] Plan failed: {exc.detail}")
         _comic_plan_job_update(

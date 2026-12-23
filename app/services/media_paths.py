@@ -28,6 +28,15 @@ _KIND_EXTENSIONS = {
 }
 
 
+# Kinds only a caller can ask for. They stay out of the table above, which also classifies library files.
+_REQUEST_ONLY_KINDS = {
+    # Stills the uploads route keeps besides "image"; the edit doors and comic panels take them too.
+    "still": {".avif", ".bmp", ".gif", ".tif", ".tiff"},
+    # SAM writes its masks as .npy next to the video it segmented.
+    "mask": {".npy"},
+}
+
+
 def _is_contained(path: str, root: str) -> bool:
     path_cmp = os.path.normcase(path)
     root_cmp = os.path.normcase(root)
@@ -121,7 +130,7 @@ def resolve_permitted_media_path(
     requested_kinds = tuple(dict.fromkeys(str(kind).lower() for kind in kinds))
     allowed_extensions = set()
     for kind in requested_kinds:
-        extensions = _KIND_EXTENSIONS.get(kind)
+        extensions = _KIND_EXTENSIONS.get(kind) or _REQUEST_ONLY_KINDS.get(kind)
         if extensions is None:
             raise ValueError(f"Unsupported media kind: {kind}")
         allowed_extensions.update(extensions)

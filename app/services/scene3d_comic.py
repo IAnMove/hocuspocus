@@ -11,13 +11,16 @@ import subprocess
 import time
 import uuid
 from pathlib import Path
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, urlsplit
 
 from fastapi import HTTPException
 from PIL import Image
 
+from services.media_paths import MediaPathNotAllowed
+from services.request_media import ANY_PICTURE, resolve_source
 from services.scene3d_comic_cutout import cutout_is_empty, cutout_panel, finish_cutout
 from services.video_editor import extract_frame
+from services.world3d_scene_lock import SCENE_LOCK
 from services.world3d_scenes import World3DSceneError, publish_scene, run_template_tool, store_working_scene
 
 _ASPECT = {"landscape": 16 / 9, "portrait": 9 / 16}
@@ -74,7 +77,7 @@ def comic_transition(data: dict, workspace_dir) -> dict:
     if exporting and _EXPORTER is None:
         raise World3DSceneError("export_unavailable", "Video 3D export is not available on this server", 503)
     root = Path(workspace_dir(workspace))
-    sources = [_locate(spec, root, index) for index, spec in enumerate(specs)]
+    sources = [_locate(spec, workspace, workspace_dir, index) for index, spec in enumerate(specs)]
     width, height = _same_frame(sources, fmt)
     exit_duration, enter_duration, hold = _timing(data)
     cells, page_png = _layout(fmt, len(specs), seed, from_panel, to_panel)
@@ -100,7 +103,8 @@ def comic_transition(data: dict, workspace_dir) -> dict:
         fmt, width, height, page_url, panels, from_panel, to_panel, seed, exit_duration, enter_duration, hold, desk_url,
     ))
     documents = [("exit", built.get("exit")), ("enter", built.get("enter"))]
-    scenes = [_save(workspace, workspace_dir, role, document) for role, document in documents]
+    with SCENE_LOCK:
+        scenes = [_save(workspace, workspace_dir, role, document) for role, document in documents]
     clips = [_clip(workspace, role, document, scene, token) for (role, document), scene in zip(documents, scenes)] if exporting else []
     return {"status": "completed", "scenes": scenes, "clips": clips, "warnings": warnings, "layout": {"seed": seed, "cells": cells}}
 
@@ -153,46 +157,24 @@ def _seconds(value):
     return float(value)
 
 
-def _locate(spec: dict, root: Path, index: int) -> dict:
-    image = _read_path(spec["image"], root) if "image" in spec else _read_path(spec["video"], root)
-    if not image.is_file():
-        raise World3DSceneError("missing_source", f"missing_source:panels[{index}]")
-    cutout = _read_path(spec["cutout"], root) if spec.get("cutout") else None
-    if spec.get("cutout") and (cutout is None or not cutout.is_file()):
-        raise World3DSceneError("missing_source", f"missing_source:panels[{index}].cutout")
+def _locate(spec: dict, workspace: str, workspace_dir, index: int) -> dict:
+    def read(text):
+        return _read_path(text, workspace, workspace_dir)
+
+    image = read(spec["image"] if "image" in spec else spec["video"])
+    cutout = read(spec["cutout"]) if spec.get("cutout") else None
     return {**spec, "path": image, "cutout_path": cutout}
 
 
-def _read_path(text: str, root: Path) -> Path:
-    if text.startswith("/api/v1/file/"):
-        name = unquote(urlsplit(text).path[len("/api/v1/file/"):])
-        if not _basename(name):
-            raise World3DSceneError("missing_source", f"missing_source:{name}")
-        path = (root / name).resolve()
-        if not _inside(root, path):
-            raise World3DSceneError("missing_source", f"missing_source:{name}")
-        return path
-    candidate = Path(text)
-    if candidate.is_absolute():
-        return candidate
-    if not _basename(text):
-        raise World3DSceneError("missing_source", f"missing_source:{text}")
-    path = (root / text).resolve()
-    if not _inside(root, path):
-        raise World3DSceneError("missing_source", f"missing_source:{text}")
-    return path
-
-
-def _basename(name: str) -> bool:
-    return bool(name) and "/" not in name and "\\" not in name and name not in {".", ".."}
-
-
-def _inside(root: Path, path: Path) -> bool:
+def _read_path(text: str, workspace: str, workspace_dir, uploads_first: bool = False) -> Path:
+    """The studio doors' path rule, reported as this operation's ``missing_source``."""
     try:
-        path.resolve().relative_to(root.resolve())
-    except ValueError:
-        return False
-    return True
+        return Path(resolve_source(text, workspace, workspace_dir=workspace_dir, kinds=ANY_PICTURE,
+                                   uploads_first=uploads_first))
+    except MediaPathNotAllowed:
+        raise World3DSceneError("missing_source", f"missing_source:path not allowed: {Path(urlsplit(text).path).name}") from None
+    except (FileNotFoundError, OSError):
+        raise World3DSceneError("missing_source", f"missing_source:{Path(urlsplit(text).path).name}") from None
 
 
 def _same_frame(sources: list[dict], fmt: str) -> tuple[int, int]:

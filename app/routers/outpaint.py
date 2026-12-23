@@ -15,6 +15,7 @@ import uuid
 from fastapi import APIRouter, HTTPException, Request
 
 from services import execution_mode
+from services.request_media import ANY_PICTURE, request_source
 from services.outpaint_planning import (
     _cap_outpaint_single_stage_window,
     _format_outpaint_percentage,
@@ -51,18 +52,8 @@ async def outpaint_endpoint(request: Request):
     video_path = body.get("video_path")
     if not video_path:
         raise HTTPException(status_code=400, detail="video_path is required")
-    if not os.path.isabs(video_path):
-        workspace_dir = _workspace_dir(body.get("workspace"))
-        candidate = os.path.join(workspace_dir, video_path)
-        if os.path.isfile(candidate):
-            video_path = candidate
-    # Also check uploads folder
-    if not os.path.isfile(video_path):
-        uploads_candidate = os.path.join(os.getcwd(), "uploads", os.path.basename(video_path))
-        if os.path.isfile(uploads_candidate):
-            video_path = uploads_candidate
-    if not os.path.isfile(video_path):
-        raise HTTPException(status_code=400, detail=f"Source file not found: {video_path}")
+    video_path = request_source(video_path, body.get("workspace"), workspace_dir=_workspace_dir,
+                                kinds=ANY_PICTURE, what="Source file")
 
     model_type = body.get("model_type")
     if not model_type:

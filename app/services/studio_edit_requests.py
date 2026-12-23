@@ -13,6 +13,9 @@ import uuid
 
 from fastapi import HTTPException, Request
 
+from services.request_media import STILL, optional_source, request_source
+from services.sam_prescale import scaled_for_sam
+
 # Bound by the router factories. None until the full server mounts the routes.
 _generation_job_acceptance = None
 _get_active_workspace = None
@@ -48,13 +51,8 @@ async def retake_video_endpoint(request: Request):
             video_path = resolve_wangp_media(video_path, workspace, uploads_dir=os.path.join(os.getcwd(), "uploads"), workspace_dir=_workspace_dir(workspace))
         except ValueError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
-    if not os.path.isabs(video_path):
-        workspace_dir = _workspace_dir(body.get("workspace"))
-        candidate = os.path.join(workspace_dir, video_path)
-        if os.path.isfile(candidate):
-            video_path = candidate
-    if not os.path.isfile(video_path):
-        raise HTTPException(status_code=400, detail=f"Video not found: {video_path}")
+    else:
+        video_path = request_source(video_path, body.get("workspace"), workspace_dir=_workspace_dir)
 
     from services.request_numbers import number_field
 
@@ -169,15 +167,8 @@ async def extract_frames_endpoint(request: Request):
             video_path = _resolve_wangp_visual_media(video_path, body.get("workspace"))
         except ValueError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
-    elif not os.path.isabs(video_path):
-        # Resolve relative paths against the active workspace + uploads/
-        for base in [_workspace_dir(body.get("workspace")), os.path.join(os.getcwd(), "uploads")]:
-            cand = os.path.join(base, os.path.basename(video_path))
-            if os.path.isfile(cand):
-                video_path = cand
-                break
-    if not os.path.isfile(video_path):
-        raise HTTPException(status_code=400, detail=f"Video not found: {video_path}")
+    else:
+        video_path = request_source(video_path, body.get("workspace"), workspace_dir=_workspace_dir)
 
     from services.request_numbers import optional_number
 
@@ -248,41 +239,17 @@ async def edit_anything_endpoint(request: Request):
     video_path = body.get("video_path")
     if not video_path:
         raise HTTPException(status_code=400, detail="video_path is required")
-    if not os.path.isabs(video_path):
-        workspace_dir = _workspace_dir(body.get("workspace"))
-        candidate = os.path.join(workspace_dir, video_path)
-        if os.path.isfile(candidate):
-            video_path = candidate
-        if not os.path.isfile(video_path):
-            uploads_candidate = os.path.join(os.getcwd(), "uploads", os.path.basename(video_path))
-            if os.path.isfile(uploads_candidate):
-                video_path = uploads_candidate
-    if not os.path.isfile(video_path):
-        raise HTTPException(status_code=400, detail=f"Video not found: {video_path}")
+    video_path = request_source(video_path, body.get("workspace"), workspace_dir=_workspace_dir)
 
-    # Resolve optional boundary-anchor image paths the same way we resolve
-    # the source video: absolute first, else workspace, else uploads/, else
-    # the active output dir (gallery filename). Image-mode outputs come
-    # back from the round-trip as bare filenames (e.g. "2026-04-27-...png")
-    # which live in the active workspace's outputs/ folder.
-    def _resolve_anchor_path(raw):
-        if not raw:
-            return None
-        raw = str(raw)
-        if os.path.isabs(raw) and os.path.isfile(raw):
-            return raw
-        for base in (
-            _workspace_dir(body.get("workspace")),
-            os.path.join(os.getcwd(), "uploads"),
-            os.path.join(os.getcwd(), "outputs"),
-        ):
-            cand = os.path.join(base, os.path.basename(raw))
-            if os.path.isfile(cand):
-                return cand
-        return None
+    # Optional boundary anchors follow the same rule. Image-mode outputs come
+    # back from the round-trip as bare filenames in the active workspace.
+    def _anchor(key):
+        raw = body.get(key)
+        return request_source(str(raw), body.get("workspace"), workspace_dir=_workspace_dir,
+                              kinds=STILL, what="Image") if raw else None
 
-    start_anchor_path = _resolve_anchor_path(body.get("start_anchor_path"))
-    end_anchor_path = _resolve_anchor_path(body.get("end_anchor_path"))
+    start_anchor_path = _anchor("start_anchor_path")
+    end_anchor_path = _anchor("end_anchor_path")
 
     prompt = (body.get("prompt") or "").strip()
     if not prompt:
@@ -439,20 +406,13 @@ async def inpaint_endpoint(request: Request):
         raise HTTPException(status_code=400, detail="model_type is required")
 
     # Studio's gallery picker sends a workspace filename (and workspace),
-    # the same shape retake and edit-anything already resolve. Look there
-    # first; uploads/ is only the fallback for a dropped local file.
-    if not os.path.isabs(video_path):
-        workspace_dir = _workspace_dir(body.get("workspace"))
-        candidate = os.path.join(workspace_dir, video_path)
-        if os.path.isfile(candidate):
-            video_path = candidate
-        if not os.path.isfile(video_path):
-            uploads_candidate = os.path.join(os.getcwd(), "uploads", os.path.basename(video_path))
-            if os.path.isfile(uploads_candidate):
-                video_path = uploads_candidate
-
-    if not os.path.isfile(video_path):
-        raise HTTPException(status_code=400, detail=f"Video not found: {video_path}")
+    # the same shape retake and edit-anything resolve.
+    video_path = request_source(video_path, body.get("workspace"), workspace_dir=_workspace_dir)
+    cached_masks_path = body.get("masks_path")
+    if cached_masks_path:
+        # A restored mask that was deleted is segmented again.
+        cached_masks_path = optional_source(cached_masks_path, body.get("workspace"), workspace_dir=_workspace_dir,
+                                            kinds=("mask",))
 
     # Read the source size up front: SAM pre-scaling below needs it.
     try:
@@ -481,7 +441,6 @@ async def inpaint_endpoint(request: Request):
     _inpaint_cfg = number_field(body, "guidance_scale", 3.5)
     _inpaint_steps = number_field(body, "num_inference_steps", 8, int)
     _inpaint_retake_strength = number_field(body, "retake_strength", 0.85)
-    cached_masks_path = body.get("masks_path")
 
     # Step 1: Determine SAM target and LTX prompt
     # If user provided explicit sam_target, use it directly (no LLM parsing needed)
@@ -501,69 +460,37 @@ async def inpaint_endpoint(request: Request):
 
     # Pre-scale video for SAM if user selected a lower resolution
     # This reduces SAM VRAM/time and produces a correctly-sized mask for LTX
-    sam_video_path = video_path
-    _sam_scaled_path = None
-    user_res = body.get("resolution", "")
-    if user_res and "x" in user_res:
-        try:
-            user_w, user_h = int(user_res.split("x")[0]), int(user_res.split("x")[1])
-            if user_w > 0 and user_h > 0 and (user_w < src_w or user_h < src_h):
-                # Aspect-preserving scale (same logic as retake)
-                max_dim = max(user_h, user_w)
-                src_max = max(src_h, src_w)
-                if src_max > max_dim:
-                    scale = max_dim / src_max
-                    scaled_h = (int(src_h * scale) // 32) * 32
-                    scaled_w = (int(src_w * scale) // 32) * 32
-                    import subprocess as _sp
-                    _sam_scaled_path = video_path.rsplit('.', 1)[0] + "_sam_scaled.mp4"
-                    _sp.run([
-                        "ffmpeg", "-y", "-i", video_path,
-                        "-vf", f"scale={scaled_w}:{scaled_h}:flags=lanczos",
-                        "-c:v", "libx264", "-crf", "18", "-preset", "fast",
-                        "-an", _sam_scaled_path
-                    ], capture_output=True, timeout=120)
-                    if os.path.isfile(_sam_scaled_path):
-                        sam_video_path = _sam_scaled_path
-                        print(f"[Inpaint] Pre-scaled video for SAM: {src_w}x{src_h} → {scaled_w}x{scaled_h}")
-        except Exception as e:
-            print(f"[Inpaint] Pre-scale warning (non-fatal): {e}")
-
-    # Step 2: SAM segmentation (skip if cached mask provided)
-    if cached_masks_path and os.path.isfile(cached_masks_path):
-        masks_path = cached_masks_path
-        print(f"[Inpaint] Using cached mask: {masks_path}")
-    else:
-        # Start SAM on demand if needed
-        import asyncio
-        sam_ready = await asyncio.to_thread(ensure_sam_running)
-        if not sam_ready:
-            raise HTTPException(status_code=503, detail="SAM service not available. Check installation.")
-        try:
-            seg_result = await asyncio.to_thread(
-                segment_video,
-                video_path=sam_video_path,
-                text=sam_target,
-                start_time=start_time,
-                end_time=end_time,
-                mask_padding=mask_padding,
-            )
-            masks_path = seg_result.get("masks_path")
-            if not masks_path:
-                raise HTTPException(status_code=500, detail="SAM returned no mask data")
-            # Invert mask if requested
-            if body.get("invert_mask") and os.path.isfile(masks_path):
-                import numpy as _np
-                mask = _np.load(masks_path)
-                _np.save(masks_path, ~mask)
-                print(f"[Inpaint] Mask inverted (selecting everything except '{sam_target}')")
-        except RuntimeError as e:
-            raise HTTPException(status_code=503, detail=str(e))
-
-    # Clean up scaled video
-    if _sam_scaled_path and os.path.isfile(_sam_scaled_path):
-        try: os.remove(_sam_scaled_path)
-        except OSError: pass
+    with scaled_for_sam(video_path, body.get("resolution", ""), src_w, src_h) as sam_video_path:
+        # Step 2: SAM segmentation (skip if cached mask provided)
+        if cached_masks_path:
+            masks_path = cached_masks_path
+            print(f"[Inpaint] Using cached mask: {masks_path}")
+        else:
+            # Start SAM on demand if needed
+            import asyncio
+            sam_ready = await asyncio.to_thread(ensure_sam_running)
+            if not sam_ready:
+                raise HTTPException(status_code=503, detail="SAM service not available. Check installation.")
+            try:
+                seg_result = await asyncio.to_thread(
+                    segment_video,
+                    video_path=sam_video_path,
+                    text=sam_target,
+                    start_time=start_time,
+                    end_time=end_time,
+                    mask_padding=mask_padding,
+                )
+                masks_path = seg_result.get("masks_path")
+                if not masks_path:
+                    raise HTTPException(status_code=500, detail="SAM returned no mask data")
+                # Invert mask if requested
+                if body.get("invert_mask") and os.path.isfile(masks_path):
+                    import numpy as _np
+                    mask = _np.load(masks_path)
+                    _np.save(masks_path, ~mask)
+                    print(f"[Inpaint] Mask inverted (selecting everything except '{sam_target}')")
+            except RuntimeError as e:
+                raise HTTPException(status_code=503, detail=str(e))
 
     # Step 2b: Shut down SAM completely to free all VRAM (including CUDA context)
     try:

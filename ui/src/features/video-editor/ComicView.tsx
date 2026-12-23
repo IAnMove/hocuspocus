@@ -43,7 +43,7 @@ function ComicPages(props: Props & { file: string }) {
   const { t } = useUiTranslation('videoEditor')
   const [printed, setPrinted] = useState(true)
   const [armedId, setArmedId] = useState<string | null>(null)
-  const { imageFor, observe } = useComicPanels(props)
+  const { imageFor, observe, retry } = useComicPanels(props)
   const pages = layoutComic(props.clips.map(clip => ({
     id: clip.id,
     duration: effectiveDuration(clip),
@@ -71,7 +71,7 @@ function ComicPages(props: Props & { file: string }) {
             return <ComicPanel key={panel.id} panel={panel} clip={clip} index={index} printed={printed}
               image={imageFor(panel.id)} extra={props.extras[panel.id]} selected={props.selectedId === panel.id}
               editing={armedId === panel.id} onArm={setArmedId}
-              hasSong={Boolean(props.soundtrack)} observe={observe} {...props} />
+              hasSong={Boolean(props.soundtrack)} observe={observe} onRetry={retry} {...props} />
           })}
         </div>
       </section>)}
@@ -121,6 +121,7 @@ function ComicPanel(props: {
   onArm: (id: string) => void
   hasSong: boolean
   observe: (id: string, element: Element | null) => void
+  onRetry: (id: string) => void
 } & Pick<Props, 'workspace' | 'file' | 'onSelect' | 'onMove' | 'onDelete' | 'onDuplicate' | 'onExtra' | 'onRemake' | 'onChanged' | 'onError'>) {
   const { t } = useUiTranslation('videoEditor')
   const box = {
@@ -142,7 +143,10 @@ function ComicPanel(props: {
     className="absolute" style={{ ...box, outline: panelOutline(props.selected), outlineOffset: '1px' }}>
     <div className="absolute inset-0 overflow-hidden" style={{ border: `3px solid ${INK}`, background: '#e4dcc8' }}>
       {url ? <img src={url} alt="" draggable={false} className="h-full w-full" style={{ objectFit: 'cover', objectPosition: `${props.panel.focusX}% ${props.panel.focusY}%` }} />
-        : <div className="flex h-full items-center justify-center p-1 text-center text-[10px]" style={{ color: INK }} title={placeholder.title}>{placeholder.label}</div>}
+        : <div className="flex h-full flex-col items-center justify-center gap-1 p-1 text-center text-[10px]" style={{ color: INK }} title={placeholder.title}>{placeholder.label}
+          {failed && <button type="button" data-testid="comic-panel-retry" className="rounded border px-1" style={{ borderColor: INK }}
+            onClick={event => { event.stopPropagation(); props.onRetry(props.clip.id) }}>{t('comic.retry')}</button>}
+        </div>}
     </div>
     <ComicLettering clipId={props.clip.id} lyric={panelLyric(props.extra)} style={panelLetterStyle(props.extra)}
       hasSong={props.hasSong} selected={props.editing} onCommit={lyric => props.onExtra(props.clip.id, { lyric })} />

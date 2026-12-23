@@ -66,7 +66,7 @@ def _panels(tmp_path, count=4, cutout=False, tint=0):
 
 
 def _call(tmp_path, panels, *, export=False, fmt="landscape", intent="comic-1", **extra):
-    root = lambda workspace: str(tmp_path / workspace)
+    root = lambda workspace: str(tmp_path if workspace == "default" else tmp_path / workspace)
     (tmp_path / "studio").mkdir(exist_ok=True)
     return execute_command("scene3d.comic.transition", {
         "version": 1, "intent_id": intent,
@@ -455,7 +455,7 @@ def _montage_call(tmp_path, file, between, **extra):
     return execute_command("scene3d.comic.transition", {
         "version": 1, "intent_id": extra.pop("intent", "comic-montage"),
         "input": {"workspace": "studio", "montage": file, "between": between, **extra},
-    }, lambda workspace: str(tmp_path / workspace))
+    }, lambda workspace: str(tmp_path if workspace == "default" else tmp_path / workspace))
 
 
 def _span(clips):
@@ -629,3 +629,38 @@ def test_a_video_panel_plays_its_own_frames_up_to_the_cut(tmp_path):
     assert not any(slot["id"] in {"cutout-3", "print-cutout-3", "shadow-3"} for slot in enter_doc["slots"])
     _flat, (_plain_exit, plain_enter) = _dressed_documents(tmp_path, panels, intent="comic-still", live_enter=False)
     assert "screen" not in next(slot for slot in plain_enter["slots"] if slot["id"] == "panel-3")
+
+
+def test_a_montage_clip_from_uploads_works_and_an_outside_one_is_refused(tmp_path, monkeypatch):
+    """The editor stores a bare file name for an imported clip; uploads wins, as in its export."""
+    monkeypatch.chdir(tmp_path)
+    bind_comic_exporter(_FakeExport())
+    outputs, uploads = tmp_path / "outputs", tmp_path / "uploads"
+    (outputs / "studio").mkdir(parents=True)
+    uploads.mkdir()
+    _movie(tmp_path)
+    (tmp_path / "studio" / "clip.mp4").rename(uploads / "clip.mp4")
+
+    def root(workspace):
+        return str(outputs if workspace == "default" else outputs / workspace)
+
+    def transition(source, intent):
+        store = MontageStore(root)
+        clip = {"source": source, "transition": "none"}
+        store.save("studio", {
+            "version": 1, "name": intent, "width": 640, "height": 360, "fps": 30, "soundtrack": None,
+            "clips": [{"id": "a", "name": "A", "trimStart": 0, "trimEnd": 2, **clip},
+                      {"id": "b", "name": "B", "trimStart": 2, "trimEnd": 4, **clip}],
+        }, file=f"{intent}.montage.json")
+        return execute_command("scene3d.comic.transition", {
+            "version": 1, "intent_id": intent,
+            "input": {"workspace": "studio", "montage": f"{intent}.montage.json", "between": 0},
+        }, root)
+
+    for number, source in enumerate(("clip.mp4", "/api/v1/uploads/clip.mp4", "/api/v1/uploads/clip.mp4?v=2")):
+        assert transition(source, f"allowed-{number}")["status"] == "completed"
+    outside = tmp_path / "studio" / "private.mp4"
+    outside.write_bytes(b"not media")
+    with pytest.raises(HTTPException) as refused:
+        transition(str(outside), "refused")
+    assert refused.value.detail["code"] == "missing_source"

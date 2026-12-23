@@ -977,5 +977,30 @@
     "floating": "Regenerate",
     "floatingTitle": "Regenerate this image: see and change the prompt and method",
     "inspectorHint": "Shows the prompt and method this image was made with and lets you change them."
+  },
+  "messages": {
+    "minimaxFailed": "MiniMax generation failed",
+    "minimaxMissing": "MiniMax image job not found",
+    "planStartFailed": "Comic planning failed to start",
+    "planFailed": "Comic planning failed",
+    "planStatusFailed": "Could not read comic planning status",
+    "planWithoutPlan": "Comic Director completed without a plan",
+    "planMissing": "Comic planning job not found",
+    "planResumeFailed": "Could not resume comic planning",
+    "planNoneCompleted": "No completed comic plan is available",
+    "planCancelled": "Comic planning cancelled",
+    "captureDecode": "Could not decode the captured comic page",
+    "captureCanvas": "Canvas is unavailable while capturing the comic",
+    "captureNoPage": "The comic page is not on screen",
+    "captureNoPageNumber": "Comic page {{page}} is not on screen",
+    "invalidProject": "Invalid comic project",
+    "unsupportedProject": "Unsupported comic project",
+    "referenceGone": "The selected identity reference is no longer available",
+    "selectModel": "Select an image model in HocusPocus first",
+    "noJobId": "HocusPocus did not return an image job ID",
+    "noImage": "Image job completed without an image",
+    "referenceWorkspace": "MiniMax identity reference must belong to the requested workspace",
+    "minimaxCancelled": "MiniMax image generation was cancelled",
+    "reconnect": "Could not reconnect to {{label}}. The job ID was preserved"
   }
 }

@@ -203,6 +203,9 @@ def _control_canonical_task(task: dict, action: str):
     if action == "cancel":
         if adapter == "generation": return cancel_job(legacy_id)
         if adapter == "director": return director_pipeline_stop(legacy_id)
+        if adapter == "comic-plan":
+            from services.director_comic_jobs import cancel_comic_plan_job
+            return cancel_comic_plan_job(legacy_id, str(task.get("workspace") or "default"))
         if adapter == "series-plan": return cancel_series_episode_plan(legacy_id)
         if adapter == "series-render": return cancel_series_render_job(legacy_id)
         if adapter == "story-plan": return cancel_story_lab_generation(legacy_id)

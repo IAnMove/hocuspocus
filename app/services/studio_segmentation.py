@@ -11,6 +11,8 @@ import traceback
 
 from fastapi import HTTPException, Request
 
+from services.request_media import request_source
+
 from services.request_numbers import number_field
 
 # Bound by bind(); None until the full server mounts the routes.
@@ -45,20 +47,9 @@ async def segment_preview_endpoint(request: Request):
     if not text:
         raise HTTPException(status_code=400, detail="text is required")
 
-    # Same order as inpaint / edit-anything: gallery filename in the
-    # request workspace (or the active one), then uploads/.
-    if not os.path.isabs(video_path):
-        workspace_dir = _workspace_dir(body.get("workspace") or _get_active_workspace())
-        candidate = os.path.join(workspace_dir, video_path)
-        if os.path.isfile(candidate):
-            video_path = candidate
-        if not os.path.isfile(video_path):
-            uploads_candidate = os.path.join(os.getcwd(), "uploads", os.path.basename(video_path))
-            if os.path.isfile(uploads_candidate):
-                video_path = uploads_candidate
-
-    if not os.path.isfile(video_path):
-        raise HTTPException(status_code=400, detail=f"Video not found: {video_path}")
+    # Same rule as inpaint / edit-anything.
+    video_path = request_source(video_path, body.get("workspace") or _get_active_workspace(),
+                                workspace_dir=_workspace_dir)
 
     # Read the numbers before the try below: its handlers turn anything into a 503/500.
     full_video = body.get("full_video", False)

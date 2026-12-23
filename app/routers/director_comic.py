@@ -951,6 +951,8 @@ def resume_director_comic_plan(job_id: str):
     job = get_director_comic_plan_status(job_id)
     with _comic_plan_jobs_lock:
         active = job_id in _comic_plan_active_jobs
+    if active and job.get("status") == "cancelled":
+        raise HTTPException(status_code=409, detail="The cancelled run is still stopping; resume in a moment")
     if active:
         return {"jobId": job_id, "status": job["status"], "message": job.get("message", "Already running")}
     body = job.get("request")

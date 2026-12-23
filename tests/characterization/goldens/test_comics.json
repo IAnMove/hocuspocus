@@ -27,10 +27,10 @@
       {
         "error": null,
         "kind": "llm-planning",
-        "message": "Comic plan generated and validated.",
-        "phase": "page",
+        "message": "Comic planning cancelled.",
+        "phase": "bible",
         "resumable": true,
-        "status": "completed",
+        "status": "cancelled",
         "title": "Comic planning"
       },
       {
@@ -71,10 +71,10 @@
       {
         "error": null,
         "kind": "llm-planning",
-        "message": "Comic plan generated and validated.",
-        "phase": "page",
+        "message": "Comic planning cancelled.",
+        "phase": "bible",
         "resumable": true,
-        "status": "completed",
+        "status": "cancelled",
         "title": "Comic planning"
       }
     ],
@@ -106,12 +106,11 @@
   "lifecycle blocked job once released": {
     "body": {
       "createdAt": "<TIME>",
-      "current": 2,
+      "current": 0,
       "finishedAt": "<TIME>",
       "jobId": "comic-plan-job-<JOB>",
-      "message": "Comic plan generated and validated.",
+      "message": "Comic planning cancelled.",
       "model": "golden-writer",
-      "page": 2,
       "planningCheckpoint": {
         "bible": {
           "characters": [
@@ -141,132 +140,7 @@
           "synopsis": "A keeper waits for a ship.",
           "title": "Harbour"
         },
-        "pages": [
-          {
-            "layoutHint": "dynamic",
-            "pageNumber": 1,
-            "panels": [
-              {
-                "captions": [
-                  "Caption 1.1"
-                ],
-                "characters": [
-                  "The Keeper",
-                  "KEEPER"
-                ],
-                "continuityNotes": "beat 1.1",
-                "dialogue": [
-                  {
-                    "bubbleType": "speech",
-                    "text": "Line 1.1"
-                  }
-                ],
-                "framing": "Wide shot",
-                "id": "p1-1",
-                "imagePrompt": "image 1.1",
-                "narrativeRole": "role 1.1",
-                "order": 1,
-                "sceneDescription": "scene 1.1",
-                "soundEffects": [
-                  "BOOM 1.1"
-                ]
-              },
-              {
-                "captions": [
-                  "Caption",
-                  "Caption"
-                ],
-                "characters": [
-                  "The Keeper",
-                  "KEEPER",
-                  "stranger"
-                ],
-                "continuityNotes": "beat 1.2",
-                "dialogue": [
-                  {
-                    "bubbleType": "speech",
-                    "text": "Line 1.2"
-                  },
-                  {
-                    "bubbleType": "thought",
-                    "text": "Line 1.2b"
-                  }
-                ],
-                "framing": "Wide shot",
-                "id": "p1-2",
-                "imagePrompt": "image 1.2",
-                "narrativeRole": "role 1.2",
-                "order": 2,
-                "sceneDescription": "scene 1.2",
-                "soundEffects": [
-                  "BOOM 1.2"
-                ]
-              }
-            ]
-          },
-          {
-            "layoutHint": "dynamic",
-            "pageNumber": 2,
-            "panels": [
-              {
-                "captions": [
-                  "Caption 2.1"
-                ],
-                "characters": [
-                  "The Keeper",
-                  "KEEPER"
-                ],
-                "continuityNotes": "beat 2.1",
-                "dialogue": [
-                  {
-                    "bubbleType": "speech",
-                    "text": "Line 2.1"
-                  }
-                ],
-                "framing": "Wide shot",
-                "id": "p2-1",
-                "imagePrompt": "image 2.1",
-                "narrativeRole": "role 2.1",
-                "order": 1,
-                "sceneDescription": "scene 2.1",
-                "soundEffects": [
-                  "BOOM 2.1"
-                ]
-              },
-              {
-                "captions": [
-                  "Caption",
-                  "Caption"
-                ],
-                "characters": [
-                  "The Keeper",
-                  "KEEPER",
-                  "stranger"
-                ],
-                "continuityNotes": "beat 2.2",
-                "dialogue": [
-                  {
-                    "bubbleType": "speech",
-                    "text": "Line 2.2"
-                  },
-                  {
-                    "bubbleType": "thought",
-                    "text": "Line 2.2b"
-                  }
-                ],
-                "framing": "Wide shot",
-                "id": "p2-2",
-                "imagePrompt": "image 2.2",
-                "narrativeRole": "role 2.2",
-                "order": 2,
-                "sceneDescription": "scene 2.2",
-                "soundEffects": [
-                  "BOOM 2.2"
-                ]
-              }
-            ]
-          }
-        ]
+        "pages": []
       },
       "provider": "ollama",
       "request": {
@@ -286,156 +160,9 @@
         "writingModel": "golden-writer",
         "writingProvider": "ollama"
       },
-      "result": {
-        "plan": {
-          "characters": [
-            {
-              "description": "tall, grey coat",
-              "id": "keeper",
-              "locked": true,
-              "name": "The Keeper"
-            }
-          ],
-          "id": "comic-plan-<PLAN>",
-          "language": "English",
-          "logline": "A keeper waits.",
-          "pages": [
-            {
-              "layoutHint": "dynamic",
-              "pageNumber": 1,
-              "panels": [
-                {
-                  "cameraMove": "push-in",
-                  "captions": [
-                    "Caption 1.1"
-                  ],
-                  "characters": [
-                    "keeper"
-                  ],
-                  "continuityNotes": "beat 1.1",
-                  "dialogue": [
-                    {
-                      "bubbleType": "speech",
-                      "text": "Line 1.1"
-                    }
-                  ],
-                  "durationSeconds": 3.0,
-                  "framing": "Wide shot",
-                  "id": "p1-1",
-                  "imagePrompt": "image 1.1",
-                  "narrativeRole": "role 1.1",
-                  "order": 1,
-                  "sceneDescription": "scene 1.1",
-                  "soundEffects": [],
-                  "videoPrompt": ""
-                },
-                {
-                  "cameraMove": "push-in",
-                  "captions": [
-                    "Caption"
-                  ],
-                  "characters": [
-                    "keeper"
-                  ],
-                  "continuityNotes": "beat 1.2",
-                  "dialogue": [
-                    {
-                      "bubbleType": "speech",
-                      "text": "Line 1.2"
-                    }
-                  ],
-                  "durationSeconds": 3.0,
-                  "framing": "Wide shot",
-                  "id": "p1-2",
-                  "imagePrompt": "image 1.2",
-                  "narrativeRole": "role 1.2",
-                  "order": 2,
-                  "sceneDescription": "scene 1.2",
-                  "soundEffects": [],
-                  "videoPrompt": ""
-                }
-              ]
-            },
-            {
-              "layoutHint": "dynamic",
-              "pageNumber": 2,
-              "panels": [
-                {
-                  "cameraMove": "push-in",
-                  "captions": [
-                    "Caption 2.1"
-                  ],
-                  "characters": [
-                    "keeper"
-                  ],
-                  "continuityNotes": "beat 2.1",
-                  "dialogue": [
-                    {
-                      "bubbleType": "speech",
-                      "text": "Line 2.1"
-                    }
-                  ],
-                  "durationSeconds": 3.0,
-                  "framing": "Wide shot",
-                  "id": "p2-1",
-                  "imagePrompt": "image 2.1",
-                  "narrativeRole": "role 2.1",
-                  "order": 1,
-                  "sceneDescription": "scene 2.1",
-                  "soundEffects": [],
-                  "videoPrompt": ""
-                },
-                {
-                  "cameraMove": "push-in",
-                  "captions": [
-                    "Caption"
-                  ],
-                  "characters": [
-                    "keeper"
-                  ],
-                  "continuityNotes": "beat 2.2",
-                  "dialogue": [
-                    {
-                      "bubbleType": "speech",
-                      "text": "Line 2.2"
-                    }
-                  ],
-                  "durationSeconds": 3.0,
-                  "framing": "Wide shot",
-                  "id": "p2-2",
-                  "imagePrompt": "image 2.2",
-                  "narrativeRole": "role 2.2",
-                  "order": 2,
-                  "sceneDescription": "scene 2.2",
-                  "soundEffects": [],
-                  "videoPrompt": ""
-                }
-              ]
-            }
-          ],
-          "storyStructure": [
-            {
-              "goal": "goal 1",
-              "pageNumber": 1,
-              "stage": "Setup",
-              "turningPoint": "turn 1"
-            },
-            {
-              "goal": "goal 2",
-              "pageNumber": 2,
-              "stage": "Setup",
-              "turningPoint": "turn 2"
-            }
-          ],
-          "styleBible": "",
-          "synopsis": "A keeper waits for a ship.",
-          "title": "Harbour",
-          "version": 1
-        }
-      },
       "rootTaskId": "task-comic-plan-comic-plan-job-<JOB>",
-      "stage": "page",
-      "status": "completed",
+      "stage": "bible",
+      "status": "cancelled",
       "taskId": "task-comic-plan-comic-plan-job-<JOB>",
       "total": 2,
       "updatedAt": "<TIME>",
@@ -445,9 +172,75 @@
   },
   "lifecycle cancel through the Activity controller": {
     "body": {
-      "detail": "Task does not support cancel"
+      "result": {
+        "jobId": "comic-plan-job-<JOB>",
+        "status": "cancelled"
+      },
+      "task": {
+        "acquired_resources": [],
+        "attempt": 1,
+        "backend_job_id": "comic-plan-job-<JOB>",
+        "cancelable": false,
+        "completed_at": "<TIME>",
+        "created_at": "<TIME>",
+        "current": 0,
+        "detail": "",
+        "detail_current": 0,
+        "detail_total": 0,
+        "entity_id": "",
+        "entity_type": "",
+        "error": null,
+        "external_request_id": "",
+        "id": "task-comic-plan-comic-plan-job-<JOB>",
+        "kind": "llm-planning",
+        "max_attempts": 1,
+        "message": "Comic planning cancelled.",
+        "metadata": {
+          "actor": "unknown",
+          "adapter": "comic-plan",
+          "cancel_mode": null,
+          "candidate_id": null,
+          "capability": null,
+          "command_id": null,
+          "generation_id": null,
+          "idempotency_key": null,
+          "run_id": null,
+          "safe_boundary": null,
+          "tool": "comic-plan",
+          "workflow_id": null
+        },
+        "model": "golden-writer",
+        "parent_id": null,
+        "phase": "bible",
+        "pipeline_id": "",
+        "progress": 0.0,
+        "project_id": "",
+        "provider": "ollama",
+        "queued_at": "<TIME>",
+        "recoverable": true,
+        "resource_requirements": [
+          "local_cpu:llm"
+        ],
+        "result_refs": [],
+        "resumable": true,
+        "root_id": "task-comic-plan-comic-plan-job-<JOB>",
+        "server_origin": "local",
+        "started_at": null,
+        "status": "cancelled",
+        "title": "Comic planning",
+        "token_usage": {
+          "calls": 0,
+          "completion": 0,
+          "prompt": 0,
+          "total": 0
+        },
+        "total": 2,
+        "updated_at": "<TIME>",
+        "workflow": "comic-plan",
+        "workspace": "default"
+      }
     },
-    "status": 409
+    "status": 200
   },
   "lifecycle completed job": {
     "body": {
@@ -3399,9 +3192,7 @@
   "lifecycle what the writer was asked after the block": {
     "body": {
       "calls": [
-        "bible",
-        "page 1",
-        "page 2"
+        "bible"
       ]
     },
     "status": 200

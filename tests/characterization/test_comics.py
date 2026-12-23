@@ -342,7 +342,7 @@ def test_director_comic_plan_job_lifecycle_with_a_fake_provider(server, golden, 
             f"/api/v1/tasks/{task_of(job, tasks)}/cancel", replace=replace,
         )
         writer.gate.set()
-        settle(job, "completed", "failed")
+        settle(job, "cancelled")
         status("lifecycle blocked job once released", job)
         golden.check("lifecycle what the writer was asked after the block", 200, {"calls": list(writer.calls)})
 

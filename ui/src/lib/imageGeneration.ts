@@ -1,4 +1,5 @@
 /** Submit one Studio or MiniMax image request and observe its original job. */
+import i18n from '../i18n'
 import * as api from '../api/client'
 import { isGenerationJobSettled } from './generationJobState'
 import { getModelMode, useStore, type AppState } from '../stores/useStore'
@@ -9,6 +10,8 @@ import { generationProvenancePayload, type GenerationSubmissionContext } from '.
 export type LocalImageOptions = {
   panelId?: string
   existingJobId?: string
+  /** MiniMax only: repeating it returns the job already started. */
+  intentId?: string
   onJobSubmitted?: (jobId: string) => void
   onStatus?: (status: api.ApiJobStatus) => void
   onPollRetry?: (attempt: number, error: string) => void
@@ -157,7 +160,7 @@ async function resolveImageReferences(references: string[], options: LocalImageO
     if (options.canonicalReferences) paths.push(source)
     else {
       const response = await fetch(source, { signal: options.signal })
-      if (!response.ok) throw new Error('The selected identity reference is no longer available')
+      if (!response.ok) throw new Error(i18n.t('comics:messages.referenceGone'))
       const blob = await response.blob()
       throwIfImageObservationAborted(options.signal)
       const uploaded = await api.uploadImage(new File(
@@ -238,7 +241,7 @@ async function prepareLocalImageReferences(
 
 function selectedImageModel(maestro: AppState, modelType?: string): string {
   const selected = modelType || maestro.selectedModelPerMode.image || maestro.params.model_type
-  if (!selected) throw new Error('Select an image model in HocusPocus first')
+  if (!selected) throw new Error(i18n.t('comics:messages.selectModel'))
   const model = maestro.models.find(item => item.model_type === selected)
   if (model && getModelMode(model.model_type, model.family) !== 'image') {
     throw new Error(`"${selected}" is a video model. Select a HocusPocus image model or MiniMax`)
@@ -299,14 +302,14 @@ async function readImageStatus<T>(
     } catch (error) {
       throwIfImageObservationAborted(signal)
       onPollRetry?.(failures + 1, (error as Error).message)
-      if (failures + 1 >= 20) throw new Error(`Could not reconnect to ${label}. The job ID was preserved`)
+      if (failures + 1 >= 20) throw new Error(i18n.t('comics:messages.reconnect', { label }))
     }
   }
 }
 
 async function watchLocalImage(initial: ImageTaskIdentity, options: LocalImageOptions) {
   const jobId = validIdentityValue(initial.jobId)
-  if (!jobId) throw new Error('HocusPocus did not return an image job ID')
+  if (!jobId) throw new Error(i18n.t('comics:messages.noJobId'))
   if (!options.existingJobId) options.onJobSubmitted?.(jobId)
   let identity = initial
   for (;;) {
@@ -323,7 +326,7 @@ async function watchLocalImage(initial: ImageTaskIdentity, options: LocalImageOp
     }
     if (status.status === 'completed') {
       const path = status.output_files.find(value => /\.(png|jpe?g|webp)$/i.test(value))
-      if (!path) throw new Error('Image job completed without an image')
+      if (!path) throw new Error(i18n.t('comics:messages.noImage'))
       return { name: fileName(path), identity }
     }
   }
@@ -348,11 +351,36 @@ async function runLocalImage(
   return localAsset(name, prompt, selected, identity, workspace)
 }
 
+const uploadedReferenceKey = (intentId: string) => `hocuspocus-minimax-reference:${intentId}`
+
+/** A retry of one intent must send the same reference URL, or the server takes it for another request. */
+function uploadedReference(intentId: string | undefined, reference: string): string | undefined {
+  if (!intentId) return undefined
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(uploadedReferenceKey(intentId)) || 'null') as
+      { reference: string; url: string } | null
+    return stored?.reference === reference ? stored.url : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function rememberUploadedReference(intentId: string | undefined, value: { reference: string; url: string } | null): void {
+  if (!intentId) return
+  try {
+    if (value) window.localStorage.setItem(uploadedReferenceKey(intentId), JSON.stringify(value))
+    else window.localStorage.removeItem(uploadedReferenceKey(intentId))
+  } catch {
+    // Without storage a retry uploads the reference again.
+  }
+}
+
 /** MiniMax only accepts workspace files, uploads, data URLs or public http(s). Bundled /examples stills are uploaded first. */
 export async function persistMiniMaxSubjectReference(
   reference: string | undefined,
   workspace: string,
   signal?: AbortSignal,
+  intentId?: string,
 ): Promise<string | undefined> {
   throwIfImageObservationAborted(signal)
   if (!reference) return undefined
@@ -360,22 +388,26 @@ export async function persistMiniMaxSubjectReference(
     const url = new URL(reference, 'http://reference.invalid')
     const entries = [...url.searchParams.entries()]
     if (url.hash || entries.some(([key, value]) => key !== 'workspace' || value !== workspace) || entries.length > 1) {
-      throw new Error('MiniMax identity reference must belong to the requested workspace')
+      throw new Error(i18n.t('comics:messages.referenceWorkspace'))
     }
     return url.pathname
   }
   if (reference.startsWith('/api/v1/uploads/') || reference.startsWith('data:image/') || /^https?:\/\//.test(reference)) {
     return reference
   }
+  const earlier = uploadedReference(intentId, reference)
+  if (earlier) return earlier
   const response = await fetch(reference, { signal })
-  if (!response.ok) throw new Error('The selected identity reference is no longer available')
+  if (!response.ok) throw new Error(i18n.t('comics:messages.referenceGone'))
   const blob = await response.blob()
   throwIfImageObservationAborted(signal)
   const uploaded = await api.uploadImage(new File(
     [blob], fileName(decodeURIComponent(reference)) || 'identity.png',
     { type: blob.type || 'image/png' },
   ))
-  return uploaded.url || `/api/v1/uploads/${uploaded.filename}`
+  const url = uploaded.url || `/api/v1/uploads/${uploaded.filename}`
+  rememberUploadedReference(intentId, { reference, url })
+  return url
 }
 
 function miniMaxResult(job: api.MiniMaxImageJob, identity: ImageTaskIdentity, requestedWorkspace: string): ComicAsset {
@@ -395,7 +427,7 @@ function miniMaxResult(job: api.MiniMaxImageJob, identity: ImageTaskIdentity, re
       ...(asset.thumbnail ? { thumbnail: scopedUrl(asset.thumbnail) } : {}),
     }, identity)
   }
-  if (job.status === 'cancelled') throw new Error('MiniMax image generation was cancelled')
+  if (job.status === 'cancelled') throw new Error(i18n.t('comics:messages.minimaxCancelled'))
   throw new Error(
     `${job.statusCode ? `HTTP ${job.statusCode}: ` : ''}`
     + (job.error || job.message || 'MiniMax image generation failed'),
@@ -411,14 +443,16 @@ async function runMiniMaxImage(
   if (existingJobId) {
     job = await observeImageRequest(api.fetchMiniMaxImageJob(existingJobId), signal)
   } else {
-    const subjectReference = await observeImageRequest(persistMiniMaxSubjectReference(reference, requestedWorkspace, signal), signal)
+    const subjectReference = await observeImageRequest(persistMiniMaxSubjectReference(reference, requestedWorkspace, signal, options.intentId), signal)
     throwIfImageObservationAborted(signal)
     job = await api.startMiniMaxImageJob({
       prompt: compactProviderPrompt(prompt),
       aspect_ratio: options.aspectRatio || '1:1',
       subject_reference: subjectReference,
       workspace: requestedWorkspace,
+      ...(options.intentId ? { intent_id: options.intentId } : {}),
     })
+    rememberUploadedReference(options.intentId, null)
     options.onJobSubmitted?.(job.jobId)
   }
   throwIfImageObservationAborted(signal)

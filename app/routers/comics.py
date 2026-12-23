@@ -224,6 +224,18 @@ def _minimax_image_claim_provider(job_id: str, lane_key: str) -> dict | None:
     return snapshot
 
 
+def _claim_minimax_image_job(job: dict) -> dict | None:
+    """Store ``job``, or return the live or finished one the same ``intent_id`` already started."""
+    with _minimax_image_jobs_lock:
+        for other in _minimax_image_jobs.values():
+            if (job["intent_id"] and other.get("intent_id") == job["intent_id"]
+                    and other.get("workspace") == job["workspace"] and other.get("request") == job["request"]
+                    and other.get("status") not in {"failed", "cancelled", "interrupted"}):
+                return copy.deepcopy(other)
+        _minimax_image_jobs[job["jobId"]] = job
+    return None
+
+
 def _public_minimax_image_job(job: dict) -> dict:
     return {
         key: copy.deepcopy(value)
@@ -627,6 +639,7 @@ def create_comics_router(
             "createdAt": now,
             "updatedAt": now,
             "_cancel_requested": False,
+            "intent_id": str(body.get("intent_id") or "")[:160],
             "request": {
                 "prompt": str(body.get("prompt") or ""),
                 "aspect_ratio": str(body.get("aspect_ratio") or "1:1"),
@@ -642,8 +655,9 @@ def create_comics_router(
                 )
         except minimax_image_service.MiniMaxImageError as exc:
             raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
-        with _minimax_image_jobs_lock:
-            _minimax_image_jobs[job_id] = job
+        started = _claim_minimax_image_job(job)
+        if started is not None:
+            return _public_minimax_image_job(started)
         task = _publish_minimax_image_job(job)
         if isinstance(task, dict):
             with _minimax_image_jobs_lock:
