@@ -290,6 +290,7 @@
     "printed": "Printed",
     "original": "Original",
     "loading": "Printing…",
+    "retry": "Retry",
     "page": "Page {{n}}",
     "caption": "Caption",
     "bubble": "Bubble",

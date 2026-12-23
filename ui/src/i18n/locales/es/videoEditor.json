@@ -290,6 +290,7 @@
     "printed": "Impreso",
     "original": "Original",
     "loading": "Imprimiendo…",
+    "retry": "Reintentar",
     "page": "Página {{n}}",
     "caption": "Cartela",
     "bubble": "Bocadillo",

@@ -15,6 +15,16 @@ function draftClip(clip: DraftClip, frame: number | undefined): ComicDraftClip {
   return drafted
 }
 
+/** A clip the request did not print says so instead of loading for ever. */
+function withFailures(
+  images: Map<string, ComicPanelResult>, batch: { clip: DraftClip; key: string }[], message: string,
+): Map<string, ComicPanelResult> {
+  for (const item of batch) {
+    if (!images.has(item.key)) images.set(item.key, { clip_id: item.clip.id, error: message || item.clip.id })
+  }
+  return images
+}
+
 /** One cached print per clip, loaded in batches as panels scroll into view. */
 export function useComicPanels(input: {
   workspace: string
@@ -22,7 +32,7 @@ export function useComicPanels(input: {
   clips: DraftClip[]
   extras: Record<string, ClipExtra | undefined>
   onError: (message: string | null) => void
-}): { imageFor: (id: string) => ComicPanelResult | undefined; observe: (id: string, element: Element | null) => void } {
+}): { imageFor: (id: string) => ComicPanelResult | undefined; observe: (id: string, element: Element | null) => void; retry: (id: string) => void } {
   const [images, setImages] = useState<Map<string, ComicPanelResult>>(new Map())
   const latest = useRef(input)
   const imagesRef = useRef(images)
@@ -50,10 +60,12 @@ export function useComicPanels(input: {
           result.panels.forEach((panel, index) => {
             if (batch[index]?.clip.id === panel.clip_id) next.set(batch[index].key, panel)
           })
-          return next
+          return withFailures(next, batch, '')
         })
       } catch (error) {
-        latest.current.onError((error as Error).message)
+        const message = (error as Error).message
+        setImages(current => withFailures(new Map(current), batch, message))
+        latest.current.onError(message)
       } finally {
         batch.forEach(item => inflight.current.delete(item.key))
       }
@@ -96,9 +108,19 @@ export function useComicPanels(input: {
     observerRef.current?.observe(element)
   }, [])
 
+  const retry = useCallback((id: string) => {
+    const clip = latest.current.clips.find(item => item.id === id)
+    if (!clip) return
+    const next = new Map(imagesRef.current)
+    next.delete(keyOf(clip))
+    imagesRef.current = next
+    setImages(next)
+    void load([id])
+  }, [keyOf, load])
+
   const imageFor = (id: string) => {
     const clip = input.clips.find(item => item.id === id)
     return clip ? images.get(keyOf(clip)) : undefined
   }
-  return { imageFor, observe }
+  return { imageFor, observe, retry }
 }
