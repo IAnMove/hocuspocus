@@ -9,8 +9,6 @@ import json
 
 from .llm_errors import LLMProviderError, LLMTruncatedResponse
 
-URL = "https://api.anthropic.com/v1/messages"
-
 MODELS = (
     ("claude-sonnet-5-6", "Claude Sonnet 5.6"),
     ("claude-opus-5-6", "Claude Opus 5.6"),

@@ -3190,7 +3190,7 @@ def _generate_anthropic(
     response_watcher = None
     try:
         resp = _post_with_backoff(
-            anthropic_messages.URL, provider="Anthropic", cancellation_token=cancellation_token,
+            "https://api.anthropic.com/v1/messages", provider="Anthropic", cancellation_token=cancellation_token,
             json=payload,
             headers=_api_headers(),
             timeout=600,
@@ -3252,7 +3252,7 @@ def _generate_streaming_anthropic(
     response_watcher = None
     try:
         resp = _post_with_backoff(
-            anthropic_messages.URL, provider="Anthropic", cancellation_token=cancellation_token,
+            "https://api.anthropic.com/v1/messages", provider="Anthropic", cancellation_token=cancellation_token,
             json=payload,
             headers=_api_headers(),
             timeout=600,
