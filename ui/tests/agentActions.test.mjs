@@ -905,7 +905,7 @@ test('parses bounded compatible LoRA selections and an explicit clear', async ()
 })
 
 test('a filled comic includes Director brief, structure, continuity and editable lettering', async () => {
-  const { createFilledComic } = await import('../src/features/agent/labActions.ts')
+  const { createFilledComic } = await import('../src/features/comics/actions.ts')
   const { useComicStore } = await import('../src/features/comics/store.ts')
   const originalFetch = globalThis.fetch
   globalThis.fetch = async () => new Response(JSON.stringify({ outputs: [], total: 0 }), {

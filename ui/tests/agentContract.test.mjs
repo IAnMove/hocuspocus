@@ -318,7 +318,7 @@ test('start_director_production refuses an older production than the one just st
 })
 
 test('a 12-page comic keeps 72 ordered panels on the created project', async () => {
-  const { createFilledComic } = await import('../src/features/agent/labActions.ts')
+  const { createFilledComic } = await import('../src/features/comics/actions.ts')
   const { useComicStore } = await import('../src/features/comics/store.ts')
   const originalFetch = globalThis.fetch
   globalThis.fetch = async () => new Response(JSON.stringify({ outputs: [], total: 0 }), {
@@ -374,7 +374,7 @@ test('a 12-page comic keeps 72 ordered panels on the created project', async () 
 })
 
 test('comic artwork inventory and task selection cover missing failed pages and progress labels', async () => {
-  const { createFilledComic } = await import('../src/features/agent/labActions.ts')
+  const { createFilledComic } = await import('../src/features/comics/actions.ts')
   const { useComicStore } = await import('../src/features/comics/store.ts')
   const {
     comicArtworkInventory, selectComicArtworkTasks, formatComicArtworkProgress,
@@ -491,7 +491,7 @@ test('comic artwork inventory and task selection cover missing failed pages and 
 })
 
 test('factual biography blocks render until review and snapshot exposes comic progress', async () => {
-  const { createFilledComic, generateFilledComicArtwork } = await import('../src/features/agent/labActions.ts')
+  const { createFilledComic, generateFilledComicArtwork } = await import('../src/features/comics/actions.ts')
   const { buildAgentAppSnapshot } = await import('../src/features/agent/agentActions.ts')
   const originalFetch = globalThis.fetch
   globalThis.fetch = async () => new Response(JSON.stringify({ outputs: [], total: 0 }), {
