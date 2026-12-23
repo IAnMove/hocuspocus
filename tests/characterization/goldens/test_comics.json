@@ -27,7 +27,7 @@
       {
         "error": null,
         "kind": "llm-planning",
-        "message": "Story bible checkpoint saved.",
+        "message": "Comic planning cancelled.",
         "phase": "bible",
         "resumable": true,
         "status": "cancelled",
@@ -71,7 +71,7 @@
       {
         "error": null,
         "kind": "llm-planning",
-        "message": "Story bible checkpoint saved.",
+        "message": "Comic planning cancelled.",
         "phase": "bible",
         "resumable": true,
         "status": "cancelled",
@@ -109,7 +109,7 @@
       "current": 0,
       "finishedAt": "<TIME>",
       "jobId": "comic-plan-job-<JOB>",
-      "message": "Story bible checkpoint saved.",
+      "message": "Comic planning cancelled.",
       "model": "golden-writer",
       "planningCheckpoint": {
         "bible": {

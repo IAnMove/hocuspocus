@@ -26,7 +26,9 @@ def _cancel():
 def test_cancel_from_activity_marks_the_job_and_drops_the_late_answer(planning):
     assert _cancel() == {"jobId": JOB, "status": "cancelled"}
     jobs._comic_plan_job_update(JOB, status="failed")  # the run giving up is ignored
-    jobs._comic_plan_job_update(JOB, planningCheckpoint={"pages": [1]})
+    jobs._comic_plan_job_update(JOB, planningCheckpoint={"pages": [1]}, message="Checkpoint saved.")
+    assert jobs._comic_plan_jobs[JOB]["planningCheckpoint"] == {"pages": [1]}
+    assert jobs._comic_plan_jobs[JOB]["message"] == "Comic planning cancelled."
     with pytest.raises(jobs.ComicPlanCancelled):
         jobs._comic_plan_job_update(JOB, status="completed", result={"plan": {}})
     assert jobs._comic_plan_jobs[JOB]["status"] == "cancelled"

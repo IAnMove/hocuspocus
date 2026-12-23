@@ -11,7 +11,7 @@ from tests.test_scene3d_comic import (
 )
 
 from services import world3d_template_commands as commands
-from services.montage_documents import MontageStore
+from services.montage_documents import MontageError, MontageStore
 from services.scene3d_comic import _LiveExporter, bind_comic_exporter
 from services.world3d_scenes import World3DSceneError
 
@@ -127,3 +127,25 @@ def test_cancelling_the_export_task_ends_the_wait_and_submits_nothing_more():
     with pytest.raises(World3DSceneError, match="cancelled"):
         _LiveExporter(service).export_clip("studio", {}, "comic-x-exit")
     assert service.submitted == 1
+
+
+def test_a_save_landing_between_the_check_and_the_write_still_keeps_the_result(tmp_path, monkeypatch):
+    _movie(tmp_path)
+    clip = {"source": "clip.mp4", "transition": "none"}
+    _save_montage(tmp_path, "cuts.montage.json", [
+        {"id": "a", "name": "A", "trimStart": 0, "trimEnd": 2, **clip},
+        {"id": "b", "name": "B", "trimStart": 2, "trimEnd": 4, **clip},
+    ])
+    real = MontageStore.save
+
+    def save(self, workspace, document, **kwargs):
+        if kwargs.get("expected_revision") is not None:
+            raise MontageError("changed", status=409, code="revision_conflict")
+        return real(self, workspace, document, **kwargs)
+
+    monkeypatch.setattr(MontageStore, "save", save)
+    export = _FakeExport()
+    bind_comic_exporter(export)
+    montage = _montage_call(tmp_path, "cuts.montage.json", 0, mode="insert")["result"]["montage"]
+    assert montage["conflict"] is True and montage["file"] != "cuts.montage.json"
+    assert len(json.loads((tmp_path / "studio" / montage["file"]).read_text())["clips"]) == 4

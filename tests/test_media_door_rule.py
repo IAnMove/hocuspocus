@@ -307,3 +307,15 @@ def test_the_answer_does_not_say_whether_an_outside_file_exists(roots, monkeypat
     missing = answer()
     _file(roots.outside / "secret.mp4")
     assert answer() == missing
+
+
+@pytest.mark.parametrize("value", [
+    "/api/v1/file/..%2F..%2Foutside%2Fsecret.mp4?workspace=film",
+    "/api/v1/uploads/..%2Foutside%2Fsecret.mp4",
+    "/api/v1/file/secret.mp4?workspace=..%2F..%2Foutside",
+])
+@pytest.mark.parametrize("door", ["retake", "comic"])
+def test_an_encoded_climb_in_a_media_url_is_refused(roots, monkeypatch, door, value):
+    _file(roots.outside / "secret.mp4")
+    with pytest.raises(HTTPException):
+        DOORS[door](monkeypatch, value)

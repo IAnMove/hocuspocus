@@ -108,6 +108,7 @@ def _comic_plan_job_update(job_id: str, **patch) -> None:
                 if patch.get("status") or "result" in patch:
                     raise ComicPlanCancelled()  # before the planner's next model call
                 # A page already written stays in the checkpoint, so Resume does not pay for it again.
+                patch = {key: value for key, value in patch.items() if key == "planningCheckpoint"}
             job.update(patch)
             job["updatedAt"] = time.time()
             snapshot = copy.deepcopy(job)
