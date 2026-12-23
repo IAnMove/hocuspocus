@@ -75,8 +75,8 @@ def _line_cues(line: dict, index: int, mapping: dict | None, mouths: dict[str, s
     start = number(line.get("start", 0), f"lines[{index}].start")
     raw = line.get("cues") if isinstance(line.get("cues"), list) else (line.get("mouthCues") or [])
     cues = []
-    for number, cue in enumerate(raw if isinstance(raw, list) else []):
-        label = f"lines[{index}].cues[{number}]"
+    for place, cue in enumerate(raw if isinstance(raw, list) else []):
+        label = f"lines[{index}].cues[{place}]"
         sound = cue_sound(cue, label, mapping)
         begin, end = number(cue.get("start"), f"{label}.start"), number(cue.get("end"), f"{label}.end")
         if end < begin:

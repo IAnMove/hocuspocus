@@ -19,7 +19,8 @@
       "world": "Stage a shot",
       "actor": "Add character",
       "prop": "Add object",
-      "draw": "Draw an object"
+      "draw": "Draw an object",
+      "puppet": "Puppet"
     },
     "none": "None",
     "paths": "Walking and running characters cross the shot. Adjust their paths in the editor.",
@@ -44,7 +45,8 @@
       "light": "Lighting",
       "framing": "Camera",
       "finish": "Finish",
-      "subject": "Kind"
+      "subject": "Kind",
+      "puppet": "Puppet"
     },
     "options": {
       "still": "Still",
@@ -119,6 +121,20 @@
       "strokes": "Drawing (you can edit it)",
       "paste": "The drawing appears here. You can also paste one.",
       "describe": "Describe the object to use the buttons."
+    },
+    "uncarded": "Describe a new puppet and write its card, or choose a ready one.",
+    "puppet": {
+      "new": "Describe a new one",
+      "hint": "A foam and fur puppet that looks around and talks with your voice line. It has no legs: frame it from the waist up, or put it behind a table or a wall.",
+      "idea": "What the puppet is like",
+      "example": "A nervous orange fox who sells used cars, with a loud tie",
+      "write": "Write the puppet",
+      "fix": "Correct the puppet",
+      "writing": "The text model is writing the puppet…",
+      "card": "Puppet card (you can edit it)",
+      "paste": "The card appears here. You can also paste one.",
+      "describe": "Describe the puppet to use the buttons.",
+      "copied": "Copied. Paste the chat's answer in the box below."
     }
   },
   "faceDecal": {
@@ -4569,5 +4585,12 @@
       "bed": "Bed",
       "nightstand": "Bedside table"
     }
+  },
+  "puppet": {
+    "gaze": "Looks at",
+    "auto": "Whoever is talking",
+    "camera": "The camera",
+    "front": "Straight ahead",
+    "speech": "This puppet opens its mouth with the voice. It needs no lips and no face."
   }
 }

@@ -91,3 +91,15 @@ test('a drawing is sent as strokes, whatever the text model wrote around it', ()
 test('the Wizard reads the drawing instructions whole', () => {
   assert.equal(world3dTemplateMessage({ result: { guide: 'Line one\nLine two', subject: 'object' } }), 'Line one\nLine two')
 })
+
+test('a puppet is a ready one by its id, or the card a text model wrote', () => {
+  const withPuppets = structuredClone(catalog)
+  withPuppets.providers.lowpoly64.puppets = [{ id: 'fermin', name: 'Fermín', what: 'a grumpy neighbour' }]
+  const ready = { ...starter(withPuppets), mode: 'puppet' as const }
+  assert.deepEqual(workshopRequest(ready, doc), { operation: 'world3d.workshop.make', input: { source: 'lowpoly64', preset: 'fermin' } })
+  const described = { ...ready, puppet: '', idea: 'A fox', card: 'Sure: {"name":"Ramiro","head":{}}' }
+  assert.equal(canBuild({ ...described, card: '' }), false)
+  assert.deepEqual(workshopRequest(described, doc).input, { source: 'lowpoly64', design: { puppet: { name: 'Ramiro', head: {} } } })
+  assert.match(drawingPrompt(described, 'head · no eyes'), /previous card:[\s\S]*Ramiro[\s\S]*no eyes/)
+  assert.match(world3dTemplateMessage({ result: withPuppets }), /fermin/)
+})

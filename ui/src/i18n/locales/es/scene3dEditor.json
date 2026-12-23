@@ -19,7 +19,8 @@
       "world": "Montar un plano",
       "actor": "Añadir personaje",
       "prop": "Añadir objeto",
-      "draw": "Dibujar objeto"
+      "draw": "Dibujar objeto",
+      "puppet": "Marioneta"
     },
     "none": "Ninguno",
     "paths": "Al andar o correr, los personajes cruzan el plano. Puedes ajustar su recorrido en el editor.",
@@ -44,7 +45,8 @@
       "light": "Iluminación",
       "framing": "Cámara",
       "finish": "Acabado",
-      "subject": "Tipo"
+      "subject": "Tipo",
+      "puppet": "Marioneta"
     },
     "options": {
       "still": "Inmóvil",
@@ -119,6 +121,20 @@
       "strokes": "Dibujo (puedes editarlo)",
       "paste": "Aquí aparece el dibujo. También puedes pegar uno.",
       "describe": "Describe el objeto para activar los botones."
+    },
+    "uncarded": "Describe una marioneta nueva y escribe su ficha, o elige una hecha.",
+    "puppet": {
+      "new": "Describir una nueva",
+      "hint": "Marioneta de espuma y pelo que mira a su alrededor y habla con tu voz grabada. No tiene piernas: encuádrala de cintura para arriba o ponla detrás de una mesa o un muro.",
+      "idea": "Cómo es la marioneta",
+      "example": "Un zorro naranja y nervioso que vende coches usados, con una corbata chillona",
+      "write": "Escribir la marioneta",
+      "fix": "Corregir la marioneta",
+      "writing": "El modelo de texto está escribiendo la marioneta…",
+      "card": "Ficha de la marioneta (puedes editarla)",
+      "paste": "Aquí aparece la ficha. También puedes pegar una.",
+      "describe": "Describe la marioneta para activar los botones.",
+      "copied": "Copiado. Pega la respuesta del chat en el cuadro de abajo."
     }
   },
   "faceDecal": {
@@ -4569,5 +4585,12 @@
       "bed": "Cama",
       "nightstand": "Mesilla"
     }
+  },
+  "puppet": {
+    "gaze": "Mira a",
+    "auto": "Quien esté hablando",
+    "camera": "La cámara",
+    "front": "Al frente",
+    "speech": "Esta marioneta abre la boca con la voz. No necesita labios ni cara."
   }
 }

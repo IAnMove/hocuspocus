@@ -37,6 +37,6 @@ export function paintPuppets(world: Stage, slots: readonly Scene3DSlot[], eye: V
     puppet.setDetail(puppetDetail(world.exporting))
     puppet.seek(seconds, time => ({
       opening: mouthOpening(slot.speech, time), talking: isTalking(slot.speech, time), look: gazeOf(slot, slots, eye, time),
-    }))
+    }), [slot.gaze, slot.speech])
   }
 }

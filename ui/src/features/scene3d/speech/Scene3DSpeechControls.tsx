@@ -24,6 +24,8 @@ import { useVocalIsolation } from './useVocalIsolation'
 
 export type SpeechControlsProps = {
   slot: Scene3DSlot; workspace: string; disabled: boolean
+  /** A foam puppet moves its own mouth: no lips, no face and no expressions to place. */
+  puppet?: boolean
   calibrate: (profile: PlacementMode) => FacePlacement | undefined
   onChange: (speech: Scene3DSpeech) => void
   onImport: (patch: Partial<Scene3DSlot>) => void
@@ -31,7 +33,7 @@ export type SpeechControlsProps = {
   onBusyChange?: (busy: boolean) => void
   onPick?: () => void
 }
-export function Scene3DSpeechControls({ slot, workspace, disabled, calibrate, onChange, onImport, onFit, onBusyChange, onPick }: SpeechControlsProps) {
+export function Scene3DSpeechControls({ slot, workspace, disabled, puppet, calibrate, onChange, onImport, onFit, onBusyChange, onPick }: SpeechControlsProps) {
   const { t } = useUiTranslation('scene3dEditor')
   const { t: sceneT } = useUiTranslation('scene3d')
   const speech = slot.speech ?? defaultSpeech()
@@ -78,9 +80,9 @@ export function Scene3DSpeechControls({ slot, workspace, disabled, calibrate, on
   const audioValue = speechAudioOutput(speech)
   return <section data-testid="scene3d-speech" className="space-y-3 rounded-xl border border-border bg-bg-secondary p-3 text-text-secondary">
     <h3 className="text-sm font-semibold text-text-primary">{t('speech.option')} · {slot.character?.name || sceneT(`stage.slot.${slot.slot}`)}</h3>
-    <p className="text-xs leading-5">{t('speech.intro')}</p>
+    <p className="text-xs leading-5">{t(puppet ? 'puppet.speech' : 'speech.intro')}</p>
     {!slot.sourceUrl && <p className="text-xs text-text-muted">{t('speech.chooseModel')}</p>}
-    <fieldset disabled={locked} className="space-y-2 disabled:opacity-60">
+    {!puppet && <><fieldset disabled={locked} className="space-y-2 disabled:opacity-60">
       <p className="text-xs font-medium text-text-primary">{t('speech.facePack')}</p>
       <p className="text-xs leading-5 text-text-muted">{t('speech.facePackHint')}</p>
       <div className="flex flex-wrap gap-2" role="group" aria-label={t('speech.facePack')}>
@@ -116,7 +118,7 @@ export function Scene3DSpeechControls({ slot, workspace, disabled, calibrate, on
     </fieldset>
     <fieldset disabled={locked} className="space-y-3 disabled:opacity-60">
       <LipsPlacementControls speech={speech} hasModel={Boolean(slot.sourceUrl)} calibrate={calibrate} onChange={onChange} onPick={onPick} />
-    </fieldset>
+    </fieldset></>}
     <QuickVoiceControls disabled={voiceDisabled} onBusyChange={setRecording}
       onExample={() => void run(async signal => {
         const voice = await exampleVoice(workspace, signal)
@@ -179,7 +181,7 @@ export function Scene3DSpeechControls({ slot, workspace, disabled, calibrate, on
         })
       }} />
     </fieldset>
-    {!speech.face && <p className="text-xs text-amber-200">{t('speech.needsPlacement')}</p>}
+    {!speech.face && !puppet && <p className="text-xs text-amber-200">{t('speech.needsPlacement')}</p>}
     {busy && <p role="status" className="text-xs">{t('speech.busy')}</p>}
     {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
   </section>

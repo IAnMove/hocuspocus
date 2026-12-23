@@ -51,6 +51,7 @@ function measureRoots(mesh: Mesh) {
 export class PuppetActor {
   private readonly live: LivePuppet
   private frame = -1
+  private wanted: readonly unknown[] = []
   private detail = 1
 
   constructor(mark: PuppetMark, slotId: string) {
@@ -82,9 +83,11 @@ export class PuppetActor {
     puppet.wind.value.set(0, 0, 0)
   }
 
-  /** `cueAt` answers for any time up to `seconds`: the past moves the springs. */
-  seek(seconds: number, cueAt: (time: number) => PuppetCue) {
+  /** `cueAt` answers for any time up to `seconds`: the past moves the springs. When any of `wants` changes, the past is played again. */
+  seek(seconds: number, cueAt: (time: number) => PuppetCue, wants: readonly unknown[] = []) {
     const target = Math.round(seconds / STEP), puppet = this.live
+    if (wants.some((want, index) => want !== this.wanted[index])) this.frame = -1
+    this.wanted = wants
     if (target === this.frame) return
     if (this.frame < 0 || target < this.frame || target - this.frame > MEMORY / STEP) {
       this.rest()

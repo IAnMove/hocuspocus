@@ -17,7 +17,7 @@ import { Box3, Frustum, Matrix4, TextureLoader } from 'three'
 import { estimateFace, manualFace, FACE_PROFILES, type PlacementMode } from './speech/calibration'
 import type { FacePlacement } from './speech/types'
 import { pickFace } from './speech/pickFace'
-import { mountPuppet } from './puppet/puppetActor'
+import { mountPuppet, puppetOf } from './puppet/puppetActor'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { adoptCafeMaps, loadCafeMaps } from './cafeSet.ts'
 import { syncDressing } from './dressing.ts'
@@ -63,7 +63,7 @@ type Props = {
   onTransform?: (slotId: string, patch: TransformPatch) => void
   onSelect?: (slotId: string) => void
   onSlotClips?: (slotId: string, clips: Scene3DClipCatalogEntry[]) => void
-  onSlotMeshes?: (slotId: string, meshes: string[], nodes: string[]) => void
+  onSlotMeshes?: (slotId: string, meshes: string[], nodes: string[], puppet: boolean) => void
 }
 
 export type Scene3DStageHandle = {
@@ -486,7 +486,7 @@ export const Scene3DStage = forwardRef<Scene3DStageHandle, Props>(function Scene
         onSlotClipsRef.current?.(slotId, clips)
         repaint()
       }, (loaded, gltf) => {
-        onSlotMeshesRef.current?.(loaded.id, namedSceneMeshes(gltf.scene), namedSceneNodes(gltf.scene))
+        onSlotMeshesRef.current?.(loaded.id, namedSceneMeshes(gltf.scene), namedSceneNodes(gltf.scene), !!puppetOf(gltf.scene))
         bindScreen(loaded)
         repaint()
       })

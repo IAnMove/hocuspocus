@@ -48,7 +48,7 @@ export function Scene3DDeskViewport({ model, stage }: {
             onSelect={model.onStageSelect}
             onTransform={(id, patch) => model.applyScene(current => applyScene3DGizmoPatch(current, id, patch, model.seconds), `drag:${id}`)}
             onSlotClips={(slotId, clips) => model.setCatalogs(current => ({ ...current, [slotId]: clips }))}
-            onSlotMeshes={(slotId, meshes, nodes) => model.setScreenTargets(current => ({ ...current, [slotId]: { meshes, nodes } }))}
+            onSlotMeshes={(slotId, meshes, nodes, puppet) => model.setScreenTargets(current => ({ ...current, [slotId]: { meshes, nodes, puppet } }))}
           />
           <SceneFxOverlay cues={model.sceneDoc.sfx} seconds={model.seconds} width={model.sceneDoc.width} height={model.sceneDoc.height} duration={model.sceneDoc.duration} getSource={() => stage.current?.canvas() ?? null} />
           <KineticTextOverlay cues={model.sceneDoc.texts} seconds={model.seconds} width={model.sceneDoc.width} height={model.sceneDoc.height} />
