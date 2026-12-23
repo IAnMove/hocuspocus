@@ -21,6 +21,10 @@ _KIND_EXTENSIONS = {
     "image": {
         ".jpeg", ".jpg", ".png", ".webp",
     },
+    # Stills the uploads route keeps besides "image"; the edit doors and comic panels take them too.
+    "still": {".avif", ".bmp", ".gif", ".tif", ".tiff"},
+    # SAM writes its masks as .npy next to the video it segmented.
+    "mask": {".npy"},
     "video": {
         ".avi", ".m4v", ".mkv", ".mov", ".mp4", ".mpeg", ".mpg",
         ".webm", ".wmv",

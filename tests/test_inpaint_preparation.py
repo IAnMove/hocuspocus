@@ -12,6 +12,9 @@ from unittest.mock import Mock
 import pytest
 from fastapi import HTTPException
 
+from services.request_media import STILL, request_source
+from services.sam_prescale import discard_scaled, scale_for_sam
+
 
 @pytest.mark.parametrize('resolution, scaled', [('960x544', True), ('', False)])
 def test_inpaint_reads_source_before_sam_scaling(tmp_path, monkeypatch, resolution, scaled):
@@ -20,7 +23,7 @@ def test_inpaint_reads_source_before_sam_scaling(tmp_path, monkeypatch, resoluti
     assert result['status'] == 'queued'
     assert bool(ffmpeg.call_count) is scaled
     sam_path = segment.call_args.kwargs['video_path']
-    assert sam_path.endswith('_sam_scaled.mp4') is scaled
+    assert ('_sam_scaled_' in Path(sam_path).name) is scaled
     if scaled:
         assert 'scale=960:512:flags=lanczos' in ffmpeg.call_args.args[0]
         assert not Path(sam_path).exists()
@@ -49,7 +52,7 @@ def test_inpaint_finds_a_gallery_filename_in_the_named_workspace(tmp_path, monke
     handler, request, _segment, jobs, _ffmpeg = _inpaint(
         tmp_path, monkeypatch, '',
         source=source,
-        workspace_dir=lambda ws: str(film) if ws == 'film' else str(tmp_path / 'missing'),
+        workspace_dir=lambda ws: str(film) if ws == 'film' else str(tmp_path),
         body={'video_path': 'hero-clip.mp4', 'workspace': 'film', 'description': 'a blue coat',
               'model_type': 'ltx2', 'sam_target': 'coat'},
     )
@@ -149,7 +152,8 @@ def _inpaint(tmp_path, monkeypatch, resolution, *, source=None, body=None, works
         monkeypatch.setattr(os, 'getcwd', lambda: str(cwd))
     jobs = []
     namespace = {
-        'os': os, 'time': time, 'uuid': uuid, 'Request': object, 'HTTPException': HTTPException,
+        'os': os, 'request_source': request_source, 'STILL': STILL, 'scale_for_sam': scale_for_sam,
+        'discard_scaled': discard_scaled, 'time': time, 'uuid': uuid, 'Request': object, 'HTTPException': HTTPException,
         'api': SimpleNamespace(post=lambda *_: lambda fn: fn),
         'threading': SimpleNamespace(Thread=lambda **_: SimpleNamespace(start=lambda: None)),
         '_get_active_workspace': lambda: 'default',

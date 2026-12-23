@@ -66,7 +66,7 @@ def _panels(tmp_path, count=4, cutout=False, tint=0):
 
 
 def _call(tmp_path, panels, *, export=False, fmt="landscape", intent="comic-1", **extra):
-    root = lambda workspace: str(tmp_path / workspace)
+    root = lambda workspace: str(tmp_path if workspace == "default" else tmp_path / workspace)
     (tmp_path / "studio").mkdir(exist_ok=True)
     return execute_command("scene3d.comic.transition", {
         "version": 1, "intent_id": intent,
@@ -455,7 +455,7 @@ def _montage_call(tmp_path, file, between, **extra):
     return execute_command("scene3d.comic.transition", {
         "version": 1, "intent_id": extra.pop("intent", "comic-montage"),
         "input": {"workspace": "studio", "montage": file, "between": between, **extra},
-    }, lambda workspace: str(tmp_path / workspace))
+    }, lambda workspace: str(tmp_path if workspace == "default" else tmp_path / workspace))
 
 
 def _span(clips):

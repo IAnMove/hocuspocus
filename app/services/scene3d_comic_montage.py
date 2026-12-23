@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import json
+from functools import partial
 from pathlib import Path
 
 from services.montage_documents import SUFFIX, MontageError, MontageStore
@@ -39,7 +40,7 @@ def _place(data: dict, workspace_dir, transition) -> dict:
     clips = [dict(clip) for clip in loaded.get("clips") or []]
     if not clips:
         raise World3DSceneError("invalid_montage", "A montage needs at least one clip")
-    cache: dict = {}
+    cache = _Probes(partial(_read_path, workspace=workspace, workspace_dir=workspace_dir))
     spans = _spans(clips, root, cache)
     starts = _starts(clips, spans)
     kind, index, cut = _locate(clips, spans, starts, data.get("between"))
@@ -83,9 +84,17 @@ def _open(store: MontageStore, root: Path, workspace: str, montage):
     raise World3DSceneError("invalid_montage", "montage is a .montage.json name or a document")
 
 
+class _Probes(dict):
+    """Media facts by source, and the path rule that reads a source."""
+
+    def __init__(self, read) -> None:
+        super().__init__()
+        self.read = read
+
+
 def _probe(source: str, root: Path, cache: dict) -> dict:
     if source not in cache:
-        path = _read_path(source, root)
+        path = cache.read(source)
         try:
             facts = probe_media(str(path))
         except ValueError as exc:

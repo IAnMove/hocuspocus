@@ -16,6 +16,9 @@ from pathlib import Path
 
 import pytest
 
+from services.media_paths import MediaPathNotAllowed
+from services.request_media import ANY_PICTURE, resolve_source
+
 ROOT = Path(__file__).resolve().parents[1]
 LAUNCH = ROOT / "app" / "_launch_runtime.py"
 SERVICE_FILES = (
@@ -54,7 +57,8 @@ def _load(names: tuple[str, ...], namespace: dict | None = None) -> dict:
     for name in names:
         home = next(path for path in pools if name in parsed[path])
         grouped.setdefault(home, []).append(parsed[home][name])
-    loaded = dict(namespace or {})
+    loaded = {"resolve_source": resolve_source, "MediaPathNotAllowed": MediaPathNotAllowed, "ANY_PICTURE": ANY_PICTURE,
+              **(namespace or {})}
     for path, nodes in grouped.items():
         module = ast.Module(body=nodes, type_ignores=[])
         ast.fix_missing_locations(module)
@@ -71,12 +75,12 @@ def _block_network(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_resolve_recast_media_checks_absolute_workspace_uploads_and_outputs(tmp_path, monkeypatch):
-    workspace = tmp_path / "workspace"
     uploads = tmp_path / "uploads"
     outputs = tmp_path / "outputs"
-    for folder in (workspace, uploads, outputs):
+    workspace = outputs / "demo"
+    for folder in (uploads, outputs, workspace):
         folder.mkdir()
-    absolute = tmp_path / "absolute.png"
+    absolute = outputs / "absolute.png"
     absolute.write_bytes(b"abs")
     (workspace / "from-workspace.png").write_bytes(b"ws")
     (uploads / "from-uploads.png").write_bytes(b"up")
@@ -86,7 +90,7 @@ def test_resolve_recast_media_checks_absolute_workspace_uploads_and_outputs(tmp_
     monkeypatch.chdir(tmp_path)
     resolve = _load(
         ("_resolve_recast_media",),
-        {"os": os, "_workspace_dir": lambda _name: str(workspace)},
+        {"os": os, "_workspace_dir": lambda name: str(tmp_path / "outputs" if name == "default" else workspace)},
     )["_resolve_recast_media"]
 
     assert resolve(None, "demo") is None
@@ -95,7 +99,7 @@ def test_resolve_recast_media_checks_absolute_workspace_uploads_and_outputs(tmp_
     assert resolve("from-workspace.png", "demo") == str(workspace / "from-workspace.png")
     assert resolve("nested/from-uploads.png", "demo") == str(uploads / "from-uploads.png")
     assert resolve("from-outputs.png", "demo") == str(outputs / "from-outputs.png")
-    assert resolve(str(relative), "demo") == str(relative)
+    assert resolve(str(relative), "demo") is None  # outside workspace, uploads and outputs
     assert resolve("missing.png", "demo") is None
 
 
@@ -1912,14 +1916,14 @@ def test_reference_canvas_follows_the_source_orientation_on_a_32px_grid():
 
 
 def test_media_lookup_prefers_the_workspace_then_uploads_then_outputs(tmp_path, monkeypatch):
-    workspace = tmp_path / "workspace"
-    for folder in (workspace, tmp_path / "uploads", tmp_path / "outputs"):
+    workspace = tmp_path / "outputs" / "workspace"
+    for folder in (tmp_path / "uploads", tmp_path / "outputs", workspace):
         folder.mkdir()
         (folder / "same.png").write_bytes(folder.name.encode())
     (tmp_path / "uploads" / "both.png").write_bytes(b"up")
     (tmp_path / "outputs" / "both.png").write_bytes(b"out")
     monkeypatch.chdir(tmp_path)
-    resolve = _load(("_resolve_recast_media",), {"os": os, "_workspace_dir": lambda _name: str(workspace)})[
+    resolve = _load(("_resolve_recast_media",), {"os": os, "_workspace_dir": lambda name: str(tmp_path / "outputs" if name == "default" else workspace)})[
         "_resolve_recast_media"]
     assert resolve("same.png", "demo") == str(workspace / "same.png")
     assert resolve("both.png", "demo") == os.path.join(str(tmp_path), "uploads", "both.png")
