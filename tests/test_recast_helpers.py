@@ -97,7 +97,8 @@ def test_resolve_recast_media_checks_absolute_workspace_uploads_and_outputs(tmp_
     assert resolve("", "demo") is None
     assert resolve(str(absolute), "demo") == str(absolute)
     assert resolve("from-workspace.png", "demo") == str(workspace / "from-workspace.png")
-    assert resolve("nested/from-uploads.png", "demo") == str(uploads / "from-uploads.png")
+    assert resolve("from-uploads.png", "demo") == str(uploads / "from-uploads.png")
+    assert resolve("nested/from-uploads.png", "demo") is None  # a folder part is never dropped
     assert resolve("from-outputs.png", "demo") == str(outputs / "from-outputs.png")
     assert resolve(str(relative), "demo") is None  # outside workspace, uploads and outputs
     assert resolve("missing.png", "demo") is None
