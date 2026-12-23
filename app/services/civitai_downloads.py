@@ -18,6 +18,7 @@ from services.checkpoints import (
     _register_checkpoint_finetune,
     _scan_defaults_by_arch,
 )
+from services.civitai_http import open_download, redact
 from services.civitai import (
     CIVITAI_BASE_URL,
     _civitai_headers,
@@ -494,22 +495,10 @@ def _run_civitai_download(download_id: str):
             # anyway, so dropping brotli costs nothing in practice.
             "Accept-Encoding": "gzip, deflate",
         }
-        # Auth strategy:
-        #   1. If URL already has a token query param: trust it, no Bearer.
-        #      CivitAI API responses often include a per-user `?token=...`
-        #      already; appending a second one yields HTTP 500.
-        #   2. Else if we have an API key: append `?token={api_key}` so the
-        #      auth survives the redirect to CivitAI's CDN (which strips
-        #      Authorization headers cross-origin).
-        from urllib.parse import urlparse, parse_qs
-        url_has_token = bool(parse_qs(urlparse(url).query).get("token"))
-        if not url_has_token:
-            api_key = wgp.server_config.get("services", {}).get("civitai_api_key", "")
-            if api_key:
-                sep = "&" if "?" in url else "?"
-                url = f"{url}{sep}token={api_key}"
-                headers["Authorization"] = f"Bearer {api_key}"
-        resp = requests.get(url, headers=headers, stream=True, timeout=30, allow_redirects=True)
+        # The key goes only to CivitAI hosts, decided again at every redirect
+        # hop (services/civitai_http.py).
+        api_key = wgp.server_config.get("services", {}).get("civitai_api_key", "")
+        resp = open_download(url, headers, api_key, get=requests.get)
         if resp.status_code >= 400:
             # Surface CivitAI's actual response body so we can tell whether
             # it's a Cloudflare challenge, a token issue, an unauthorized
@@ -520,7 +509,7 @@ def _run_civitai_download(download_id: str):
             except Exception:
                 pass
             print(
-                f"[CivitAI] Download HTTP {resp.status_code} for {url}\n"
+                f"[CivitAI] Download HTTP {resp.status_code} for {redact(url)}\n"
                 f"  Response headers: {dict(resp.headers)}\n"
                 f"  Body preview: {body_preview!r}"
             )
@@ -699,8 +688,9 @@ def _run_civitai_download(download_id: str):
               f"{f' — extracted {len(extracted_files)} file(s)' if extracted_files else ''}")
 
     except Exception as e:
-        _fail_download_record(download_id, e)
-        print(f"[CivitAI] Download failed: {e}")
+        # HTTP errors quote the request URL, token included.
+        _fail_download_record(download_id, redact(str(e)))
+        print(f"[CivitAI] Download failed: {redact(str(e))}")
     finally:
         for cleanup_path in tuple(partial_paths):
             try:

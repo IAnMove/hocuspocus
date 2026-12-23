@@ -6,6 +6,7 @@ server after ``wgp`` and the LoRA roots exist, and stores those objects.
 """
 from __future__ import annotations
 
+import asyncio
 import os
 
 from fastapi import HTTPException, Request
@@ -77,6 +78,25 @@ def _files_probably_identical(a: str, b: str, size: int) -> bool:
                 if fa.read(chunk) != fb.read(chunk):
                     return False
         return True
+    except OSError:
+        return False
+
+
+def _files_identical(a: str, b: str) -> bool:
+    """Full byte-for-byte comparison, run once right before a file is removed.
+
+    The sampled check above only filters candidates: two weights can share size,
+    head, middle and tail and still differ.
+    """
+    chunk = 8 * 1024 * 1024
+    try:
+        with open(a, "rb") as fa, open(b, "rb") as fb:
+            while True:
+                block = fa.read(chunk)
+                if block != fb.read(chunk):
+                    return False
+                if not block:
+                    return True
     except OSError:
         return False
 
@@ -209,6 +229,9 @@ async def storage_reclaim(request: Request):
         break
     if not matched:
         raise HTTPException(status_code=409, detail="No identical linked copy exists (anymore) — refusing to delete the only copy.")
+    # Off the event loop: reading two multi-GB files takes a while.
+    if not await asyncio.to_thread(_files_identical, target_real, matched):
+        raise HTTPException(status_code=409, detail="The linked copy is not identical — refusing to delete this file.")
     from services.win_safe_files import safe_delete
     result = safe_delete(target)
     if not result.get("deleted"):
@@ -269,6 +292,8 @@ async def storage_remove_linked(request: Request):
             break
     if not surviving:
         raise HTTPException(status_code=409, detail="HocusPocus Lab does not hold an identical copy of that file — refusing to remove the linked install's only version.")
+    if not await asyncio.to_thread(_files_identical, target_real, surviving):
+        raise HTTPException(status_code=409, detail="HocusPocus Lab's copy is not identical — refusing to remove the linked file.")
     from services.win_safe_files import recycle_file
     if not recycle_file(target):
         raise HTTPException(status_code=423, detail="Could not move the file to the Recycle Bin (it may be locked, or too large for the Bin). Nothing was deleted.")

@@ -13,6 +13,8 @@ import os
 import torch
 from fastapi import HTTPException
 
+from services.llm_device import default_llm_device as _llm_default_device
+
 # app/presets.json — one directory above this service, same file as before.
 _PRESETS_FILE = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -97,22 +99,3 @@ def _mask_key(key: str) -> str:
     if not key or len(key) < 10:
         return "***" if key else ""
     return key[:4] + "..." + key[-4:]
-def _llm_default_device() -> str:
-    """Default LLM device — CUDA when the system has it, else CPU.
-
-    This is the value returned for `services.llm_device` when the user
-    has never explicitly set it in Settings → Services. Previously
-    hardcoded to "cpu" which left CUDA-equipped users stuck on CPU
-    inference until they noticed the dropdown and flipped it. New
-    installs on a CUDA box now get GPU LLM out of the box.
-
-    User who already explicitly set "cpu" keeps "cpu" — the value is
-    persisted in wgp_config.json and overrides this default. Same for
-    explicit "cuda".
-    """
-    try:
-        if torch.cuda.is_available():
-            return "cuda"
-    except Exception:
-        pass
-    return "cpu"

@@ -419,18 +419,6 @@ export async function checkLoraUpdates(force = false): Promise<LoraUpdateCheckRe
   return res.json()
 }
 
-/** Read the cached LoRA-update manifest WITHOUT hitting CivitAI.
- *  Use this on app startup to populate badges immediately, then
- *  optionally call checkLoraUpdates() if the cache is stale. The
- *  manifest schema is documented in launch.py near the constant
- *  LORA_MANIFEST_VERSION. */
-
-export async function fetchLoraUpdateManifest(): Promise<LoraUpdateManifest> {
-  const res = await fetch(`${BASE}/api/v1/loras/update-manifest`)
-  if (!res.ok) throw new Error('Failed to fetch LoRA update manifest')
-  return res.json()
-}
-
 export async function fetchLoraDetails(modelType: string): Promise<{
   loras: import('../types').LoraInfo[]
   guidance_max_phases: number

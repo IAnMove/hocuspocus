@@ -609,7 +609,6 @@ def test_lora_library_reads(lora_library, golden) -> None:
     lora_library.check(golden, "lora details for 3d model", "GET", "/api/v1/loras/hunyuan3d-2mv/details")
     lora_library.check(golden, "loras unknown model", "GET", "/api/v1/loras/not_a_real_model")
     lora_library.check(golden, "lora details unknown model", "GET", "/api/v1/loras/not_a_real_model/details")
-    lora_library.check(golden, "lora update manifest empty", "GET", "/api/v1/loras/update-manifest")
     lora_library.check(golden, "lora preview invalid name", "GET", "/api/v1/loras/preview/.secret.png")
     lora_library.check(golden, "lora preview missing", "GET", "/api/v1/loras/preview/no-such.png")
 

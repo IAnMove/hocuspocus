@@ -238,10 +238,10 @@ def test_the_trace_records_each_mutation_with_its_body_and_outcome(full_server, 
     assert client.get(f"{probe}/get").status_code == 404
     assert client.options(f"{probe}/options").status_code == 404
     assert client.post("/api/v1/debug/user-action", json={"control": "probe"}).json() == {"status": "ok"}
-    # The reclaim route reads its JSON body without a guard: a broken body is an unhandled error (a 500).
+    # The reclaim route reads its JSON body without a guard: the error is traced, and the answer is a 400.
     broken = client.post("/api/v1/storage/duplicates/reclaim", content=b"{broken",
                          headers={"content-type": "application/json"})
-    assert (broken.status_code, broken.text) == (500, "Internal Server Error")
+    assert broken.status_code == 400
 
     rows = []
     for record in _trace_records(trace_dir):

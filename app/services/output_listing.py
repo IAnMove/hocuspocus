@@ -455,7 +455,8 @@ def serve_file(filename: str, workspace: str | None = None, sha256: str | None =
     user has to close the entire app to clean up.
     """
     from services.win_safe_files import share_delete_file_response
-    filepath = _resolve_output_file(filename, workspace)
+    # "__uploads__" is the virtual Uploads view, not a workspace that can be resolved.
+    filepath = None if workspace == "__uploads__" else _resolve_output_file(filename, workspace)
     if filepath:
         return _revalidated(share_delete_file_response(filepath, expected_sha256=sha256), sha256)
     # Uploads folder — the gallery's virtual "Uploads" view lists these

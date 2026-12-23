@@ -65,6 +65,8 @@ from services.workspace_registry import WorkspaceRegistry
 
 api = FastAPI(title="HocusPocus core")
 api.add_middleware(ActorHeaderMiddleware)
+from services.malformed_json import MalformedJsonMiddleware
+api.add_middleware(MalformedJsonMiddleware)
 from services.request_guards import install_local_browser_guards
 install_local_browser_guards(api)
 api.include_router(create_lan_auth_router())

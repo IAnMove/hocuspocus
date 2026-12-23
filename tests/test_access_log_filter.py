@@ -35,6 +35,12 @@ class TestQuietPollingAccessFilter(unittest.TestCase):
     def setUp(self):
         self.quiet_filter = QuietPollingAccessFilter()
 
+    def test_task_list_polls_are_quiet_but_their_errors_are_logged(self):
+        url = "/api/v1/tasks?workspace=default"
+        self.assertFalse(self.quiet_filter.filter(_access_record("GET", url, 200)))
+        self.assertTrue(self.quiet_filter.filter(_access_record("GET", url, 500)))
+        self.assertTrue(self.quiet_filter.filter(_access_record("GET", "/api/v1/tasks/abc", 200)))
+
     def test_successful_polling_gets_and_heads_are_suppressed(self):
         for path in QUIET_POLL_PATHS:
             with self.subTest(path=path):

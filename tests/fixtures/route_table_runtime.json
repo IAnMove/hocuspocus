@@ -333,17 +333,6 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/loras/update-manifest",
-      "endpoint": "get_lora_update_manifest",
-      "source": "app/routers/loras.py",
-      "status_code": null,
-      "response_model": null,
-      "include_in_schema": true,
-      "operation_id": "get_lora_update_manifest_api_v1_loras_update_manifest_get",
-      "ordinal": 30
-    },
-    {
-      "method": "GET",
       "path": "/api/v1/civitai/base-models",
       "endpoint": "civitai_base_models",
       "source": "app/routers/civitai.py",
@@ -351,7 +340,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "civitai_base_models_api_v1_civitai_base_models_get",
-      "ordinal": 31
+      "ordinal": 30
     },
     {
       "method": "GET",
@@ -362,7 +351,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "civitai_checkpoint_architectures_api_v1_civitai_checkpoint_architectures_get",
-      "ordinal": 32
+      "ordinal": 31
     },
     {
       "method": "POST",
@@ -373,7 +362,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "reload_model_definitions_api_v1_models_reload_post",
-      "ordinal": 33
+      "ordinal": 32
     },
     {
       "method": "GET",
@@ -384,7 +373,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "checkpoints_installed_api_v1_checkpoints_installed_get",
-      "ordinal": 34
+      "ordinal": 33
     },
     {
       "method": "POST",
@@ -395,7 +384,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "checkpoints_check_updates_api_v1_checkpoints_check_updates_post",
-      "ordinal": 35
+      "ordinal": 34
     },
     {
       "method": "GET",
@@ -406,7 +395,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "civitai_search_api_v1_civitai_search_get",
-      "ordinal": 36
+      "ordinal": 35
     },
     {
       "method": "GET",
@@ -417,7 +406,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "civitai_model_detail_api_v1_civitai_model__model_id__get",
-      "ordinal": 37
+      "ordinal": 36
     },
     {
       "method": "POST",
@@ -428,7 +417,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "civitai_download_api_v1_civitai_download_post",
-      "ordinal": 38
+      "ordinal": 37
     },
     {
       "method": "GET",
@@ -439,7 +428,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "civitai_downloads_status_api_v1_civitai_downloads_get",
-      "ordinal": 39
+      "ordinal": 38
     },
     {
       "method": "POST",
@@ -450,7 +439,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "hf_import_lora_api_v1_huggingface_import_lora_post",
-      "ordinal": 40
+      "ordinal": 39
     },
     {
       "method": "POST",
@@ -461,7 +450,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "generate_lora_guide_api_v1_loras_generate_guide_post",
-      "ordinal": 41
+      "ordinal": 40
     },
     {
       "method": "GET",
@@ -472,7 +461,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_lora_guide_api_v1_loras__model_type___filename__guide_get",
-      "ordinal": 42
+      "ordinal": 41
     },
     {
       "method": "POST",
@@ -483,7 +472,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "generate_checkpoint_guide_api_v1_checkpoints__model_type__generate_guide_post",
-      "ordinal": 43
+      "ordinal": 42
     },
     {
       "method": "POST",
@@ -494,7 +483,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "scan_and_generate_guides_api_v1_loras_scan_and_generate_guides_post",
-      "ordinal": 44
+      "ordinal": 43
     },
     {
       "method": "GET",
@@ -505,7 +494,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_model_options_api_v1_model_options__model_type__get",
-      "ordinal": 45
+      "ordinal": 44
     },
     {
       "method": "GET",
@@ -516,7 +505,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_presets_api_v1_presets_get",
-      "ordinal": 46
+      "ordinal": 45
     },
     {
       "method": "POST",
@@ -527,7 +516,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "create_preset_api_v1_presets_post",
-      "ordinal": 47
+      "ordinal": 46
     },
     {
       "method": "DELETE",
@@ -538,7 +527,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "delete_preset_api_v1_presets__preset_id__delete",
-      "ordinal": 48
+      "ordinal": 47
     },
     {
       "method": "GET",
@@ -549,7 +538,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_system_config_api_v1_system_config_get",
-      "ordinal": 49
+      "ordinal": 48
     },
     {
       "method": "PUT",
@@ -560,7 +549,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "update_system_config_api_v1_system_config_put",
-      "ordinal": 50
+      "ordinal": 49
     },
     {
       "method": "GET",
@@ -571,7 +560,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "scan_model_folders_api_v1_model_folders_scan_get",
-      "ordinal": 51
+      "ordinal": 50
     },
     {
       "method": "GET",
@@ -582,7 +571,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_active_downloads_api_v1_downloads_active_get",
-      "ordinal": 52
+      "ordinal": 51
     },
     {
       "method": "GET",
@@ -593,7 +582,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_runtime_capabilities_api_v1_runtime_capabilities_get",
-      "ordinal": 53
+      "ordinal": 52
     },
     {
       "method": "GET",
@@ -604,7 +593,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_system_detect_api_v1_system_detect_get",
-      "ordinal": 54
+      "ordinal": 53
     },
     {
       "method": "POST",
@@ -615,7 +604,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "apply_system_detect_api_v1_system_detect_apply_post",
-      "ordinal": 55
+      "ordinal": 54
     },
     {
       "method": "GET",
@@ -626,7 +615,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_system_stats_live_api_v1_system_stats_get",
-      "ordinal": 56
+      "ordinal": 55
     },
     {
       "method": "POST",
@@ -637,7 +626,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "system_release_model_api_v1_system_release_model_post",
-      "ordinal": 57
+      "ordinal": 56
     },
     {
       "method": "GET",
@@ -648,7 +637,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_recipes_route_api_v1_recipes_get",
-      "ordinal": 58
+      "ordinal": 57
     },
     {
       "method": "GET",
@@ -659,7 +648,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_recipe_route_api_v1_recipes__rid__get",
-      "ordinal": 59
+      "ordinal": 58
     },
     {
       "method": "GET",
@@ -670,7 +659,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_recipe_thumbnail_route_api_v1_recipes__rid__thumbnail_get",
-      "ordinal": 60
+      "ordinal": 59
     },
     {
       "method": "POST",
@@ -681,7 +670,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "save_recipe_from_output_route_api_v1_recipes_save_from_output_post",
-      "ordinal": 61
+      "ordinal": 60
     },
     {
       "method": "POST",
@@ -692,7 +681,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "import_recipe_route_api_v1_recipes_import_post",
-      "ordinal": 62
+      "ordinal": 61
     },
     {
       "method": "DELETE",
@@ -703,7 +692,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "delete_recipe_route_api_v1_recipes__rid__delete",
-      "ordinal": 63
+      "ordinal": 62
     },
     {
       "method": "GET",
@@ -714,7 +703,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "system_preflight_api_v1_system_preflight_get",
-      "ordinal": 64
+      "ordinal": 63
     },
     {
       "method": "GET",
@@ -725,7 +714,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_services_config_api_v1_services_config_get",
-      "ordinal": 65
+      "ordinal": 64
     },
     {
       "method": "PUT",
@@ -736,7 +725,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "update_services_config_api_v1_services_config_put",
-      "ordinal": 66
+      "ordinal": 65
     },
     {
       "method": "POST",
@@ -747,7 +736,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "record_debug_user_action_api_v1_debug_user_action_post",
-      "ordinal": 67
+      "ordinal": 66
     },
     {
       "method": "GET",
@@ -758,7 +747,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "wangp_capabilities_api_v1_wangp_capabilities_get",
-      "ordinal": 68
+      "ordinal": 67
     },
     {
       "method": "GET",
@@ -769,7 +758,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "model3d_capabilities_api_v1_model3d_capabilities_get",
-      "ordinal": 69
+      "ordinal": 68
     },
     {
       "method": "POST",
@@ -780,7 +769,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "generate_model3d_api_v1_model3d_generate_post",
-      "ordinal": 70
+      "ordinal": 69
     },
     {
       "method": "GET",
@@ -791,7 +780,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "model3d_job_status_api_v1_model3d_status__job_id__get",
-      "ordinal": 71
+      "ordinal": 70
     },
     {
       "method": "POST",
@@ -802,7 +791,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_model3d_job_api_v1_model3d_jobs__job_id__cancel_post",
-      "ordinal": 72
+      "ordinal": 71
     },
     {
       "method": "POST",
@@ -813,7 +802,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "unload_model3d_api_v1_model3d_unload_post",
-      "ordinal": 73
+      "ordinal": 72
     },
     {
       "method": "GET",
@@ -824,7 +813,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "rig_capabilities_api_v1_rig_capabilities_get",
-      "ordinal": 74
+      "ordinal": 73
     },
     {
       "method": "GET",
@@ -835,7 +824,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "meshy_animation_library_api_v1_rig_meshy_animations_get",
-      "ordinal": 75
+      "ordinal": 74
     },
     {
       "method": "POST",
@@ -846,7 +835,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "generate_rig_api_v1_rig_generate_post",
-      "ordinal": 76
+      "ordinal": 75
     },
     {
       "method": "GET",
@@ -857,7 +846,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "rig_job_status_api_v1_rig_status__job_id__get",
-      "ordinal": 77
+      "ordinal": 76
     },
     {
       "method": "POST",
@@ -868,7 +857,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_rig_job_api_v1_rig_jobs__job_id__cancel_post",
-      "ordinal": 78
+      "ordinal": 77
     },
     {
       "method": "GET",
@@ -879,7 +868,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_workspaces_endpoint_api_v1_workspaces_get",
-      "ordinal": 79
+      "ordinal": 78
     },
     {
       "method": "PUT",
@@ -890,7 +879,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "set_active_workspace_api_v1_workspaces_active_put",
-      "ordinal": 80
+      "ordinal": 79
     },
     {
       "method": "POST",
@@ -901,7 +890,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "create_workspace_api_v1_workspaces_post",
-      "ordinal": 81
+      "ordinal": 80
     },
     {
       "method": "DELETE",
@@ -912,7 +901,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "delete_workspace_api_v1_workspaces__name__delete",
-      "ordinal": 82
+      "ordinal": 81
     },
     {
       "method": "GET",
@@ -923,7 +912,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "storage_duplicates_api_v1_storage_duplicates_get",
-      "ordinal": 83
+      "ordinal": 82
     },
     {
       "method": "POST",
@@ -934,7 +923,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "storage_reclaim_api_v1_storage_duplicates_reclaim_post",
-      "ordinal": 84
+      "ordinal": 83
     },
     {
       "method": "POST",
@@ -945,7 +934,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "storage_remove_linked_api_v1_storage_duplicates_remove_linked_post",
-      "ordinal": 85
+      "ordinal": 84
     },
     {
       "method": "GET",
@@ -956,7 +945,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "storage_usage_api_v1_storage_usage_get",
-      "ordinal": 86
+      "ordinal": 85
     },
     {
       "method": "GET",
@@ -967,7 +956,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "llm_status_api_v1_llm_status_get",
-      "ordinal": 87
+      "ordinal": 86
     },
     {
       "method": "POST",
@@ -978,7 +967,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "llm_load_api_v1_llm_load_post",
-      "ordinal": 88
+      "ordinal": 87
     },
     {
       "method": "POST",
@@ -989,7 +978,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "llm_unload_api_v1_llm_unload_post",
-      "ordinal": 89
+      "ordinal": 88
     },
     {
       "method": "GET",
@@ -1000,7 +989,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_llm_models_api_v1_llm_models_get",
-      "ordinal": 90
+      "ordinal": 89
     },
     {
       "method": "GET",
@@ -1011,7 +1000,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "llm_stream_status_api_v1_llm_stream_status_get",
-      "ordinal": 91
+      "ordinal": 90
     },
     {
       "method": "POST",
@@ -1022,7 +1011,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "llm_generate_api_v1_llm_generate_post",
-      "ordinal": 92
+      "ordinal": 91
     },
     {
       "method": "POST",
@@ -1033,7 +1022,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "llm_test_api_v1_llm_test_post",
-      "ordinal": 93
+      "ordinal": 92
     },
     {
       "method": "POST",
@@ -1044,7 +1033,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "llm_write_song_api_v1_llm_write_song_post",
-      "ordinal": 94
+      "ordinal": 93
     },
     {
       "method": "POST",
@@ -1055,7 +1044,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "director_generate_music_api_v1_director_generate_music_post",
-      "ordinal": 95
+      "ordinal": 94
     },
     {
       "method": "POST",
@@ -1066,7 +1055,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "llm_plan_h3_windows_api_v1_llm_plan_h3_windows_post",
-      "ordinal": 96
+      "ordinal": 95
     },
     {
       "method": "POST",
@@ -1077,7 +1066,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "llm_enhance_prompt_api_v1_llm_enhance_prompt_post",
-      "ordinal": 97
+      "ordinal": 96
     },
     {
       "method": "POST",
@@ -1088,7 +1077,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "llm_describe_image_api_v1_llm_describe_image_post",
-      "ordinal": 98
+      "ordinal": 97
     },
     {
       "method": "POST",
@@ -1099,7 +1088,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "describe_character_refs_api_v1_characters_describe_refs_post",
-      "ordinal": 99
+      "ordinal": 98
     },
     {
       "method": "POST",
@@ -1110,7 +1099,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "upload_audio_api_v1_upload_audio_post",
-      "ordinal": 100
+      "ordinal": 99
     },
     {
       "method": "POST",
@@ -1121,7 +1110,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "adopt_audio_api_v1_audio_adopt_post",
-      "ordinal": 101
+      "ordinal": 100
     },
     {
       "method": "GET",
@@ -1132,7 +1121,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "serve_audio_upload_api_v1_uploads_audio__filename__get",
-      "ordinal": 102
+      "ordinal": 101
     },
     {
       "method": "POST",
@@ -1143,7 +1132,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "trim_uploaded_audio_api_v1_audio_trim_post",
-      "ordinal": 103
+      "ordinal": 102
     },
     {
       "method": "POST",
@@ -1154,7 +1143,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "mix_audio_api_v1_audio_mix_post",
-      "ordinal": 104
+      "ordinal": 103
     },
     {
       "method": "POST",
@@ -1165,7 +1154,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "analyze_audio_api_v1_audio_analyze_post",
-      "ordinal": 105
+      "ordinal": 104
     },
     {
       "method": "GET",
@@ -1176,7 +1165,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "audio_analyze_status_api_v1_audio_analyze_status_get",
-      "ordinal": 106
+      "ordinal": 105
     },
     {
       "method": "POST",
@@ -1187,7 +1176,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "start_audio_analysis_job_api_v1_audio_analyze_jobs_post",
-      "ordinal": 107
+      "ordinal": 106
     },
     {
       "method": "GET",
@@ -1198,7 +1187,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_audio_analysis_job_api_v1_audio_analyze_jobs__job_id__get",
-      "ordinal": 108
+      "ordinal": 107
     },
     {
       "method": "POST",
@@ -1209,7 +1198,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_audio_analysis_job_api_v1_audio_analyze_jobs__job_id__cancel_post",
-      "ordinal": 109
+      "ordinal": 108
     },
     {
       "method": "POST",
@@ -1220,7 +1209,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "suggest_audio_clips_api_v1_audio_suggest_clips_post",
-      "ordinal": 110
+      "ordinal": 109
     },
     {
       "method": "POST",
@@ -1231,7 +1220,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "director_plan_prompts_api_v1_director_plan_prompts_post",
-      "ordinal": 111
+      "ordinal": 110
     },
     {
       "method": "POST",
@@ -1242,7 +1231,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "director_plan_angle_prompts_api_v1_director_plan_angle_prompts_post",
-      "ordinal": 112
+      "ordinal": 111
     },
     {
       "method": "POST",
@@ -1253,7 +1242,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "plan_audio_structure_api_v1_audio_plan_structure_post",
-      "ordinal": 113
+      "ordinal": 112
     },
     {
       "method": "POST",
@@ -1264,7 +1253,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "director_classify_sections_api_v1_director_classify_sections_post",
-      "ordinal": 114
+      "ordinal": 113
     },
     {
       "method": "POST",
@@ -1275,7 +1264,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "director_plan_prompts_and_images_api_v1_director_plan_prompts_and_images_post",
-      "ordinal": 115
+      "ordinal": 114
     },
     {
       "method": "POST",
@@ -1286,7 +1275,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "director_plan_dialogue_scenes_api_v1_director_plan_dialogue_scenes_post",
-      "ordinal": 116
+      "ordinal": 115
     },
     {
       "method": "POST",
@@ -1297,7 +1286,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "director_plan_short_film_prompts_api_v1_director_plan_short_film_prompts_post",
-      "ordinal": 117
+      "ordinal": 116
     },
     {
       "method": "POST",
@@ -1308,7 +1297,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "director_plan_short_film_script_api_v1_director_plan_short_film_script_post",
-      "ordinal": 118
+      "ordinal": 117
     },
     {
       "method": "POST",
@@ -1319,7 +1308,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "director_pipeline_start_api_v1_director_pipeline_start_post",
-      "ordinal": 119
+      "ordinal": 118
     },
     {
       "method": "GET",
@@ -1330,7 +1319,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "director_pipeline_status_api_v1_director_pipeline__pid__get",
-      "ordinal": 120
+      "ordinal": 119
     },
     {
       "method": "POST",
@@ -1341,7 +1330,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "director_pipeline_continue_api_v1_director_pipeline__pid__continue_post",
-      "ordinal": 121
+      "ordinal": 120
     },
     {
       "method": "POST",
@@ -1352,7 +1341,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "director_pipeline_generate_preview_api_v1_director_pipeline__pid__generate_preview_post",
-      "ordinal": 122
+      "ordinal": 121
     },
     {
       "method": "PATCH",
@@ -1363,7 +1352,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "director_pipeline_update_preview_api_v1_director_pipeline__pid__preview_patch",
-      "ordinal": 123
+      "ordinal": 122
     },
     {
       "method": "POST",
@@ -1374,7 +1363,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "director_pipeline_stop_api_v1_director_pipeline__pid__stop_post",
-      "ordinal": 124
+      "ordinal": 123
     },
     {
       "method": "POST",
@@ -1385,7 +1374,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "director_pipeline_resume_api_v1_director_pipeline__pid__resume_post",
-      "ordinal": 125
+      "ordinal": 124
     },
     {
       "method": "PUT",
@@ -1396,7 +1385,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "save_api_v1_director_pipelines__pid__review_put",
-      "ordinal": 126
+      "ordinal": 125
     },
     {
       "method": "PUT",
@@ -1407,7 +1396,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "anchor_api_v1_director_pipelines__pid__anchor_put",
-      "ordinal": 127
+      "ordinal": 126
     },
     {
       "method": "GET",
@@ -1418,7 +1407,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_saved_pipelines_api_v1_director_pipelines_get",
-      "ordinal": 128
+      "ordinal": 127
     },
     {
       "method": "GET",
@@ -1429,7 +1418,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_active_director_pipelines_api_v1_director_pipelines_active_get",
-      "ordinal": 129
+      "ordinal": 128
     },
     {
       "method": "GET",
@@ -1440,7 +1429,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_saved_pipeline_api_v1_director_pipelines__pid__get",
-      "ordinal": 130
+      "ordinal": 129
     },
     {
       "method": "PUT",
@@ -1451,7 +1440,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "update_pipeline_clip_prompt_api_v1_director_pipelines__pid__clips__clip_index__prompt_put",
-      "ordinal": 131
+      "ordinal": 130
     },
     {
       "method": "PUT",
@@ -1462,7 +1451,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "tag_pipeline_clip_api_v1_director_pipelines__pid__clips__clip_index__tag_put",
-      "ordinal": 132
+      "ordinal": 131
     },
     {
       "method": "PUT",
@@ -1473,7 +1462,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "select_pipeline_clip_video_api_v1_director_pipelines__pid__clips__clip_index__video_selection_put",
-      "ordinal": 133
+      "ordinal": 132
     },
     {
       "method": "POST",
@@ -1484,7 +1473,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "repair_saved_pipeline_api_v1_director_pipelines__pid__repair_post",
-      "ordinal": 134
+      "ordinal": 133
     },
     {
       "method": "POST",
@@ -1495,7 +1484,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_saved_pipeline_repair_api_v1_director_pipelines__pid__repair_cancel_post",
-      "ordinal": 135
+      "ordinal": 134
     },
     {
       "method": "POST",
@@ -1506,7 +1495,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "rerun_pipeline_clip_image_api_v1_director_pipelines__pid__clips__clip_index__rerun_image_post",
-      "ordinal": 136
+      "ordinal": 135
     },
     {
       "method": "POST",
@@ -1517,7 +1506,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "rerun_pipeline_clip_video_api_v1_director_pipelines__pid__clips__clip_index__rerun_video_post",
-      "ordinal": 137
+      "ordinal": 136
     },
     {
       "method": "POST",
@@ -1528,7 +1517,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "rerun_pipeline_h3_segment_api_v1_director_pipelines__pid__clips__clip_index__segments__segment_index__rerun_post",
-      "ordinal": 138
+      "ordinal": 137
     },
     {
       "method": "POST",
@@ -1539,7 +1528,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "rejoin_pipeline_clips_api_v1_director_pipelines__pid__rejoin_post",
-      "ordinal": 139
+      "ordinal": 138
     },
     {
       "method": "DELETE",
@@ -1550,7 +1539,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "delete_pipeline_endpoint_api_v1_director_pipelines__pid__delete",
-      "ordinal": 140
+      "ordinal": 139
     },
     {
       "method": "POST",
@@ -1561,7 +1550,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "director_v2_plan_api_v1_director_v2_plan_post",
-      "ordinal": 141
+      "ordinal": 140
     },
     {
       "method": "GET",
@@ -1572,7 +1561,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_director_v2_plan_jobs_api_v1_director_v2_plan_jobs_get",
-      "ordinal": 142
+      "ordinal": 141
     },
     {
       "method": "GET",
@@ -1583,7 +1572,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_director_v2_plan_job_api_v1_director_v2_plan_jobs__job_id__get",
-      "ordinal": 143
+      "ordinal": 142
     },
     {
       "method": "POST",
@@ -1594,7 +1583,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "resume_director_v2_plan_job_api_v1_director_v2_plan_jobs__job_id__resume_post",
-      "ordinal": 144
+      "ordinal": 143
     },
     {
       "method": "GET",
@@ -1605,7 +1594,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "director_v2_plan_progress_api_v1_director_v2_plan_progress__activity_id__get",
-      "ordinal": 145
+      "ordinal": 144
     },
     {
       "method": "POST",
@@ -1616,7 +1605,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "generate_api_v1_generate_post",
-      "ordinal": 146
+      "ordinal": 145
     },
     {
       "method": "POST",
@@ -1627,7 +1616,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "retake_video_endpoint_api_v1_retake_post",
-      "ordinal": 147
+      "ordinal": 146
     },
     {
       "method": "POST",
@@ -1638,7 +1627,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "extract_frames_endpoint_api_v1_extract_frames_post",
-      "ordinal": 148
+      "ordinal": 147
     },
     {
       "method": "POST",
@@ -1649,7 +1638,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "edit_anything_endpoint_api_v1_edit_anything_post",
-      "ordinal": 149
+      "ordinal": 148
     },
     {
       "method": "POST",
@@ -1660,7 +1649,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "repaint_preview_endpoint_api_v1_repaint_preview_post",
-      "ordinal": 150
+      "ordinal": 149
     },
     {
       "method": "POST",
@@ -1671,7 +1660,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "repaint_endpoint_api_v1_repaint_post",
-      "ordinal": 151
+      "ordinal": 150
     },
     {
       "method": "POST",
@@ -1682,7 +1671,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "recast_preview_endpoint_api_v1_recast_preview_post",
-      "ordinal": 152
+      "ordinal": 151
     },
     {
       "method": "POST",
@@ -1693,7 +1682,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "recast_endpoint_api_v1_recast_post",
-      "ordinal": 153
+      "ordinal": 152
     },
     {
       "method": "POST",
@@ -1704,7 +1693,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "outpaint_endpoint_api_v1_outpaint_post",
-      "ordinal": 154
+      "ordinal": 153
     },
     {
       "method": "POST",
@@ -1715,7 +1704,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "blend_endpoint_api_v1_blend_post",
-      "ordinal": 155
+      "ordinal": 154
     },
     {
       "method": "GET",
@@ -1726,7 +1715,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "sam_status_endpoint_api_v1_sam_status_get",
-      "ordinal": 156
+      "ordinal": 155
     },
     {
       "method": "POST",
@@ -1737,7 +1726,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "segment_preview_endpoint_api_v1_segment_preview_post",
-      "ordinal": 157
+      "ordinal": 156
     },
     {
       "method": "POST",
@@ -1748,7 +1737,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "inpaint_endpoint_api_v1_inpaint_post",
-      "ordinal": 158
+      "ordinal": 157
     },
     {
       "method": "POST",
@@ -1759,7 +1748,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "tools_upscale_api_v1_tools_upscale_post",
-      "ordinal": 159
+      "ordinal": 158
     },
     {
       "method": "POST",
@@ -1770,7 +1759,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "tools_revoice_api_v1_tools_revoice_post",
-      "ordinal": 160
+      "ordinal": 159
     },
     {
       "method": "GET",
@@ -1781,7 +1770,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_status_api_v1_status__job_id__get",
-      "ordinal": 161
+      "ordinal": 160
     },
     {
       "method": "POST",
@@ -1792,7 +1781,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_job_api_v1_cancel__job_id__post",
-      "ordinal": 162
+      "ordinal": 161
     },
     {
       "method": "GET",
@@ -1803,7 +1792,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_jobs_api_v1_jobs_get",
-      "ordinal": 163
+      "ordinal": 162
     },
     {
       "method": "GET",
@@ -1814,7 +1803,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_generation_queue_recovery_api_v1_jobs_recovery_get",
-      "ordinal": 164
+      "ordinal": 163
     },
     {
       "method": "POST",
@@ -1825,7 +1814,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "resume_generation_queue_api_v1_jobs_recovery_resume_post",
-      "ordinal": 165
+      "ordinal": 164
     },
     {
       "method": "POST",
@@ -1836,7 +1825,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "discard_generation_queue_api_v1_jobs_recovery_discard_post",
-      "ordinal": 166
+      "ordinal": 165
     },
     {
       "method": "GET",
@@ -1847,7 +1836,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_favorites_api_v1_favorites_get",
-      "ordinal": 167
+      "ordinal": 166
     },
     {
       "method": "POST",
@@ -1858,7 +1847,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "toggle_favorite_api_v1_favorites__name__post",
-      "ordinal": 168
+      "ordinal": 167
     },
     {
       "method": "POST",
@@ -1869,7 +1858,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "save_scene_output_api_v1_scenes_post",
-      "ordinal": 169
+      "ordinal": 168
     },
     {
       "method": "GET",
@@ -1880,7 +1869,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_character_references_api_v1_character_kits_references_get",
-      "ordinal": 170
+      "ordinal": 169
     },
     {
       "method": "POST",
@@ -1891,7 +1880,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "mark_character_used_api_v1_character_kits_references_used_post",
-      "ordinal": 171
+      "ordinal": 170
     },
     {
       "method": "POST",
@@ -1902,7 +1891,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "stage_character_reference_api_v1_character_kits_references_stage_post",
-      "ordinal": 172
+      "ordinal": 171
     },
     {
       "method": "POST",
@@ -1913,7 +1902,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "create_character_route_api_v1_character_kits_create_post",
-      "ordinal": 173
+      "ordinal": 172
     },
     {
       "method": "POST",
@@ -1924,7 +1913,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "add_to_character_route_api_v1_character_kits_add_post",
-      "ordinal": 174
+      "ordinal": 173
     },
     {
       "method": "POST",
@@ -1935,7 +1924,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "import_characters_route_api_v1_character_kits_import_post",
-      "ordinal": 175
+      "ordinal": 174
     },
     {
       "method": "PATCH",
@@ -1946,7 +1935,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "update_character_route_api_v1_character_kits_library_kits__kit_id__profile_patch",
-      "ordinal": 176
+      "ordinal": 175
     },
     {
       "method": "GET",
@@ -1957,7 +1946,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_character_kit_library_api_v1_character_kits_library_get",
-      "ordinal": 177
+      "ordinal": 176
     },
     {
       "method": "PATCH",
@@ -1968,7 +1957,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "patch_character_kit_library_item_api_v1_character_kits_library_kits__kit_id__patch",
-      "ordinal": 178
+      "ordinal": 177
     },
     {
       "method": "POST",
@@ -1979,7 +1968,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "set_character_kit_voice_band_api_v1_character_kits_library_kits__kit_id__voice_band_post",
-      "ordinal": 179
+      "ordinal": 178
     },
     {
       "method": "POST",
@@ -1990,7 +1979,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "make_blob_face_api_v1_character_kits_face_post",
-      "ordinal": 180
+      "ordinal": 179
     },
     {
       "method": "POST",
@@ -2001,7 +1990,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "rig_flat_character_kit_api_v1_character_kits_library_kits__kit_id__flat_rig_post",
-      "ordinal": 181
+      "ordinal": 180
     },
     {
       "method": "POST",
@@ -2012,7 +2001,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "preview_flat_rig_mouth_api_v1_character_kits_library_kits__kit_id__flat_rig_preview_post",
-      "ordinal": 182
+      "ordinal": 181
     },
     {
       "method": "POST",
@@ -2023,7 +2012,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "check_flat_rig_pose_api_v1_character_kits_rig_check_post",
-      "ordinal": 183
+      "ordinal": 182
     },
     {
       "method": "DELETE",
@@ -2034,7 +2023,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "delete_character_kit_library_item_api_v1_character_kits_library_kits__kit_id__delete",
-      "ordinal": 184
+      "ordinal": 183
     },
     {
       "method": "GET",
@@ -2045,7 +2034,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "capabilities_api_v1_character_kits_speech_capabilities_get",
-      "ordinal": 185
+      "ordinal": 184
     },
     {
       "method": "POST",
@@ -2056,7 +2045,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "setup_api_v1_character_kits_speech_phonemes_setup_post",
-      "ordinal": 186
+      "ordinal": 185
     },
     {
       "method": "POST",
@@ -2067,7 +2056,7 @@
       "response_model": "SpeechAnalysisResponse",
       "include_in_schema": true,
       "operation_id": "analyze_api_v1_character_kits_speech_analyze_post",
-      "ordinal": 187
+      "ordinal": 186
     },
     {
       "method": "GET",
@@ -2078,7 +2067,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "digest_model_api_v1_character_kits_speech_digest_get",
-      "ordinal": 188
+      "ordinal": 187
     },
     {
       "method": "GET",
@@ -2089,7 +2078,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_profile_api_v1_character_kits_speech_profiles__digest__get",
-      "ordinal": 189
+      "ordinal": 188
     },
     {
       "method": "PUT",
@@ -2100,7 +2089,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "put_profile_api_v1_character_kits_speech_profiles__digest__put",
-      "ordinal": 190
+      "ordinal": 189
     },
     {
       "method": "GET",
@@ -2111,7 +2100,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "catalog_api_v1_character_kits_lips_creator_commands_get",
-      "ordinal": 191
+      "ordinal": 190
     },
     {
       "method": "POST",
@@ -2122,7 +2111,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "command_api_v1_character_kits_lips_creator_commands_post",
-      "ordinal": 192
+      "ordinal": 191
     },
     {
       "method": "GET",
@@ -2133,7 +2122,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "read_library_api_v1_character_kits_lips_creator_library_get",
-      "ordinal": 193
+      "ordinal": 192
     },
     {
       "method": "PATCH",
@@ -2144,7 +2133,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "save_pack_api_v1_character_kits_lips_creator_packs__pack_id__patch",
-      "ordinal": 194
+      "ordinal": 193
     },
     {
       "method": "DELETE",
@@ -2155,7 +2144,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "delete_pack_api_v1_character_kits_lips_creator_packs__pack_id__delete",
-      "ordinal": 195
+      "ordinal": 194
     },
     {
       "method": "POST",
@@ -2166,7 +2155,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "review_animation_api_v1_character_kits_animations_review_post",
-      "ordinal": 196
+      "ordinal": 195
     },
     {
       "method": "POST",
@@ -2177,7 +2166,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "make_animation_api_v1_character_kits_animations_make_post",
-      "ordinal": 197
+      "ordinal": 196
     },
     {
       "method": "GET",
@@ -2188,7 +2177,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_jobs_api_v1_character_kits_animations_jobs_get",
-      "ordinal": 198
+      "ordinal": 197
     },
     {
       "method": "GET",
@@ -2199,7 +2188,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_job_api_v1_character_kits_animations_jobs__job_id__get",
-      "ordinal": 199
+      "ordinal": 198
     },
     {
       "method": "POST",
@@ -2210,7 +2199,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_job_api_v1_character_kits_animations_jobs__job_id__cancel_post",
-      "ordinal": 200
+      "ordinal": 199
     },
     {
       "method": "POST",
@@ -2221,7 +2210,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "make_set_api_v1_character_kits_animations_make_set_post",
-      "ordinal": 201
+      "ordinal": 200
     },
     {
       "method": "GET",
@@ -2232,7 +2221,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_sets_api_v1_character_kits_animations_sets_get",
-      "ordinal": 202
+      "ordinal": 201
     },
     {
       "method": "GET",
@@ -2243,7 +2232,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_set_api_v1_character_kits_animations_sets__job_id__get",
-      "ordinal": 203
+      "ordinal": 202
     },
     {
       "method": "POST",
@@ -2254,7 +2243,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_set_api_v1_character_kits_animations_sets__job_id__cancel_post",
-      "ordinal": 204
+      "ordinal": 203
     },
     {
       "method": "POST",
@@ -2265,7 +2254,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cleanup_face_rig_overlay_api_v1_character_kits_face_rig_cleanup_post",
-      "ordinal": 205
+      "ordinal": 204
     },
     {
       "method": "GET",
@@ -2276,7 +2265,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_animation_catalog_api_v1_character_kits_animations_catalog_get",
-      "ordinal": 206
+      "ordinal": 205
     },
     {
       "method": "POST",
@@ -2287,7 +2276,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "build_animation_prompt_api_v1_character_kits_animations_prompt_post",
-      "ordinal": 207
+      "ordinal": 206
     },
     {
       "method": "POST",
@@ -2298,7 +2287,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "build_animation_sheet_api_v1_character_kits_animations_sheet_post",
-      "ordinal": 208
+      "ordinal": 207
     },
     {
       "method": "POST",
@@ -2309,7 +2298,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "save_scene_recording_api_v1_scenes_recordings_post",
-      "ordinal": 209
+      "ordinal": 208
     },
     {
       "method": "POST",
@@ -2320,7 +2309,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "create_comic_output_api_v1_comics_post",
-      "ordinal": 210
+      "ordinal": 209
     },
     {
       "method": "POST",
@@ -2331,7 +2320,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "create_comic_history_api_v1_comics_history_post",
-      "ordinal": 211
+      "ordinal": 210
     },
     {
       "method": "GET",
@@ -2342,7 +2331,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_comic_history_api_v1_comics_history_get",
-      "ordinal": 212
+      "ordinal": 211
     },
     {
       "method": "GET",
@@ -2353,7 +2342,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_comic_history_api_v1_comics_history__snapshot_id__get",
-      "ordinal": 213
+      "ordinal": 212
     },
     {
       "method": "PUT",
@@ -2364,7 +2353,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "update_comic_output_api_v1_comics__name__put",
-      "ordinal": 214
+      "ordinal": 213
     },
     {
       "method": "GET",
@@ -2375,7 +2364,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_comic_output_api_v1_comics__name__get",
-      "ordinal": 215
+      "ordinal": 214
     },
     {
       "method": "POST",
@@ -2386,7 +2375,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "start_comic_minimax_job_api_v1_comics_generate_minimax_jobs_post",
-      "ordinal": 216
+      "ordinal": 215
     },
     {
       "method": "GET",
@@ -2397,7 +2386,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_comic_minimax_job_api_v1_comics_generate_minimax_jobs__job_id__get",
-      "ordinal": 217
+      "ordinal": 216
     },
     {
       "method": "POST",
@@ -2408,7 +2397,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_comic_minimax_job_api_v1_comics_generate_minimax_jobs__job_id__cancel_post",
-      "ordinal": 218
+      "ordinal": 217
     },
     {
       "method": "POST",
@@ -2419,7 +2408,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "generate_comic_minimax_api_v1_comics_generate_minimax_post",
-      "ordinal": 219
+      "ordinal": 218
     },
     {
       "method": "GET",
@@ -2430,7 +2419,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_series_library_api_v1_series_library_get",
-      "ordinal": 220
+      "ordinal": 219
     },
     {
       "method": "PUT",
@@ -2441,7 +2430,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "put_series_library_api_v1_series_library_put",
-      "ordinal": 221
+      "ordinal": 220
     },
     {
       "method": "GET",
@@ -2452,7 +2441,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_series_projects_api_v1_series_get",
-      "ordinal": 222
+      "ordinal": 221
     },
     {
       "method": "POST",
@@ -2463,7 +2452,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "create_series_project_endpoint_api_v1_series_post",
-      "ordinal": 223
+      "ordinal": 222
     },
     {
       "method": "GET",
@@ -2474,7 +2463,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_series_templates_api_v1_series_templates_get",
-      "ordinal": 224
+      "ordinal": 223
     },
     {
       "method": "POST",
@@ -2485,7 +2474,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "create_series_from_template_api_v1_series_templates__template_id__post",
-      "ordinal": 225
+      "ordinal": 224
     },
     {
       "method": "GET",
@@ -2496,7 +2485,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_series_project_endpoint_api_v1_series__series_id__get",
-      "ordinal": 226
+      "ordinal": 225
     },
     {
       "method": "PUT",
@@ -2507,7 +2496,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "put_series_project_endpoint_api_v1_series__series_id__put",
-      "ordinal": 227
+      "ordinal": 226
     },
     {
       "method": "DELETE",
@@ -2518,7 +2507,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "delete_series_project_endpoint_api_v1_series__series_id__delete",
-      "ordinal": 228
+      "ordinal": 227
     },
     {
       "method": "POST",
@@ -2529,7 +2518,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "duplicate_series_project_endpoint_api_v1_series__series_id__duplicate_post",
-      "ordinal": 229
+      "ordinal": 228
     },
     {
       "method": "POST",
@@ -2540,7 +2529,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "import_story_as_series_endpoint_api_v1_series_import_story_post",
-      "ordinal": 230
+      "ordinal": 229
     },
     {
       "method": "POST",
@@ -2551,7 +2540,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "create_series_episode_endpoint_api_v1_series__series_id__episodes_post",
-      "ordinal": 231
+      "ordinal": 230
     },
     {
       "method": "GET",
@@ -2562,7 +2551,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_series_episodes_endpoint_api_v1_series__series_id__episodes_get",
-      "ordinal": 232
+      "ordinal": 231
     },
     {
       "method": "GET",
@@ -2573,7 +2562,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_series_episode_endpoint_api_v1_series__series_id__episodes__episode_id__get",
-      "ordinal": 233
+      "ordinal": 232
     },
     {
       "method": "DELETE",
@@ -2584,7 +2573,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "delete_series_episode_endpoint_api_v1_series__series_id__episodes__episode_id__delete",
-      "ordinal": 234
+      "ordinal": 233
     },
     {
       "method": "POST",
@@ -2595,7 +2584,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "import_series_asset_endpoint_api_v1_series__series_id__assets_import_post",
-      "ordinal": 235
+      "ordinal": 234
     },
     {
       "method": "PUT",
@@ -2606,7 +2595,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "put_series_episode_endpoint_api_v1_series__series_id__episodes__episode_id__put",
-      "ordinal": 236
+      "ordinal": 235
     },
     {
       "method": "POST",
@@ -2617,7 +2606,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "commit_series_canon_endpoint_api_v1_series__series_id__episodes__episode_id__canon_commit_post",
-      "ordinal": 237
+      "ordinal": 236
     },
     {
       "method": "POST",
@@ -2628,7 +2617,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "refresh_series_episode_references_api_v1_series__series_id__episodes__episode_id__references_refresh_post",
-      "ordinal": 238
+      "ordinal": 237
     },
     {
       "method": "POST",
@@ -2639,7 +2628,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "approve_series_canon_endpoint_api_v1_series__series_id__canon_approve_post",
-      "ordinal": 239
+      "ordinal": 238
     },
     {
       "method": "POST",
@@ -2650,7 +2639,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "route_series_episode_references_endpoint_api_v1_series__series_id__episodes__episode_id__references_route_post",
-      "ordinal": 240
+      "ordinal": 239
     },
     {
       "method": "POST",
@@ -2661,7 +2650,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "start_series_canon_preparation_api_v1_series__series_id__canon_prepare_start_post",
-      "ordinal": 241
+      "ordinal": 240
     },
     {
       "method": "POST",
@@ -2672,7 +2661,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "start_series_episode_plan_api_v1_series__series_id__episodes__episode_id__plan_start_post",
-      "ordinal": 242
+      "ordinal": 241
     },
     {
       "method": "GET",
@@ -2683,7 +2672,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_series_episode_plan_api_v1_series_plan_jobs__job_id__get",
-      "ordinal": 243
+      "ordinal": 242
     },
     {
       "method": "POST",
@@ -2694,7 +2683,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_series_episode_plan_api_v1_series_plan_jobs__job_id__cancel_post",
-      "ordinal": 244
+      "ordinal": 243
     },
     {
       "method": "POST",
@@ -2705,7 +2694,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "resume_series_episode_plan_api_v1_series_plan_jobs__job_id__resume_post",
-      "ordinal": 245
+      "ordinal": 244
     },
     {
       "method": "POST",
@@ -2716,7 +2705,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "preview_series_shot_duration_api_v1_series__series_id__shots_duration_preview_post",
-      "ordinal": 246
+      "ordinal": 245
     },
     {
       "method": "POST",
@@ -2727,7 +2716,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "apply_series_episode_plan_api_v1_series_plan_jobs__job_id__apply_post",
-      "ordinal": 247
+      "ordinal": 246
     },
     {
       "method": "POST",
@@ -2738,7 +2727,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "apply_series_canon_plan_api_v1_series_plan_jobs__job_id__apply_canon_post",
-      "ordinal": 248
+      "ordinal": 247
     },
     {
       "method": "GET",
@@ -2749,7 +2738,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_series_plan_recovery_api_v1_series_plan_recovery_get",
-      "ordinal": 249
+      "ordinal": 248
     },
     {
       "method": "DELETE",
@@ -2760,7 +2749,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "discard_series_plan_job_api_v1_series_plan_jobs__job_id__delete",
-      "ordinal": 250
+      "ordinal": 249
     },
     {
       "method": "POST",
@@ -2771,7 +2760,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "start_series_episode_render_api_v1_series__series_id__episodes__episode_id__render_start_post",
-      "ordinal": 251
+      "ordinal": 250
     },
     {
       "method": "GET",
@@ -2782,7 +2771,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_series_render_job_api_v1_series_render_jobs__job_id__get",
-      "ordinal": 252
+      "ordinal": 251
     },
     {
       "method": "POST",
@@ -2793,7 +2782,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_series_render_job_api_v1_series_render_jobs__job_id__cancel_post",
-      "ordinal": 253
+      "ordinal": 252
     },
     {
       "method": "GET",
@@ -2804,7 +2793,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_series_render_recovery_api_v1_series_render_recovery_get",
-      "ordinal": 254
+      "ordinal": 253
     },
     {
       "method": "POST",
@@ -2815,7 +2804,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "resume_series_render_job_api_v1_series_render_jobs__job_id__resume_post",
-      "ordinal": 255
+      "ordinal": 254
     },
     {
       "method": "DELETE",
@@ -2826,7 +2815,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "discard_series_render_job_api_v1_series_render_jobs__job_id__delete",
-      "ordinal": 256
+      "ordinal": 255
     },
     {
       "method": "POST",
@@ -2837,7 +2826,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "approve_series_shot_attempt_endpoint_api_v1_series__series_id__episodes__episode_id__shots__shot_id__attempts__attempt_id__approve_post",
-      "ordinal": 257
+      "ordinal": 256
     },
     {
       "method": "POST",
@@ -2848,7 +2837,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "approve_series_episode_attempts_endpoint_api_v1_series__series_id__episodes__episode_id__attempts_approve_bulk_post",
-      "ordinal": 258
+      "ordinal": 257
     },
     {
       "method": "POST",
@@ -2859,7 +2848,7 @@
       "response_model": "SeriesAssemblyJobResponse",
       "include_in_schema": true,
       "operation_id": "start_api_v1_series__series_id__episodes__episode_id__assembly_start_post",
-      "ordinal": 259
+      "ordinal": 258
     },
     {
       "method": "POST",
@@ -2870,7 +2859,7 @@
       "response_model": "SeriesAssemblyJobResponse",
       "include_in_schema": true,
       "operation_id": "cancel_api_v1_series_assembly_jobs__job_id__cancel_post",
-      "ordinal": 260
+      "ordinal": 259
     },
     {
       "method": "POST",
@@ -2881,7 +2870,7 @@
       "response_model": "SeriesAssemblyJobResponse",
       "include_in_schema": true,
       "operation_id": "resume_api_v1_series_assembly_jobs__job_id__resume_post",
-      "ordinal": 261
+      "ordinal": 260
     },
     {
       "method": "GET",
@@ -2892,7 +2881,7 @@
       "response_model": "SeriesAssemblyRecoveryResponse",
       "include_in_schema": true,
       "operation_id": "recovery_api_v1_series_assembly_recovery_get",
-      "ordinal": 262
+      "ordinal": 261
     },
     {
       "method": "DELETE",
@@ -2903,7 +2892,7 @@
       "response_model": "SeriesAssemblyDiscardResponse",
       "include_in_schema": true,
       "operation_id": "discard_api_v1_series_assembly_jobs__job_id__delete",
-      "ordinal": 263
+      "ordinal": 262
     },
     {
       "method": "GET",
@@ -2914,7 +2903,7 @@
       "response_model": "SeriesAssemblyJobResponse",
       "include_in_schema": true,
       "operation_id": "status_api_v1_series_assembly_jobs__job_id__get",
-      "ordinal": 264
+      "ordinal": 263
     },
     {
       "method": "POST",
@@ -2925,7 +2914,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "start_batch_api_v1_stories_quick_video_batches_start_post",
-      "ordinal": 265
+      "ordinal": 264
     },
     {
       "method": "GET",
@@ -2936,7 +2925,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_batches_api_v1_stories_quick_video_batches_get",
-      "ordinal": 266
+      "ordinal": 265
     },
     {
       "method": "GET",
@@ -2947,7 +2936,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_batch_api_v1_stories_quick_video_batches__job_id__get",
-      "ordinal": 267
+      "ordinal": 266
     },
     {
       "method": "POST",
@@ -2958,7 +2947,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "batch_action_api_v1_stories_quick_video_batches__job_id___action__post",
-      "ordinal": 268
+      "ordinal": 267
     },
     {
       "method": "GET",
@@ -2969,7 +2958,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_sources_api_v1_style_library_sources_get",
-      "ordinal": 269
+      "ordinal": 268
     },
     {
       "method": "GET",
@@ -2980,7 +2969,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_styles_api_v1_style_library_styles_get",
-      "ordinal": 270
+      "ordinal": 269
     },
     {
       "method": "POST",
@@ -2991,7 +2980,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "import_minimax_h3_1k_api_v1_style_library_imports_minimax_h3_1k_post",
-      "ordinal": 271
+      "ordinal": 270
     },
     {
       "method": "GET",
@@ -3002,7 +2991,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "import_minimax_h3_1k_preflight_api_v1_style_library_imports_minimax_h3_1k_preflight_get",
-      "ordinal": 272
+      "ordinal": 271
     },
     {
       "method": "POST",
@@ -3013,7 +3002,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "recover_manifest_api_v1_style_library_manifest_recover_post",
-      "ordinal": 273
+      "ordinal": 272
     },
     {
       "method": "GET",
@@ -3024,7 +3013,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "import_status_api_v1_style_library_imports__job_id__get",
-      "ordinal": 274
+      "ordinal": 273
     },
     {
       "method": "POST",
@@ -3035,7 +3024,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_import_api_v1_style_library_imports__job_id__cancel_post",
-      "ordinal": 275
+      "ordinal": 274
     },
     {
       "method": "GET",
@@ -3046,7 +3035,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "style_preview_api_v1_style_library_styles__style_id__preview_get",
-      "ordinal": 276
+      "ordinal": 275
     },
     {
       "method": "GET",
@@ -3057,7 +3046,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "style_video_api_v1_style_library_styles__style_id__video_get",
-      "ordinal": 277
+      "ordinal": 276
     },
     {
       "method": "DELETE",
@@ -3068,7 +3057,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "delete_style_api_v1_style_library_styles__style_id__delete",
-      "ordinal": 278
+      "ordinal": 277
     },
     {
       "method": "POST",
@@ -3079,7 +3068,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "reject_series_shot_attempt_endpoint_api_v1_series__series_id__episodes__episode_id__shots__shot_id__attempts__attempt_id__reject_post",
-      "ordinal": 279
+      "ordinal": 278
     },
     {
       "method": "GET",
@@ -3090,7 +3079,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_wizard_conversation_api_v1_wizard_conversations_get",
-      "ordinal": 280
+      "ordinal": 279
     },
     {
       "method": "PUT",
@@ -3101,7 +3090,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "put_wizard_conversation_api_v1_wizard_conversations_put",
-      "ordinal": 281
+      "ordinal": 280
     },
     {
       "method": "GET",
@@ -3112,7 +3101,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_wizard_workflows_api_v1_wizard_workflows_get",
-      "ordinal": 282
+      "ordinal": 281
     },
     {
       "method": "PUT",
@@ -3123,7 +3112,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "put_wizard_workflows_api_v1_wizard_workflows_put",
-      "ordinal": 283
+      "ordinal": 282
     },
     {
       "method": "GET",
@@ -3134,7 +3123,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_story_library_api_v1_stories_library_get",
-      "ordinal": 284
+      "ordinal": 283
     },
     {
       "method": "PUT",
@@ -3145,7 +3134,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "put_story_library_api_v1_stories_library_put",
-      "ordinal": 285
+      "ordinal": 284
     },
     {
       "method": "PATCH",
@@ -3156,7 +3145,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "patch_story_library_project_api_v1_stories_library_projects__project_id__patch",
-      "ordinal": 286
+      "ordinal": 285
     },
     {
       "method": "DELETE",
@@ -3167,7 +3156,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "delete_story_library_project_api_v1_stories_library_projects__project_id__delete",
-      "ordinal": 287
+      "ordinal": 286
     },
     {
       "method": "POST",
@@ -3178,7 +3167,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "analyze_story_assets_api_v1_stories_assets_analyze_post",
-      "ordinal": 288
+      "ordinal": 287
     },
     {
       "method": "POST",
@@ -3189,7 +3178,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "generate_story_lab_section_api_v1_stories_generate_post",
-      "ordinal": 289
+      "ordinal": 288
     },
     {
       "method": "POST",
@@ -3200,7 +3189,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "start_story_music_candidates_job_api_v1_stories_music_candidates_jobs_post",
-      "ordinal": 290
+      "ordinal": 289
     },
     {
       "method": "GET",
@@ -3211,7 +3200,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_story_music_candidates_job_api_v1_stories_music_candidates_jobs__job_id__get",
-      "ordinal": 291
+      "ordinal": 290
     },
     {
       "method": "POST",
@@ -3222,7 +3211,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_story_music_candidates_job_api_v1_stories_music_candidates_jobs__job_id__cancel_post",
-      "ordinal": 292
+      "ordinal": 291
     },
     {
       "method": "POST",
@@ -3233,7 +3222,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "generate_story_music_candidates_api_v1_stories_music_candidates_post",
-      "ordinal": 293
+      "ordinal": 292
     },
     {
       "method": "POST",
@@ -3244,7 +3233,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "translate_story_lyrics_api_v1_stories_translate_lyrics_post",
-      "ordinal": 294
+      "ordinal": 293
     },
     {
       "method": "POST",
@@ -3255,7 +3244,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "start_story_lab_generation_api_v1_stories_generate_start_post",
-      "ordinal": 295
+      "ordinal": 294
     },
     {
       "method": "GET",
@@ -3266,7 +3255,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_story_lab_generation_api_v1_stories_generate_status__job_id__get",
-      "ordinal": 296
+      "ordinal": 295
     },
     {
       "method": "POST",
@@ -3277,7 +3266,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "resume_story_lab_generation_api_v1_stories_generate_resume__job_id__post",
-      "ordinal": 297
+      "ordinal": 296
     },
     {
       "method": "POST",
@@ -3288,7 +3277,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_story_lab_generation_api_v1_stories_generate_cancel__job_id__post",
-      "ordinal": 298
+      "ordinal": 297
     },
     {
       "method": "POST",
@@ -3299,7 +3288,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "director_comic_plan_api_v1_director_comic_plan_post",
-      "ordinal": 299
+      "ordinal": 298
     },
     {
       "method": "POST",
@@ -3310,7 +3299,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "director_comic_text_page_api_v1_director_comic_text_page_post",
-      "ordinal": 300
+      "ordinal": 299
     },
     {
       "method": "POST",
@@ -3321,7 +3310,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "director_comic_story_revise_api_v1_director_comic_story_revise_post",
-      "ordinal": 301
+      "ordinal": 300
     },
     {
       "method": "POST",
@@ -3332,7 +3321,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "start_director_comic_plan_api_v1_director_comic_plan_start_post",
-      "ordinal": 302
+      "ordinal": 301
     },
     {
       "method": "GET",
@@ -3343,7 +3332,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_director_comic_plan_status_api_v1_director_comic_plan_status__job_id__get",
-      "ordinal": 303
+      "ordinal": 302
     },
     {
       "method": "POST",
@@ -3354,7 +3343,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "resume_director_comic_plan_api_v1_director_comic_plan_resume__job_id__post",
-      "ordinal": 304
+      "ordinal": 303
     },
     {
       "method": "GET",
@@ -3365,7 +3354,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_latest_completed_director_comic_plan_api_v1_director_comic_plan_recent_completed_get",
-      "ordinal": 305
+      "ordinal": 304
     },
     {
       "method": "GET",
@@ -3376,7 +3365,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_outputs_api_v1_outputs_get",
-      "ordinal": 306
+      "ordinal": 305
     },
     {
       "method": "POST",
@@ -3387,7 +3376,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "output_facts_api_v1_outputs_facts_post",
-      "ordinal": 307
+      "ordinal": 306
     },
     {
       "method": "GET",
@@ -3398,7 +3387,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "serve_output_thumbnail_api_v1_outputs_thumbnail__filename__get",
-      "ordinal": 308
+      "ordinal": 307
     },
     {
       "method": "GET",
@@ -3409,7 +3398,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "serve_file_api_v1_file__filename__get",
-      "ordinal": 309
+      "ordinal": 308
     },
     {
       "method": "GET",
@@ -3420,7 +3409,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_output_metadata_api_v1_outputs__name__metadata_get",
-      "ordinal": 310
+      "ordinal": 309
     },
     {
       "method": "GET",
@@ -3431,7 +3420,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_alternative_songs_api_v1_outputs__name__alternative_songs_get",
-      "ordinal": 311
+      "ordinal": 310
     },
     {
       "method": "POST",
@@ -3442,7 +3431,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "attach_alternative_song_api_v1_outputs__name__alternative_songs_post",
-      "ordinal": 312
+      "ordinal": 311
     },
     {
       "method": "DELETE",
@@ -3453,7 +3442,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "delete_alternative_song_api_v1_outputs__name__alternative_songs__song_id__delete",
-      "ordinal": 313
+      "ordinal": 312
     },
     {
       "method": "POST",
@@ -3464,7 +3453,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "mount_alternative_song_api_v1_outputs__name__alternative_songs__song_id__mount_post",
-      "ordinal": 314
+      "ordinal": 313
     },
     {
       "method": "GET",
@@ -3475,7 +3464,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_video_extra_info_api_v1_outputs__name__extra_info_get",
-      "ordinal": 315
+      "ordinal": 314
     },
     {
       "method": "POST",
@@ -3486,7 +3475,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "generate_output_extra_info_api_v1_outputs__name__extra_info_post",
-      "ordinal": 316
+      "ordinal": 315
     },
     {
       "method": "POST",
@@ -3497,7 +3486,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "rejoin_clips_api_v1_outputs_rejoin_post",
-      "ordinal": 317
+      "ordinal": 316
     },
     {
       "method": "GET",
@@ -3508,7 +3497,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_group_clips_api_v1_outputs_group__group_id__get",
-      "ordinal": 318
+      "ordinal": 317
     },
     {
       "method": "POST",
@@ -3519,7 +3508,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "probe_video_editor_source_api_v1_video_editor_probe_post",
-      "ordinal": 319
+      "ordinal": 318
     },
     {
       "method": "POST",
@@ -3530,7 +3519,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "probe_video_editor_audio_source_api_v1_video_editor_probe_audio_post",
-      "ordinal": 320
+      "ordinal": 319
     },
     {
       "method": "GET",
@@ -3541,7 +3530,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "serve_video_editor_thumbnail_api_v1_video_editor_thumbnail_get",
-      "ordinal": 321
+      "ordinal": 320
     },
     {
       "method": "POST",
@@ -3552,7 +3541,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "capture_video_editor_frame_api_v1_video_editor_screenshot_post",
-      "ordinal": 322
+      "ordinal": 321
     },
     {
       "method": "POST",
@@ -3563,7 +3552,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "start_video_editor_export_api_v1_video_editor_export_post",
-      "ordinal": 323
+      "ordinal": 322
     },
     {
       "method": "POST",
@@ -3574,7 +3563,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "start_comic_animatic_api_v1_comics_animatic_post",
-      "ordinal": 324
+      "ordinal": 323
     },
     {
       "method": "GET",
@@ -3585,7 +3574,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_video_editor_export_api_v1_video_editor_export__job_id__get",
-      "ordinal": 325
+      "ordinal": 324
     },
     {
       "method": "POST",
@@ -3596,7 +3585,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_video_editor_export_api_v1_video_editor_export__job_id__cancel_post",
-      "ordinal": 326
+      "ordinal": 325
     },
     {
       "method": "POST",
@@ -3607,7 +3596,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "move_output_api_v1_outputs__name__move_post",
-      "ordinal": 327
+      "ordinal": 326
     },
     {
       "method": "DELETE",
@@ -3618,7 +3607,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "delete_output_api_v1_outputs__name__delete",
-      "ordinal": 328
+      "ordinal": 327
     },
     {
       "method": "POST",
@@ -3629,7 +3618,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "upload_image_api_v1_upload_post",
-      "ordinal": 329
+      "ordinal": 328
     },
     {
       "method": "GET",
@@ -3640,7 +3629,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "serve_upload_api_v1_uploads__filename__get",
-      "ordinal": 330
+      "ordinal": 329
     },
     {
       "method": "GET",
@@ -3651,7 +3640,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_resource_lanes_api_v1_resources_get",
-      "ordinal": 331
+      "ordinal": 330
     },
     {
       "method": "GET",
@@ -3662,7 +3651,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_canonical_tasks_api_v1_tasks_get",
-      "ordinal": 332
+      "ordinal": 331
     },
     {
       "method": "POST",
@@ -3673,7 +3662,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "upsert_client_task_api_v1_tasks_upsert_post",
-      "ordinal": 333
+      "ordinal": 332
     },
     {
       "method": "GET",
@@ -3684,7 +3673,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "stream_canonical_task_events_api_v1_tasks_events_get",
-      "ordinal": 334
+      "ordinal": 333
     },
     {
       "method": "GET",
@@ -3695,7 +3684,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_canonical_task_events_api_v1_tasks__task_id__events_get",
-      "ordinal": 335
+      "ordinal": 334
     },
     {
       "method": "GET",
@@ -3706,7 +3695,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_canonical_task_api_v1_tasks__task_id__get",
-      "ordinal": 336
+      "ordinal": 335
     },
     {
       "method": "POST",
@@ -3717,7 +3706,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_canonical_task_api_v1_tasks__task_id__cancel_post",
-      "ordinal": 337
+      "ordinal": 336
     },
     {
       "method": "POST",
@@ -3728,7 +3717,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "retry_canonical_task_api_v1_tasks__task_id__retry_post",
-      "ordinal": 338
+      "ordinal": 337
     },
     {
       "method": "POST",
@@ -3739,7 +3728,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "resume_canonical_task_api_v1_tasks__task_id__resume_post",
-      "ordinal": 339
+      "ordinal": 338
     },
     {
       "method": "DELETE",
@@ -3750,7 +3739,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "dismiss_canonical_task_api_v1_tasks__task_id__delete",
-      "ordinal": 340
+      "ordinal": 339
     },
     {
       "method": "GET",
@@ -3761,7 +3750,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_assets_api_v1_assets_get",
-      "ordinal": 341
+      "ordinal": 340
     },
     {
       "method": "GET",
@@ -3772,7 +3761,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_asset_api_v1_assets__asset_id__get",
-      "ordinal": 342
+      "ordinal": 341
     },
     {
       "method": "POST",
@@ -3783,7 +3772,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "remove_background_api_v1_tools_remove_background_post",
-      "ordinal": 343
+      "ordinal": 342
     },
     {
       "method": "GET",
@@ -3794,7 +3783,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_projects_api_v1_projects_get",
-      "ordinal": 344
+      "ordinal": 343
     },
     {
       "method": "GET",
@@ -3805,7 +3794,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_project_api_v1_projects__project_id__get",
-      "ordinal": 345
+      "ordinal": 344
     },
     {
       "method": "GET",
@@ -3816,7 +3805,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_productions_api_v1_productions_get",
-      "ordinal": 346
+      "ordinal": 345
     },
     {
       "method": "GET",
@@ -3827,7 +3816,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_production_api_v1_productions__production_id__get",
-      "ordinal": 347
+      "ordinal": 346
     },
     {
       "method": "GET",
@@ -3838,7 +3827,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_runs_api_v1_runs_get",
-      "ordinal": 348
+      "ordinal": 347
     },
     {
       "method": "GET",
@@ -3849,7 +3838,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_run_api_v1_runs__run_id__get",
-      "ordinal": 349
+      "ordinal": 348
     },
     {
       "method": "POST",
@@ -3860,7 +3849,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "resolve_route_api_v1_production_projects_resolve_post",
-      "ordinal": 350
+      "ordinal": 349
     },
     {
       "method": "POST",
@@ -3871,7 +3860,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "status_route_api_v1_production_projects_status_post",
-      "ordinal": 351
+      "ordinal": 350
     },
     {
       "method": "GET",
@@ -3882,7 +3871,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_route_api_v1_production_projects_get",
-      "ordinal": 352
+      "ordinal": 351
     },
     {
       "method": "POST",
@@ -3893,7 +3882,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "commands_route_api_v1_production_projects_commands_post",
-      "ordinal": 353
+      "ordinal": 352
     },
     {
       "method": "GET",
@@ -3904,7 +3893,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_route_api_v1_production_projects__production_id__get",
-      "ordinal": 354
+      "ordinal": 353
     },
     {
       "method": "GET",
@@ -3915,7 +3904,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "shots_route_api_v1_production_projects__production_id__shots_get",
-      "ordinal": 355
+      "ordinal": 354
     },
     {
       "method": "POST",
@@ -3926,7 +3915,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "act_route_api_v1_production_projects__production_id__shots__shot_id__post",
-      "ordinal": 356
+      "ordinal": 355
     },
     {
       "method": "GET",
@@ -3937,7 +3926,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "command_catalog_api_v1_commands_get",
-      "ordinal": 357
+      "ordinal": 356
     },
     {
       "method": "POST",
@@ -3948,7 +3937,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "execute_shared_command_api_v1_commands_post",
-      "ordinal": 358
+      "ordinal": 357
     },
     {
       "method": "GET",
@@ -3959,7 +3948,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_workspace_collections_api_v1_workspace_collections_get",
-      "ordinal": 359
+      "ordinal": 358
     },
     {
       "method": "GET",
@@ -3970,7 +3959,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_workspace_collection_api_v1_workspace_collections__workspace_id__get",
-      "ordinal": 360
+      "ordinal": 359
     },
     {
       "method": "POST",
@@ -3981,7 +3970,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "create_workspace_collection_api_v1_workspace_collections_post",
-      "ordinal": 361
+      "ordinal": 360
     },
     {
       "method": "PUT",
@@ -3992,7 +3981,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "update_workspace_collection_api_v1_workspace_collections__workspace_id__put",
-      "ordinal": 362
+      "ordinal": 361
     },
     {
       "method": "DELETE",
@@ -4003,7 +3992,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "delete_workspace_collection_api_v1_workspace_collections__workspace_id__delete",
-      "ordinal": 363
+      "ordinal": 362
     },
     {
       "method": "GET",
@@ -4014,7 +4003,7 @@
       "response_model": null,
       "include_in_schema": false,
       "operation_id": null,
-      "ordinal": 364
+      "ordinal": 363
     },
     {
       "method": "POST",
@@ -4025,7 +4014,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "save_document_api_v1_scenes_world3d_post",
-      "ordinal": 365
+      "ordinal": 364
     },
     {
       "method": "GET",
@@ -4036,7 +4025,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "catalog_api_v1_scenes_commands_get",
-      "ordinal": 366
+      "ordinal": 365
     },
     {
       "method": "POST",
@@ -4047,7 +4036,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "execute_api_v1_scenes_commands_post",
-      "ordinal": 367
+      "ordinal": 366
     },
     {
       "method": "GET",
@@ -4058,7 +4047,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "commands_api_v1_scenes_world3d_export_commands_get",
-      "ordinal": 368
+      "ordinal": 367
     },
     {
       "method": "GET",
@@ -4069,7 +4058,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "capabilities_api_v1_scenes_world3d_export_capabilities_get",
-      "ordinal": 369
+      "ordinal": 368
     },
     {
       "method": "POST",
@@ -4080,7 +4069,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "submit_api_v1_scenes_world3d_export_post",
-      "ordinal": 370
+      "ordinal": 369
     },
     {
       "method": "GET",
@@ -4091,7 +4080,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "receipt_api_v1_scenes_world3d_export_receipt_get",
-      "ordinal": 371
+      "ordinal": 370
     },
     {
       "method": "POST",
@@ -4102,7 +4091,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_api_v1_scenes_world3d_export_cancel_post",
-      "ordinal": 372
+      "ordinal": 371
     },
     {
       "method": "GET",
@@ -4113,7 +4102,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "commands_api_v1_world3d_templates_commands_get",
-      "ordinal": 373
+      "ordinal": 372
     },
     {
       "method": "POST",
@@ -4124,7 +4113,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "command_api_v1_world3d_templates_commands_post",
-      "ordinal": 374
+      "ordinal": 373
     },
     {
       "method": "GET",
@@ -4135,7 +4124,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "workspace_templates_api_v1_world3d_templates_workspace_get",
-      "ordinal": 375
+      "ordinal": 374
     },
     {
       "method": "GET",
@@ -4146,7 +4135,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "workspace_template_api_v1_world3d_templates_workspace__template_id__get",
-      "ordinal": 376
+      "ordinal": 375
     },
     {
       "method": "GET",
@@ -4157,7 +4146,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "working_scene_list_api_v1_world3d_templates_working_scenes_get",
-      "ordinal": 377
+      "ordinal": 376
     },
     {
       "method": "POST",
@@ -4168,7 +4157,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "arrange_api_v1_world3d_templates_arrange_post",
-      "ordinal": 378
+      "ordinal": 377
     },
     {
       "method": "GET",
@@ -4179,7 +4168,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "template_thumbnail_api_v1_world3d_templates__template_id__thumbnail_get",
-      "ordinal": 379
+      "ordinal": 378
     },
     {
       "method": "GET",
@@ -4190,7 +4179,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "commands_api_v1_scenes_video2d_export_commands_get",
-      "ordinal": 380
+      "ordinal": 379
     },
     {
       "method": "GET",
@@ -4201,7 +4190,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "capabilities_api_v1_scenes_video2d_export_capabilities_get",
-      "ordinal": 381
+      "ordinal": 380
     },
     {
       "method": "POST",
@@ -4212,7 +4201,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "submit_api_v1_scenes_video2d_export_post",
-      "ordinal": 382
+      "ordinal": 381
     },
     {
       "method": "GET",
@@ -4223,7 +4212,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "receipt_api_v1_scenes_video2d_export_receipt_get",
-      "ordinal": 383
+      "ordinal": 382
     },
     {
       "method": "POST",
@@ -4234,7 +4223,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_api_v1_scenes_video2d_export_cancel_post",
-      "ordinal": 384
+      "ordinal": 383
     },
     {
       "method": "GET",
@@ -4245,7 +4234,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "catalog_api_v1_montages_commands_get",
-      "ordinal": 385
+      "ordinal": 384
     },
     {
       "method": "GET",
@@ -4256,7 +4245,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_montages_api_v1_montages_get",
-      "ordinal": 386
+      "ordinal": 385
     },
     {
       "method": "GET",
@@ -4267,7 +4256,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_montage_api_v1_montages__file__get",
-      "ordinal": 387
+      "ordinal": 386
     },
     {
       "method": "POST",
@@ -4278,7 +4267,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "save_montage_api_v1_montages_post",
-      "ordinal": 388
+      "ordinal": 387
     },
     {
       "method": "GET",
@@ -4289,7 +4278,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "montage_shots_api_v1_montages__file__shots_get",
-      "ordinal": 389
+      "ordinal": 388
     },
     {
       "method": "POST",
@@ -4300,7 +4289,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "regenerate_shot_api_v1_montages__file__shots__clip_id__regenerate_post",
-      "ordinal": 390
+      "ordinal": 389
     },
     {
       "method": "POST",
@@ -4311,7 +4300,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "select_take_api_v1_montages__file__shots__clip_id__select_post",
-      "ordinal": 391
+      "ordinal": 390
     },
     {
       "method": "POST",
@@ -4322,7 +4311,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "comic_panels_api_v1_montages__file__comic_panels_post",
-      "ordinal": 392
+      "ordinal": 391
     },
     {
       "method": "POST",
@@ -4333,7 +4322,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "export_montage_api_v1_montages__file__export_post",
-      "ordinal": 393
+      "ordinal": 392
     },
     {
       "method": "POST",
@@ -4344,7 +4333,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "derive_montage_api_v1_montages__file__derive_post",
-      "ordinal": 394
+      "ordinal": 393
     },
     {
       "method": "POST",
@@ -4355,7 +4344,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "plan_narration_api_v1_montages_narration_plan_post",
-      "ordinal": 395
+      "ordinal": 394
     },
     {
       "method": "GET",
@@ -4366,7 +4355,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "review_montage_api_v1_montages__file__review_get",
-      "ordinal": 396
+      "ordinal": 395
     },
     {
       "method": "GET",
@@ -4377,7 +4366,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "catalog_api_v1_templates_commands_get",
-      "ordinal": 397
+      "ordinal": 396
     },
     {
       "method": "GET",
@@ -4388,7 +4377,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_templates_api_v1_templates_get",
-      "ordinal": 398
+      "ordinal": 397
     },
     {
       "method": "POST",
@@ -4399,7 +4388,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "save_template_api_v1_templates_post",
-      "ordinal": 399
+      "ordinal": 398
     },
     {
       "method": "POST",
@@ -4410,7 +4399,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "preflight_api_v1_templates_preflight_post",
-      "ordinal": 400
+      "ordinal": 399
     },
     {
       "method": "POST",
@@ -4421,7 +4410,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "import_template_api_v1_templates_import_post",
-      "ordinal": 401
+      "ordinal": 400
     },
     {
       "method": "GET",
@@ -4432,7 +4421,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "community_api_v1_templates_community_get",
-      "ordinal": 402
+      "ordinal": 401
     },
     {
       "method": "POST",
@@ -4443,7 +4432,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "community_install_api_v1_templates_community_install_post",
-      "ordinal": 403
+      "ordinal": 402
     },
     {
       "method": "GET",
@@ -4454,7 +4443,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_template_api_v1_templates__author___slug__get",
-      "ordinal": 404
+      "ordinal": 403
     },
     {
       "method": "DELETE",
@@ -4465,7 +4454,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "delete_template_api_v1_templates__author___slug__delete",
-      "ordinal": 405
+      "ordinal": 404
     },
     {
       "method": "POST",
@@ -4476,7 +4465,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "apply_template_api_v1_templates__author___slug__apply_post",
-      "ordinal": 406
+      "ordinal": 405
     },
     {
       "method": "GET",
@@ -4487,7 +4476,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "download_package_api_v1_templates__author___slug__package_get",
-      "ordinal": 407
+      "ordinal": 406
     },
     {
       "method": "GET",
@@ -4498,7 +4487,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "preview_api_v1_templates__author___slug__preview_get",
-      "ordinal": 408
+      "ordinal": 407
     },
     {
       "method": "GET",
@@ -4509,7 +4498,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "media_api_v1_templates__author___slug__media__name__get",
-      "ordinal": 409
+      "ordinal": 408
     },
     {
       "method": "GET",
@@ -4520,7 +4509,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "catalog_api_v1_scenes_catalog_get",
-      "ordinal": 410
+      "ordinal": 409
     },
     {
       "method": "POST",
@@ -4531,7 +4520,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "command_api_v1_scenes_templates_commands_post",
-      "ordinal": 411
+      "ordinal": 410
     },
     {
       "method": "GET",
@@ -4542,7 +4531,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "commands_api_v1_scenes_video2d_edit_commands_get",
-      "ordinal": 412
+      "ordinal": 411
     },
     {
       "method": "POST",
@@ -4553,7 +4542,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "submit_api_v1_scenes_video2d_edit_post",
-      "ordinal": 413
+      "ordinal": 412
     },
     {
       "method": "GET",
@@ -4564,7 +4553,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "status_api_v1_settings_mcp_get",
-      "ordinal": 414
+      "ordinal": 413
     },
     {
       "method": "PUT",
@@ -4575,7 +4564,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "update_api_v1_settings_mcp_put",
-      "ordinal": 415
+      "ordinal": 414
     },
     {
       "method": "GET",
@@ -4586,7 +4575,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "protected_resource__well_known_oauth_protected_resource__path__get",
-      "ordinal": 416
+      "ordinal": 415
     },
     {
       "method": "GET",
@@ -4597,7 +4586,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "protected_resource__well_known_oauth_protected_resource_get",
-      "ordinal": 417
+      "ordinal": 416
     },
     {
       "method": "GET",
@@ -4608,7 +4597,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "authorization_server__well_known_openid_configuration_get",
-      "ordinal": 418
+      "ordinal": 417
     },
     {
       "method": "GET",
@@ -4619,7 +4608,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "authorization_server__well_known_oauth_authorization_server__path__get",
-      "ordinal": 419
+      "ordinal": 418
     },
     {
       "method": "GET",
@@ -4630,7 +4619,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "authorization_server__well_known_oauth_authorization_server_get",
-      "ordinal": 420
+      "ordinal": 419
     },
     {
       "method": "POST",
@@ -4641,7 +4630,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "register_oauth_register_post",
-      "ordinal": 421
+      "ordinal": 420
     },
     {
       "method": "GET",
@@ -4652,7 +4641,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "authorize_page_oauth_authorize_get",
-      "ordinal": 422
+      "ordinal": 421
     },
     {
       "method": "POST",
@@ -4663,7 +4652,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "authorize_oauth_authorize_post",
-      "ordinal": 423
+      "ordinal": 422
     },
     {
       "method": "POST",
@@ -4674,7 +4663,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "token_oauth_token_post",
-      "ordinal": 424
+      "ordinal": 423
     },
     {
       "method": "GET",
@@ -4685,7 +4674,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_music_productions_api_v1_music_productions_get",
-      "ordinal": 425
+      "ordinal": 424
     },
     {
       "method": "GET",
@@ -4696,7 +4685,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_music_production_api_v1_music_productions__production_id__get",
-      "ordinal": 426
+      "ordinal": 425
     },
     {
       "method": "POST",
@@ -4707,7 +4696,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "post_use_take_api_v1_music_productions__production_id__shots__shot__use_take_post",
-      "ordinal": 427
+      "ordinal": 426
     },
     {
       "method": "POST",
@@ -4718,7 +4707,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "post_retake_api_v1_music_productions__production_id__shots__shot__retake_post",
-      "ordinal": 428
+      "ordinal": 427
     },
     {
       "method": "POST",
@@ -4729,7 +4718,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "post_update_api_v1_music_productions__production_id__shots__shot__post",
-      "ordinal": 429
+      "ordinal": 428
     },
     {
       "method": "POST",
@@ -4740,7 +4729,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "post_review_api_v1_music_productions__production_id__shots__shot__review_post",
-      "ordinal": 430
+      "ordinal": 429
     },
     {
       "method": "POST",
@@ -4751,7 +4740,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "post_lock_api_v1_music_productions__production_id__shots__shot__lock_post",
-      "ordinal": 431
+      "ordinal": 430
     },
     {
       "method": "POST",
@@ -4762,7 +4751,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "post_redo_api_v1_music_productions__production_id__shots__shot__redo_post",
-      "ordinal": 432
+      "ordinal": 431
     },
     {
       "method": "POST",
@@ -4773,7 +4762,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "post_request_api_v1_music_productions__production_id__shots__shot__request_post",
-      "ordinal": 433
+      "ordinal": 432
     },
     {
       "method": "POST",
@@ -4784,7 +4773,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "post_undo_api_v1_music_productions__production_id__shots__shot__undo_post",
-      "ordinal": 434
+      "ordinal": 433
     },
     {
       "method": "GET",
@@ -4795,7 +4784,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "catalog_api_v1_generation_commands_get",
-      "ordinal": 435
+      "ordinal": 434
     },
     {
       "method": "POST",
@@ -4806,7 +4795,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "submit_api_v1_generation_commands_post",
-      "ordinal": 436
+      "ordinal": 435
     },
     {
       "method": "GET",
@@ -4817,7 +4806,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "receipt_api_v1_generation_commands_receipt_get",
-      "ordinal": 437
+      "ordinal": 436
     },
     {
       "method": "POST",
@@ -4828,7 +4817,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "references_api_v1_generation_commands_references_post",
-      "ordinal": 438
+      "ordinal": 437
     },
     {
       "method": "GET",
@@ -4839,7 +4828,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "commands_api_v1_wizard_workflows_executor_commands_get",
-      "ordinal": 439
+      "ordinal": 438
     },
     {
       "method": "GET",
@@ -4850,7 +4839,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_workflows_api_v1_wizard_workflows_executor_get",
-      "ordinal": 440
+      "ordinal": 439
     },
     {
       "method": "GET",
@@ -4861,7 +4850,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_workflow_api_v1_wizard_workflows_executor__workflow_id__get",
-      "ordinal": 441
+      "ordinal": 440
     },
     {
       "method": "POST",
@@ -4872,7 +4861,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "start_api_v1_wizard_workflows_executor_post",
-      "ordinal": 442
+      "ordinal": 441
     },
     {
       "method": "POST",
@@ -4883,7 +4872,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "answer_api_v1_wizard_workflows_executor_answer_post",
-      "ordinal": 443
+      "ordinal": 442
     },
     {
       "method": "POST",
@@ -4894,7 +4883,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "resume_api_v1_wizard_workflows_executor_resume_post",
-      "ordinal": 444
+      "ordinal": 443
     },
     {
       "method": "POST",
@@ -4905,7 +4894,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "reconcile_api_v1_wizard_workflows_executor_reconcile_post",
-      "ordinal": 445
+      "ordinal": 444
     },
     {
       "method": "POST",
@@ -4916,7 +4905,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "shorten_audio_route_api_v1_audio_shorten_post",
-      "ordinal": 446
+      "ordinal": 445
     },
     {
       "method": "POST",
@@ -4927,7 +4916,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "publish_check_api_v1_video_editor_publish_check_post",
-      "ordinal": 447
+      "ordinal": 446
     },
     {
       "method": "POST",
@@ -4938,7 +4927,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "publish_video_api_v1_video_editor_publish_post",
-      "ordinal": 448
+      "ordinal": 447
     },
     {
       "method": "GET",
@@ -4949,7 +4938,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "catalog_api_v1_media_commands_get",
-      "ordinal": 449
+      "ordinal": 448
     },
     {
       "method": "POST",
@@ -4960,7 +4949,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "command_api_v1_media_commands_post",
-      "ordinal": 450
+      "ordinal": 449
     },
     {
       "method": "POST",
@@ -4971,7 +4960,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "key_image_api_v1_studio_key_post",
-      "ordinal": 451
+      "ordinal": 450
     },
     {
       "method": "POST",
@@ -4982,7 +4971,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "check_speech_api_v1_qa_speech_post",
-      "ordinal": 452
+      "ordinal": 451
     },
     {
       "method": "POST",
@@ -4993,7 +4982,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "check_accent_api_v1_qa_accent_post",
-      "ordinal": 453
+      "ordinal": 452
     },
     {
       "method": "POST",
@@ -5004,7 +4993,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "compose_api_v1_model3d_compose_post",
-      "ordinal": 454
+      "ordinal": 453
     },
     {
       "method": "POST",
@@ -5015,7 +5004,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "blob_make_api_v1_model3d_blob_post",
-      "ordinal": 455
+      "ordinal": 454
     },
     {
       "method": "POST",
@@ -5026,7 +5015,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "anime_make_api_v1_model3d_anime_post",
-      "ordinal": 456
+      "ordinal": 455
     },
     {
       "method": "POST",
@@ -5037,7 +5026,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "blob_presets_api_v1_model3d_blob_presets_post",
-      "ordinal": 457
+      "ordinal": 456
     },
     {
       "method": "POST",
@@ -5048,7 +5037,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "real_make_api_v1_model3d_real_post",
-      "ordinal": 458
+      "ordinal": 457
     },
     {
       "method": "POST",
@@ -5059,7 +5048,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "real_status_api_v1_model3d_real_status_post",
-      "ordinal": 459
+      "ordinal": 458
     },
     {
       "method": "POST",
@@ -5070,7 +5059,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "real_cancel_api_v1_model3d_real_cancel_post",
-      "ordinal": 460
+      "ordinal": 459
     },
     {
       "method": "POST",
@@ -5081,7 +5070,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "real_get_api_v1_model3d_real_get_post",
-      "ordinal": 461
+      "ordinal": 460
     },
     {
       "method": "POST",
@@ -5092,7 +5081,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "real_list_api_v1_model3d_real_list_post",
-      "ordinal": 462
+      "ordinal": 461
     },
     {
       "method": "POST",
@@ -5103,7 +5092,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "real_presets_api_v1_model3d_real_presets_post",
-      "ordinal": 463
+      "ordinal": 462
     },
     {
       "method": "POST",
@@ -5114,7 +5103,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "animate_api_v1_model3d_animate_post",
-      "ordinal": 464
+      "ordinal": 463
     },
     {
       "method": "GET",
@@ -5125,7 +5114,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "rigs_api_v1_model3d_humanoid_rigs_get",
-      "ordinal": 465
+      "ordinal": 464
     },
     {
       "method": "POST",
@@ -5136,7 +5125,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "upload_api_v1_model3d_animation_files_post",
-      "ordinal": 466
+      "ordinal": 465
     },
     {
       "method": "PUT",
@@ -5147,7 +5136,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "put_language_version_api_v1_series__series_id__episodes__episode_id__language_versions__language__put",
-      "ordinal": 467
+      "ordinal": 466
     },
     {
       "method": "POST",
@@ -5158,7 +5147,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "translate_language_version_api_v1_series__series_id__episodes__episode_id__language_versions__language__translate_post",
-      "ordinal": 468
+      "ordinal": 467
     },
     {
       "method": "DELETE",
@@ -5169,7 +5158,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "delete_language_version_api_v1_series__series_id__episodes__episode_id__language_versions__language__delete",
-      "ordinal": 469
+      "ordinal": 468
     },
     {
       "method": "GET",
@@ -5180,7 +5169,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_episode_review_api_v1_series__series_id__episodes__episode_id__review_get",
-      "ordinal": 470
+      "ordinal": 469
     },
     {
       "method": "POST",
@@ -5191,7 +5180,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "set_episode_review_api_v1_series__series_id__episodes__episode_id__review_post",
-      "ordinal": 471
+      "ordinal": 470
     },
     {
       "method": "POST",
@@ -5202,7 +5191,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "start_native_render_api_v1_series__series_id__episodes__episode_id__native_render_post",
-      "ordinal": 472
+      "ordinal": 471
     },
     {
       "method": "GET",
@@ -5213,7 +5202,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "native_render_status_api_v1_series_native_render_jobs__job_id__get",
-      "ordinal": 473
+      "ordinal": 472
     },
     {
       "method": "POST",
@@ -5224,7 +5213,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_native_render_api_v1_series_native_render_jobs__job_id__cancel_post",
-      "ordinal": 474
+      "ordinal": 473
     },
     {
       "method": "POST",
@@ -5235,7 +5224,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "resume_native_render_api_v1_series_native_render_jobs__job_id__resume_post",
-      "ordinal": 475
+      "ordinal": 474
     },
     {
       "method": "GET",
@@ -5246,7 +5235,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "native_render_recovery_api_v1_series_native_render_recovery_get",
-      "ordinal": 476
+      "ordinal": 475
     },
     {
       "method": "POST",
@@ -5257,7 +5246,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "edit_shot_api_v1_series__series_id__episodes__episode_id__shots_edit_post",
-      "ordinal": 477
+      "ordinal": 476
     },
     {
       "method": "GET",
@@ -5268,7 +5257,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_shot_api_v1_series__series_id__episodes__episode_id__shots__shot__get",
-      "ordinal": 478
+      "ordinal": 477
     },
     {
       "method": "GET",
@@ -5279,7 +5268,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "inspect_series_episode_api_v1_series__series_id__episodes__episode_id__preparation_get",
-      "ordinal": 479
+      "ordinal": 478
     },
     {
       "method": "POST",
@@ -5290,7 +5279,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "stage_series_episode_api_v1_series__series_id__episodes__episode_id__preparation_post",
-      "ordinal": 480
+      "ordinal": 479
     },
     {
       "method": "POST",
@@ -5301,7 +5290,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "set_stage_api_v1_series__series_id__locations__location_id__stage_post",
-      "ordinal": 481
+      "ordinal": 480
     },
     {
       "method": "POST",
@@ -5312,7 +5301,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "check_stage_api_v1_series__series_id__locations__location_id__stage_check_post",
-      "ordinal": 482
+      "ordinal": 481
     },
     {
       "method": "POST",
@@ -5323,7 +5312,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "apply_card_api_v1_series__series_id__episodes__episode_id__shots__shot__card_post",
-      "ordinal": 483
+      "ordinal": 482
     },
     {
       "method": "GET",
@@ -5334,7 +5323,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "series_shot_files_api_v1_series__series_id__shot_files_get",
-      "ordinal": 484
+      "ordinal": 483
     },
     {
       "method": "GET",
@@ -5345,7 +5334,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "shot_voices_api_v1_series__series_id__episodes__episode_id__shots__shot__voices_get",
-      "ordinal": 485
+      "ordinal": 484
     },
     {
       "method": "POST",
@@ -5356,7 +5345,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "record_shot_voice_api_v1_series__series_id__episodes__episode_id__shots__shot__voices_post",
-      "ordinal": 486
+      "ordinal": 485
     },
     {
       "method": "GET",
@@ -5367,7 +5356,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "shot_voice_job_api_v1_series_voice_jobs__job_id__get",
-      "ordinal": 487
+      "ordinal": 486
     },
     {
       "method": "POST",
@@ -5378,7 +5367,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "open_shot_scene3d_api_v1_series__series_id__episodes__episode_id__shots__shot__scene3d_editor_post",
-      "ordinal": 488
+      "ordinal": 487
     },
     {
       "method": "POST",
@@ -5389,7 +5378,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "save_shot_scene3d_api_v1_series__series_id__episodes__episode_id__shots__shot__scene3d_from_editor_post",
-      "ordinal": 489
+      "ordinal": 488
     },
     {
       "method": "GET",
@@ -5400,7 +5389,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "agent_guide_api_v1_series_agent_guide_get",
-      "ordinal": 490
+      "ordinal": 489
     },
     {
       "method": "GET",
@@ -5411,7 +5400,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "series_guide_api_v1_series__series_id__guide_get",
-      "ordinal": 491
+      "ordinal": 490
     },
     {
       "method": "GET",
@@ -5422,7 +5411,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "compact_api_v1_series__series_id__episodes__episode_id__compact_get",
-      "ordinal": 492
+      "ordinal": 491
     },
     {
       "method": "POST",
@@ -5433,7 +5422,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "episode_from_script_api_v1_series__series_id__episodes_from_script_post",
-      "ordinal": 493
+      "ordinal": 492
     },
     {
       "method": "GET",
@@ -5444,7 +5433,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "episode_scripts_api_v1_series__series_id__episodes__episode_id__scripts_get",
-      "ordinal": 494
+      "ordinal": 493
     },
     {
       "method": "GET",
@@ -5455,7 +5444,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "episode_script_api_v1_series__series_id__episodes__episode_id__scripts__revision__get",
-      "ordinal": 495
+      "ordinal": 494
     },
     {
       "method": "POST",
@@ -5466,7 +5455,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "rewrite_from_script_api_v1_series__series_id__episodes__episode_id__scripts__revision__rewrite_post",
-      "ordinal": 496
+      "ordinal": 495
     },
     {
       "method": "POST",
@@ -5477,7 +5466,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "produce_episode_api_v1_series__series_id__episodes__episode_id__produce_post",
-      "ordinal": 497
+      "ordinal": 496
     },
     {
       "method": "GET",
@@ -5488,7 +5477,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "produce_jobs_api_v1_series_produce_jobs_get",
-      "ordinal": 498
+      "ordinal": 497
     },
     {
       "method": "GET",
@@ -5499,7 +5488,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "produce_status_api_v1_series_produce_jobs__job_id__get",
-      "ordinal": 499
+      "ordinal": 498
     },
     {
       "method": "POST",
@@ -5510,7 +5499,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_produce_api_v1_series_produce_jobs__job_id__cancel_post",
-      "ordinal": 500
+      "ordinal": 499
     },
     {
       "method": "POST",
@@ -5521,7 +5510,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "resume_produce_api_v1_series_produce_jobs__job_id__resume_post",
-      "ordinal": 501
+      "ordinal": 500
     },
     {
       "method": "POST",
@@ -5532,7 +5521,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "start_location_plate_api_v1_series__series_id__locations__location_id__plate3d_post",
-      "ordinal": 502
+      "ordinal": 501
     },
     {
       "method": "GET",
@@ -5543,7 +5532,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "location_plate_status_api_v1_series__series_id__locations__location_id__plate3d_get",
-      "ordinal": 503
+      "ordinal": 502
     },
     {
       "method": "POST",
@@ -5554,7 +5543,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "remove_background_api_v1_image_remove_background_post",
-      "ordinal": 504
+      "ordinal": 503
     },
     {
       "method": "POST",
@@ -5565,7 +5554,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "command_api_v1_series_sets_commands_post",
-      "ordinal": 505
+      "ordinal": 504
     },
     {
       "method": "POST",
@@ -5576,7 +5565,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "command_api_v1_props_commands_post",
-      "ordinal": 506
+      "ordinal": 505
     },
     {
       "method": "POST",
@@ -5587,7 +5576,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "command_api_v1_scene3d_items_commands_post",
-      "ordinal": 507
+      "ordinal": 506
     },
     {
       "method": "GET",
@@ -5598,7 +5587,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_molds_api_v1_scene3d_sets_catalog_get",
-      "ordinal": 508
+      "ordinal": 507
     },
     {
       "method": "POST",
@@ -5609,7 +5598,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "room_command_api_v1_scene3d_rooms_commands_post",
-      "ordinal": 509
+      "ordinal": 508
     },
     {
       "method": "POST",
@@ -5620,7 +5609,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "record_wizard_change_api_v1_tasks_wizard_changes_post",
-      "ordinal": 510
+      "ordinal": 509
     },
     {
       "method": "POST",
@@ -5631,7 +5620,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "mcp_api_v1_mcp_post",
-      "ordinal": 511
+      "ordinal": 510
     },
     {
       "method": "POST",
@@ -5642,7 +5631,7 @@
       "response_model": null,
       "include_in_schema": false,
       "operation_id": null,
-      "ordinal": 512
+      "ordinal": 511
     },
     {
       "method": "POST",
@@ -5653,7 +5642,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "mcp_profile_api_v1_mcp__profile_name__post",
-      "ordinal": 513
+      "ordinal": 512
     },
     {
       "method": "GET",
@@ -5664,7 +5653,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "no_profile_stream_api_v1_mcp__profile_name__get",
-      "ordinal": 514
+      "ordinal": 513
     },
     {
       "method": "GET",
@@ -5675,7 +5664,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "no_stream_api_v1_mcp_get",
-      "ordinal": 515
+      "ordinal": 514
     },
     {
       "method": "GET",
@@ -5686,7 +5675,7 @@
       "response_model": null,
       "include_in_schema": false,
       "operation_id": null,
-      "ordinal": 516
+      "ordinal": 515
     },
     {
       "method": "GET",
@@ -5697,7 +5686,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_capabilities_api_v1_system_capabilities_get",
-      "ordinal": 517
+      "ordinal": 516
     },
     {
       "method": "GET",
@@ -5708,7 +5697,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "status_api_v1_system_install_get",
-      "ordinal": 518
+      "ordinal": 517
     },
     {
       "method": "POST",
@@ -5719,7 +5708,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "install_api_v1_system_install__component_id__install_post",
-      "ordinal": 519
+      "ordinal": 518
     },
     {
       "method": "POST",
@@ -5730,7 +5719,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "uninstall_api_v1_system_install__component_id__uninstall_post",
-      "ordinal": 520
+      "ordinal": 519
     },
     {
       "method": "GET",
@@ -5741,7 +5730,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "output_api_v1_system_install__component_id__output_get",
-      "ordinal": 521
+      "ordinal": 520
     },
     {
       "method": "GET",
@@ -5752,7 +5741,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_about_api_v1_about_get",
-      "ordinal": 522
+      "ordinal": 521
     },
     {
       "method": "GET",
@@ -5763,7 +5752,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_presets_api_v1_games_presets_get",
-      "ordinal": 523
+      "ordinal": 522
     },
     {
       "method": "GET",
@@ -5774,7 +5763,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "list_games_api_v1_games_get",
-      "ordinal": 524
+      "ordinal": 523
     },
     {
       "method": "POST",
@@ -5785,7 +5774,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "post_game_api_v1_games_post",
-      "ordinal": 525
+      "ordinal": 524
     },
     {
       "method": "GET",
@@ -5796,7 +5785,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_game_api_v1_games__game_id__get",
-      "ordinal": 526
+      "ordinal": 525
     },
     {
       "method": "PUT",
@@ -5807,7 +5796,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "put_game_api_v1_games__game_id__put",
-      "ordinal": 527
+      "ordinal": 526
     },
     {
       "method": "DELETE",
@@ -5818,7 +5807,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "remove_game_api_v1_games__game_id__delete",
-      "ordinal": 528
+      "ordinal": 527
     },
     {
       "method": "POST",
@@ -5829,7 +5818,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "post_style_api_v1_games__game_id__style_approve_post",
-      "ordinal": 529
+      "ordinal": 528
     },
     {
       "method": "PATCH",
@@ -5840,7 +5829,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "patch_asset_api_v1_games__game_id__assets__asset_id__patch",
-      "ordinal": 530
+      "ordinal": 529
     },
     {
       "method": "POST",
@@ -5851,7 +5840,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "post_approve_api_v1_games__game_id__assets__asset_id__approve_post",
-      "ordinal": 531
+      "ordinal": 530
     },
     {
       "method": "POST",
@@ -5862,7 +5851,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "post_reject_api_v1_games__game_id__assets__asset_id__reject_post",
-      "ordinal": 532
+      "ordinal": 531
     },
     {
       "method": "POST",
@@ -5873,7 +5862,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "post_lock_api_v1_games__game_id__assets__asset_id__lock_post",
-      "ordinal": 533
+      "ordinal": 532
     },
     {
       "method": "POST",
@@ -5884,7 +5873,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "post_export_api_v1_games__game_id__export_post",
-      "ordinal": 534
+      "ordinal": 533
     },
     {
       "method": "POST",
@@ -5895,7 +5884,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "assets_from_list_api_v1_games__game_id__assets_from_list_post",
-      "ordinal": 535
+      "ordinal": 534
     },
     {
       "method": "POST",
@@ -5906,7 +5895,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "produce_game_api_v1_games__game_id__produce_post",
-      "ordinal": 536
+      "ordinal": 535
     },
     {
       "method": "GET",
@@ -5917,7 +5906,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "produce_status_api_v1_games_produce_jobs__job_id__get",
-      "ordinal": 537
+      "ordinal": 536
     },
     {
       "method": "POST",
@@ -5928,7 +5917,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_produce_api_v1_games_produce_jobs__job_id__cancel_post",
-      "ordinal": 538
+      "ordinal": 537
     },
     {
       "method": "POST",
@@ -5939,7 +5928,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "resume_produce_api_v1_games_produce_jobs__job_id__resume_post",
-      "ordinal": 539
+      "ordinal": 538
     },
     {
       "method": "POST",
@@ -5950,7 +5939,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "style_sheet_api_v1_games__game_id__style_sheet_post",
-      "ordinal": 540
+      "ordinal": 539
     },
     {
       "method": "GET",
@@ -5961,7 +5950,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "catalog_api_v1_examples_get",
-      "ordinal": 541
+      "ordinal": 540
     },
     {
       "method": "POST",
@@ -5972,7 +5961,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "install_api_v1_examples_install_post",
-      "ordinal": 542
+      "ordinal": 541
     },
     {
       "method": "DELETE",
@@ -5983,7 +5972,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_api_v1_examples_install__job_id__delete",
-      "ordinal": 543
+      "ordinal": 542
     },
     {
       "method": "HEAD",
@@ -5994,7 +5983,7 @@
       "response_model": null,
       "include_in_schema": false,
       "operation_id": null,
-      "ordinal": 544
+      "ordinal": 543
     },
     {
       "method": "GET",
@@ -6005,7 +5994,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "get_example_examples__asset_path__get",
-      "ordinal": 545
+      "ordinal": 544
     },
     {
       "method": "GET",
@@ -6016,7 +6005,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "catalog_api_v1_library_get",
-      "ordinal": 546
+      "ordinal": 545
     },
     {
       "method": "POST",
@@ -6027,7 +6016,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "install_api_v1_library_install_post",
-      "ordinal": 547
+      "ordinal": 546
     },
     {
       "method": "DELETE",
@@ -6038,7 +6027,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "cancel_api_v1_library_install__job_id__delete",
-      "ordinal": 548
+      "ordinal": 547
     },
     {
       "method": "HEAD",
@@ -6049,7 +6038,7 @@
       "response_model": null,
       "include_in_schema": false,
       "operation_id": null,
-      "ordinal": 549
+      "ordinal": 548
     },
     {
       "method": "GET",
@@ -6060,7 +6049,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "installed_file_api_v1_library_files__key__get",
-      "ordinal": 550
+      "ordinal": 549
     },
     {
       "method": "POST",
@@ -6071,7 +6060,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "propose_api_v1_writing_guide_propose_post",
-      "ordinal": 551
+      "ordinal": 550
     },
     {
       "method": "GET",
@@ -6082,7 +6071,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "package_format_api_v1_scene_packages_format_get",
-      "ordinal": 552
+      "ordinal": 551
     },
     {
       "method": "POST",
@@ -6093,7 +6082,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "export_package_api_v1_scene_packages_export_post",
-      "ordinal": 553
+      "ordinal": 552
     },
     {
       "method": "POST",
@@ -6104,7 +6093,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "preflight_api_v1_scene_packages_preflight_post",
-      "ordinal": 554
+      "ordinal": 553
     },
     {
       "method": "POST",
@@ -6115,7 +6104,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "import_scene_package_api_v1_scene_packages_import_post",
-      "ordinal": 555
+      "ordinal": 554
     },
     {
       "method": "GET",
@@ -6126,7 +6115,7 @@
       "response_model": null,
       "include_in_schema": true,
       "operation_id": "index__get",
-      "ordinal": 556
+      "ordinal": 555
     }
   ]
 }
