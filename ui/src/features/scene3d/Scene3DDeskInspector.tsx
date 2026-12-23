@@ -95,7 +95,7 @@ function Scene3DDeskObject({ model, slot }: { model: Scene3DDeskModel; slot: Sce
         onChange={patch => model.applyScene(current => patchScene3DSlot(current, slot.id, patch))}
         onReset={model.resetSelectedPose}
       />
-      {puppet && <PuppetGaze slot={slot} slots={model.sceneDoc.slots} disabled={model.editingLocked}
+      {puppet && <PuppetGaze slot={slot} slots={model.sceneDoc.slots} locked={model.editingLocked}
         onChange={gaze => model.applyScene(current => patchScene3DSlot(current, slot.id, { gaze }))} />}
       <Scene3DSlotCard
         puppet={puppet}
