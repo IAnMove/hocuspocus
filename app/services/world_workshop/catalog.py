@@ -18,7 +18,8 @@ FINISHES = ("psx", "ps2", "ps2plus", "ps3")
 FINISH = "ps2plus"
 SUBJECTS = ("object", "actor", "set")
 GUIDES = (*SUBJECTS, "puppet")
-PUPPET_HEIGHT = 1.2
+# LowPoly64 makes every puppet to one scale: a whole body is some 3.3 units, a talking burger 1.4. This makes a body 1.2 m.
+PUPPET_SCALE = .36
 TECHNIQUES = ("sections", "curves", "relief", "contour", "anchors", "paint")
 TECHNIQUE = "relief"
 MOODS = ("normal", "contento", "sorprendido", "enfadado", "triste", "pensativo")

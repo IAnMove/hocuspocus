@@ -56,7 +56,7 @@ def test_a_ready_puppet_and_a_described_one_go_through_the_shared_commands(studi
     ready = call(client, MAKE, {"source": "lowpoly64", "preset": "fermin"}, "ready", mcp=True)["result"]
     assert sent[-1] == {"puppet": {"preset": "fermin"}}
     mark = unpack((folder / ready["model"]["file"]).read_bytes())[0]["scenes"][0]["extras"]["hocusPuppet"]
-    assert mark["cast"] == "fermin" and ready["binding"]["height"] == catalog.PUPPET_HEIGHT
+    assert mark["cast"] == "fermin" and ready["binding"]["height"] == pytest.approx(2 * catalog.PUPPET_SCALE), "puppets keep their size next to each other"
     call(client, MAKE, {"source": "lowpoly64", "design": {"puppet": CARD}}, "new")
     assert sent[-1] == {"puppet": {"card": CARD}}
 
