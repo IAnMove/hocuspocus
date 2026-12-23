@@ -22,14 +22,17 @@ def _is_json_request(scope) -> bool:
     return content_type.split(b";", 1)[0].strip().lower() == b"application/json"
 
 
-async def _read_body(receive) -> tuple[list[dict], bytes]:
-    messages, body = [], b""
+async def _read_body(receive) -> tuple[dict, bytes]:
+    """The whole body and the one message that replays it (or the disconnect that cut it)."""
+    chunks = []
     while True:
         message = await receive()
-        messages.append(message)
-        body += message.get("body", b"")
-        if message.get("type") != "http.request" or not message.get("more_body"):
-            return messages, body
+        if message.get("type") != "http.request":
+            return message, b""
+        chunks.append(message.get("body", b""))
+        if not message.get("more_body"):
+            body = b"".join(chunks)
+            return {"type": "http.request", "body": body, "more_body": False}, body
 
 
 class MalformedJsonMiddleware:
@@ -40,35 +43,34 @@ class MalformedJsonMiddleware:
         if not _is_json_request(scope):
             await self.app(scope, receive, send)
             return
-        messages, body = await _read_body(receive)
+        first, body = await _read_body(receive)
+        pending = [first]
 
         async def replay():
-            return messages.pop(0) if messages else await receive()
+            return pending.pop() if pending else await receive()
 
-        problem = _problem(body)
-        if problem is None:
-            await self.app(scope, replay, send)
-            return
-        await self._run(scope, replay, send, problem)
+        await self._run(scope, replay, send, body)
 
-    async def _run(self, scope, receive, send, problem: str) -> None:
+    async def _run(self, scope, receive, send, body: bytes) -> None:
+        """Run the route; only a failure makes the body worth parsing."""
         started = False
-        replaced = False
+        refusal = None
 
         async def guarded_send(message) -> None:
-            nonlocal started, replaced
+            nonlocal started, refusal
             if message["type"] == "http.response.start":
                 started = True
-                replaced = message["status"] == 500
-                if replaced:
-                    await _refuse(problem, scope, receive, send)
-            if not replaced:
+                refusal = _problem(body) if message["status"] == 500 else None
+                if refusal:
+                    await _refuse(refusal, scope, receive, send)
+            if not refusal:
                 await send(message)
 
         try:
             await self.app(scope, receive, guarded_send)
         except Exception as error:
-            if started:
+            problem = None if started else _problem(body)
+            if problem is None:
                 raise
             print(f"[API] {scope.get('path')}: {problem} ({type(error).__name__}: {error})")
             await _refuse(problem, scope, receive, send)
