@@ -1087,6 +1087,8 @@ def get_task_registry(workspace_dir: str) -> TaskRegistry:
         if registry is None:
             registry = TaskRegistry(path)
             _registries[path] = registry
+            from services.task_retention import schedule_retention
+            schedule_retention(registry)
         return registry
 
 

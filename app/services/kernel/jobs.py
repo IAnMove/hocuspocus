@@ -26,6 +26,7 @@ from services import resource_scheduler
 from services.creation_model_catalog import MODEL_TYPES as CREATION_MODEL_TYPES
 from services.durable_generation_queue import DurableGenerationQueue
 from services.generation import get_wgp
+from services.job_retention import evict_finished_jobs
 from services.job_lifecycle import (
     generation_slot,
     register_generation_job,
@@ -289,6 +290,7 @@ class GenerationQueue:
         provenance: dict | None = None,
         publish_task: bool = True,
     ) -> dict:
+        evict_finished_jobs(self.registry)
         frozen_params = copy.deepcopy(params)
         execution_mode.validate_generation(workspace)
         frozen_params["_execution_mode"] = execution_mode.policy().mode
@@ -384,6 +386,7 @@ class GenerationQueue:
             params["model_type"] = "post_processing"
         params.setdefault("generation_mode", "video")
         job["params"] = params
+        evict_finished_jobs(self.registry)
         job.setdefault("acquired_resources", [])
         job.setdefault("started_at", None)
         job.setdefault("finished_at", None)
