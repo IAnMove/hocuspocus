@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable, Iterator
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, quote, unquote, urlsplit
 
 from services.media_paths import MediaPathNotAllowed, resolve_permitted_media_path
 
@@ -20,7 +20,8 @@ _FILE_PREFIX = "/api/v1/file/"
 _UPLOAD_PREFIX = "/api/v1/uploads/"
 
 
-def resolve_source(value, workspace: str | None, *, workspace_dir: Callable, kinds=VIDEO) -> str:
+def resolve_source(value, workspace: str | None, *, workspace_dir: Callable, kinds=VIDEO,
+                   uploads_first: bool = False) -> str:
     """The real file behind ``value``.
 
     Accepts an absolute path, a name in the workspace/uploads/outputs, an
@@ -36,23 +37,29 @@ def resolve_source(value, workspace: str | None, *, workspace_dir: Callable, kin
         return _resolve_url(raw, workspace, workspace_dir, uploads, outputs, kinds)
     if os.path.isabs(raw) or os.path.splitdrive(raw)[0]:
         return resolve_permitted_media_path(raw, uploads_root=uploads, workspace_root=outputs, kinds=kinds)
-    for candidate in _named_candidates(raw, workspace_dir(workspace), uploads, outputs):
-        if os.path.lexists(candidate):
+    if ".." in raw.replace("\\", "/").split("/"):
+        raise MediaPathNotAllowed("Media path is not allowed")
+    # No existence test of our own: a refused and a missing candidate must answer the same.
+    folder = workspace_dir(workspace)
+    order = (uploads, folder, outputs) if uploads_first else (folder, uploads, outputs)
+    for candidate in _named_candidates(raw, order):
+        try:
             return resolve_permitted_media_path(candidate, uploads_root=uploads, workspace_root=outputs, kinds=kinds)
+        except (MediaPathNotAllowed, FileNotFoundError):
+            continue
     raise FileNotFoundError("Permitted media file was not found")
 
 
 def _resolve_url(raw: str, workspace, workspace_dir, uploads: str, outputs: str, kinds) -> str:
     """A file URL names its own workspace; a pick from another workspace is allowed."""
     parsed = urlsplit(raw)
-    if parsed.path.startswith(_UPLOAD_PREFIX):
-        return resolve_permitted_media_path(raw, uploads_root=uploads, workspace_root=outputs, kinds=kinds)
+    path = quote(unquote(parsed.path), safe="/")
     named = dict(parse_qsl(parsed.query)).get("workspace")
-    if not parsed.query:
-        named = workspace or "default"
-        raw = f"{raw}?workspace={named}"
-    if not named:
-        raise MediaPathNotAllowed("Media path is not allowed")
+    if parsed.path.startswith(_UPLOAD_PREFIX):
+        raw = path
+        return resolve_permitted_media_path(raw, uploads_root=uploads, workspace_root=outputs, kinds=kinds)
+    named = named or workspace or "default"
+    raw = f"{path}?workspace={quote(named)}"
     try:
         root = workspace_dir(named)
     except Exception as error:  # a bad workspace name: ValueError or HTTPException by binding
@@ -62,12 +69,12 @@ def _resolve_url(raw: str, workspace, workspace_dir, uploads: str, outputs: str,
     )
 
 
-def _named_candidates(raw: str, folder: str, uploads: str, outputs: str) -> Iterator[str]:
-    """The lookup order the doors always had: workspace, uploads, outputs, then the bare name."""
-    for base in (folder, uploads, outputs):
+def _named_candidates(raw: str, order: tuple[str, str, str]) -> Iterator[str]:
+    """Each folder in ``order``, the current directory, then the bare name in each folder."""
+    for base in order:
         yield os.path.join(base, raw)
     yield os.path.abspath(raw)
-    for base in (folder, uploads, outputs):
+    for base in order:
         yield os.path.join(base, os.path.basename(raw))
 
 

@@ -42,7 +42,10 @@ def _place(data: dict, workspace_dir, transition) -> dict:
     clips = [dict(clip) for clip in loaded.get("clips") or []]
     if not clips:
         raise World3DSceneError("invalid_montage", "A montage needs at least one clip")
-    cache = _Probes(partial(_read_path, workspace=workspace, workspace_dir=workspace_dir))
+    cache = _Probes(partial(
+        _read_path, workspace=workspace, workspace_dir=workspace_dir,
+        uploads_first=True,  # the editor's own lookup: a clip stores a bare name
+    ))
     spans = _spans(clips, root, cache)
     starts = _starts(clips, spans)
     kind, index, cut = _locate(clips, spans, starts, data.get("between"))
@@ -378,7 +381,12 @@ def _keep(store, root, workspace, file, previous, revision, loaded, pristine) ->
             return _keep_copy(store, workspace, file, loaded)
         backup = f"{file.removesuffix(SUFFIX)}.r{revision}.montage.json"
         (root / backup).write_text(previous, encoding="utf-8")
-        saved = store.save(workspace, loaded, file=file, expected_revision=revision)
+        try:
+            saved = store.save(workspace, loaded, file=file, expected_revision=revision)
+        except MontageError as exc:  # an editor save landed between the check and the write
+            if exc.code != "revision_conflict":
+                raise
+            return _keep_copy(store, workspace, file, loaded)
     return {"file": saved["file"], "revision": saved["revision"], "backup": backup}
 
 

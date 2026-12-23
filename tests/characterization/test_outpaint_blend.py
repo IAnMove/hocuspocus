@@ -58,6 +58,18 @@ def _scrub(body, *pairs: tuple[str, str]):
     return json.loads(text)
 
 
+def _source(tmp_path: Path, name: str) -> Path:
+    """Outpaint reads media only from a workspace, uploads or outputs, so its sources live in uploads."""
+    (tmp_path / "uploads").mkdir(exist_ok=True)
+    return tmp_path / "uploads" / name
+
+
+def _sources(tmp_path: Path) -> list[tuple[str, str]]:
+    """The goldens name those sources as before."""
+    return [(str(tmp_path / "uploads" / name), f"<TMP>/{name}")
+            for name in ("two-shots.mp4", "still.png", "clip.mp4", "long.mp4", "fail.mp4")]
+
+
 class _TempDirs:
     """Every ``tempfile.mkdtemp`` the routes and workers make, so a test can name them and see they are gone."""
 
@@ -517,8 +529,8 @@ def test_outpaint_hands_the_worker_each_mode(rig, golden, tmp_path, monkeypatch)
     })
     rig.set_wgp("get_default_settings", lambda model_type: {"num_inference_steps": 6, "guidance_scale": 2.0}
                 if model_type == "fake_i2v" else {})
-    still = media.image(tmp_path / "still.png", size=(64, 48))
-    clip_path = media.video(tmp_path / "clip.mp4", seconds=3, size="64x36", fps=8)
+    still = media.image(_source(tmp_path, "still.png"), size=(64, 48))
+    clip_path = media.video(_source(tmp_path, "clip.mp4"), seconds=3, size="64x36", fps=8)
     outside = media.image(tmp_path / "outside.png", size=(32, 32))
     workspace_file = media.image(rig.server.outputs / "in-workspace.png", size=(40, 24))
     (rig.server.root / "uploads").mkdir(exist_ok=True)
@@ -622,14 +634,15 @@ def test_outpaint_hands_the_worker_each_mode(rig, golden, tmp_path, monkeypatch)
     rig.patch("execution_mode", SimpleNamespace(policy=lambda: SimpleNamespace(simulated=True, mode="simulate")))
     answers["video, official, simulated"] = _hand_off(rig, "/api/v1/outpaint", {
         "video_path": str(clip_path), "model_type": "fake_ltx", "pad_right": 64}, started)
-    rig.check(golden, "outpaint hands the worker each mode", _scrub(answers, (str(tmp_path), "<TMP>")))
+    rig.check(golden, "outpaint hands the worker each mode",
+              _scrub(answers, *_sources(tmp_path), (str(tmp_path), "<TMP>")))
 
 
 def test_outpaint_trims_a_video_range_first(rig, golden, tmp_path, monkeypatch) -> None:
     """With start_time and end_time the route re-encodes that range into uploads/ before it reads the clip."""
     _block_network(monkeypatch)
     started = _capture_workers(rig)
-    clip_path = media.video(tmp_path / "long.mp4", seconds=3, size="64x36", fps=8)
+    clip_path = media.video(_source(tmp_path, "long.mp4"), seconds=3, size="64x36", fps=8)
     short = _video(tmp_path / "short.mp4", frames=12)
     commands: list = []
     real_run = subprocess.run
@@ -644,7 +657,7 @@ def test_outpaint_trims_a_video_range_first(rig, golden, tmp_path, monkeypatch) 
         return real_run(command, *args, **kwargs)
 
     monkeypatch.setattr(subprocess, "run", run)
-    failing = media.video(tmp_path / "fail.mp4", seconds=2, size="64x36", fps=8)
+    failing = media.video(_source(tmp_path, "fail.mp4"), seconds=2, size="64x36", fps=8)
     body = {"model_type": "fake_t2v", "pad_right": 8, "lock_source_pixels": True}
     cases = {
         "a range": {**body, "video_path": str(clip_path), "start_time": 0.5, "end_time": "2.0"},
@@ -657,7 +670,7 @@ def test_outpaint_trims_a_video_range_first(rig, golden, tmp_path, monkeypatch) 
     answers = {case: _hand_off(rig, "/api/v1/outpaint", request, started) for case, request in cases.items()}
     trimmed = sorted(path.name for path in (rig.server.root / "uploads").glob("outpaint_trim_*.mp4"))
     recorded = _scrub({"answers": answers, "commands": commands, "trimmed files": len(trimmed)},
-                      (str(tmp_path), "<TMP>"))
+                      *_sources(tmp_path), (str(tmp_path), "<TMP>"))
     # The trim file takes 8 random hex digits.
     recorded = json.loads(re.sub(r"outpaint_trim_[0-9a-f]{8}\.mp4", "outpaint_trim_<HEX8>.mp4", json.dumps(recorded)))
     rig.check(golden, "outpaint trims a range first", recorded)
@@ -962,7 +975,7 @@ def _shot_outpaint(rig, tmp_path, monkeypatch, *, shot_frames: int | None, conca
     _block_network(monkeypatch)
     _official_ltx(rig)
     temp = _TempDirs(monkeypatch)
-    source = _two_shot_clip(tmp_path / "two-shots.mp4")
+    source = _two_shot_clip(_source(tmp_path, "two-shots.mp4"))
     guides: list = []
     guide_clip = _video(tmp_path / "guide.mp4", frames=12, fps=8)
 
@@ -1010,7 +1023,7 @@ def _shot_observation(rig, job_id, temp, tmp_path, guides, joined) -> dict:
         "joined": joined,
         "temp folders left": temp.left(),
     })
-    return _scrub(observed, (str(tmp_path), "<TMP>"), *temp.pairs())
+    return _scrub(observed, *_sources(tmp_path), (str(tmp_path), "<TMP>"), *temp.pairs())
 
 
 @pytest.mark.parametrize("case", ["joined", "joined with the source audio", "the audio probe fails",

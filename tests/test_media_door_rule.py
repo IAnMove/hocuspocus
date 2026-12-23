@@ -291,3 +291,19 @@ def test_the_sam_copy_never_replaces_a_file_next_to_the_source(roots, monkeypatc
     assert sorted(path.name for path in roots.uploads.iterdir()) == ["drop.mp4", "drop_sam_scaled.mp4"]
     assert scale_for_sam(str(source), "", 1920, 1080) is None
     assert scale_for_sam(str(source), "1920x1080", 1280, 720) is None
+
+
+@pytest.mark.parametrize("value", ["{outside}/secret.mp4", "outside/secret.mp4", "../../outside/secret.mp4", "linked.mp4"])
+@pytest.mark.parametrize("door", ["retake", "comic"])
+def test_the_answer_does_not_say_whether_an_outside_file_exists(roots, monkeypatch, door, value):
+    value = value.format(outside=roots.outside)
+    (roots.outputs / "film" / "linked.mp4").symlink_to(roots.outside / "secret.mp4")
+
+    def answer():
+        with pytest.raises(HTTPException) as error:
+            DOORS[door](monkeypatch, value)
+        return error.value.status_code, error.value.detail
+
+    missing = answer()
+    _file(roots.outside / "secret.mp4")
+    assert answer() == missing

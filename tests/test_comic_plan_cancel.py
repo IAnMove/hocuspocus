@@ -25,7 +25,10 @@ def _cancel():
 
 def test_cancel_from_activity_marks_the_job_and_drops_the_late_answer(planning):
     assert _cancel() == {"jobId": JOB, "status": "cancelled"}
-    jobs._comic_plan_job_update(JOB, status="completed", result={"plan": {}})
+    jobs._comic_plan_job_update(JOB, status="failed")  # the run giving up is ignored
+    jobs._comic_plan_job_update(JOB, planningCheckpoint={"pages": [1]})
+    with pytest.raises(jobs.ComicPlanCancelled):
+        jobs._comic_plan_job_update(JOB, status="completed", result={"plan": {}})
     assert jobs._comic_plan_jobs[JOB]["status"] == "cancelled"
     assert "result" not in jobs._comic_plan_jobs[JOB]
     assert planning[-1]["status"] == "cancelled"
@@ -39,3 +42,22 @@ def test_a_finished_plan_is_not_cancelled(planning):
         _cancel()
     assert error.value.status_code == 409
     assert jobs._comic_plan_jobs[JOB]["status"] == "completed"
+
+
+def test_a_cancelled_run_stops_before_its_next_model_call(planning, monkeypatch):
+    calls: list = []
+
+    def planner(_body, job_id):
+        calls.append("bible")
+        _cancel()  # pressed while the first call is out
+        jobs._comic_plan_job_update(job_id, planningCheckpoint={"pages": []})
+        jobs._comic_plan_job_update(job_id, status="planning_page")
+        calls.append("page")
+
+    monkeypatch.setattr(jobs, "director_comic_plan", planner)
+    monkeypatch.setattr(jobs, "wgp", type("W", (), {"server_config": {"services": {}}}))
+    monkeypatch.setattr(jobs, "_effective_llm_routing", lambda _services: ("remote", "m", ""))
+    jobs._run_comic_plan_job_inner(JOB, {"writingProvider": "minimax"})
+    assert calls == ["bible"]
+    assert jobs._comic_plan_jobs[JOB]["status"] == "cancelled"
+    assert jobs._comic_plan_jobs[JOB]["planningCheckpoint"] == {"pages": []}

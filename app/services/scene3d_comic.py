@@ -166,10 +166,11 @@ def _locate(spec: dict, workspace: str, workspace_dir, index: int) -> dict:
     return {**spec, "path": image, "cutout_path": cutout}
 
 
-def _read_path(text: str, workspace: str, workspace_dir) -> Path:
+def _read_path(text: str, workspace: str, workspace_dir, uploads_first: bool = False) -> Path:
     """The studio doors' path rule, reported as this operation's ``missing_source``."""
     try:
-        return Path(resolve_source(text, workspace, workspace_dir=workspace_dir, kinds=ANY_PICTURE))
+        return Path(resolve_source(text, workspace, workspace_dir=workspace_dir, kinds=ANY_PICTURE,
+                                   uploads_first=uploads_first))
     except MediaPathNotAllowed:
         raise World3DSceneError("missing_source", f"missing_source:path not allowed: {Path(urlsplit(text).path).name}") from None
     except (FileNotFoundError, OSError):

@@ -613,7 +613,7 @@ export function VideoEditorPanel() {
   useOpenProductionMontage(activeWorkspace, applyMontage)
   const beginComicApply = useComicApplyGuard({
     workspace: activeWorkspace, setMontage, onMessage: message => setError(message),
-    content: [clips, projectName, resolution, fps, soundtrack, montage.layers, montage.ref?.file],
+    content: [clips, projectName, resolution, fps, soundtrack, montage.layers],
   })
   const [previewTime, setPreviewTime] = useState(0)
   const [playing, setPlaying] = useState(false)
