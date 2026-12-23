@@ -38,6 +38,8 @@ def _design(item: dict, data: dict) -> dict:
     if item.get("action") not in (None, "motion", "still") or "mood" in item or "recipe" in item:
         raise World3DSceneError("workshop_recipe", "LowPoly64 takes design, preset and motion or still")
     design = dict(item.get("design") or {})
+    if "puppet" in design or item.get("preset") in catalog.puppet_ids(data):
+        return _puppet(item, design, data)
     if preset := item.get("preset"):
         if design.get("template", preset) != preset:
             raise World3DSceneError("workshop_recipe", "Choose a single LowPoly64 template")
@@ -47,6 +49,19 @@ def _design(item: dict, data: dict) -> dict:
     if not any(design.get(key) for key in ("template", "parts", "program", "draw")):
         raise World3DSceneError("workshop_design", "Use a preset or a LowPoly64 design with draw, parts or a program")
     return {"design": design, "animate": item.get("action") != "still", **_surface(item, design, data)}
+
+
+def _puppet(item: dict, design: dict, data: dict) -> dict:
+    """A ready puppet by its id, or a new one from the card a text model wrote."""
+    catalog.need_puppets(data)
+    if {"finish", "subject"} & set(item) or item.get("action") == "motion":
+        raise World3DSceneError("workshop_recipe", "A puppet takes only a preset or design.puppet. It moves on its own")
+    if not design:
+        return {"puppet": {"preset": item["preset"]}}
+    card = design.get("puppet")
+    if set(design) != {"puppet"} or not isinstance(card, dict) or not isinstance(card.get("head"), dict) or item.get("preset"):
+        raise World3DSceneError("workshop_design", "Send design {puppet: card} on its own, with a head. Read catalog with guide puppet")
+    return {"puppet": {"card": card}}
 
 
 def _surface(item: dict, design: dict, data: dict) -> dict:

@@ -323,6 +323,7 @@
     "world3dNone": "Ninguna toma coincide con la búsqueda.",
     "world3dChosen": "Toma {{id}}. Escena {{scene}} revisión {{revision}}.\n{{lines}}",
     "workshopUnavailable": "Revisa la instalación local",
+    "workshopPuppets": "marionetas: {{ids}}",
     "workshopSaved": "Modelo 3D guardado en el espacio · {{file}}",
     "workshopStaged": "Plano editable {{id}} · revisión {{revision}}",
     "world3dReady": "Vídeo 3D {{label}}",

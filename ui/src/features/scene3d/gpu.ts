@@ -76,6 +76,8 @@ import { tintSprite } from './directionalLight.ts'
 import { createSplatMount, poseSplatMount, releaseSpark, studioFloorHiddenForSplat } from './splatItem.ts'
 import { paintImageFades } from './imageFade.ts'
 import { applySlotTilt } from './slotTilt'
+import { isPuppetPart, puppetOf } from './puppet/puppetActor'
+import { paintPuppets } from './puppet/puppetStage'
 
 export const CYLINDER_RADIUS = 12
 export const CYLINDER_HEIGHT = 18
@@ -413,6 +415,7 @@ export function placeSlot(
 function speechAssetsReady(gpu: SlotGpu | undefined, slot: Scene3DSlot): boolean {
   if (!slot.speech?.enabled) return true
   if (!slot.sourceUrl) throw new Error('Choose a 3D model before exporting a speech scene.')
+  if (puppetOf(gpu?.root)) return true
   if (slot.speech.facePack) {
     if (!slot.screen) throw new Error(FACE_PACK_SCREEN_ERROR)
     if (gpu?.facePack?.error) throw gpu.facePack.error
@@ -459,7 +462,8 @@ export function clipMatches(gpu: Pick<SlotGpu, 'clipKey' | 'animations'>, index:
 }
 
 function groundLoadedSlot(gpu: SlotGpu, slot: Scene3DSlot) {
-  if (slot.grounded && gpu.kind === 'model') {
+  // A puppet already stands on its own zero, and its bouncing must not push it into the air.
+  if (slot.grounded && gpu.kind === 'model' && !puppetOf(gpu.root)) {
     gpu.root.updateMatrixWorld(true)
     const bounds = new Box3().setFromObject(gpu.root, true)
     if (Number.isFinite(bounds.min.y)) gpu.root.position.y += slot.position[1] - bounds.min.y
@@ -472,6 +476,7 @@ function groundLoadedSlot(gpu: SlotGpu, slot: Scene3DSlot) {
 }
 
 function syncActorSpeech(world: GpuWorld, gpu: SlotGpu, slot: Scene3DSlot, sceneSeconds: number) {
+  if (puppetOf(gpu.root)) return
   const packed = Boolean(slot.speech?.facePack) && !slot.speech?.face
   const face = gpu.loaded && gpu.kind === 'model' && !packed ? speechFace(gpu.root, slot.speech) : undefined
   if (face) {
@@ -676,6 +681,7 @@ export function paintWorld(world: GpuWorld, document: Scene3DDocument, sceneSeco
   })
   world.camera.updateProjectionMatrix()
   world.camera.updateMatrixWorld()
+  paintPuppets(world, posedSlots, world.camera.position.toArray(), sceneSeconds)
   paintWorldSfx(world, document, sceneSeconds, posedSlots)
   if (!studioFloorHiddenForSplat(document.slots) && world.spark) releaseSpark(world)
   renderFrame(world, document, sceneSeconds)
@@ -761,7 +767,7 @@ function toonTargets(world: GpuWorld, document: Scene3DDocument, sceneSeconds: n
   for (const slot of document.slots) {
     const root = slot.media === 'model3d' ? world.slots.get(slot.id)?.root : undefined
     // A model that is still materializing gets no ink: its hull would show the whole silhouette early.
-    if (root) targets.push({ root, outline: !slot.appearance || sceneSeconds >= slot.appearance.start + slot.appearance.duration })
+    if (root && !puppetOf(root)) targets.push({ root, outline: !slot.appearance || sceneSeconds >= slot.appearance.start + slot.appearance.duration })
   }
   return targets
 }
@@ -832,7 +838,8 @@ export function applyGlowBlending(root: Object3D) {
 
 function applyMeshShadows(root: Object3D, enabled: boolean, cast: boolean) {
   root.traverse((child: Object3D) => {
-    if (!(child instanceof Mesh)) return
+    // Cloth sets its own shadow: only the skin under the fibres casts one.
+    if (!(child instanceof Mesh) || isPuppetPart(child)) return
     child.castShadow = enabled && cast
     child.receiveShadow = enabled
   })

@@ -35,6 +35,8 @@
     "src/features/sceneTemplates/musicMotionCatalog.ts": "Pending (2026-10-13): only tests reach it. Recommendation: delete. Candidate-only rows; app/shared/scene_templates.json stays the source.",
     "src/i18n/animatorLabels.ts": "Tooling: ui/scripts/scene-template-review.mjs imports it; not app code.",
     "src/lib/lyricsLanguageGuard.ts": "Pending (2026-10-13): only tests reach it. Recommendation: delete. A TypeScript mirror of app/services/lyrics_language.py; the server guard is the one that runs.",
-    "src/lib/templateCatalog.ts": "Tooling: ui/scripts/eval-selection.mjs imports it; not app code."
+    "src/lib/templateCatalog.ts": "Tooling: ui/scripts/eval-selection.mjs imports it; not app code.",
+    "src/vendor/lowpoly-puppets/LICENSE": "The ISC licence of the copied puppet code must stay beside it.",
+    "src/vendor/lowpoly-puppets/README.md": "Says where the puppet code comes from and its checksums; ui/tests/puppetActor.test.ts reads it."
   }
 }

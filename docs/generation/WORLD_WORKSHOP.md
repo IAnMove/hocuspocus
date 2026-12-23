@@ -15,6 +15,9 @@ no necesita Godot ni Node.js.
   editar. Pulsa **Añadir al plano** para construirlas. Si se rechazan, **Corregir el dibujo**
   le devuelve el motivo. **Copiar instrucciones para otro chat** sirve para usar cualquier
   otro modelo y pegar su respuesta. El resultado es un modelo quieto. Necesita LowPoly64 0.10.
+- **Marioneta** añade un muñeco de espuma y pelo que respira, mueve los brazos, mira y
+  habla. Elige uno de los que trae LowPoly64, o **Describir una nueva** para que el modelo
+  de texto escriba su ficha. Se explica en [Marionetas](#marionetas).
 - **Acabado** cambia cómo se pinta un objeto de LowPoly64. **Ilustrado (PS2+)** es el más
   equilibrado para dibujos. **Metal y brillo (PS3)** luce con luz de entorno. Un objeto del
   catálogo conserva su aspecto con **Original**.
@@ -31,6 +34,30 @@ Los modelos, las texturas y el movimiento quedan en archivos del espacio. Si
 desconectas las herramientas, conservas lo creado. El montaje es geometría 3D
 editable y se puede rodar desde otros ángulos sin generar fotogramas con IA.
 
+## Marionetas
+
+El modelo guardado es un GLB normal con la forma de espuma, más la ficha de la marioneta.
+Vídeo 3D cose con esa ficha la tela, el pelo y la boca y mueve el muñeco. Otros programas
+solo ven la forma lisa. Funciona igual en el editor y al exportar, y no necesita LowPoly64
+instalado una vez creado el modelo.
+
+- **Voz:** en **Voz y sincronía labial** elige el audio. La boca se abre con la voz. No hay
+  que colocar labios ni cara. Los agentes usan `world3d.scene.talk` sin `kit_id`.
+- **Mirada:** **Mira a** elige la cámara, el frente u otro objeto. Sin elegir, mira a quien
+  esté hablando. En `world3d.scene.patch` es el campo `gaze`.
+- **Encuadre:** no tiene piernas y no camina. Enséñala de cintura para arriba o detrás de
+  una mesa o un muro.
+- **Coste:** el pelo es lo más caro de dibujar. Sin tarjeta gráfica, un fotograma con dos
+  marionetas a 960 × 540 tardó entre uno y tres segundos.
+
+### Qué personaje usar
+
+| Necesitas | Usa | Habla | Camina |
+| --- | --- | --- | --- |
+| Diálogo cercano con mucho carácter | Marioneta | Sí, con cualquier audio | No |
+| Un actor de cuerpo entero | Skell, o tus personajes 3D de [Character Creator](../character-kits/HOWUSEIT.md) | Con un Character Kit o labios colocados | Sí |
+| Un objeto o un figurante que no existe en el catálogo | Dibujar objeto | No | No |
+
 ## Conectar los programas una vez
 
 Hazlo en el servidor con el entorno Python de HocusPocus activo, desde la raíz de la
@@ -40,7 +67,7 @@ en este equipo. Estas versiones se han probado en Linux.
 
 | Herramienta | Versión probada | Preparación |
 | --- | --- | --- |
-| LowPoly64 | `94cdd5d` (0.10.0) con Node.js 24. Con `791ab2c` funciona todo salvo el dibujo y los acabados | Dentro de su carpeta, ejecuta `npm ci --ignore-scripts`. Deben existir `object-api.js` y Three.js. |
+| LowPoly64 | `7f57e58` con Node.js 24. Con `94cdd5d` (0.10.0) funciona todo salvo las marionetas. Con `791ab2c` faltan además el dibujo y los acabados | Dentro de su carpeta, ejecuta `npm ci --ignore-scripts`. Deben existir `object-api.js` y Three.js. |
 | skell_characters | `b897e1a` con Godot 4.7.2 | Abre el proyecto en Godot una vez para importar sus recursos. También puedes usar `godot --headless --editor --path /ruta/skell_characters --import --quit`. |
 
 Los proyectos y los ejecutables se instalan por separado. Conviene usar copias si
@@ -84,7 +111,7 @@ el mismo identificador o consulta `world3d.receipt`. Usa un identificador nuevo 
 
 | Operación | Uso | Resultado que se debe comprobar |
 | --- | --- | --- |
-| `world3d.workshop.catalog` | Opcionalmente filtra por `source`. Con `guide` (`object`, `actor` o `set`) devuelve solo las instrucciones de dibujo. | `providers`, `available`, `presets[].id`, `actions`, `moods`, `styles`, `shapes`, `components`, `settings`, `lights` y `framings` según el proveedor. |
+| `world3d.workshop.catalog` | Opcionalmente filtra por `source`. Con `guide` (`object`, `actor`, `set` o `puppet`) devuelve solo las instrucciones para escribir el dibujo o la ficha. | `providers`, `available`, `presets[].id`, `actions`, `moods`, `styles`, `shapes`, `components`, `puppets`, `settings`, `lights` y `framings` según el proveedor. |
 | `world3d.workshop.make` | Un solo modelo. Usa los campos de un elemento sin `id`, `position`, `to` ni `yaw`. | `model.file`, `slot` y `binding`. Para adjuntarlo a una toma, da un `object_id` libre a la copia de `binding` y úsala en `world3d.scene.patch`. |
 | `world3d.workshop.compose` | Crea una toma nueva con `items`. | `scene.sceneId`, `scene.revision`, `scene.document`, `scene.pending`, `models`, `warnings` y `scene.warnings`. |
 | `world3d.scene.patch` | Cambia encuadre, movimientos, sonido o efectos con `scene_id` y `base_revision`. | Conserva la nueva revisión. Un conflicto 409 exige leer el estado actual. |

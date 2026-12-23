@@ -639,6 +639,7 @@
         "tests/test_lips_creator.py",
         "tests/test_lips_creator_commands.py",
         "tests/test_world3d_templates.py",
+        "tests/test_world3d_puppet.py",
         "tests/test_world3d_talk.py",
         "tests/test_world3d_motionlab.py",
         "tests/test_series_episode_replace.py",
@@ -1597,8 +1598,15 @@
     {
       "prefix": "app/services/world_workshop/",
       "paths": [
+        "tests/test_world3d_puppet.py",
         "tests/test_world_workshop.py",
         "tests/test_world_workshop_models.py"
+      ]
+    },
+    {
+      "prefix": "app/services/world3d_puppet.py",
+      "paths": [
+        "tests/test_world3d_puppet.py"
       ]
     },
     {

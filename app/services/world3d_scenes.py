@@ -45,7 +45,7 @@ from services.world3d_template_catalog import World3DTemplateError, require_card
 _ROOT = Path(__file__).resolve().parents[2]
 _EDITS = "world3d-edits"
 _COMPILED: dict[str, dict] = {}
-_SLOT_FIELDS = {"setItem", "imageLook", "billboard", "sourceUrl", "sourceRef", "clip", "clipPlayback", "position", "rotationX", "rotationY", "rotationZ", "scale", "motion", "grounded", "media", "splat"}
+_SLOT_FIELDS = {"setItem", "imageLook", "billboard", "sourceUrl", "sourceRef", "clip", "clipPlayback", "position", "rotationX", "rotationY", "rotationZ", "scale", "motion", "grounded", "media", "splat", "gaze"}
 _MAX_SLOTS = 24
 _ADDED_MEDIA = ("model3d", "image", "splat")
 _SCREEN_SOURCE_FIELDS = {"sourceUrl", "sourceRef"}
@@ -104,7 +104,7 @@ SCENE_TRACK_PREFIX = "scene-"
 
 def _set_soundtrack(document: dict, tracks, workspace: str) -> None:
     """Replace the scene's own tracks (``scene-*``: ambience, stinger, music); talk tracks and others stay."""
-    from services.world3d_talk import TalkError, _audio
+    from services.world3d_talk import TalkError, line_audio
     if not isinstance(tracks, list) or len(tracks) > 32:
         raise World3DSceneError("invalid_soundtrack", "soundtrack must be a list of at most 32 tracks")
     kept = [track for track in document.get("soundtrack") or [] if not str(track.get("id", "")).startswith(SCENE_TRACK_PREFIX)]
@@ -113,7 +113,7 @@ def _set_soundtrack(document: dict, tracks, workspace: str) -> None:
         if not isinstance(track, dict) or not isinstance(track.get("id"), str) or not track["id"].startswith(SCENE_TRACK_PREFIX):
             raise World3DSceneError("invalid_soundtrack", f"soundtrack[{index}] needs an id starting with {SCENE_TRACK_PREFIX}")
         try:
-            audio = _audio(track, index, workspace)
+            audio = line_audio(track, index, workspace)
         except TalkError as error:
             raise World3DSceneError("invalid_soundtrack", str(error)) from error
         if audio is None:
@@ -375,11 +375,19 @@ def _talk_pose(slot, changes) -> str:
 
 
 def talk_scene(workspace: str, scene_id: str, workspace_dir, changes: dict, base_revision: int) -> dict:
-    """Make an image object talk with a Character Kit: pose, mouths by cue, blink, and each line's audio."""
+    """Make an image object talk with a Character Kit: pose, mouths by cue, blink, and each line's audio. A foam puppet needs no kit."""
+    from services import world3d_puppet
     from services.world3d_talk import TalkError, apply_talk
     record = _read(workspace, scene_id, workspace_dir)
     if type(base_revision) is not int or base_revision != record["revision"]:
         raise World3DSceneError("revision_conflict", "The scene changed since this revision. Reload before editing.", 409)
+    slot = _target(record["document"]["slots"], changes)
+    if "kit_id" not in changes and world3d_puppet.is_puppet(slot, workspace, workspace_dir):
+        try:
+            talked = world3d_puppet.apply_talk(slot, changes.get("lines"), workspace=workspace)
+        except TalkError as error:
+            raise World3DSceneError(error.code, str(error), error.status) from error
+        return _talked(workspace, scene_id, record, workspace_dir, talked)
     kit_id = changes.get("kit_id")
     folder = str(workspace_dir(workspace))
     kit = (read_character_kit_library(folder).get("kits") or {}).get(kit_id) if isinstance(kit_id, str) else None
@@ -394,13 +402,16 @@ def talk_scene(workspace: str, scene_id: str, workspace_dir, changes: dict, base
     if kit is None:
         raise World3DSceneError("unknown_kit", f"unknown_kit:{kit_id}", 404)
     document = record["document"]
-    slot = _target(document["slots"], changes)
     pose = _talk_pose(slot, changes)
     try:
         talked = apply_talk(document, slot, kit, changes.get("lines") or [], workspace=workspace,
                             pose=str(pose), blink=changes.get("blink") is not False)
     except TalkError as error:
         raise World3DSceneError(error.code, str(error), error.status) from error
+    return _talked(workspace, scene_id, record, workspace_dir, talked)
+
+
+def _talked(workspace: str, scene_id: str, record: dict, workspace_dir, talked: dict) -> dict:
     record["revision"] += 1
     # No cue means the mouth never moves; usually audio.mouth_cues failed (Rhubarb missing) and its caller passed nothing on.
     record["warnings"] = [] if talked["cues"] else ["talk_no_cues"]

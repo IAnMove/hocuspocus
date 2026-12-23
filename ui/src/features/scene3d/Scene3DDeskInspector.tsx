@@ -21,6 +21,7 @@ import { Scene3DSlotCard } from './Scene3DSlotCard'
 import { Scene3DTransformPanel } from './Scene3DTransformPanel'
 import { SceneObjectInspector } from './SceneObjectInspector.tsx'
 import { Scene3DSpeakerControls } from './speech/Scene3DSpeakerControls'
+import { PuppetGaze } from './puppet/PuppetGaze'
 import { Scene3DSpeechSelector } from './speech/Scene3DSpeechSelector'
 import { Scene3DSpeechStatus } from './speech/Scene3DSpeechStatus'
 import { Scene3DSoundtrackControls } from './speech/Scene3DSoundtrackControls'
@@ -82,6 +83,7 @@ function Scene3DDeskStatus({ model }: { model: Scene3DDeskModel }) {
 function Scene3DDeskObject({ model, slot }: { model: Scene3DDeskModel; slot: Scene3DSlot }) {
   const { t } = useUiTranslation('scene3d')
   const { t: editorT } = useUiTranslation('scene3dEditor')
+  const puppet = model.screenTargets[slot.id]?.puppet ?? false
   return (
     <div className="space-y-3">
       <Scene3DTransformPanel
@@ -93,7 +95,10 @@ function Scene3DDeskObject({ model, slot }: { model: Scene3DDeskModel; slot: Sce
         onChange={patch => model.applyScene(current => patchScene3DSlot(current, slot.id, patch))}
         onReset={model.resetSelectedPose}
       />
+      {puppet && <PuppetGaze slot={slot} slots={model.sceneDoc.slots} locked={model.editingLocked}
+        onChange={gaze => model.applyScene(current => patchScene3DSlot(current, slot.id, { gaze }))} />}
       <Scene3DSlotCard
+        puppet={puppet}
         slot={slot}
         selected
         catalogs={model.catalogs}
@@ -131,6 +136,7 @@ function Scene3DDeskObject({ model, slot }: { model: Scene3DDeskModel; slot: Sce
           key={`${model.workspace}/${model.generation}/${slot.id}/${slot.sourceUrl}`}
           slot={slot}
           workspace={model.workspace}
+          puppet={puppet}
           disabled={model.editingLocked}
           onPick={() => { model.setPlaying(false); model.setPickTarget(`${model.generation}/${slot.id}/${slot.sourceUrl}`) }}
           calibrate={profile => model.stageRef.current?.facePlacement?.(slot.id, profile)}

@@ -47,3 +47,29 @@ test('describing an object fills in the drawing, and a refused one can be correc
     cleanup()
   }
 })
+
+test('describing a puppet asks for the puppet guide and fills in its card', async () => {
+  const { render, screen, fireEvent, cleanup, waitFor } = await import('@testing-library/react')
+  const { WorldWorkshopDrawing } = await import('../src/features/scene3d/WorldWorkshopDrawing.tsx')
+  const original = globalThis.fetch
+  const asked: Array<Record<string, unknown>> = []
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    asked.push(JSON.parse(String(init?.body)))
+    return new Response(JSON.stringify(String(url).endsWith('/llm/generate') ? { text: '{"name":"Ramiro"}' } : { result: { guide: 'Card.' } }), { status: 200 })
+  }) as typeof fetch
+  function Host() {
+    const [form, set] = useState({ mode: 'puppet', puppet: '', idea: '', drawing: '{"draw":[]}', card: '', subject: 'object', finish: '' } as WorkshopForm)
+    return <WorldWorkshopDrawing form={form} onChange={set} workspace="demo" problem="" />
+  }
+  try {
+    render(<Host />)
+    fireEvent.change(screen.getByTestId('workshop-idea'), { target: { value: 'A fox' } })
+    fireEvent.click(screen.getByTestId('workshop-write'))
+    await waitFor(() => assert.equal((screen.getByTestId('workshop-drawing') as HTMLTextAreaElement).value, '{"name":"Ramiro"}'))
+    assert.deepEqual(asked[0].input, { workspace: 'demo', guide: 'puppet' })
+    assert.equal(asked[1].system_prompt, 'Card.')
+  } finally {
+    globalThis.fetch = original
+    cleanup()
+  }
+})

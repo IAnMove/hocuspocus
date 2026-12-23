@@ -51,7 +51,7 @@ def _phonetic_state(phonetic: str, mapping: dict | None, mouths: dict[str, str])
     return FALLBACK.get(state, "closed") if FALLBACK.get(state) in mouths else ""
 
 
-def _number(value: Any, label: str, low: float = 0.0, high: float = 600.0) -> float:
+def number(value: Any, label: str, low: float = 0.0, high: float = 600.0) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= float(value) <= high:
         raise TalkError("invalid_line", f"{label} must be a number between {low:g} and {high:g}")
     return float(value)
@@ -61,7 +61,7 @@ CUE_DOC = ("A cue is {start, end, value} in seconds from its line's start, as au
            "letter A-H or X, or a phonetic name (rest, M, I, E, A, O, U, F, L). Anything else is refused.")
 
 
-def _sound(cue, label: str, mapping: dict | None) -> str:
+def cue_sound(cue, label: str, mapping: dict | None = None) -> str:
     """The cue's sound name; a cue that is not ``{start, end, value}`` or names no known sound is refused."""
     if not isinstance(cue, dict):
         raise TalkError("invalid_cue", f"{label} is not an object; {CUE_DOC}")
@@ -72,13 +72,13 @@ def _sound(cue, label: str, mapping: dict | None) -> str:
 
 
 def _line_cues(line: dict, index: int, mapping: dict | None, mouths: dict[str, str]) -> list[dict]:
-    start = _number(line.get("start", 0), f"lines[{index}].start")
+    start = number(line.get("start", 0), f"lines[{index}].start")
     raw = line.get("cues") if isinstance(line.get("cues"), list) else (line.get("mouthCues") or [])
     cues = []
-    for number, cue in enumerate(raw if isinstance(raw, list) else []):
-        label = f"lines[{index}].cues[{number}]"
-        sound = _sound(cue, label, mapping)
-        begin, end = _number(cue.get("start"), f"{label}.start"), _number(cue.get("end"), f"{label}.end")
+    for place, cue in enumerate(raw if isinstance(raw, list) else []):
+        label = f"lines[{index}].cues[{place}]"
+        sound = cue_sound(cue, label, mapping)
+        begin, end = number(cue.get("start"), f"{label}.start"), number(cue.get("end"), f"{label}.end")
         if end < begin:
             raise TalkError("invalid_cue", f"{label} ends ({end:g} s) before it starts ({begin:g} s); {CUE_DOC}")
         state = (_phonetic_state if "viseme" in cue and "value" not in cue and "shape" not in cue else kit_state)(sound, mapping, mouths)
@@ -207,7 +207,7 @@ def talk_block(kit: dict, lines: list[dict], *, pose: str = "base", duration: fl
     return {**talk, **(_blink(kit, anchors, duration) if blink and anchors.get("blink") is not False else {})}
 
 
-def _audio(line: dict, index: int, workspace: str) -> dict | None:
+def line_audio(line: dict, index: int, workspace: str) -> dict | None:
     audio = line.get("audio")
     if audio is None:
         return None
@@ -239,10 +239,10 @@ def _replace_tracks(document: dict, prefix: str, lines: list[dict], workspace: s
     tracks = [track for track in document.get("soundtrack") or [] if not belongs_to_object(track)]
     added = []
     for index, line in enumerate(lines):
-        audio = _audio(line, index, workspace)
+        audio = line_audio(line, index, workspace)
         if audio:
             added.append({"id": f"{prefix}{index}", "audio": audio, "start": round(float(line.get("start") or 0), 3),
-                          "offset": 0, "gain": _number(line.get("gain", 1), "gain", 0, 1)})
+                          "offset": 0, "gain": number(line.get("gain", 1), "gain", 0, 1)})
     if len(tracks) + len(added) > 32:
         raise TalkError("too_many_tracks", "A Video 3D scene holds at most 32 soundtrack tracks")
     if tracks or added or document.get("soundtrack") is not None:

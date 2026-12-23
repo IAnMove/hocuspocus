@@ -10,6 +10,9 @@ from services.world3d_scenes import World3DSceneError
 from services.world_workshop.gltf import Model, linear
 
 
+PUPPET = "hocusPuppet"
+
+
 @dataclass(frozen=True)
 class Product:
     data: bytes
@@ -61,10 +64,26 @@ def _exported(report: dict, data: bytes) -> Product:
                    (clip.duration_seconds or 0.0) if clip else 0.0)
 
 
+def _puppet(name: str, report: dict) -> Product:
+    """The plain foam shape, standing on the floor, with the card Video 3D sews the living puppet from."""
+    model = Model(name)
+    material = model.material("Foam")
+    floor = min(point[1] for part in report["pieces"] for point in part["vertices"])
+    corners = []
+    for part in report["pieces"]:
+        points = np.array(part["vertices"], dtype=np.float32) - np.array([0, floor, 0], dtype=np.float32)
+        corners += [points.min(axis=0), points.max(axis=0)]
+        model.mesh(part["id"], points, part["normals"], part["triangles"], part["colors"], material)
+    model.document["scenes"][0]["extras"] = {PUPPET: {**report["puppet"], "floor": floor}}
+    return Product(model.glb(), np.ptp(corners, axis=0).tolist(), sum(len(part["triangles"]) for part in report["pieces"]))
+
+
 def lowpoly(name: str, report: dict, data: bytes = b"") -> Product:
     if report.get("error"):
         reasons = "; ".join(filter(None, map(_reason, report.get("issues") or [])))
         raise World3DSceneError("workshop_design", f"Check the LowPoly64 recipe. {reasons}".strip())
+    if report.get("puppet"):
+        return _puppet(name, report)
     if report.get("glb"):
         return _exported(report, data)
     model = Model(name)

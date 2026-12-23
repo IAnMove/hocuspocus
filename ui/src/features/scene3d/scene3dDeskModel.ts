@@ -41,7 +41,7 @@ export type Scene3DDeskModel = {
   modelItems: ApiOutput[]
   imageItems: ApiOutput[]
   videoItems: ApiOutput[]
-  screenTargets: Record<string, { meshes: string[]; nodes: string[] }>
+  screenTargets: Record<string, { meshes: string[]; nodes: string[]; puppet: boolean }>
   keepAssets: boolean
   selectedUserTemplateId?: string
   clipIssue: string | null
@@ -63,7 +63,7 @@ export type Scene3DDeskModel = {
   setPickTarget: Dispatch<SetStateAction<string | undefined>>
   setSelectedWorldSfxId: Dispatch<SetStateAction<string | undefined>>
   setCatalogs: Dispatch<SetStateAction<Record<string, Scene3DClipCatalogEntry[]>>>
-  setScreenTargets: Dispatch<SetStateAction<Record<string, { meshes: string[]; nodes: string[] }>>>
+  setScreenTargets: Dispatch<SetStateAction<Record<string, { meshes: string[]; nodes: string[]; puppet: boolean }>>>
   setSpeechOpen: Dispatch<SetStateAction<boolean>>
   exportScene: () => void
   abortExport: () => void

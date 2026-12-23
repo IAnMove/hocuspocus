@@ -72,6 +72,7 @@ export function normalizeScene3DSlot(slot: Scene3DSlot): Scene3DSlot {
     ...tiltField(slot.rotationX, 'rotationX'), ...tiltField(slot.rotationZ, 'rotationZ'),
     inPlace: slot.inPlace === true ? true : undefined,
     performance: parsePerformance(slot.performance),
+    ...(typeof slot.gaze === 'string' && slot.gaze && slot.gaze.length <= 120 ? { gaze: slot.gaze } : { gaze: undefined }),
     rhythm: parseSlotRhythm(slot.rhythm),
   }
   const clips = next.media === 'model3d' ? parseClipCues(slot.clips) : undefined
