@@ -52,7 +52,7 @@ function Plan({ plan, left, states, busy, waiting, onToggle, onSave }: {
       <ul>{plan.unassigned.map(item => <li key={item.name}>{item.name}: {t(`folderImport.reasons.${item.reason}`)}</li>)}</ul>
     </details>}
     {plan.people.length > 0 && <button type="button" disabled={busy || !waiting} title={reason} className={`${button} border-violet-400/50 bg-violet-500/20`} onClick={onSave}>
-      {busy && <Loader2 size={14} className="animate-spin" />}{waiting ? t('folderImport.save', { count: waiting }) : t('folderImport.done')}
+      {busy && <Loader2 size={14} className="animate-spin" />}{reason ?? t('folderImport.save', { count: waiting })}
     </button>}
   </>
 }

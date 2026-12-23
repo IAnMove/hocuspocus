@@ -245,6 +245,13 @@ def test_importing_the_folder_again_adds_nothing_and_the_plan_says_what_needs_no
     assert set(rosa["have"]) == {"Rosa.png", "Rosa favorita.png", "Rosa_busto.glb", "Rosa modelo.glb"}
 
 
+def test_a_recording_kept_as_a_file_keeps_the_name_the_user_gave_it(space):
+    root, ctx = space
+    files = [{"name": "Rosa_voz.wav", "url": Uploads(root)(_tone, ".wav", 1)}]
+    person = import_characters({"workspace": "serie", "files": files}, ctx)["people"][0]
+    assert person["warnings"][0]["code"] == "voice_unusable" and _kit(root, "rosa")["files"][0]["name"] == "Rosa_voz.wav"
+
+
 def test_one_bad_file_only_fails_its_own_person(space):
     root, ctx = space
     done = import_characters({"workspace": "serie", "files": [{"name": "Leo.png", "url": "/api/v1/uploads/gone.png"},

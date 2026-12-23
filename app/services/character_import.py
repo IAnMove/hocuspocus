@@ -184,9 +184,10 @@ def _favorite(photos: list[NamedFile], details: dict[str, Any]) -> str | None:
     return wanted or next((item.entry["url"] for item in photos if item.role == "favorite"), None)
 
 
-def _import_one(body: dict[str, Any], plan: dict[str, Any], missing: list[str], ctx: CreateContext) -> dict[str, Any]:
+def _import_one(body: dict[str, Any], group: Group, plan: dict[str, Any], missing: list[str], ctx: CreateContext) -> dict[str, Any]:
     try:
-        made = add_to_character(body, ctx)
+        names = {entry["url"]: entry["name"] for entry in map(_file, (item for item in group.files if item.entry.get("url")))}
+        made = add_to_character(body, ctx, names)
     except CharacterCreateError as exc:
         return {**plan, "status": "failed", "error": str(exc)}
     skipped = [name for name in missing if name not in plan.get("have", [])]
@@ -236,7 +237,7 @@ def _import_person(group: Group, own: dict[str, Any], library: dict[str, Any], r
         body = _add_request(group, places, own, request, kit, ctx, missing)
     except (OSError, ValueError) as exc:   # an upload that is gone: this person only
         return {**plan, "status": "failed", "error": str(exc)}
-    return _import_one(body, plan, missing, ctx)
+    return _import_one(body, group, plan, missing, ctx)
 
 
 def import_characters(request: dict[str, Any], ctx: CreateContext) -> dict[str, Any]:

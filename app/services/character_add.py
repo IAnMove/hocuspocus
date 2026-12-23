@@ -42,6 +42,7 @@ class Prepared:
     voice: dict[str, Any] | None = None
     voice_report: dict[str, Any] | None = None
     warnings: list[dict[str, str]] = field(default_factory=list)
+    names: dict[str, str] = field(default_factory=dict)   # what the user called each URL
 
 
 @dataclass
@@ -239,7 +240,8 @@ def _merge(kit: dict[str, Any], request: dict[str, Any], ready: Prepared, worksp
     extra = _add_models(kit, ready, replace, ctx, added)
     warnings = [_warning("model_kept", "The character already has this 3D model, so the new one is kept among the files. "
                                        "Send replace: true to change it.")] if extra and not replace else []
-    _add_files(kit, [*ready.files, *extra], ctx, added)
+    named = [{"name": ready.names[entry["url"]], **entry} if entry["url"] in ready.names else entry for entry in [*ready.files, *extra]]
+    _add_files(kit, named, ctx, added)
     warnings += _add_texts(kit, request, replace, added)
     kind = _person_kind(request)
     if kind and kind != kit.get("personKind") and (replace or not kit.get("personKind")):
@@ -267,8 +269,9 @@ def _new_kit(name: str, library: dict[str, Any], request: dict[str, Any], identi
     return {**_kit(new_character_id(name, library["kits"]), name, {"style": _style(request)}, [], None), "identityId": identity}
 
 
-def add_to_character(request: dict[str, Any], ctx: CreateContext) -> dict[str, Any]:
-    """Make the person or complete it. See the module text for what «add» means for each field."""
+def add_to_character(request: dict[str, Any], ctx: CreateContext, names: dict[str, str] | None = None) -> dict[str, Any]:
+    """Make the person or complete it. See the module text for what «add» means for each field. ``names`` gives the
+    original file name of an upload, for a recording or a model that ends up among the files."""
     if not isinstance(request, dict):
         raise CharacterCreateError("The body must be a JSON object")
     workspace = _workspace(request, ctx)
@@ -277,6 +280,7 @@ def add_to_character(request: dict[str, Any], ctx: CreateContext) -> dict[str, A
     name = _name(request) if request.get("name") or not request.get("kitId") else ""
     current = _target(library, request, name)
     ready = _prepare(request, current, workspace, name or str((current or {}).get("name") or ""), ctx)
+    ready.names = names or {}
     identity = uuid.uuid4().hex
     for _attempt in range(_TRIES):
         library = read_character_kit_library(folder)
