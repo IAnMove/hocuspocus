@@ -255,8 +255,7 @@ def _publish_generic_legacy_task(record: dict, adapter: str) -> dict | None:
         acquired_resources=list(record.get("acquired_resources") or []),
         backend_job_id=legacy_id,
         cancelable=(status in {"created", "queued", "waiting_resource", "running"}
-                    and str(record.get("status") or "").lower() != "cancelling"
-                    and adapter != "comic-plan"),
+                    and str(record.get("status") or "").lower() != "cancelling"),
         resumable=resumable, recoverable=resumable,
         error=({"message": str(record.get("error")), "retryable": resumable} if record.get("error") else None),
         result_refs=list(record.get("output_files") or (

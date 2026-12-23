@@ -63,7 +63,10 @@ export function discardFinishedRegeneration(key: string): void {
 /** An interrupted watch keeps the job: the provider may still be drawing it. */
 async function stillRunning(provider: string | undefined, jobId: string): Promise<boolean> {
   try {
-    const job = provider === 'minimax' ? await api.fetchMiniMaxImageJob(jobId) : await api.fetchJobStatus(jobId)
+    const read: Record<string, (id: string) => Promise<{ status: string }>> = {
+      minimax: api.fetchMiniMaxImageJob, maestro: api.fetchJobStatus,
+    }
+    const job = await read[provider || 'maestro'](jobId)
     return !['completed', 'failed', 'cancelled', 'interrupted'].includes(job.status)
   } catch (error) {
     return !/not found|404/i.test((error as Error).message)

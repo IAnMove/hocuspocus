@@ -1,3 +1,4 @@
+import i18n from '../../i18n'
 import { toPng } from 'html-to-image'
 import { jsPDF } from 'jspdf'
 import JSZip from 'jszip'
@@ -30,7 +31,7 @@ async function loadCapturedImage(dataUrl: string) {
   image.decoding = 'sync'
   await new Promise<void>((resolve, reject) => {
     image.onload = () => resolve()
-    image.onerror = () => reject(new Error('Could not decode the captured comic page'))
+    image.onerror = () => reject(new Error(i18n.t('comics:messages.captureDecode')))
     image.src = dataUrl
   })
   return image
@@ -48,7 +49,7 @@ function cropPanelFromPage(
   canvas.width = Math.max(1, Math.round(panel.width * scaleX))
   canvas.height = Math.max(1, Math.round(panel.height * scaleY))
   const context = canvas.getContext('2d')
-  if (!context) throw new Error('Canvas is unavailable while capturing the comic')
+  if (!context) throw new Error(i18n.t('comics:messages.captureCanvas'))
   context.drawImage(
     pageImage,
     Math.round(panel.x * scaleX),
@@ -75,7 +76,7 @@ export async function captureComicPage(pixelRatio = 1): Promise<string> {
   await nextPaint()
   try {
     const node = document.getElementById('maestro-comic-page')
-    if (!node) throw new Error('Comic page is not mounted')
+    if (!node) throw new Error(i18n.t('comics:messages.captureNoPage'))
     return await toPng(node, {
       pixelRatio,
       cacheBust: true,
@@ -158,7 +159,7 @@ export async function forEachComicPanelCapture(
         .filter((element): element is ComicPanelElement => element.type === 'panel' && !element.parentId)
         .sort((a, b) => a.zIndex - b.zIndex)
       const pageNode = document.getElementById('maestro-comic-page')
-      if (!pageNode) throw new Error(`Comic page ${pageIndex + 1} is not mounted`)
+      if (!pageNode) throw new Error(i18n.t('comics:messages.captureNoPageNumber', { page: pageIndex + 1 }))
       await waitForComicMedia(pageNode)
       const letteringIds = new Set(
         page.elements

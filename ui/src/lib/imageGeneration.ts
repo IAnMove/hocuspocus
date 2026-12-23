@@ -1,4 +1,5 @@
 /** Submit one Studio or MiniMax image request and observe its original job. */
+import i18n from '../i18n'
 import * as api from '../api/client'
 import { isGenerationJobSettled } from './generationJobState'
 import { getModelMode, useStore, type AppState } from '../stores/useStore'
@@ -159,7 +160,7 @@ async function resolveImageReferences(references: string[], options: LocalImageO
     if (options.canonicalReferences) paths.push(source)
     else {
       const response = await fetch(source, { signal: options.signal })
-      if (!response.ok) throw new Error('The selected identity reference is no longer available')
+      if (!response.ok) throw new Error(i18n.t('comics:messages.referenceGone'))
       const blob = await response.blob()
       throwIfImageObservationAborted(options.signal)
       const uploaded = await api.uploadImage(new File(
@@ -240,7 +241,7 @@ async function prepareLocalImageReferences(
 
 function selectedImageModel(maestro: AppState, modelType?: string): string {
   const selected = modelType || maestro.selectedModelPerMode.image || maestro.params.model_type
-  if (!selected) throw new Error('Select an image model in HocusPocus first')
+  if (!selected) throw new Error(i18n.t('comics:messages.selectModel'))
   const model = maestro.models.find(item => item.model_type === selected)
   if (model && getModelMode(model.model_type, model.family) !== 'image') {
     throw new Error(`"${selected}" is a video model. Select a HocusPocus image model or MiniMax`)
@@ -301,14 +302,14 @@ async function readImageStatus<T>(
     } catch (error) {
       throwIfImageObservationAborted(signal)
       onPollRetry?.(failures + 1, (error as Error).message)
-      if (failures + 1 >= 20) throw new Error(`Could not reconnect to ${label}. The job ID was preserved`)
+      if (failures + 1 >= 20) throw new Error(i18n.t('comics:messages.reconnect', { label }))
     }
   }
 }
 
 async function watchLocalImage(initial: ImageTaskIdentity, options: LocalImageOptions) {
   const jobId = validIdentityValue(initial.jobId)
-  if (!jobId) throw new Error('HocusPocus did not return an image job ID')
+  if (!jobId) throw new Error(i18n.t('comics:messages.noJobId'))
   if (!options.existingJobId) options.onJobSubmitted?.(jobId)
   let identity = initial
   for (;;) {
@@ -325,7 +326,7 @@ async function watchLocalImage(initial: ImageTaskIdentity, options: LocalImageOp
     }
     if (status.status === 'completed') {
       const path = status.output_files.find(value => /\.(png|jpe?g|webp)$/i.test(value))
-      if (!path) throw new Error('Image job completed without an image')
+      if (!path) throw new Error(i18n.t('comics:messages.noImage'))
       return { name: fileName(path), identity }
     }
   }
@@ -362,7 +363,7 @@ export async function persistMiniMaxSubjectReference(
     const url = new URL(reference, 'http://reference.invalid')
     const entries = [...url.searchParams.entries()]
     if (url.hash || entries.some(([key, value]) => key !== 'workspace' || value !== workspace) || entries.length > 1) {
-      throw new Error('MiniMax identity reference must belong to the requested workspace')
+      throw new Error(i18n.t('comics:messages.referenceWorkspace'))
     }
     return url.pathname
   }
@@ -370,7 +371,7 @@ export async function persistMiniMaxSubjectReference(
     return reference
   }
   const response = await fetch(reference, { signal })
-  if (!response.ok) throw new Error('The selected identity reference is no longer available')
+  if (!response.ok) throw new Error(i18n.t('comics:messages.referenceGone'))
   const blob = await response.blob()
   throwIfImageObservationAborted(signal)
   const uploaded = await api.uploadImage(new File(
@@ -397,7 +398,7 @@ function miniMaxResult(job: api.MiniMaxImageJob, identity: ImageTaskIdentity, re
       ...(asset.thumbnail ? { thumbnail: scopedUrl(asset.thumbnail) } : {}),
     }, identity)
   }
-  if (job.status === 'cancelled') throw new Error('MiniMax image generation was cancelled')
+  if (job.status === 'cancelled') throw new Error(i18n.t('comics:messages.minimaxCancelled'))
   throw new Error(
     `${job.statusCode ? `HTTP ${job.statusCode}: ` : ''}`
     + (job.error || job.message || 'MiniMax image generation failed'),
