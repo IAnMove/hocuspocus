@@ -581,10 +581,12 @@ async def generate(request: Request):
         h3_preplan_pending = isinstance(
             body.get("_h3_window_plan_pending"), dict,
         )
+        from services.generation_lane import leaves_gpu_alone
+        waits_for_gpu = not leaves_gpu_alone(body)
         job = _new_generation_job(
             body,
             workspace,
-            reserve_generation=not h3_preplan_pending,
+            reserve_generation=waits_for_gpu and not h3_preplan_pending,
             provenance=provenance,
         )
         job_id = job["id"]
@@ -597,7 +599,8 @@ async def generate(request: Request):
         # Cancel the matching runtime release as soon as work enters FIFO.
         if legacy_h3:
             minimax_h3_service.cancel_idle_shutdown()
-        _cancel_h3_idle_release()
+        if waits_for_gpu:
+            _cancel_h3_idle_release()
 
         # Non-daemon so generation survives browser disconnect during overnight runs
         thread = threading.Thread(

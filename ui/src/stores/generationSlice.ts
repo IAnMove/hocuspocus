@@ -1,3 +1,4 @@
+import { speechDeviceFor } from '../features/studio/speechDevice'
 import {
   h3WindowMaximumFrames,
   requestedVideoFrames,
@@ -434,6 +435,7 @@ export const createGenerationSlice: SliceCreator<GenerationSlice, AppState> = (s
       params.film_grain_intensity = state.filmGrainIntensity
       params.film_grain_saturation = state.filmGrainSaturation
     }
+    params.speech_device = speechDeviceFor(state)
     // Voice clone (SeedVC) — only send if the user explicitly enabled
     // it AND provided at least one reference. Backend defaults all three
     // params to falsy if absent (postprocessing step is a no-op).

@@ -370,6 +370,7 @@ export const createModelOptionsSlice: SliceCreator<ModelOptionsSlice, ModelOptio
           guidance_phases: modelType === 'auk_flash' ? 0 : 1,
         })
       }
+      if (get().params.speech_device && !options.supports_cpu_speech) paramUpdates.speech_device = undefined
       // Apply model defaults for inference steps and guidance scale
       if (options.default_num_inference_steps != null) {
         paramUpdates.num_inference_steps = options.default_num_inference_steps

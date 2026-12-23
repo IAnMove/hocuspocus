@@ -127,3 +127,14 @@ test('a rigged rip frames the head its skin moves, not the loose head of its for
   near(framingAnchor(bare, 'head', 'pose'), [0, 1.2, 0])
   body.geometry.dispose(); body.material.dispose()
 })
+
+test('a framing in scene metres ignores the object and its size, and its arc turns around what it looks at', () => {
+  const framing = { targetSlot: 'tower', anchor: 'feet', space: 'world', from: [0, 2, 10], to: [4, 2, 10], lookFrom: [0, 5, 0], lookTo: [0, 7, 0] }
+  assert.ok(validFraming(framing))
+  assert.ok(!validFraming({ ...framing, space: 'moon' }))
+  const tower = { rotationY: 1, scale: 7 }
+  assert.deepEqual(framingPose(framing, [50, 0, 50], tower, 0, 4), { eye: [0, 2, 10], look: [0, 5, 0], roll: 0 })
+  assert.deepEqual(framingPose(framing, [50, 0, 50], tower, 4, 4).eye.map(value => Math.round(value * 1e6) / 1e6), [4, 2, 10])
+  const arc = framingPose({ ...framing, to: framing.from, lookTo: framing.lookFrom, yawArc: 30 }, [0, 0, 0], tower, 2, 4)
+  assert.ok(Math.abs(Math.hypot(arc.eye[0], arc.eye[2]) - 10) < 1e-9 && arc.eye[0] > 4.9 && arc.eye[1] === 2)
+})

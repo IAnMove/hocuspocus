@@ -248,7 +248,7 @@ export type Scene3DSlot = {
   /** Placed next to another object by their boxes (`world3d.scene.patch` beside), re-solved on every patch. */
   beside?: { object: string; side?: number | string; gap?: number; offset?: number; facing?: string | number }
   /** A plain piece the server made in the workspace (`world3d.scene.patch` furniture). */
-  furniture?: { kind: string; height?: number; seat?: number; width?: number; depth?: number; color?: string }
+  furniture?: { kind: string; height?: number; seat?: number; width?: number; depth?: number; color?: string; floors?: number; lit?: number | number[][] }
 }
 
 export type Scene3DRest = { pose: 'sit'; on: string; at?: string; surface?: { part: string | number } | { point: Vec3 }; facing?: number | string; hands?: boolean }
@@ -296,6 +296,9 @@ export type Scene3DFraming = {
   /** `rest` (default) frames the point measured when the model mounted and follows only where the slot places it;
    * `pose` re-reads the head bone or the live bounding box every frame. */
   track?: 'rest' | 'pose'
+  /** `world`: from, to, lookFrom and lookTo are scene metres. Omitted, they are offsets from the anchor of `targetSlot`
+   * multiplied by its scale (1.7 m of model height). */
+  space?: 'world'
 }
 
 export type Scene3DLight = {
