@@ -64,6 +64,8 @@ export class PuppetActor {
   }
 
   get root() { return this.live.root }
+  /** How open the mouth is now. */
+  get jaw() { return this.live.mouth.x }
 
   setDetail(detail: number) {
     if (detail === this.detail) return

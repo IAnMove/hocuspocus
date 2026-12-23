@@ -1,7 +1,7 @@
 import { Vector3, type Object3D } from 'three'
 import type { Scene3DSlot, Vec3 } from '../types'
 import { puppetDetail, puppetOf } from './puppetActor'
-import { isTalking, mouthOpening } from './puppetSpeech'
+import { JAW_LEAD, isTalking, mouthOpening } from './puppetSpeech'
 
 type Stage = { slots: ReadonlyMap<string, { root: Object3D }>; exporting?: boolean }
 
@@ -36,7 +36,7 @@ export function paintPuppets(world: Stage, slots: readonly Scene3DSlot[], eye: V
     root.updateMatrixWorld(true)
     puppet.setDetail(puppetDetail(world.exporting))
     puppet.seek(seconds, time => ({
-      opening: mouthOpening(slot.speech, time), talking: isTalking(slot.speech, time), look: gazeOf(slot, slots, eye, time),
+      opening: mouthOpening(slot.speech, time + JAW_LEAD), talking: isTalking(slot.speech, time), look: gazeOf(slot, slots, eye, time),
     }), [slot.gaze, slot.speech])
   }
 }

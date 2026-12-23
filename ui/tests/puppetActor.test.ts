@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { Group, Mesh, Vector3 } from 'three'
 import { mountPuppet, puppetOf, type PuppetCue } from '../src/features/scene3d/puppet/puppetActor.ts'
-import { isTalking, mouthOpening } from '../src/features/scene3d/puppet/puppetSpeech.ts'
+import { JAW_LEAD, isTalking, mouthOpening } from '../src/features/scene3d/puppet/puppetSpeech.ts'
 import { gazeOf } from '../src/features/scene3d/puppet/puppetStage.ts'
 import { defaultSpeech } from '../src/features/scene3d/speech/types.ts'
 import type { Scene3DSlot } from '../src/features/scene3d/types.ts'
@@ -63,6 +63,22 @@ test('the mouth opens with the vowels, closes on lips and rests in silence', () 
   assert.equal(mouthOpening({ ...says, enabled: false }, 1.2), 0)
   assert.equal(isTalking(says, 1.45), true)
   assert.equal(isTalking(says, 4), false)
+})
+
+test('the foam jaw is widest with the vowel, not after it', () => {
+  const syllables = { ...says, cues: [1, 1.4, 1.8, 2.2].flatMap(start => [
+    { start, end: start + .2, viseme: 'A' as const }, { start: start + .2, end: start + .4, viseme: 'M' as const }]) }
+  const root = model({ version: 1, cast: 'borrasca', floor: 0 }), actor = mountPuppet(root, 'one')!
+  const look = new Vector3(0, 1, 3), jaw: number[] = [], sound: number[] = []
+  for (let frame = 54; frame <= 160; frame++) {
+    const time = frame / 60
+    actor.seek(time, at => ({ opening: mouthOpening(syllables, at + JAW_LEAD), talking: true, look }))
+    jaw.push(actor.jaw)
+    sound.push(mouthOpening(syllables, time))
+  }
+  const match = (late: number) => sound.slice(0, 95).reduce((sum, value, index) => sum + value * jaw[index + late], 0)
+  const late = [...Array(12).keys()].reduce((best, frames) => match(frames) > match(best) ? frames : best, 0)
+  assert.ok(late <= 2, `the jaw is ${late} sixtieths of a second late`)
 })
 
 test('a puppet looks where it is told, else at whoever talks, else at the camera', () => {
