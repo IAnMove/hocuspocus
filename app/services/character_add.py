@@ -263,6 +263,10 @@ def _same_voice_text(request: dict[str, Any], kit: dict[str, Any], ctx: CreateCo
     return kit["voice"] != saved
 
 
+def _new_kit(name: str, library: dict[str, Any], request: dict[str, Any], identity: str) -> dict[str, Any]:
+    return {**_kit(new_character_id(name, library["kits"]), name, {"style": _style(request)}, [], None), "identityId": identity}
+
+
 def add_to_character(request: dict[str, Any], ctx: CreateContext) -> dict[str, Any]:
     """Make the person or complete it. See the module text for what «add» means for each field."""
     if not isinstance(request, dict):
@@ -277,10 +281,7 @@ def add_to_character(request: dict[str, Any], ctx: CreateContext) -> dict[str, A
     for _attempt in range(_TRIES):
         library = read_character_kit_library(folder)
         current = _target(library, request, name)
-        if current:
-            kit = dict(current)
-        else:
-            kit = {**_kit(new_character_id(name, library["kits"]), name, {"style": _style(request)}, [], None), "identityId": identity}
+        kit = dict(current) if current else _new_kit(name, library, request, identity)
         added, warnings = _merge(kit, request, ready, workspace, ctx)
         added.voice = added.voice or bool(current and _same_voice_text(request, kit, ctx))
         if current and not added.any():

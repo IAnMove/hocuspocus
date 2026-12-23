@@ -66,6 +66,19 @@ def _checked_people(value: Any) -> list[dict[str, Any]]:
     return value
 
 
+def _place_name(item: NamedFile, voice: NamedFile | None, places: dict[str, list[NamedFile]]) -> str:
+    extension = "." + item.path.rsplit(".", 1)[-1].lower()
+    if item is voice:
+        return "voice"
+    if item.kind == "image" and extension in _PHOTO_TYPES:
+        return "photos"
+    if item.kind == "model3d" and extension == ".glb" and item.role and not places[item.role]:
+        return item.role
+    if item.kind == "document" and extension in _NOTE_TYPES:
+        return "personality" if item.role == "personality" else "notes"
+    return "files"
+
+
 def _place(group: Group) -> dict[str, list[NamedFile]]:
     """What each file is for this person. The first recording is the voice unless one says «voz»; a GLB takes a place only
     when its name says bust or body, because a body has to stand in a T or A pose."""
@@ -73,17 +86,7 @@ def _place(group: Group) -> dict[str, list[NamedFile]]:
     voices = [item for item in group.files if item.kind == "audio"]
     chosen = next((item for item in voices if item.role == "voice"), voices[0] if voices else None)
     for item in group.files:
-        extension = "." + item.path.rsplit(".", 1)[-1].lower()
-        if item is chosen:
-            places["voice"].append(item)
-        elif item.kind == "image" and extension in _PHOTO_TYPES:
-            places["photos"].append(item)
-        elif item.kind == "model3d" and extension == ".glb" and item.role and not places[item.role]:
-            places[item.role].append(item)
-        elif item.kind == "document" and extension in _NOTE_TYPES:
-            places["personality" if item.role == "personality" else "notes"].append(item)
-        else:
-            places["files"].append(item)
+        places[_place_name(item, chosen, places)].append(item)
     return places
 
 
@@ -141,6 +144,16 @@ def _texts(places: dict[str, list[NamedFile]], details: dict[str, Any], ctx: Cre
     return texts, documents
 
 
+def _models(places: dict[str, list[NamedFile]], details: dict[str, Any]) -> dict[str, str]:
+    return {slot: places[slot][0].entry["url"] for slot in ("bust", "body") if places[slot]} | (details.get("models3d") or {})
+
+
+def _voice(places: dict[str, list[NamedFile]], details: dict[str, Any], request: dict[str, Any]) -> dict[str, Any] | None:
+    voice = details.get("voice") or ({"audio": places["voice"][0].entry["url"]} if places["voice"] else None)
+    spoken = {key: details.get(key) or request.get(key) for key in ("language", "transcript")}
+    return {**{key: value for key, value in spoken.items() if value}, **voice} if voice else None
+
+
 def _add_request(group: Group, places: dict[str, list[NamedFile]], details: dict[str, Any], request: dict[str, Any], kit: dict[str, Any] | None,
                  ctx: CreateContext, missing: list[str]) -> dict[str, Any]:
     places = {key: _with_url(items, missing) for key, items in places.items()}
@@ -157,17 +170,9 @@ def _add_request(group: Group, places: dict[str, list[NamedFile]], details: dict
     for key in ("personKind", "style"):
         if details.get(key) or request.get(key):
             body[key] = details.get(key) or request[key]
-    models = {slot: places[slot][0].entry["url"] for slot in ("bust", "body") if places[slot]} | (details.get("models3d") or {})
-    if models:
-        body["models3d"] = models
-    voice = details.get("voice") or ({"audio": places["voice"][0].entry["url"]} if places["voice"] else None)
-    if voice:
-        spoken = {key: details.get(key) or request.get(key) for key in ("language", "transcript") if details.get(key) or request.get(key)}
-        body["voice"] = {**spoken, **voice}
-    favorite = _favorite(places["photos"], details)
-    if favorite:
-        body["favoritePicture"] = favorite
-    return body
+    references = {"models3d": _models(places, details), "voice": _voice(places, details, request),
+                  "favoritePicture": _favorite(places["photos"], details)}
+    return {**body, **{key: value for key, value in references.items() if value}}
 
 
 def _favorite(photos: list[NamedFile], details: dict[str, Any]) -> str | None:
@@ -190,8 +195,8 @@ def _import_one(body: dict[str, Any], plan: dict[str, Any], missing: list[str], 
     return {**plan, "status": status, "kitId": made["character"]["id"], "added": made["added"], "voiceReport": made["voice"], "warnings": warnings}
 
 
-def import_characters(request: dict[str, Any], ctx: CreateContext) -> dict[str, Any]:
-    """Group the files by person, then add each person. See the module text."""
+def _checked_request(request: dict[str, Any], ctx: CreateContext) -> str:
+    """The workspace of a request whose common fields are valid."""
     if not isinstance(request, dict):
         raise CharacterCreateError("The body must be a JSON object")
     unknown = set(request) - {"workspace", "files", "people", "personKind", "style", "language", "replace", "dryRun"}
@@ -203,6 +208,11 @@ def import_characters(request: dict[str, Any], ctx: CreateContext) -> dict[str, 
     for key in ("dryRun", "replace"):
         if not isinstance(request.get(key, False), bool):
             raise CharacterCreateError(f"{key} must be boolean")
+    return workspace
+
+
+def _people(request: dict[str, Any]) -> tuple[list[Group], list[dict[str, str]], dict[str, dict[str, Any]]]:
+    """(the people of the files and of the list, the files of nobody, what the list says of each person)."""
     files, people = _checked_files(request.get("files", [])), _checked_people(request.get("people", []))
     if not files and not people:
         raise CharacterCreateError("Send files, people or both")
@@ -213,21 +223,28 @@ def import_characters(request: dict[str, Any], ctx: CreateContext) -> dict[str, 
     groups += [Group(person["name"].strip()) for person in people if person_key(person["name"]) not in known]
     if len(groups) > MAX_PEOPLE:
         raise CharacterCreateError(f"At most {MAX_PEOPLE} people per call; send the rest in another one")
+    return groups, left_out, details
+
+
+def _import_person(group: Group, own: dict[str, Any], library: dict[str, Any], request: dict[str, Any], ctx: CreateContext) -> dict[str, Any]:
+    kit, places = find_person(library, group.name), _place(group)
+    plan = _plan(group, places, kit, ctx)
+    if request.get("dryRun"):
+        return plan
+    missing: list[str] = []
+    try:
+        body = _add_request(group, places, own, request, kit, ctx, missing)
+    except (OSError, ValueError) as exc:   # an upload that is gone: this person only
+        return {**plan, "status": "failed", "error": str(exc)}
+    return _import_one(body, plan, missing, ctx)
+
+
+def import_characters(request: dict[str, Any], ctx: CreateContext) -> dict[str, Any]:
+    """Group the files by person, then add each person. See the module text."""
+    workspace = _checked_request(request, ctx)
+    groups, left_out, details = _people(request)
     library = read_character_kit_library(ctx.workspace_dir(workspace))
-    rows = []
-    for group in groups:
-        kit, places, own = find_person(library, group.name), _place(group), details.get(person_key(group.name), {})
-        plan = _plan(group, places, kit, ctx)
-        if request.get("dryRun"):
-            rows.append(plan)
-            continue
-        missing: list[str] = []
-        try:
-            body = _add_request(group, places, own, request, kit, ctx, missing)
-        except (OSError, ValueError) as exc:   # an upload that is gone: this person only
-            rows.append({**plan, "status": "failed", "error": str(exc)})
-            continue
-        rows.append(_import_one(body, plan, missing, ctx))
+    rows = [_import_person(group, details.get(person_key(group.name), {}), library, request, ctx) for group in groups]
     counts = {status: sum(1 for row in rows if row.get("status") == status) for status in ("created", "updated", "unchanged", "failed")}
     return {"workspace": workspace, "dryRun": bool(request.get("dryRun")), "people": rows, "unassigned": left_out,
             **({} if request.get("dryRun") else {"counts": counts})}

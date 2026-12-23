@@ -92,6 +92,11 @@ def _split(path: str) -> tuple[str, str]:
     return (parts[0] if len(parts) > 1 else ""), " ".join(stem.replace("_", " ").split())
 
 
+def _names_nobody(person: str) -> bool:
+    """A camera's name (IMG_1234) or a number says nothing of who is in the picture."""
+    return bool(_CAMERA.fullmatch(person_key(person))) or not re.search(r"[^\W\d]", person)
+
+
 def group_files(files: list[dict[str, Any]], assigned: dict[str, str] | None = None) -> tuple[list[Group], list[dict[str, str]]]:
     """(one group per person, the files left out with the reason). Each file is ``{name: path in the folder, ...}``;
     ``assigned`` maps a file name to the person the user said it is, over any rule."""
@@ -109,10 +114,10 @@ def group_files(files: list[dict[str, Any]], assigned: dict[str, str] | None = N
             left_out.append({"name": path, "reason": "unsupported_type"})
             continue
         name, role = _strip_words(stem, kind)
-        person = assigned.get(path) or assigned.get(base) or " ".join(folder.replace("_", " ").split()) or name
+        given = assigned.get(path) or assigned.get(base) or " ".join(folder.replace("_", " ").split())
+        person = given or name
         named = NamedFile(path, kind, role, entry)
-        if not person_key(person) or (not folder and path not in assigned and base not in assigned
-                                      and (_CAMERA.fullmatch(person_key(person)) or not re.search(r"[^\W\d]", person))):
+        if not person_key(person) or (not given and _names_nobody(person)):
             left_out.append({"name": path, "reason": "no_person_name"})
             continue
         read.append((person, named))

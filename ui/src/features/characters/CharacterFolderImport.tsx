@@ -10,6 +10,8 @@ const PLACES = ['photos', 'voice', 'bust', 'body', 'notes', 'personality', 'file
 const KINDS = ['real', 'inspired', 'fictional'] as const
 const button = 'inline-flex items-center gap-2 rounded border border-border px-3 py-2 text-xs text-text-primary hover:bg-violet-500/20 disabled:opacity-40'
 
+type States = Record<string, ImportedPerson | 'working'>
+
 const filesOf = (person: ImportedPerson) => PLACES.flatMap(place => person[place] ?? [])
 
 function PersonRow({ person, state, included, onToggle, locked }: {
@@ -34,6 +36,27 @@ function PersonRow({ person, state, included, onToggle, locked }: {
   </li>
 }
 
+function Plan({ plan, left, states, busy, waiting, onToggle, onSave }: {
+  plan: CharacterImport; left: string[]; states: States; busy: boolean; waiting: number; onToggle: (name: string) => void; onSave: () => void
+}) {
+  const { t } = useUiTranslation('characters')
+  const reason = busy ? t('folderImport.working') : waiting ? undefined : t('folderImport.done')
+  return <>
+    {!plan.people.length && <p role="status" className="text-xs text-text-secondary">{t('folderImport.nobody')}</p>}
+    <ul className="grid gap-2 md:grid-cols-2">
+      {plan.people.map(person => <PersonRow key={person.name} person={person} state={states[person.name]} locked={busy} included={!left.includes(person.name)}
+        onToggle={() => onToggle(person.name)} />)}
+    </ul>
+    {plan.unassigned.length > 0 && <details className="text-[11px] text-text-muted">
+      <summary className="cursor-pointer text-amber-200">{t('folderImport.unassigned', { count: plan.unassigned.length })}</summary>
+      <ul>{plan.unassigned.map(item => <li key={item.name}>{item.name}: {t(`folderImport.reasons.${item.reason}`)}</li>)}</ul>
+    </details>}
+    {plan.people.length > 0 && <button type="button" disabled={busy || !waiting} title={reason} className={`${button} border-violet-400/50 bg-violet-500/20`} onClick={onSave}>
+      {busy && <Loader2 size={14} className="animate-spin" />}{waiting ? t('folderImport.save', { count: waiting }) : t('folderImport.done')}
+    </button>}
+  </>
+}
+
 /** Many people at once from a folder whose files are named after them. The server decides who each file belongs to; the person checks it first. */
 export function CharacterFolderImport({ workspace, onBusyChange }: { workspace: string; onBusyChange?: (busy: boolean) => void }) {
   const { t } = useUiTranslation('characters')
@@ -43,7 +66,7 @@ export function CharacterFolderImport({ workspace, onBusyChange }: { workspace: 
   const [plan, setPlan] = useState<CharacterImport>()
   const [kind, setKind] = useState<NonNullable<CreateCharacterRequest['personKind']>>('real')
   const [left, setLeft] = useState<string[]>([])
-  const [states, setStates] = useState<Record<string, ImportedPerson | 'working'>>({})
+  const [states, setStates] = useState<States>({})
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   useEffect(() => { onBusyChange?.(busy); return () => onBusyChange?.(false) }, [busy, onBusyChange])
@@ -82,6 +105,7 @@ export function CharacterFolderImport({ workspace, onBusyChange }: { workspace: 
     }
     setBusy(false)
   }
+  const toggle = (name: string) => setLeft(current => current.includes(name) ? current.filter(item => item !== name) : [...current, name])
   return <div className="space-y-3">
     <p className="text-xs text-text-secondary">{t('folderImport.help')}</p>
     <div className="flex flex-wrap items-center gap-2">
@@ -96,20 +120,6 @@ export function CharacterFolderImport({ workspace, onBusyChange }: { workspace: 
       </select>
     </div>
     {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
-    {plan && <>
-      {!plan.people.length && <p role="status" className="text-xs text-text-secondary">{t('folderImport.nobody')}</p>}
-      <ul className="grid gap-2 md:grid-cols-2">
-        {plan.people.map(person => <PersonRow key={person.name} person={person} state={states[person.name]} locked={busy} included={!left.includes(person.name)}
-          onToggle={() => setLeft(current => current.includes(person.name) ? current.filter(name => name !== person.name) : [...current, person.name])} />)}
-      </ul>
-      {plan.unassigned.length > 0 && <details className="text-[11px] text-text-muted">
-        <summary className="cursor-pointer text-amber-200">{t('folderImport.unassigned', { count: plan.unassigned.length })}</summary>
-        <ul>{plan.unassigned.map(item => <li key={item.name}>{item.name}: {t(`folderImport.reasons.${item.reason}`)}</li>)}</ul>
-      </details>}
-      {plan.people.length > 0 && <button type="button" disabled={busy || !waiting.length} title={busy ? t('folderImport.working') : !waiting.length ? t('folderImport.done') : undefined}
-        className={`${button} border-violet-400/50 bg-violet-500/20`} onClick={() => void save()}>
-        {busy && <Loader2 size={14} className="animate-spin" />}{waiting.length ? t('folderImport.save', { count: waiting.length }) : t('folderImport.done')}
-      </button>}
-    </>}
+    {plan && <Plan plan={plan} left={left} states={states} busy={busy} waiting={waiting.length} onToggle={toggle} onSave={() => void save()} />}
   </div>
 }
