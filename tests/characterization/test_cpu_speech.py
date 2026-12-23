@@ -44,7 +44,7 @@ COMMAND = {"version": 2, "operation": "generation.speech", "intent_id": "vo01-a"
 
 @pytest.fixture
 def voice(server, monkeypatch, tmp_path):
-    from services import cpu_speech
+    from services import cpu_speech, resource_scheduler
 
     script = tmp_path / "fake.py"
     script.write_text(FAKE)
@@ -55,8 +55,18 @@ def voice(server, monkeypatch, tmp_path):
     attributes.update(get_model_def=lambda model: dict(definition[model]) if model in definition else None, get_lora_search_dirs=lambda _model: [], primary_settings={})
     for name, value in attributes.items():
         monkeypatch.setattr(server.wgp, name, value, raising=False)
-    monkeypatch.setitem(sys.modules["_launch_runtime"].__dict__, "_check_model_downloaded", lambda *_args, **_kwargs: True)
-    return server
+    launch = sys.modules["_launch_runtime"]
+    monkeypatch.setitem(launch.__dict__, "_check_model_downloaded", lambda *_args, **_kwargs: True)
+    coordinator = resource_scheduler.coordinator
+    jobs, lanes = set(launch._jobs), set(coordinator._state)
+    yield server
+    # The job registry and the resource lanes are shared by the whole package: leave them as they were.
+    for job_id in set(launch._jobs) - jobs:
+        launch._jobs.pop(job_id, None)
+    with coordinator._guard:
+        for key in set(coordinator._state) - lanes:
+            coordinator._state.pop(key, None)
+            coordinator._slots.pop(key, None)
 
 
 def finished(server, body: dict) -> tuple[str, dict]:
