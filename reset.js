@@ -32,6 +32,15 @@ module.exports = {
     { method: "fs.rm", params: { path: "app/postprocessing/seedvc" } },
     // SAM checkpoints downloaded on first use
     { method: "fs.rm", params: { path: "app/services/sam/checkpoints" } },
+    // Optional See-through layers: env, checkout and weights
+    { method: "fs.rm", params: { path: "app/services/see_through/env" } },
+    { method: "fs.rm", params: { path: "app/services/see_through/vendor" } },
+    { method: "fs.rm", params: { path: "app/services/see_through/hf" } },
+    // Optional anime face landmarks: env and downloaded weights
+    { method: "fs.rm", params: { path: "app/services/anime_face/env" } },
+    { method: "fs.rm", params: { path: "app/services/anime_face/cache" } },
+    // Optional template-search weights
+    { method: "fs.rm", params: { path: "app/services/template_semantic_model" } },
     // Manually installed third-party 3D runtimes (docs/development/MODEL3D_ENGINES.md)
     { method: "fs.rm", params: { path: "app/services/model3d_runtimes" } },
     // UI build artifacts and the build lock
