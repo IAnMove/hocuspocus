@@ -221,7 +221,8 @@ def check_edited_plans(body, field: str, load: Callable[[], dict | None], *, wor
                        workspace=None) -> None:
     """Edited plans of a stored run: what it already holds passes; a new file must be usable."""
     plans = body.get(field) if isinstance(body, dict) else None
-    if not isinstance(plans, list) or not plans:
+    if not isinstance(plans, list) or not any(
+            holder.get(key) for plan in plans for holder in _holders(plan) for key in _PLAN_FILES):
         return
     stored = load()
     held = set(_held_files(stored or {}))
