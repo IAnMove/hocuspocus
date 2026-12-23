@@ -131,10 +131,11 @@
       "write": "Write the puppet",
       "fix": "Correct the puppet",
       "writing": "The text model is writing the puppet…",
-      "card": "Puppet card (you can edit it)",
       "paste": "The card appears here. You can also paste one.",
       "describe": "Describe the puppet to use the buttons.",
-      "copied": "Copied. Paste the chat's answer in the box below."
+      "copied": "Copied. Paste the chat's answer in the box below.",
+      "strokes": "Puppet card (you can edit it)",
+      "copy": "Copy instructions for another chat"
     }
   },
   "faceDecal": {

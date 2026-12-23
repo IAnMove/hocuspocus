@@ -16,6 +16,7 @@ export function WorldWorkshopDrawing({ form, workspace, problem, onChange }: Pro
   const active = useRef<AbortController | null>(null)
   const written = writtenField(form)
   const puppet = written === 'card'
+  const texts = puppet ? 'workshop.puppet' : 'workshop.draw'
   const latest = useRef(form)
   const [status, setStatus] = useState<'' | 'writing' | 'copied'>('')
   const [error, setError] = useState('')
@@ -58,27 +59,27 @@ export function WorldWorkshopDrawing({ form, workspace, problem, onChange }: Pro
   const note = status || (form.idea.trim() ? '' : 'describe')
   return <div className="space-y-2">
     <label className="block space-y-1">
-      <span className="text-xs font-medium text-text-secondary">{t(puppet ? 'workshop.puppet.idea' : 'workshop.draw.idea')}</span>
+      <span className="text-xs font-medium text-text-secondary">{t(`${texts}.idea`)}</span>
       <textarea data-testid="workshop-idea" rows={2} maxLength={1000} className={BOX} value={form.idea}
-        placeholder={t(puppet ? 'workshop.puppet.example' : 'workshop.draw.example')} onChange={event => onChange({ ...form, idea: event.target.value })} />
+        placeholder={t(`${texts}.example`)} onChange={event => onChange({ ...form, idea: event.target.value })} />
     </label>
     <div className="flex flex-wrap gap-2">
       <button type="button" data-testid="workshop-write" className={BUTTON} aria-describedby="workshop-draw-status" disabled={!ready} onClick={() => void write('')}>
-        <PencilLine size={14} aria-hidden="true" />{t(puppet ? 'workshop.puppet.write' : 'workshop.draw.write')}
+        <PencilLine size={14} aria-hidden="true" />{t(`${texts}.write`)}
       </button>
       {problem && form[written] && <button type="button" data-testid="workshop-fix" className={BUTTON} aria-describedby="workshop-draw-status" disabled={writing} onClick={() => void write(problem)}>
-        <Wrench size={14} aria-hidden="true" />{t(puppet ? 'workshop.puppet.fix' : 'workshop.draw.fix')}
+        <Wrench size={14} aria-hidden="true" />{t(`${texts}.fix`)}
       </button>}
       <button type="button" className={BUTTON} aria-describedby="workshop-draw-status" disabled={!ready} onClick={() => void copy()}>
-        <Copy size={14} aria-hidden="true" />{t('workshop.draw.copy')}
+        <Copy size={14} aria-hidden="true" />{t(`${texts}.copy`)}
       </button>
     </div>
-    <p role="status" id="workshop-draw-status" className="text-xs text-text-secondary">{note && t(`workshop.${puppet ? 'puppet' : 'draw'}.${note}`)}</p>
+    <p role="status" id="workshop-draw-status" className="text-xs text-text-secondary">{note && t(`${texts}.${note}`)}</p>
     {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
     <label className="block space-y-1">
-      <span className="text-xs font-medium text-text-secondary">{t(puppet ? 'workshop.puppet.card' : 'workshop.draw.strokes')}</span>
+      <span className="text-xs font-medium text-text-secondary">{t(`${texts}.strokes`)}</span>
       <textarea data-testid="workshop-drawing" rows={7} spellCheck={false} aria-describedby="workshop-draw-status" disabled={writing} className={`${BOX} font-mono text-xs`} value={form[written]}
-        placeholder={t(puppet ? 'workshop.puppet.paste' : 'workshop.draw.paste')} onChange={event => onChange({ ...form, [written]: event.target.value })} />
+        placeholder={t(`${texts}.paste`)} onChange={event => onChange({ ...form, [written]: event.target.value })} />
     </label>
   </div>
 }

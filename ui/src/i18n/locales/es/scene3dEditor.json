@@ -131,10 +131,11 @@
       "write": "Escribir la marioneta",
       "fix": "Corregir la marioneta",
       "writing": "El modelo de texto está escribiendo la marioneta…",
-      "card": "Ficha de la marioneta (puedes editarla)",
       "paste": "Aquí aparece la ficha. También puedes pegar una.",
       "describe": "Describe la marioneta para activar los botones.",
-      "copied": "Copiado. Pega la respuesta del chat en el cuadro de abajo."
+      "copied": "Copiado. Pega la respuesta del chat en el cuadro de abajo.",
+      "strokes": "Ficha de la marioneta (puedes editarla)",
+      "copy": "Copiar instrucciones para otro chat"
     }
   },
   "faceDecal": {
