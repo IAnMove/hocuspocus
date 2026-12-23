@@ -13,15 +13,9 @@ Failed, interrupted and active tasks, review states and dismissal marks stay.
 from __future__ import annotations
 
 import os
-import threading
 import time
-
-from services.task_manager import (
-    DEFAULT_TASK_RETENTION_MAX_AGE_SECONDS,
-    DEFAULT_TASK_RETENTION_MAX_TERMINAL_TASKS,
-    TASK_RETENTION_MAX_AGE_ENV,
-    TASK_RETENTION_MAX_TERMINAL_ENV,
-)
+# Bound at import: code that swaps threading.Thread to watch its own workers must not see this one.
+from threading import Thread
 
 # Only the rows whose source cannot publish them again after removal.
 REMOVABLE_ADAPTERS = frozenset({"generation", "frontend"})
@@ -88,10 +82,13 @@ def _remove_old_events(registry, connection, cutoff: float) -> int:
 def apply_retention(registry, *, now: float | None = None, keep: int | None = None,
                     max_age: float | None = None) -> dict:
     """Run one pass. Returns how many tasks and events were removed."""
+    from services import task_manager as defaults
+
     if max_age is None:
-        max_age = _setting(TASK_RETENTION_MAX_AGE_ENV, DEFAULT_TASK_RETENTION_MAX_AGE_SECONDS)
+        max_age = _setting(defaults.TASK_RETENTION_MAX_AGE_ENV, defaults.DEFAULT_TASK_RETENTION_MAX_AGE_SECONDS)
     if keep is None:
-        keep = int(_setting(TASK_RETENTION_MAX_TERMINAL_ENV, DEFAULT_TASK_RETENTION_MAX_TERMINAL_TASKS))
+        keep = int(_setting(defaults.TASK_RETENTION_MAX_TERMINAL_ENV,
+                            defaults.DEFAULT_TASK_RETENTION_MAX_TERMINAL_TASKS))
     cutoff = (time.time() if now is None else now) - max_age
     with registry._write_lock, registry._connect() as connection:
         connection.execute("BEGIN IMMEDIATE")
@@ -116,4 +113,4 @@ def schedule_retention(registry) -> None:
         except Exception as error:  # never let housekeeping break the server
             print(f"[Task registry] Retention skipped: {error}")
 
-    threading.Thread(target=run, name="task-retention", daemon=True).start()
+    Thread(target=run, name="task-retention", daemon=True).start()
