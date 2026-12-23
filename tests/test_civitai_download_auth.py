@@ -8,7 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
-from services import civitai_http  # noqa: E402
+from services import civitai, civitai_http  # noqa: E402
 
 KEY = "synthetic-key"
 
@@ -81,3 +81,45 @@ def test_a_url_with_its_own_token_is_not_given_a_second_one():
 
 def test_tokens_are_hidden_from_the_log():
     assert civitai_http.redact("https://civitai.com/x?a=1&token=secret") == "https://civitai.com/x?a=1&token=***"
+
+
+# urlparse reads civitai.com here; requests connects to evil.example.
+DISGUISED = "https://evil.example\\@civitai.com/api/download/models/1"
+
+
+@pytest.mark.parametrize("url", [
+    DISGUISED,
+    "https://user@civitai.com/file",
+    "https://evil.example@civitai.com/file",
+    "https://civitai.com/\r\nfile",
+    "https://evil.example%2F.civitai.com/file",
+    "file:///etc/hosts",
+    "https://127.0.0.1/file",
+    "https://localhost/file",
+])
+def test_a_disguised_or_internal_url_is_never_requested(url):
+    get, calls = _getter(_Response())
+    with pytest.raises(ValueError):
+        civitai_http.open_download(url, {}, KEY, get=get)
+    assert calls == []
+    assert not civitai._is_safe_civitai_url(url)
+
+
+@pytest.mark.parametrize("location", [
+    DISGUISED, "https://user@evil.example/x", "\\\\evil.example/x", "http://127.0.0.1/x",
+])
+def test_a_disguised_redirect_is_not_followed(location):
+    get, calls = _getter(_Response(302, location), _Response())
+    with pytest.raises(ValueError):
+        civitai_http.open_download("https://civitai.com/api/download/models/1", {}, KEY, get=get)
+    assert [url.split("?")[0] for url, _ in calls] == ["https://civitai.com/api/download/models/1"]
+
+
+@pytest.mark.parametrize("location", [
+    "https://civitai-delivery-worker-prod.5ac0637cfd0766c97916cefa3764fbdf.r2.cloudflarestorage.com/m?X-Amz-Signature=a%20b",
+    "/api/download/next",
+])
+def test_the_storage_redirects_still_work(location):
+    get, calls = _getter(_Response(307, location), _Response())
+    assert civitai_http.open_download("https://civitai.com/a", {}, KEY, get=get).status_code == 200
+    assert _carries_key(calls[1]) == location.startswith("/")
