@@ -217,7 +217,8 @@ Name the files after the person:
 | `Rosa favorita.jpg` | a photo, and her favorite picture |
 | `Rosa.mp3`, `Rosa_voz.mp3` | her voice (the first recording, or the one that says `voz` or `voice`) |
 | `Rosa busto.glb`, `Rosa cuerpo.glb` | her 3D bust and 3D body |
-| `Rosa notas.txt`, `Rosa personalidad.txt` | her notes and personality |
+| `Rosa personalidad.txt` | her personality |
+| any other `.txt` or `.md` | her notes (a text that does not fit goes to **Other files**) |
 | any other model, recording, video or document | **Other files** in her details |
 
 A document, 3D model or video such as `Rosa sentada.glb` is Rosa's when there is a Rosa. A photo named

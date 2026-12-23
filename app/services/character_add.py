@@ -13,6 +13,7 @@ tool ``characters.add``, the Wizard and the folder form of Character Creator all
 """
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import dataclass, field
 from typing import Any
@@ -119,6 +120,32 @@ def _models(value: Any, workspace: str, ctx: CreateContext) -> dict[str, str]:
         raise CharacterCreateError(str(exc)) from exc
 
 
+def _voice_kept(name: str) -> dict[str, str]:
+    return _warning("voice_kept", f"{name} already has a voice, so the new recording is kept among the files. "
+                                  "Send replace: true to make it the voice.")
+
+
+def _merge_voice(kit: dict[str, Any], request: dict[str, Any], ready: Prepared, ctx: CreateContext, added: Added) -> list[dict[str, str]]:
+    """The voice goes to its empty place. One saved while this recording was being transcribed wins, unless ``replace``."""
+    current = kit.get("voice") or {}
+    if not ready.voice or ready.voice == current:
+        return []
+    recording = current.get("referenceAudio")
+    if current and not request.get("replace"):
+        if recording != ready.voice["referenceAudio"]:
+            _add_files(kit, _named(_file_entries([request["voice"]["audio"]], ctx), ready), ctx, added)
+            return [_voice_kept(str(kit["name"]))]
+        return []
+    kit["voice"], added.voice = ready.voice, True
+    if recording and recording != ready.voice["referenceAudio"]:   # the replaced recording stays with the person
+        _add_files(kit, [{"url": recording, "kind": "audio", "addedAt": now()}], ctx, added)
+    return []
+
+
+def _named(entries: list[dict[str, str]], ready: Prepared) -> list[dict[str, str]]:
+    return [{"name": ready.names[entry["url"]], **entry} if entry["url"] in ready.names else entry for entry in entries]
+
+
 def _prepare_voice(request: dict[str, Any], current: dict[str, Any] | None, name: str, ctx: CreateContext, ready: Prepared) -> None:
     """The recording as the person's voice, or as one more file when it cannot be it."""
     value = request.get("voice")
@@ -129,12 +156,12 @@ def _prepare_voice(request: dict[str, Any], current: dict[str, Any] | None, name
     source = _audio_source(value["audio"], ctx)   # a missing or foreign file is the caller's mistake, so it is refused
     saved = (current or {}).get("voice") or {}
     try:
-        if saved and not request.get("replace"):
+        if saved and not (request.get("replace") and value.get("transcript")):
             url, _path, _seconds = prepare_voice_recording(source, ctx.uploads_dir, may_cut=not value.get("transcript"))
             if url == saved.get("referenceAudio"):
-                return
-            ready.warnings.append(_warning("voice_kept", f"{name} already has a voice, so the new recording is kept among the files. "
-                                                         "Send replace: true to make it the voice."))
+                return   # the same recording: its transcript may have been corrected by hand
+        if saved and not request.get("replace"):
+            ready.warnings.append(_voice_kept(name))
         else:
             ready.voice, ready.voice_report, warnings = _voice(value, name, ctx)
             ready.warnings.extend(warnings)
@@ -219,11 +246,16 @@ def _add_files(kit: dict[str, Any], entries: list[dict[str, str]], ctx: CreateCo
         kit["files"] = files
 
 
+def says(current: str, text: str) -> bool:
+    """``current`` already has these words, as whole words."""
+    return bool(re.search(rf"(?<!\w){re.escape(text)}(?!\w)", current, re.I))
+
+
 def _add_texts(kit: dict[str, Any], request: dict[str, Any], replace: bool, added: Added) -> list[dict[str, str]]:
     warnings = []
     for key in TEXTS:
         text, current = _notes(request, key), kit.get(key) or ""
-        if not text or text == current or (not replace and text.casefold() in current.casefold()):
+        if not text or text == current or (not replace and says(current, text)):
             continue
         joined = text if replace or not current else f"{current.rstrip()}{'' if current.rstrip()[-1:] in '.!?…' else '.'} {text}"
         if len(joined) > 4000:
@@ -240,14 +272,12 @@ def _merge(kit: dict[str, Any], request: dict[str, Any], ready: Prepared, worksp
     extra = _add_models(kit, ready, replace, ctx, added)
     warnings = [_warning("model_kept", "The character already has this 3D model, so the new one is kept among the files. "
                                        "Send replace: true to change it.")] if extra and not replace else []
-    named = [{"name": ready.names[entry["url"]], **entry} if entry["url"] in ready.names else entry for entry in [*ready.files, *extra]]
-    _add_files(kit, named, ctx, added)
+    _add_files(kit, _named([*ready.files, *extra], ready), ctx, added)
     warnings += _add_texts(kit, request, replace, added)
     kind = _person_kind(request)
     if kind and kind != kit.get("personKind") and (replace or not kit.get("personKind")):
         kit["personKind"], added.kind = kind, True
-    if ready.voice and ready.voice != kit.get("voice"):
-        kit["voice"], added.voice = ready.voice, True
+    warnings += _merge_voice(kit, request, ready, ctx, added)
     favorite = request.get("favoritePicture")
     if favorite:
         before = kit.get("favoritePicture")

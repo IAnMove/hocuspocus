@@ -18,6 +18,7 @@ const { profileFrom } = await import('../src/features/characters/characterProfil
 const drafts = await import('../src/features/characters/characterProfileDraft.ts')
 const { pathInFolder } = await import('../src/features/characters/folderPath.ts')
 const { CharacterPersonCreator } = await import('../src/features/characters/CharacterPersonCreator.tsx')
+const { CharacterPersonEntry } = await import('../src/features/characters/CharacterPersonEntry.tsx')
 const { CharacterFolderImport } = await import('../src/features/characters/CharacterFolderImport.tsx')
 const { CharacterFiles } = await import('../src/features/characters/CharacterFiles.tsx')
 
@@ -58,6 +59,36 @@ test('a recovered draft keeps what was saved elsewhere in the meantime', () => {
   assert.equal(value.photos.length, 2)
   drafts.clearProfileDraft('family', 'rosa')
   assert.equal(drafts.recoverProfile('family', 'rosa', now), now)
+})
+
+test('a recovered draft adds its photos to the ones saved meanwhile, and is not given to another character of the same name', () => {
+  const kit = (...portraitPhotos: string[]) => profileFrom({ id: 'rosa', name: 'Rosa', portraitPhotos } as never)
+  const before = kit('/a.png', '/b.png')
+  drafts.keepProfileDraft('family', 'rosa', { name: 'Rosa', identityId: 'one', value: { ...before, photos: [before.photos[1], { url: '/mine.png', name: 'mine' }] }, original: before })
+  const value = drafts.recoverProfile('family', 'rosa', kit('/a.png', '/b.png', '/agent.png'), 'one')
+  assert.deepEqual(value.photos.map(photo => photo.url), ['/b.png', '/mine.png', '/agent.png'])
+  const other = kit('/z.png')
+  assert.equal(drafts.recoverProfile('family', 'rosa', other, 'two'), other)
+})
+
+test('words written for the old recording are not put on a new one', () => {
+  const kit = (referenceAudio: string, transcript: string) => profileFrom({ id: 'rosa', name: 'Rosa',
+    voice: { provider: 'local', model: 'voxcpm2_base', voiceId: 'reference', name: 'Rosa', referenceAudio, transcript, language: 'spanish' } } as never)
+  const before = kit('/old.wav', 'hola')
+  drafts.keepProfileDraft('family', 'rosa', { name: 'Rosa', value: { ...before, transcript: 'hola a todos' }, original: before })
+  assert.equal(drafts.recoverProfile('family', 'rosa', before).transcript, 'hola a todos')
+  const now = kit('/new.wav', 'buenas')
+  assert.deepEqual([drafts.recoverProfile('family', 'rosa', now).transcript, drafts.recoverProfile('family', 'rosa', now).voice?.url], ['buenas', '/new.wav'])
+})
+
+test('a kept draft can be discarded without opening its character', async () => {
+  serve(() => ({}))
+  const empty = profileFrom()
+  drafts.keepProfileDraft('family', 'gone', { name: 'Gone', value: { ...empty, name: 'x' }, original: empty })
+  const view = render(<CharacterPersonEntry workspace="family" />)
+  fireEvent.click(view.getByText('Discard them'))
+  assert.equal(view.queryByText(/has unsaved changes/), null)
+  assert.deepEqual(drafts.keptDrafts('family'), [])
 })
 
 test('the chosen folder is not taken for a person', () => {

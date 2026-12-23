@@ -8,6 +8,7 @@ import hashlib
 import json
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -95,6 +96,18 @@ def test_a_document_or_a_model_named_after_someone_is_theirs_but_a_photo_may_be_
     assert [(group.name, len(group.files)) for group in groups] == [("Rosa", 1), ("Rosa Jardin", 1)]
 
 
+def test_a_bare_file_name_never_takes_the_same_name_from_another_folder():
+    people, _left = _grouped("IMG_1.jpg", "Juan/IMG_1.jpg", "Rosa.jpg", assigned={"IMG_1.jpg": "Rosa"})
+    assert people == {"Juan": ["Juan/IMG_1.jpg"], "Rosa": ["IMG_1.jpg", "Rosa.jpg"]}
+    people, _left = _grouped("Ana/IMG_2.jpg", "Juan/IMG_2.jpg", assigned={"IMG_2.jpg": "Rosa"})
+    assert set(people) == {"Ana", "Juan"}
+
+
+def test_a_number_in_a_name_is_kept():
+    people, _left = _grouped("Agent47/a.jpg", "Agent48/a.jpg", "R2D2.jpg", "R2D2 voz.mp3", "Leo1.jpg", "Leo2.jpg")
+    assert set(people) == {"Agent47", "Agent48", "R2D2", "Leo"}
+
+
 def test_a_camera_name_or_an_unknown_type_never_makes_a_person():
     people, left = _grouped("IMG_1234.jpg", "20240101_120000.jpg", "WhatsApp Image 2026-01-02 at 10.20.30.jpeg", "Rosa.heic", "foto 3.jpg", "Leo.jpg")
     assert list(people) == ["Leo"]
@@ -166,6 +179,33 @@ def test_a_recording_that_cannot_be_the_voice_never_loses_the_person(space):
     made = add_to_character({"workspace": "serie", "name": "Leo", "voice": {"audio": short}}, ctx)
     assert made["created"] and "voice" not in made["character"] and made["warnings"][0]["code"] == "voice_unusable"
     assert made["character"]["files"][0]["url"] == short
+
+
+def test_a_voice_saved_while_this_one_was_transcribed_is_not_overwritten(space):
+    root, ctx = space
+    upload = Uploads(root)
+    first, second = upload(_tone, ".wav", 5, 220), upload(_tone, ".wav", 5, 330)
+    add_to_character({"workspace": "serie", "name": "Rosa"}, ctx)
+    inner = ctx.transcribe
+
+    def slow(*args):
+        slow.done = getattr(slow, "done", False) or bool(add_to_character(
+            {"workspace": "serie", "name": "Rosa", "voice": {"audio": first, "transcript": "la primera"}}, ctx))
+        return inner(*args)
+    late = add_to_character({"workspace": "serie", "name": "Rosa", "voice": {"audio": second}}, replace(ctx, transcribe=slow))
+    assert late["character"]["voice"]["transcript"] == "la primera" and late["warnings"][0]["code"] == "voice_kept"
+    assert second in {entry["url"] for entry in late["character"]["files"]}
+
+
+def test_replacing_with_the_same_recording_keeps_the_corrected_words_and_a_new_one_keeps_the_old_as_a_file(space):
+    root, ctx = space
+    upload = Uploads(root)
+    voice, other = upload(_tone, ".wav", 5, 220), upload(_tone, ".wav", 5, 330)
+    base = {"workspace": "serie", "name": "Rosa", "replace": True}
+    old = add_to_character({**base, "voice": {"audio": voice, "transcript": "corregido a mano"}}, ctx)["character"]["voice"]
+    assert add_to_character({**base, "voice": {"audio": voice}}, ctx)["character"]["voice"] == old
+    changed = add_to_character({**base, "voice": {"audio": other}}, ctx)["character"]
+    assert changed["voice"] != old and old["referenceAudio"] in {entry["url"] for entry in changed["files"]}
 
 
 @pytest.mark.parametrize("field, value", [("photos", ["/etc/hostname"]), ("files", ["/api/v1/uploads/../x.glb"]), ("files", ["https://example.com/a.glb"]),
@@ -250,6 +290,32 @@ def test_a_recording_kept_as_a_file_keeps_the_name_the_user_gave_it(space):
     files = [{"name": "Rosa_voz.wav", "url": Uploads(root)(_tone, ".wav", 1)}]
     person = import_characters({"workspace": "serie", "files": files}, ctx)["people"][0]
     assert person["warnings"][0]["code"] == "voice_unusable" and _kit(root, "rosa")["files"][0]["name"] == "Rosa_voz.wav"
+
+
+def test_importing_again_with_one_more_note_adds_only_that_note(space):
+    root, ctx = space
+    upload = Uploads(root)
+    files = [{"name": f"Rosa/{index}.txt", "url": upload(lambda path, words: path.write_text(words, encoding="utf-8"), ".txt", words)}
+             for index, words in enumerate(("Le gusta el té.", "Tiene un perro."))]
+    import_characters({"workspace": "serie", "files": files[:1]}, ctx)
+    import_characters({"workspace": "serie", "files": files}, ctx)
+    assert _kit(root, "rosa")["lookNotes"] == "Le gusta el té. Tiene un perro."
+
+
+def test_the_kind_of_the_whole_import_never_changes_a_person_who_has_one(space):
+    root, ctx = space
+    add_to_character({"workspace": "serie", "name": "Rosa", "personKind": "inspired"}, ctx)
+    request = {"workspace": "serie", "personKind": "real", "replace": True, "people": [{"name": "Rosa"}, {"name": "Leo"}]}
+    import_characters(request, ctx)
+    assert _kit(root, "rosa")["personKind"] == "inspired" and _kit(root, "leo")["personKind"] == "real"
+
+
+@pytest.mark.parametrize("wrong", [{"models3d": ["x"]}, {"voice": "x"}, {"photos": 5}, {"lookNotes": 3}])
+def test_a_wrong_type_is_refused_before_anyone_is_saved(space, wrong):
+    root, ctx = space
+    with pytest.raises(CharacterCreateError):
+        import_characters({"workspace": "serie", "people": [{"name": "Ana"}, {"name": "Rosa", **wrong}]}, ctx)
+    assert not read_character_kit_library(str(root / "serie"))["kits"]
 
 
 def test_one_bad_file_only_fails_its_own_person(space):
@@ -340,13 +406,13 @@ def test_the_folder_script_shows_a_plan_then_saves_and_sends_nothing_twice(space
     _photo(family / "Leo" / "IMG_1.png", (1, 2, 3))
     _photo(family / "IMG_9.png", (7, 7, 7))
     people = tmp_path / "people.json"
-    people.write_text(json.dumps([{"name": "Rosa", "personality": "Siempre bromea", "fileNames": ["IMG_9.png"]}]), encoding="utf-8")
+    people.write_text(json.dumps([{"name": "Rósa", "personality": "Siempre bromea", "fileNames": ["IMG_9.png"], "favoritePicture": "IMG_9.png"}]), encoding="utf-8")
     command = [str(family), "--workspace", "serie", "--people", str(people)]
     assert script.main(command) == 0 and not Server.sent and "Nothing was changed" in capsys.readouterr().out
     assert script.main([*command, "--apply"]) == 0 and sorted(Server.sent) == ["IMG_1.png", "IMG_9.png", "Rosa.png"]
     rosa = _kit(root, "rosa")
     assert len(rosa["portraitPhotos"]) == 2 and rosa["personality"] == "Siempre bromea" and rosa["personKind"] == "real"
     Server.sent.clear()
-    assert script.main([*command, "--apply"]) == 0 and not Server.sent
+    assert script.main([*command, "--apply"]) == 0 and Server.sent == ["IMG_9.png"]   # only the picture named as favorite
     again = capsys.readouterr().out
     assert again.count("unchanged") == 2 and "note:" not in again

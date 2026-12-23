@@ -92,12 +92,23 @@ def _split(path: str) -> tuple[str, str]:
     return (parts[0] if len(parts) > 1 else ""), " ".join(stem.replace("_", " ").split())
 
 
+def _base(path: str) -> str:
+    return path.replace("\\", "/").rsplit("/", 1)[-1]
+
+
 _BELONGINGS = frozenset({"document", "model3d", "video"})
 
 
 def _names_nobody(person: str) -> bool:
     """A camera's name (IMG_1234) or a number says nothing of who is in the picture."""
     return bool(_CAMERA.fullmatch(person_key(person))) or not re.search(r"[^\W\d]", person)
+
+
+def _given(path: str, folder: str, assigned: dict[str, str], times: Counter[str]) -> str:
+    """The person said by the user or by the folder. A bare file name points at one file only: «IMG_1.jpg» of two
+    folders says nothing of whose it is."""
+    base = _base(path)
+    return assigned.get(path) or (assigned.get(base) if times[base] == 1 else None) or " ".join(folder.replace("_", " ").split())
 
 
 def group_files(files: list[dict[str, Any]], assigned: dict[str, str] | None = None,
@@ -108,10 +119,12 @@ def group_files(files: list[dict[str, Any]], assigned: dict[str, str] | None = N
     assigned = assigned or {}
     read: list[tuple[str, NamedFile]] = []
     left_out: list[dict[str, str]] = []
+    times = Counter(_base(entry["name"]) for entry in files)
+    whole = {person_key(name) for name in (*assigned.values(), *saved)}   # names taken as they are, with their numbers
     for entry in files:
         path = entry["name"]
         folder, stem = _split(path)
-        base = path.replace("\\", "/").rsplit("/", 1)[-1]
+        base = _base(path)
         if base.startswith(".") or base.casefold() in _IGNORED:
             continue
         kind = file_kind(base)
@@ -119,14 +132,16 @@ def group_files(files: list[dict[str, Any]], assigned: dict[str, str] | None = N
             left_out.append({"name": path, "reason": "unsupported_type"})
             continue
         name, role = _strip_words(stem, kind)
-        given = assigned.get(path) or assigned.get(base) or " ".join(folder.replace("_", " ").split())
+        given = _given(path, folder, assigned, times)
         person = given or name
         named = NamedFile(path, kind, role, entry)
         if not person_key(person) or (not given and _names_nobody(person)):
             left_out.append({"name": path, "reason": "no_person_name"})
             continue
+        if given:
+            whole.add(person_key(given))
         read.append((person, named))
-    return _merge(read, set(assigned.values()), {person_key(name): name for name in saved}), left_out
+    return _merge(read, set(assigned.values()), whole, {person_key(name): name for name in saved}), left_out
 
 
 def _only_belongings(group: Group) -> bool:
@@ -148,14 +163,14 @@ def _with_owner(groups: dict[str, Group], fixed: set[str], saved: dict[str, str]
     return groups
 
 
-def _merge(read: list[tuple[str, NamedFile]], fixed: set[str], saved: dict[str, str]) -> list[Group]:
+def _merge(read: list[tuple[str, NamedFile]], fixed: set[str], whole: set[str], saved: dict[str, str]) -> list[Group]:
     # «Juan1, Juan2» are one person, but a lone «Eva3» keeps its number: it may be part of the name.
-    bases = Counter(person_key(_GLUED.sub("", person)) for person, _file in read)
+    bases = Counter(person_key(_GLUED.sub("", person)) for person in {person_key(person) for person, _file in read})
     groups: dict[str, Group] = {}
     order: defaultdict[str, list[NamedFile]] = defaultdict(list)
     for person, named in read:
         shorter = _GLUED.sub("", person)
-        name = person if person in fixed or shorter == person or bases[person_key(shorter)] < 2 else shorter
+        name = person if person_key(person) in whole or shorter == person or bases[person_key(shorter)] < 2 else shorter
         key, shown = person_key(name), name if name in fixed else _display(name)
         if key not in groups:
             groups[key] = Group(shown)

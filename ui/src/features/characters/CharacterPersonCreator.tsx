@@ -154,7 +154,7 @@ function useProfile({ workspace, initial, notice, onSaved, onBusyChange, onDirty
   const [original] = useState(() => profileFrom(initial?.kit))
   const [value, setValue] = useState(() => {
     const pending = notice?.warnings.some(item => item.code === 'transcript_needed') && notice.voice?.audio
-    return pending ? { ...original, voice: { url: pending, name: pending } } : recoverProfile(workspace, initial?.kit.id, original)
+    return pending ? { ...original, voice: { url: pending, name: pending } } : recoverProfile(workspace, initial?.kit.id, original, initial?.kit.identityId)
   })
   const [recovered, setRecovered] = useState(() => value !== original && !notice)
   const [analyzing, setAnalyzing] = useState(false)
@@ -183,7 +183,7 @@ function useProfile({ workspace, initial, notice, onSaved, onBusyChange, onDirty
   useEffect(() => { onDirtyChange?.(dirty) }, [dirty, onDirtyChange])
   // Kept while it differs from the saved character, so leaving Characters or changing workspace loses nothing.
   useEffect(() => {
-    if (dirty) keepProfileDraft(workspace, initial?.kit.id, { name: initial?.kit.name || value.name, value, original })
+    if (dirty) keepProfileDraft(workspace, initial?.kit.id, { name: initial?.kit.name || value.name, identityId: initial?.kit.identityId, value, original })
     else clearProfileDraft(workspace, initial?.kit.id)
   }, [dirty, initial, original, value, workspace])
   const discard = () => { setValue(original); setRecovered(false) }

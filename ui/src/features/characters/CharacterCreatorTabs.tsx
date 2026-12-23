@@ -1,13 +1,14 @@
-import { lazy, Suspense, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { UserPlus, Users } from 'lucide-react'
 import { readProfile, type CharacterReference, type LoadedProfile } from '../../api/characterReferences'
 import { useUiTranslation } from '../../i18n'
+import type { ReportDirty } from './CharacterPersonEntry'
 
 const Browser = lazy(() => import('./CharacterBrowser').then(module => ({ default: module.CharacterBrowser })))
 
 /** A character picked in «View characters», to open in the editor of «Create character». */
 export type ProfileOpenRequest = { profile: LoadedProfile; nonce: number; workspace: string }
-export type CreateTabProps = { open?: ProfileOpenRequest; onDirtyChange: (dirty: boolean) => void }
+export type CreateTabProps = { open?: ProfileOpenRequest; onDirtyChange: ReportDirty }
 
 type Tab = 'create' | 'browse'
 const TABS: Tab[] = ['create', 'browse']
@@ -28,7 +29,8 @@ export function CharacterCreatorTabs({ workspace, children }: { workspace: strin
   const [visited, setVisited] = useState(workspace)
   if (visited !== workspace) { setVisited(workspace); setOpen(undefined) }
   // Unsaved edits in «Create character»: opening another character asks first, like «Load character» does.
-  const [dirty, onDirtyChange] = useState(false)
+  const [{ dirty, forget }, setReport] = useState<{ dirty: boolean; forget?: () => void }>({ dirty: false })
+  const onDirtyChange = useCallback<ReportDirty>((dirty, forget) => setReport({ dirty, forget }), [])
   const choose = (next: Tab) => {
     setTab(next)
     if (next === 'browse') setBrowsed(true)
@@ -37,6 +39,7 @@ export function CharacterCreatorTabs({ workspace, children }: { workspace: strin
     if (dirty && !window.confirm(t('profile.unsaved'))) return
     const profile = await readProfile(row)
     if (!profile) throw new Error(t('profile.missing'))
+    if (dirty) forget?.()   // discarded on purpose; what was typed since a clean start is kept as a draft
     setOpen(current => ({ profile, workspace, nonce: (current?.nonce ?? 0) + 1 }))
     choose('create')
   }

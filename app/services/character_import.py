@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from services.character_add import TEXTS, add_to_character, find_person
+from services.character_add import TEXTS, add_to_character, find_person, says
 from services.character_create import CharacterCreateError, CreateContext, _notes, _person_kind, _voice_language, _workspace
 from services.character_files import ContentIndex, character_files, local_path
 from services.character_grouping import Group, NamedFile, group_files, person_key
@@ -43,6 +43,17 @@ def _checked_files(value: Any) -> list[dict[str, Any]]:
     return value
 
 
+_DETAIL_TYPES: dict[str, type] = {"lookNotes": str, "personality": str, "favoritePicture": str, "language": str, "transcript": str, "style": str,
+                                  "photos": list, "photoTags": list, "files": list, "models3d": dict, "voice": dict}
+
+
+def _check_types(person: dict[str, Any]) -> None:
+    """Before anyone is saved: a wrong type found halfway would leave the import half done."""
+    for key, kind in _DETAIL_TYPES.items():
+        if person.get(key) is not None and not isinstance(person[key], kind):
+            raise CharacterCreateError(f"{key} of {person['name']} must be a {'text' if kind is str else 'list' if kind is list else 'object'}")
+
+
 def _checked_people(value: Any) -> list[dict[str, Any]]:
     if not isinstance(value, list) or len(value) > MAX_PEOPLE:
         raise CharacterCreateError(f"people is a list of at most {MAX_PEOPLE} people")
@@ -53,6 +64,7 @@ def _checked_people(value: Any) -> list[dict[str, Any]]:
         unknown = set(person) - _DETAILS
         if unknown:
             raise CharacterCreateError(f"Unknown fields of {person['name']}: {', '.join(sorted(unknown))}")
+        _check_types(person)
         names = person.get("fileNames", [])
         if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
             raise CharacterCreateError("fileNames is a list of file names")
@@ -128,16 +140,18 @@ def _file(item: NamedFile) -> dict[str, str]:
     return {"url": item.entry["url"], "name": item.path.replace("\\", "/").rsplit("/", 1)[-1][:240]}
 
 
-def _texts(places: dict[str, list[NamedFile]], details: dict[str, Any], ctx: CreateContext) -> tuple[dict[str, str], list[dict[str, str]]]:
-    """(lookNotes and personality with the text files' words, the documents too long for them)."""
+def _texts(places: dict[str, list[NamedFile]], details: dict[str, Any], saved: dict[str, Any], ctx: CreateContext) -> tuple[dict[str, str], list[dict[str, str]]]:
+    """(what is new for lookNotes and personality, the documents that do not fit there). ``saved`` has what they say now."""
     texts, documents = {}, []
     for key, place in (("lookNotes", "notes"), ("personality", "personality")):
-        text = str(details.get(key) or "").strip()
+        current = str(saved.get(key) or "")
+        text = " ".join(str(details.get(key) or "").split())
+        text = "" if says(current, text) else text
         for item in places[place]:
             words = _read_note(item, ctx)
-            if words is None or len(text) + len(words) + 1 > 4000:
+            if words is None or len(current) + len(text) + len(words) + 3 > 4000:
                 documents.append(_file(item))
-            else:
+            elif not says(current, words) and not says(text, words):
                 text = f"{text} {words}".strip()
         if text:
             texts[key] = text
@@ -154,10 +168,15 @@ def _voice(places: dict[str, list[NamedFile]], details: dict[str, Any], request:
     return {**{key: value for key, value in spoken.items() if value}, **voice} if voice else None
 
 
+def _own_or_default(key: str, details: dict[str, Any], request: dict[str, Any], kit: dict[str, Any]) -> Any:
+    """The request's value is for whoever has none; only what is said of this person changes theirs."""
+    return details.get(key) or (None if kit.get(key) else request.get(key))
+
+
 def _add_request(group: Group, places: dict[str, list[NamedFile]], details: dict[str, Any], request: dict[str, Any], kit: dict[str, Any] | None,
                  ctx: CreateContext, missing: list[str]) -> dict[str, Any]:
     places = {key: _with_url(items, missing) for key, items in places.items()}
-    texts, documents = _texts(places, details, ctx)
+    texts, documents = _texts(places, details, {} if request.get("replace") else kit or {}, ctx)
     photos = [item.entry["url"] for item in places["photos"]]
     body: dict[str, Any] = {"workspace": request["workspace"], "name": group.name, **texts,
                             "photos": [*photos, *(details.get("photos") or [])],
@@ -167,10 +186,8 @@ def _add_request(group: Group, places: dict[str, list[NamedFile]], details: dict
         body["kitId"] = kit["id"]
     if details.get("photoTags"):
         body["photoTags"] = [*({} for _photo in photos), *details["photoTags"]]
-    for key in ("personKind", "style"):
-        if details.get(key) or request.get(key):
-            body[key] = details.get(key) or request[key]
-    references = {"models3d": _models(places, details), "voice": _voice(places, details, request),
+    references = {**{key: _own_or_default(key, details, request, kit or {}) for key in ("personKind", "style")},
+                  "models3d": _models(places, details), "voice": _voice(places, details, request),
                   "favoritePicture": _favorite(places["photos"], details)}
     return {**body, **{key: value for key, value in references.items() if value}}
 

@@ -17,6 +17,7 @@ import http.client
 import json
 import os
 import sys
+import unicodedata
 import uuid
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -111,16 +112,24 @@ def names_of(person: dict) -> list[str]:
     return [name for key in KINDS for name in person.get(key, [])]
 
 
+def person_key(name: str) -> str:
+    """The server's rule (services/character_grouping.py): spaces, case and accents aside, the tilde of ñ kept."""
+    parts = unicodedata.normalize("NFKD", " ".join(name.replace("_", " ").split()))
+    return "".join(char for char in parts if char == "\u0303" or not unicodedata.combining(char)).casefold()
+
+
 def apply(server: Server, options: dict, plan: dict, files: dict[str, Path], people: list[dict]) -> int:
     """One person per call: progress is visible, and a failure or a stop keeps everyone saved before it."""
     failed = 0
-    details = {name: person for person in people for name in [" ".join(person["name"].split()).casefold()]}
+    details = {person_key(person["name"]): person for person in people}
     for index, person in enumerate(plan["people"], 1):
         print(f"[{index}/{len(plan['people'])}] {person['name']} ... ", end="", flush=True)
         try:
-            known = set(person.get("have", []))
+            own = {**details.get(person_key(person["name"]), {}), "name": person["name"]}
+            favorite = own.get("favoritePicture")
+            # What the character has needs no upload, except the picture named as favorite: the server needs its URL.
+            known = {name for name in person.get("have", []) if favorite not in (name, name.rsplit("/", 1)[-1])}
             sent = [{"name": name, "url": server.upload(files[name])} for name in names_of(person) if name not in known]
-            own = {**details.get(person["name"].casefold(), {"name": person["name"]}), "name": person["name"]}
             own["fileNames"] = [item["name"] for item in sent]   # already decided by the plan
             row = server.post("/api/v1/character-kits/import", {**options, "files": sent, "people": [own]})["people"][0]
         except ServerError as error:
@@ -141,7 +150,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workspace", required=True)
     parser.add_argument("--url", default=os.environ.get("HOCUSPOCUS_URL", "http://127.0.0.1:42003"), help="address of HocusPocus (or HOCUSPOCUS_URL)")
     parser.add_argument("--people", type=Path, help="JSON list with more about each person")
-    parser.add_argument("--kind", choices=("real", "inspired", "fictional"), default="real", help="what these people are (default: real)")
+    parser.add_argument("--kind", choices=("real", "inspired", "fictional"), default="real", help="what the people who have no kind yet are (default: real)")
     parser.add_argument("--language", help="language of the recordings (spanish, english...); detected when left out")
     parser.add_argument("--replace", action="store_true", help="new voices, models and texts take the place of the saved ones")
     parser.add_argument("--apply", action="store_true", help="upload and save; without it only the plan is shown")
