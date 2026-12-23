@@ -10,6 +10,14 @@ no necesita Godot ni Node.js.
   el montaje en un paso. Hay otra copia en las escenas de trabajo del espacio.
 - **Añadir personaje** y **Añadir objeto** colocan un GLB en el centro del plano actual.
   Selecciona el nuevo elemento para moverlo, girarlo o cambiar su tamaño.
+- **Dibujar objeto** crea algo que no está en el catálogo. Describe lo que quieres y pulsa
+  **Escribir el dibujo**. El modelo de texto configurado escribe unas líneas que puedes
+  editar. Pulsa **Añadir al plano** para construirlas. Si se rechazan, **Corregir el dibujo**
+  le devuelve el motivo. **Copiar instrucciones para otro chat** sirve para usar cualquier
+  otro modelo y pegar su respuesta. El resultado es un modelo quieto. Necesita LowPoly64 0.10.
+- **Acabado** cambia cómo se pinta un objeto de LowPoly64. **Ilustrado (PS2+)** es el más
+  equilibrado para dibujos. **Metal y brillo (PS3)** luce con luz de entorno. Un objeto del
+  catálogo conserva su aspecto con **Original**.
 - **Plano general** encuadra los objetos y ambos extremos de los recorridos.
   **Centrar en el reparto** deja que se recorte el fondo. **Acercamiento suave**
   entra en la escena. **Seguir al protagonista** y **Primer plano** siguen al
@@ -32,7 +40,7 @@ en este equipo. Estas versiones se han probado en Linux.
 
 | Herramienta | Versión probada | Preparación |
 | --- | --- | --- |
-| LowPoly64 | `791ab2c` con Node.js 24 | Dentro de su carpeta, ejecuta `npm ci --ignore-scripts`. Deben existir `object-api.js` y Three.js. |
+| LowPoly64 | `94cdd5d` (0.10.0) con Node.js 24. Con `791ab2c` funciona todo salvo el dibujo y los acabados | Dentro de su carpeta, ejecuta `npm ci --ignore-scripts`. Deben existir `object-api.js` y Three.js. |
 | skell_characters | `b897e1a` con Godot 4.7.2 | Abre el proyecto en Godot una vez para importar sus recursos. También puedes usar `godot --headless --editor --path /ruta/skell_characters --import --quit`. |
 
 Los proyectos y los ejecutables se instalan por separado. Conviene usar copias si
@@ -76,7 +84,7 @@ el mismo identificador o consulta `world3d.receipt`. Usa un identificador nuevo 
 
 | Operación | Uso | Resultado que se debe comprobar |
 | --- | --- | --- |
-| `world3d.workshop.catalog` | Opcionalmente filtra por `source`. | `providers`, `available`, `presets[].id`, `actions`, `moods`, `styles`, `shapes`, `components`, `settings`, `lights` y `framings` según el proveedor. |
+| `world3d.workshop.catalog` | Opcionalmente filtra por `source`. Con `guide` (`object`, `actor` o `set`) devuelve solo las instrucciones de dibujo. | `providers`, `available`, `presets[].id`, `actions`, `moods`, `styles`, `shapes`, `components`, `settings`, `lights` y `framings` según el proveedor. |
 | `world3d.workshop.make` | Un solo modelo. Usa los campos de un elemento sin `id`, `position`, `to` ni `yaw`. | `model.file`, `slot` y `binding`. Para adjuntarlo a una toma, da un `object_id` libre a la copia de `binding` y úsala en `world3d.scene.patch`. |
 | `world3d.workshop.compose` | Crea una toma nueva con `items`. | `scene.sceneId`, `scene.revision`, `scene.document`, `scene.pending`, `models`, `warnings` y `scene.warnings`. |
 | `world3d.scene.patch` | Cambia encuadre, movimientos, sonido o efectos con `scene_id` y `base_revision`. | Conserva la nueva revisión. Un conflicto 409 exige leer el estado actual. |
@@ -134,6 +142,16 @@ dentro de la textura del GLB.
 ```sh
 echo '{"source":"lowpoly64","design":{"name":"Hola","program":"sign=box(2,1.15,.22) | paint(#37334f) | print(sign,HOLA)"}}' |
   python scripts/world_workshop.py make --workspace default --intent cartel-01 --input -
+```
+
+Para algo que no existe en el catálogo, un agente pide primero `world3d.workshop.catalog`
+con `{"guide":"object"}`. Con ese texto escribe un JSON con `name`, `palette` y `draw`, y lo
+envía como `design`. `finish` acepta `psx`, `ps2`, `ps2plus` y `ps3`. `subject` indica si es
+un objeto, un personaje en una pose o un decorado. Un rechazo nombra la pieza y la corrección.
+
+```sh
+echo '{"source":"lowpoly64","finish":"ps2plus","design":{"name":"Vaso","draw":["vaso #176A73 Y 0,0,0,32,28 0,10,0,38,34 0,30,0,22,18 0,41,0,36,32","tapa #995449 box 0,42,0 35,2,31"]}}' |
+  python scripts/world_workshop.py make --workspace default --intent vaso-01 --input -
 ```
 
 ## Llevar un plano a otro equipo

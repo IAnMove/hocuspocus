@@ -55,6 +55,48 @@ test('the 3D workshop opens on demand, supports one provider, and stages one und
   await closeApp(page, session)
 })
 
+test('an object is described, drawn and added to the shot, and a refusal can be corrected', async ({ page }) => {
+  test.setTimeout(90_000)
+  const session = await gotoApp(page)
+  const made: Record<string, unknown>[] = []
+  const drawer = { available: true, presets: [{ id: 'windmill' }], actions: ['motion', 'still'], finishes: ['ps2', 'ps2plus', 'ps3'], subjects: ['object', 'actor', 'set'] }
+  await page.route('**/api/v1/world3d/templates/commands', async route => {
+    const { operation, input } = route.request().postDataJSON()
+    if (!operation.startsWith('world3d.workshop.')) return route.fallback()
+    if (input.guide) return route.fulfill({ json: { result: { guide: `Draw an ${input.guide}` } } })
+    if (operation.endsWith('.catalog')) return route.fulfill({ json: { result: { providers: { skell, lowpoly64: drawer }, settings, lights } } })
+    made.push(input)
+    if (made.length === 1) return route.fulfill({ status: 422, json: { detail: { code: 'workshop_design', message: 'wing · too thin' } } })
+    const slot = { ...applyScene3DTemplate('two-shot').slots[0], media: 'model3d', sourceUrl: '/api/v1/file/owl.glb?workspace=default', clip: null, scale: 1.4 }
+    return route.fulfill({ json: { result: { slot } } })
+  })
+  const prompts: string[] = []
+  await page.route('**/api/v1/llm/generate', async route => {
+    prompts.push(route.request().postDataJSON().prompt)
+    return route.fulfill({ json: { text: `{"name":"Owl ${prompts.length}","draw":["a #112233 box 0,5,0 10,10,10"]}` } })
+  })
+  await page.getByRole('tab', { name: 'Video 3D', exact: true }).click()
+  await page.getByRole('button', { name: 'Close Ask to the Wizard' }).click()
+  await page.getByRole('button', { name: 'Expand editor', exact: true }).click()
+  await expect.poll(() => currentDuration(page)).toBeGreaterThan(0)
+  await openWorkshop(page)
+  await page.getByTestId('workshop-draw').click()
+  await expect(page.getByTestId('workshop-build')).toBeDisabled()
+  await page.getByTestId('workshop-field-subject').selectOption('actor')
+  await page.getByTestId('workshop-idea').fill('A plump owl')
+  await page.getByTestId('workshop-write').click()
+  await expect(page.getByTestId('workshop-drawing')).toHaveValue(/Owl 1/)
+  await page.getByTestId('workshop-build').click()
+  await expect(page.getByText('wing · too thin')).toBeVisible()
+  await page.getByTestId('workshop-fix').click()
+  await expect(page.getByTestId('workshop-drawing')).toHaveValue(/Owl 2/)
+  expect(prompts[1]).toContain('wing · too thin')
+  await page.getByTestId('workshop-build').click()
+  await expect(page.getByTestId('world-workshop')).toHaveCount(0)
+  expect(made[1]).toMatchObject({ subject: 'actor', finish: 'ps2plus', design: { name: 'Owl 2' } })
+  await closeApp(page, session)
+})
+
 test('transfer adds packaged shots to the workspace and keeps the open cut', async ({ page }) => {
   test.setTimeout(60_000)
   await page.setViewportSize({ width: 1440, height: 900 })

@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 from dataclasses import replace
 from io import BytesIO
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -15,6 +17,7 @@ from services.procedural_3d.glb_container import parse_glb_container
 from services.procedural_3d.glb_inspector import inspect_glb_bytes
 from services.world3d_scenes import World3DSceneError
 from services.world_workshop import catalog, convert, recipes, runtime
+from services.world_workshop.gltf import Model
 
 
 def object_report():
@@ -161,3 +164,90 @@ def test_character_preset_cannot_leave_the_examples_folder(tmp_path):
 def test_recipe_limits_apply_before_the_engine(value):
     with pytest.raises(World3DSceneError):
         recipes.bounded(value)
+
+
+def drawn_glb(clip=False):
+    model = Model("drawn")
+    model.mesh("part", [[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 0, 1]] * 3, [[0, 1, 2]], [[1, 1, 1]] * 3, model.material("paint"))
+    if clip:
+        model.animate("blades_spin", [0, 2], [(0, "translation", [[0, 0, 0], [1, 0, 0]])])
+    return model.glb()
+
+
+@pytest.mark.parametrize(("clip", "name", "seconds"), [(False, "", 0), (True, "blades_spin", 2)])
+def test_an_exported_model_keeps_its_own_bytes_and_clip(clip, name, seconds):
+    data = drawn_glb(clip)
+    made = convert.lowpoly("x", {"glb": True, "bounds": {"size": [1, 1, 0]}, "triangles": 1}, data)
+    assert made.data == data and (made.clip, made.seconds) == (name, seconds)
+    with pytest.raises(ValueError):
+        convert.lowpoly("x", {"glb": True, "bounds": {"size": [1, 1, 0]}, "triangles": 1}, data[:40])
+
+
+def test_a_refused_drawing_names_the_part_and_the_correction():
+    issue = {"code": "INVALID_DRAWING", "path": "/draw/3", "piece": "leg", "suggestion": "Sizes start at 1 cm."}
+    with pytest.raises(World3DSceneError, match="leg · /draw/3 · INVALID_DRAWING · Sizes start at 1 cm."):
+        convert.lowpoly("x", {"error": "design", "issues": [issue]})
+
+
+STROKES = {"name": "Box", "draw": ["a #112233 box 0,5,0 10,10,10"]}
+
+
+def test_a_plain_recipe_is_sent_as_before_and_only_drawings_and_finishes_add_fields():
+    data = {"presets": ["mill"], "drawing": True}
+    ask = lambda item: recipes._design(item, data)
+    assert ask({"preset": "mill"}) == {"design": {"template": "mill"}, "animate": True}
+    assert ask({"preset": "mill", "finish": "ps3"}) == {"design": {"template": "mill"}, "animate": True, "finish": "ps3"}
+    assert ask({"design": STROKES}) == {"design": STROKES, "animate": True, "finish": "ps2plus", "subject": "object"}
+    assert ask({"design": STROKES, "subject": "actor", "finish": "psx"})["subject"] == "actor"
+
+
+@pytest.mark.parametrize(("item", "code"), [
+    ({"design": STROKES, "preset": "mill"}, "workshop_design"),
+    ({"design": {**STROKES, "program": "a=box(1,1,1)"}}, "workshop_design"),
+    ({"preset": "mill", "subject": "actor"}, "workshop_recipe"),
+])
+def test_a_drawing_is_not_mixed_with_a_ready_object(item, code):
+    with pytest.raises(World3DSceneError) as caught:
+        recipes._design(item, {"presets": ["mill"], "drawing": True})
+    assert caught.value.code == code
+
+
+@pytest.mark.parametrize("item", [{"design": STROKES}, {"preset": "mill", "finish": "ps2"}])
+def test_an_older_lowpoly64_asks_for_the_update_and_still_makes_its_presets(item):
+    old = {"presets": ["mill"]}
+    assert recipes._design({"preset": "mill"}, old)
+    with pytest.raises(World3DSceneError, match="0.10") as caught:
+        recipes._design(item, old)
+    assert caught.value.code == "workshop_update"
+
+
+def test_the_bridge_runs_the_tool_it_is_given(tmp_path):
+    """The real bridge in Node, with a stand-in for the project's public functions."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node.js is not installed")
+    (tmp_path / "node_modules/three").mkdir(parents=True)
+    (tmp_path / "package.json").write_text('{"type":"module"}')
+    (tmp_path / "node_modules/three/package.json").write_text('{"name":"three","main":"index.cjs"}')
+    (tmp_path / "node_modules/three/index.cjs").write_text("module.exports={Matrix4:class{},Quaternion:class{},Vector3:class{}}")
+    (tmp_path / "object-api.js").write_text("""
+export const capabilities = () => ({ templates: [{ id: 'mill' }], shapes: [], components: [], limits: {} })
+export const compile = () => { throw Error('not used') }
+export const sampleMotion = compile
+export const inspect = recipe => ({ bounds: { size: [recipe.finish.length, 2, 3] } })
+export const drawingGuide = (...parts) => parts.join(' ')
+export const draw = (input, options) => input.draw[0] === 'bad'
+  ? { ok: false, issues: [{ code: 'C', path: '/draw/0', piece: 'p', suggestion: 'fix', measure: {} }] }
+  : { ok: true, bounds: { size: [1, 1, 1] }, design: { options } }
+export const exportGLB = (recipe, options) => ({ ok: true, stats: { triangles: 7 }, glb: Buffer.from(JSON.stringify([recipe, options])) })
+""")
+    tool = runtime.Provider("lowpoly64", tmp_path, Path(node))
+    assert runtime.invoke(tool, {"catalog": True})[0]["drawing"] is True
+    assert runtime.invoke(tool, {"guide": "actor", "finish": "ps3", "technique": "relief"})[0] == {"guide": "actor ps3 relief"}
+    report, data = runtime.invoke(tool, {"design": STROKES, "finish": "ps2", "subject": "set", "animate": True})
+    assert report == {"glb": True, "bounds": {"size": [1, 1, 1]}, "triangles": 7}
+    assert json.loads(data) == [{"options": {"profile": "set", "finish": "ps2"}}, {"animation": True}]
+    report, data = runtime.invoke(tool, {"design": {"template": "mill"}, "finish": "ps3", "animate": False})
+    assert report["bounds"]["size"] == [3, 2, 3] and json.loads(data) == [{"template": "mill", "finish": "ps3"}, {"animation": False}]
+    refused, _ = runtime.invoke(tool, {"design": {"draw": ["bad"]}, "finish": "ps2", "subject": "object", "animate": True})
+    assert refused == {"error": "design", "issues": [{"code": "C", "path": "/draw/0", "piece": "p", "suggestion": "fix"}]}
