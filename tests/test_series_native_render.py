@@ -457,6 +457,29 @@ def test_missing_phoneme_analysis_stops_before_scene_and_resume_reuses_voice(tmp
     assert sum(name == 'generation.speech' for name, _ in tools.calls) == 1
 
 
+def test_a_resume_while_the_failed_worker_is_still_exiting_is_not_lost(tmp_path):
+    tools, exiting = Tools(tmp_path), threading.Event()
+    render = service(tmp_path, tools, [], probe=lambda _: 1.25)
+    run, call, broken = render._run, render.deps.call, [True]
+
+    def fail_once(name, arguments):
+        if broken:
+            raise RuntimeError("first try")
+        return call(name, arguments)
+
+    def slow_exit(*args):
+        run(*args)
+        exiting.wait()
+    render.deps.call, render._run = fail_once, slow_exit
+    job_id = render.start("cast", "uv", "ep1", shot_ids=["s03"])["jobId"]
+    while render.status("cast", job_id)["status"] != "failed":
+        time.sleep(0.01)
+    broken.clear()
+    threading.Timer(0.2, exiting.set).start()
+    assert render.resume("cast", job_id)["status"] == "queued"
+    assert finished(render, job_id, tmp_path)["status"] == "completed"
+
+
 def test_a_render_cut_by_a_restart_is_interrupted_and_resumes(tmp_path):
     """The job file says running but no thread of this process owns it: that is a restart, not a slow render."""
     from services.series_jobs import SeriesJobStore
