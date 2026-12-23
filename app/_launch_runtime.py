@@ -296,8 +296,7 @@ api.add_middleware(ActorHeaderMiddleware)
 from services.malformed_json import MalformedJsonMiddleware
 api.add_middleware(MalformedJsonMiddleware)  # unreadable JSON bodies answer 400
 
-# Added after decorator-based middleware, so LAN auth is outside it: unauthenticated
-# remote requests are rejected before body tracing or endpoint work can run.
+# Last of these, so it runs first: remote requests without a session never reach body tracing or a route.
 api.add_middleware(LanAuthMiddleware)
 from services.response_compression import install_response_compression
 install_response_compression(api)  # outermost: gzip for text replies only
