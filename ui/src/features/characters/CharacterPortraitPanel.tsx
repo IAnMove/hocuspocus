@@ -69,7 +69,7 @@ export function CharacterPortraitPanel({ workspace, value, disabled, title, onCh
     } finally { setMeshing(false) }
   })
   return <details className="rounded-lg border border-border p-3" data-testid="portrait-profile">
-    <summary className="cursor-pointer font-semibold">{t('portrait.title')} · {photos.length}/{MAX_PHOTOS}</summary>
+    <summary className="cursor-pointer font-semibold">{t('portrait.title')} · {photos.length}</summary>
     <fieldset className="mt-3 space-y-3" disabled={disabled || busy} title={title ?? controlReason(busy, 'disabled.actionInProgress')}>
       <p className="text-text-muted">{t('portrait.privacy')}</p>
       <CharacterDescriptionFields key={photos.join('|')} workspace={workspace} photos={photos} description={description}

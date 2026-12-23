@@ -5,7 +5,7 @@
     "description": "Appearance, clothing and style across scenes",
     "example": "Brown fringe, round glasses, blue overalls and a canvas backpack.",
     "add": "Add local photos",
-    "formats": "Use up to 8 PNG, JPEG or WebP photos.",
+    "formats": "Use PNG, JPEG or WebP photos (up to 500).",
     "photo": "Photo {{index}}",
     "primary": "Main photo",
     "choose": "Make primary",
@@ -1080,7 +1080,11 @@
     "cropFirst": "Several people are visible. Crop to your subject and try again.",
     "suggestion": "Editable suggestion",
     "apply": "Use as physical description",
-    "discard": "Discard suggestion"
+    "discard": "Discard suggestion",
+    "recovered": "Unsaved changes were recovered.",
+    "discardDraft": "Discard them",
+    "draft": "“{{name}}” has unsaved changes.",
+    "continueDraft": "Continue"
   },
   "personCreator": {
     "title": "A person or character from photos and voice",
@@ -1093,9 +1097,9 @@
       "inspired": "Inspired by a real person",
       "fictional": "Fictional"
     },
-    "photos": "Photos ({{count}} of {{max}})",
+    "photos": "Photos ({{count}})",
     "addPhotos": "Add photos",
-    "photosFull": "8 photos at most",
+    "photosFull": "{{max}} photos at most",
     "removePhoto": "Remove this photo",
     "voice": "Voice (optional)",
     "chooseVoice": "Import a recording",
@@ -1268,6 +1272,52 @@
       "missing": "The GLB file cannot be opened: it was moved or deleted. Choose another one or remove it.",
       "saving": "Saving the 3D model…",
       "failed": "Could not save the 3D model: {{error}}"
+    }
+  },
+  "files": {
+    "title_one": "Other files · {{count}}",
+    "title_other": "Other files · {{count}}",
+    "help": "Everything else about this person: more 3D models, recordings, videos or documents, with no practical limit. PNG, JPEG and WebP photos join their photos.",
+    "add": "Add files",
+    "adding": "Saving…",
+    "uploading": "Uploading {{index}} of {{total}}…",
+    "view3d": "View in 3D",
+    "remove": "Remove from the character (the file is not deleted)",
+    "removeLabel": "Remove {{name}}",
+    "failed": "Could not save: {{error}}"
+  },
+  "folderImport": {
+    "open": "Import folder",
+    "destination": "They will be added to “{{workspace}}”.",
+    "help": "Choose a folder with files named after each person: “Rosa.jpg”, “Rosa 2.jpg”, “Rosa_voice.mp3”, “Rosa bust.glb”, “Rosa body.glb” or “Rosa notes.txt”. A subfolder with their name works too. You see who each file goes to before saving. A person who already exists is completed.",
+    "choose": "Choose folder",
+    "nobody": "No file is named after a person.",
+    "exists": "Already there: will be completed",
+    "new": "New",
+    "working": "Working…",
+    "save_one": "Add {{count}} person",
+    "save_other": "Add {{count}} people",
+    "done": "Finished",
+    "unassigned_one": "{{count}} file not assigned",
+    "unassigned_other": "{{count}} files not assigned",
+    "places": {
+      "photos": "Photos",
+      "voice": "Voice",
+      "bust": "3D bust",
+      "body": "3D body",
+      "notes": "Notes",
+      "personality": "Personality",
+      "files": "Other files"
+    },
+    "status": {
+      "created": "Created",
+      "updated": "Completed",
+      "unchanged": "Nothing new",
+      "failed": "Could not be added"
+    },
+    "reasons": {
+      "no_person_name": "its name does not say whose it is",
+      "unsupported_type": "file type not supported"
     }
   }
 }

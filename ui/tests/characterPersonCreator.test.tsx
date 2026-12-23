@@ -76,7 +76,7 @@ test('the form uploads photos and a voice, then posts one create with the same b
   } finally { globalThis.fetch = original; cleanup() }
 })
 
-test('the Wizard capability resolves only local URLs and calls the same route', async () => {
+test('the Wizard capability resolves only local URLs and adds to the character without losing anything', async () => {
   const { registerCharacterCreateCapabilities, executeCreateCharacter } = await import('../src/features/agent/characterCreateCapabilities')
   const registered: { name: string; resolve: (raw: Record<string, unknown>) => unknown }[] = []
   registerCharacterCreateCapabilities(((spec: { name: string; resolve: (raw: Record<string, unknown>) => unknown }) => { registered.push(spec) }) as never)
@@ -90,18 +90,23 @@ test('the Wizard capability resolves only local URLs and calls the same route', 
   }) as Parameters<typeof executeCreateCharacter>[0]
   const original = globalThis.fetch
   const bodies: unknown[] = []
-  globalThis.fetch = async (_url, init) => { bodies.push(JSON.parse(String(init?.body))); return Response.json(made(false)) }
+  const nothing = { photos: 0, files: 0, models3d: [], texts: [], voice: false, favorite: false, kind: false }
+  let answer: object = { ...made(false), warnings: [], updated: false, added: nothing }
+  globalThis.fetch = async (_url, init) => { bodies.push(JSON.parse(String(init?.body))); return Response.json(answer) }
   try {
     for (const invalid of [action, ...[
       { photos: ['https://example.com/photo.png'] }, { voice_audio: 'file:///v.wav' }, { photos: 'bad' },
-      { photos: Array(9).fill('/api/v1/uploads/a.png') }, { photo_tags: [{ view: 'left' }] }, { transcript: 'no audio' },
+      { photos: Array(501).fill('/api/v1/uploads/a.png') }, { photo_tags: [{ view: 'left' }] }, { transcript: 'no audio' },
     ].map(fields => capability.resolve({ name: 'Juanita', ...fields }) as typeof action)]) {
       await assert.rejects(executeCreateCharacter(invalid, 'here'), /Nothing was saved/)
     }
     const valid = capability.resolve({ name: 'Juanita', photos: ['/api/v1/uploads/a.png'], photo_tags: [{ view: 'front' }], voice_audio: '/api/v1/uploads/v.wav' }) as typeof action
     const outcome = await executeCreateCharacter(valid, 'here')
     assert.deepEqual(bodies, [{ workspace: 'here', name: 'Juanita', photos: ['/api/v1/uploads/a.png'], photoTags: [{ view: 'front' }], voice: { audio: '/api/v1/uploads/v.wav' } }])
-    assert.equal(outcome.message, 'Juanita already exists; nothing was changed.')
+    assert.equal(outcome.message, 'Juanita already has all of this; nothing was changed. Whisper heard: «hola a todos».')
+    answer = { ...made(false), voice: null, warnings: [], updated: true, added: { ...nothing, photos: 2, texts: ['personality'] } }
+    assert.equal((await executeCreateCharacter(valid, 'here')).message, 'Juanita already existed; added 2 photo(s), personality.')
+    bodies.pop()
     assert.deepEqual(outcome.target, { kind: 'character_kit', id: 'juanita', title: 'Juanita' })
   } finally { globalThis.fetch = original }
 })

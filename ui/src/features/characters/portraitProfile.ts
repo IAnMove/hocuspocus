@@ -1,7 +1,8 @@
 import type { ReferenceTags } from '../../lib/characterReferenceTags'
 import type { CharacterKit, CharacterKitAsset } from '../../lib/characterKit'
 
-export const MAX_PHOTOS = 8
+/** The server's sanity cap (services/character_files.py). A person keeps as many photos as they have. */
+export const MAX_PHOTOS = 500
 export type PortraitDraft = { photos: string[]; tags?: Record<string, ReferenceTags>; description: string; personality?: string; drawing?: CharacterKitAsset }
 
 export function portraitFrom(kit?: CharacterKit): PortraitDraft {
