@@ -6,6 +6,7 @@
     "src/components/Sidebar/DirectorPanel.tsx": "Pending (2026-10-13): no import reaches it; the architecture graph tooling names it (ui/scripts/graphs/typescript_graph.mjs, scripts/graphs/story_director_audio_flow.py). Recommendation: delete with those entries; the live Director UI is DirectorChat.",
     "src/components/Sidebar/GenerationModeSelector.tsx": "Pending (2026-10-13): only tests reach it. Recommendation: delete. The Studio sidebar does not mount it.",
     "src/components/Sidebar/VideoEditControls.tsx": "Pending (2026-10-13): only tests reach it. Recommendation: delete. The sidebar mounts MultiClipEditor for video edits.",
+    "src/i18n/resources.ts": "Tests and types: both languages in one object. The app loads localeEn/localeEs one at a time (src/i18n/index.ts).",
     "src/features/agent/comicLabActions.ts": "Pending (2026-10-13): only tests reach it. Recommendation: delete. One-line re-export of ../comics/actions; point ui/tests/agentCapabilityPorts.test.mjs at the slice.",
     "src/features/agent/labActions.ts": "Pending (2026-10-13): only tests reach it. Recommendation: delete. Re-exports the stories and series actions; import the slices in ui/tests/agentActions.test.mjs and ui/tests/agentCapabilityPorts.test.mjs.",
     "src/features/agent/seriesLabActions.ts": "Pending (2026-10-13): only tests reach it. Recommendation: delete. One-line re-export of ../series/actions; point ui/tests/agentCapabilityPorts.test.mjs at the slice.",

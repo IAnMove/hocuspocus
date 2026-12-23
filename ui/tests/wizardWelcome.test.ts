@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import i18n, { resources } from '../src/i18n'
+import i18n from '../src/i18n'
+import { resources } from '../src/i18n/resources'
 import { localizeWizardWelcome, wizardWelcomeText } from '../src/features/agent/wizardWelcome'
 import { normalizeRemoteWizardMessages } from '../src/features/agent/wizardConversationSync'
 
