@@ -70,3 +70,39 @@ def test_recent_and_newest_tasks_stay(tmp_path) -> None:
     assert apply_retention(registry, keep=0) == {"tasks": 0, "events": 0}
     import time
     assert apply_retention(registry, now=time.time() + 90 * DAY, keep=2)["tasks"] == 1
+
+
+def _task(registry, task_id: str, **fields) -> None:
+    registry.create(id=task_id, kind="generation", workflow="studio", title=task_id,
+                    status=fields.pop("status", "completed"), metadata={"adapter": "generation"}, **fields)
+
+
+def test_a_dismissal_that_was_undone_does_not_come_back_after_a_pass(tmp_path) -> None:
+    import time
+
+    registry = TaskRegistry(str(tmp_path), interrupt_stale=False)
+    _task(registry, "card", status="running")
+    registry.update("card", status="completed")
+    assert registry.delete("card")
+    _task(registry, "card")
+    assert not registry.is_dismissed("card")
+    apply_retention(registry, now=time.time() + 90 * DAY, keep=10)
+    assert registry.get("card") and not registry.is_dismissed("card")
+    # A task dismissed and never recreated stays dismissed.
+    _task(registry, "gone")
+    assert registry.delete("gone")
+    apply_retention(registry, now=time.time() + 90 * DAY, keep=0)
+    assert registry.is_dismissed("gone")
+
+
+def test_a_parent_of_a_kept_newest_task_stays(tmp_path) -> None:
+    import time
+
+    registry = TaskRegistry(str(tmp_path), interrupt_stale=False)
+    _task(registry, "parent")
+    time.sleep(0.01)
+    _task(registry, "other")
+    time.sleep(0.01)
+    _task(registry, "child", root_id="parent", parent_id="parent")
+    assert apply_retention(registry, now=time.time() + 90 * DAY, keep=1)["tasks"] == 1
+    assert {task["id"] for task in registry.list(limit=10)} == {"parent", "child"}

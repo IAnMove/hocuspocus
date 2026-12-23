@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url))
+const UI = fileURLToPath(new URL('../', import.meta.url))
 
 function sources(folder: string): string[] {
   return readdirSync(folder, { withFileTypes: true }).flatMap(entry => {
@@ -37,4 +39,37 @@ test('switching loads the texts first, so no raw key is shown', async () => {
   } finally {
     await setUiLanguage('en')
   }
+})
+
+test('a language chunk that fails falls back to the other, and neither failing does not throw', async () => {
+  const { loadFirstAvailable } = await import('../src/i18n/startTexts.ts')
+  const asked: string[] = []
+  const load = (broken: string[]) => async (language: string) => {
+    asked.push(language)
+    if (broken.includes(language)) throw new Error('chunk missing')
+  }
+  const originalError = console.error
+  console.error = () => undefined
+  try {
+    assert.equal(await loadFirstAvailable('es', ['en', 'es'], load(['es'])), 'en')
+    assert.deepEqual(asked, ['es', 'en'])
+    assert.equal(await loadFirstAvailable('es', ['en', 'es'], load(['en', 'es'])), null)
+  } finally {
+    console.error = originalError
+  }
+})
+
+test('switching before the other language has arrived shows no raw key', () => {
+  // A fresh process: here the test setup has already registered both languages.
+  const script = `
+    const { default: i18n, loadedUiResources, setUiLanguage } = await import('./src/i18n/index.ts')
+    const before = loadedUiResources().length
+    const switching = setUiLanguage('es')
+    const during = i18n.t('help:button')
+    await switching
+    console.log(JSON.stringify([before, during, i18n.t('help:button')]))
+  `
+  const run = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], { cwd: UI, encoding: 'utf8' })
+  assert.equal(run.status, 0, run.stderr)
+  assert.deepEqual(JSON.parse(run.stdout.trim().split('\n').pop()!), [1, 'Help', 'Ayuda'])
 })

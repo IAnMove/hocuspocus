@@ -1,6 +1,7 @@
 import i18n from 'i18next'
 import { initReactI18next, useTranslation } from 'react-i18next'
 import { detectUiLanguage, persistUiLanguage } from './language'
+import { loadFirstAvailable } from './startTexts'
 import { DEFAULT_LANGUAGE, NAMESPACES, UI_LANGUAGES, type UiLanguage } from './namespaces'
 
 export { LANGUAGE_STORAGE_KEY, detectUiLanguage, isUiLanguage, persistUiLanguage } from './language'
@@ -41,10 +42,16 @@ export function loadedUiResources(): Bundle[] {
   return Object.values(loaded)
 }
 
+/** The language that can actually be shown: the chosen one, or the one whose texts arrived. */
+function shownLanguage(chosen: UiLanguage): UiLanguage {
+  return loaded[chosen] ? chosen : UI_LANGUAGES.find(language => loaded[language]) ?? chosen
+}
+
 function initOptions() {
   return {
     resources: { ...loaded },
-    fallbackLng: DEFAULT_LANGUAGE,
+    // English, unless its chunk is the one that did not arrive.
+    fallbackLng: loaded[DEFAULT_LANGUAGE] ? DEFAULT_LANGUAGE : shownLanguage(DEFAULT_LANGUAGE),
     defaultNS: 'common' as const,
     ns: [...NAMESPACES],
     interpolation: { escapeValue: false },
@@ -67,11 +74,14 @@ export function createUiI18n(language: UiLanguage = detectUiLanguage()) {
 export function ensureUiI18n() {
   if (!started) {
     const language = detectUiLanguage()
+    const shown = shownLanguage(language)
     void i18n.use(initReactI18next).init({
       ...initOptions(),
-      lng: language,
+      lng: shown,
     })
+    // A fallback is for this visit only: the saved choice stays.
     persistUiLanguage(language)
+    if (typeof document !== 'undefined') document.documentElement.lang = shown
     started = true
   }
   return i18n
@@ -94,8 +104,10 @@ export async function setUiLanguage(language: UiLanguage): Promise<void> {
   persistUiLanguage(language)
 }
 
-// Modules call t() as soon as they are imported, so the active texts come first.
-await loadUiLanguage(detectUiLanguage())
+// Modules call t() as soon as they are imported, so the active texts come first. A
+// failed chunk must not stop the module: the other language serves, or main.tsx
+// leaves the page to the boot watchdog of index.html.
+await loadFirstAvailable(detectUiLanguage(), UI_LANGUAGES, loadUiLanguage)
 const i18nSingleton = ensureUiI18n()
 
 // Content written in the other language (project scaffolds, saved greetings) reads

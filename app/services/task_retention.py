@@ -49,6 +49,8 @@ def _stale_tasks(registry, connection, cutoff: float, keep: int) -> list[dict]:
     receipted = {row[0] for row in connection.execute("SELECT task_id FROM task_command_admissions")}
     blocked_roots = {task["root_id"] for task in tasks if not _removable(task, cutoff, receipted)}
     done = [task for task in tasks if task.get("status") in DONE]
+    # A kept newest task keeps its whole family, so no child is left without its parent.
+    blocked_roots |= {task["root_id"] for task in done[:keep]}
     return [task for task in done[keep:] if task["root_id"] not in blocked_roots]
 
 
@@ -60,23 +62,42 @@ def _remove_task(registry, connection, task: dict) -> None:
     connection.execute("DELETE FROM tasks WHERE id = ?", (task["id"],))
 
 
+# A dismissal mark is spent once the task exists again or has later history. Left in
+# place, removing that later history would make it the last word and hide a live task.
+SPENT_MARK = (
+    "type = 'task.deleted' AND (task_id IN (SELECT id FROM tasks) OR EXISTS "
+    "(SELECT 1 FROM task_events AS later WHERE later.task_id = task_events.task_id "
+    "AND later.event_id > task_events.event_id))"
+)
+
+
+def _delete_events(connection, condition: str, values: tuple = ()) -> tuple[int, int]:
+    """Delete the matching events. Returns how many and the newest id among them."""
+    newest = connection.execute(f"SELECT MAX(event_id) FROM task_events WHERE {condition}", values).fetchone()[0]
+    if newest is None:
+        return 0, 0
+    return connection.execute(f"DELETE FROM task_events WHERE {condition}", values).rowcount, int(newest)
+
+
 def _remove_old_events(registry, connection, cutoff: float) -> int:
+    # First, while the later events that make a mark spent are still there.
+    spent, newest_spent = _delete_events(connection, SPENT_MARK)
     condition = (
         "timestamp < ? AND type != 'task.deleted' AND task_id NOT IN "
         "(SELECT id FROM tasks WHERE status NOT IN ('completed', 'cancelled'))"
     )
-    newest = connection.execute(f"SELECT MAX(event_id) FROM task_events WHERE {condition}", (cutoff,)).fetchone()[0]
-    if newest is None:
+    removed, newest = _delete_events(connection, condition, (cutoff,))
+    newest = max(newest, newest_spent)
+    if not newest:
         return 0
-    removed = connection.execute(f"DELETE FROM task_events WHERE {condition}", (cutoff,)).rowcount
     # Clients holding an older cursor are told to read a fresh snapshot.
     previous = registry._meta_int(connection, "events_pruned_through")
     connection.execute(
         "INSERT INTO task_registry_meta(key, value) VALUES ('events_pruned_through', ?) "
         "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        (str(max(previous, int(newest))),),
+        (str(max(previous, newest)),),
     )
-    return removed
+    return spent + removed
 
 
 def apply_retention(registry, *, now: float | None = None, keep: int | None = None,
