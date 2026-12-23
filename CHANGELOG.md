@@ -6,6 +6,8 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 ## [Unreleased]
 
+**Foam puppets that talk.** The 3D world workshop has a **Puppet** tab: pick one of the puppets in LowPoly64, or describe a new one and let the text model write its card. In Video 3D the puppet has fur, cloth and a soft mouth, moves its arms, looks at whoever is talking and speaks with any recorded line, without lips, a face or a Character Kit. **Looks at** chooses its gaze. Agents send the puppet to `world3d.workshop.make` and make it speak with `world3d.scene.talk`. Needs LowPoly64 `7f57e58` to make puppets. See [Marionetas](docs/generation/WORLD_WORKSHOP.md#marionetas).
+
 **A 3D export no longer comes out black.** When the graphics card drops the picture, the export starts again with less antialiasing, and fails with a clear message if that is not enough. Finished scenes and montages are now [checked by themselves](docs/development/VIDEO3D_GEOMETRY_CHECKS.md) for black or still pictures and wrong length; the result is in the task message, the review panel and the receipt. The review also says when a character is hidden behind something.
 
 **A narrated video in eight steps, for any agent.** `montages.guide` explains the whole job with examples that can be copied, and `/api/v1/mcp/narrated` offers only the tools it uses, for small models. `montages.narration.plan` turns the recorded lines into the length of every shot and the start of every line. `montages.review` (**Review** in the Video Editor) looks at a montage before the export: the same picture on both sides of a cut, black or still shots, and lines that overlap, cross a cut or pass the end. See [the montage guide](docs/video-editor/MONTAGES.md#3-http-and-mcp).
