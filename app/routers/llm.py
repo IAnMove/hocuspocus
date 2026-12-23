@@ -18,8 +18,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 
 from services.lyrics_language import detect_language
-from services.request_media import STILL, request_source
-from services.request_references import picture_list, usable_files
+from services.request_references import picture_list, required_file, usable_files
 
 
 # The song-writer system prompts live in editable guide files (loaded via
@@ -486,7 +485,9 @@ def create_llm_router(
         target = str(body.get("target") or "ace-step").strip().lower()
         model = str(body.get("model") or "music-3.0").strip()
         language = _requested_language(body, description)
-        image_paths = picture_list(body, "reference_image_path", body.get("workspace"), workspace_dir=workspace_dir)
+        left_out: list[str] = []
+        image_paths = picture_list(body, "reference_image_path", body.get("workspace"),
+                                   workspace_dir=workspace_dir, notes=left_out)
         system_prompt, user_prompt, include_lyria = _song_writer_prompts(
             body, description, instrumental, target, language,
         )
@@ -501,7 +502,10 @@ def create_llm_router(
             include_lyria,
             image_paths,
         )
-        return _song_writer_payload(raw, instrumental, target, include_lyria, model)
+        payload = _song_writer_payload(raw, instrumental, target, include_lyria, model)
+        if left_out:
+            payload["warnings"] = [*payload.get("warnings", []), *left_out]
+        return payload
 
     return router
 
@@ -861,8 +865,8 @@ def create_llm_prompt_router(
         if not image_path:
             raise HTTPException(status_code=400, detail="image_path is required")
 
-        image_path = request_source(image_path, body.get("workspace") or None,
-                                    workspace_dir=workspace_dir, kinds=STILL, what="Image")
+        image_path = required_file(image_path, body.get("workspace"), workspace_dir=workspace_dir,
+                                   field="image_path")
         ensure_llm_loaded()
 
         try:

@@ -13,7 +13,7 @@ import traceback
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from services.request_references import clean_pipeline_start, clean_visual_references
+from services.request_references import check_edited_plans, clean_pipeline_start, clean_visual_references
 
 # Injected by bind_director_runtime. None until the full server binds them.
 _active_gen_states = None
@@ -327,8 +327,10 @@ async def director_pipeline_start(request: Request):
 async def director_pipeline_continue(pid: str, request: Request):
     """Resume a paused pipeline, optionally with updated clip plans."""
     _init_pipeline()
-    from services.director_pipeline import continue_pipeline
+    from services.director_pipeline import continue_pipeline, get_pipeline
     body = await request.json() if request.headers.get("content-length", "0") != "0" else {}
+    check_edited_plans((body or {}).get("clip_plans"), get_pipeline(pid), "clip_plans",
+                       workspace_dir=_workspace_dir, workspace=_get_active_workspace())
     ok = continue_pipeline(pid, body or None)
     if not ok:
         raise HTTPException(status_code=400, detail="Pipeline is not paused")
@@ -379,6 +381,8 @@ async def director_pipeline_update_preview(pid: str, request: Request):
     )
 
     body = await request.json()
+    check_edited_plans(body.get("clips"), get_pipeline(pid), "clips",
+                       workspace_dir=_workspace_dir, workspace=_get_active_workspace())
     base = wgp.server_config.get("save_path", "outputs")
     ok, message = update_comic_preview(
         pid,

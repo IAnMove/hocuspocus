@@ -67,41 +67,64 @@ def test_labels_leave_with_their_reference(box) -> None:
     assert body["location_ref_paths"] == [] and body["location_ref_labels"] == []
 
 
+def _start(box, body: dict) -> dict:
+    clean_pipeline_start(body, "work", workspace_dir=box.workspace_dir)
+    return body
+
+
+@pytest.mark.parametrize("bad", REFUSED + ("gone",))
+@pytest.mark.parametrize("field,make", [
+    ("audio_path", lambda v: {"audio_path": v}),
+    ("provided_clip_image_paths", lambda v: {"provided_clip_image_paths": [v]}),
+    ("reference_image_path", lambda v: {"reference_image_path": v}),
+    ("character_ref_paths", lambda v: {"character_ref_paths": [v]}),
+    ("location_ref_paths", lambda v: {"location_ref_paths": [v]}),
+    ("voice_reference", lambda v: {"voice_reference": v}),
+    ("image_start", lambda v: {"image_start": v}),
+    ("image_end", lambda v: {"image_end": [v]}),
+    ("video_guide", lambda v: {"video_guide": v}),
+    ("minimax_h3_references.path", lambda v: {"minimax_h3_references": [{"type": "image", "path": v}]}),
+    ("video_params.h3_ref_videos", lambda v: {"video_model": "minimax_h3_ref2va", "video_params": {"h3_ref_videos": [v]}}),
+    ("video_params.h3_ref_audios",
+     lambda v: {"video_params": {"h3_reference_mode": "references", "h3_ref_audios": [v]}}),
+])
+def test_pipeline_start_refuses_what_the_caller_chose(box, bad: str, field: str, make) -> None:
+    value = "folder/gone.png" if bad == "gone" else getattr(box, bad)
+    with pytest.raises(HTTPException) as refused:
+        _start(box, make(value))
+    name = "gone.png" if bad == "gone" else os.path.basename(value)
+    assert refused.value.status_code == 400
+    assert refused.value.detail == f"{field}: '{name}' was not found or may not be used"
+
+
 @pytest.mark.parametrize("bad", REFUSED)
-def test_pipeline_start_refuses_essential_files_and_drops_the_rest(box, bad: str) -> None:
+def test_pipeline_start_leaves_out_inherited_and_shot_files(box, capsys, bad: str) -> None:
     value = getattr(box, bad)
-    for essential in ({"audio_path": value}, {"provided_clip_image_paths": [box.upload, value]}):
-        with pytest.raises(HTTPException) as refused:
-            clean_pipeline_start(essential, "work", workspace_dir=box.workspace_dir)
-        assert refused.value.status_code == 400
-    body = {
+    body = _start(box, {
         "audio_path": box.voice,
-        "voice_reference": value,
         "video_params": {
-            "h3_ref_videos": [value], "h3_ref_audios": [box.voice, value], "image_start": [value, box.upload],
-            "image_refs": [value, "shot.png"], "resolution": "x",
+            "h3_ref_videos": [value], "image_start": [value, box.upload], "image_refs": [value, "shot.png"],
+            "resolution": "x",
             "minimax_h3_references": [{"type": "image", "path": value}, {"type": "image", "path": box.upload}],
         },
         "image_params": {"image_refs": [value]},
         "comic_shots": [{"image_path": box.upload, "prepared_keyframe_path": value,
                          "metadata": {"provided_image_path": value}}],
-        "planned_clips": [{"prepared_keyframe_path": value}],
-    }
-    clean_pipeline_start(body, "work", workspace_dir=box.workspace_dir)
+        "planned_clips": [{"prepared_keyframe_path": value}, {"prepared_keyframe_path": "keyframe_001.png"}],
+    })
     video = body["video_params"]
-    assert body["audio_path"] == box.voice and body["voice_reference"] is None
-    assert video["h3_ref_videos"] == [] and video["h3_ref_audios"] == [box.voice]
-    assert video["image_start"] == ["", box.upload] and video["image_refs"] == [box.shot]
-    assert video["resolution"] == "x"
+    assert body["audio_path"] == box.voice
+    assert video["h3_ref_videos"] == [] and video["image_start"] == ["", box.upload]
+    assert video["image_refs"] == [box.shot] and video["resolution"] == "x"
     assert video["minimax_h3_references"] == [{"type": "image", "path": box.upload}]
     assert body["image_params"]["image_refs"] == []
     shot = body["comic_shots"][0]
     assert shot["image_path"] == box.upload and shot["prepared_keyframe_path"] is None
     assert shot["metadata"]["provided_image_path"] is None
     assert body["planned_clips"][0]["prepared_keyframe_path"] is None
-    server_named = {"planned_clips": [{"prepared_keyframe_path": "keyframe_001.png"}]}
-    clean_pipeline_start(server_named, "work", workspace_dir=box.workspace_dir)
-    assert server_named["planned_clips"][0]["prepared_keyframe_path"] == "keyframe_001.png"
+    assert body["planned_clips"][1]["prepared_keyframe_path"] == "keyframe_001.png"
+    log = capsys.readouterr().out
+    assert "video_params.image_refs: " in log and str(box.root) not in log
 
 
 def _blend(box, monkeypatch, clip_a: str, clip_b: str):
@@ -198,10 +221,56 @@ def test_pipeline_start_route_checks_the_body_before_starting(box, monkeypatch) 
     client = TestClient(app)
     assert client.post("/start", json={"audio_path": box.outside}).status_code == 400
     assert not started
-    answer = client.post("/start", json={"audio_path": box.voice, "reference_image_path": "shot.png",
-                                         "character_ref_paths": [box.outside]})
+    assert client.post("/start", json={"character_ref_paths": [box.outside]}).status_code == 400
+    assert not started
+    answer = client.post("/start", json={"audio_path": box.voice, "reference_image_path": "shot.png"})
     assert answer.status_code == 200
-    assert started[0]["reference_image_path"] == box.shot and started[0]["character_ref_paths"] == []
+    assert started[0]["reference_image_path"] == box.shot
+
+
+def _stored(box) -> dict:
+    return {"workspace": "work", "status": "paused", "clip_plans": [
+        {"video_prompt": "a", "prepared_keyframe_path": "keyframe_001.png",
+         "metadata": {"provided_image_path": "/made/by/the/server/panel.png"}}]}
+
+
+def _edit_app(box, monkeypatch, path: str, handler, seen: list):
+    from services import director_pipeline
+
+    monkeypatch.setattr(director_pipeline, "get_pipeline", lambda _pid: _stored(box))
+    monkeypatch.setattr(director_pipeline, "continue_pipeline", lambda _pid, body: seen.append(body) or True)
+    monkeypatch.setattr(director_pipeline, "update_comic_preview",
+                        lambda _pid, clips, *_a, **_k: seen.append(clips) or (True, "ok"))
+    monkeypatch.setattr(director, "_init_pipeline", lambda: None)
+    monkeypatch.setattr(director, "_workspace_dir", box.workspace_dir)
+    monkeypatch.setattr(director, "_get_active_workspace", lambda: "work")
+    monkeypatch.setattr(director, "wgp", SimpleNamespace(server_config={}), raising=False)
+    app = FastAPI()
+    app.add_api_route(path, handler, methods=["POST"])
+    return TestClient(app)
+
+
+@pytest.mark.parametrize("path,key,handler", [
+    ("/p/{pid}/continue", "clip_plans", director.director_pipeline_continue),
+    ("/p/{pid}/preview", "clips", director.director_pipeline_update_preview),
+])
+def test_edited_plans_keep_stored_files_and_check_new_ones(box, monkeypatch, path, key, handler) -> None:
+    seen: list = []
+    client = _edit_app(box, monkeypatch, path, handler, seen)
+    url = path.replace("{pid}", "p1")
+    unchanged = _stored(box)["clip_plans"]
+    assert client.post(url, json={key: unchanged}).status_code == 200
+    changed = [{"prepared_keyframe_path": box.upload, "image_refs": ["shot.png"]}]
+    assert client.post(url, json={key: changed}).status_code == 200
+    for value in (box.outside, box.link, box.dots, "other/panel.png"):
+        for plan in ({"prepared_keyframe_path": value}, {"metadata": {"provided_image_path": value}},
+                     {"image_refs": [value]}):
+            answer = client.post(url, json={key: [plan]})
+            assert answer.status_code == 400, answer.text
+            assert str(box.root.parent) not in answer.json()["detail"]
+    assert len(seen) == 2
+    sent = seen[0][key] if key == "clip_plans" else seen[0]
+    assert sent == unchanged
 
 
 CASES = (("upload", "upload"), ("shot", "shot"), ("outside", None), ("link", None), ("dots", None))
@@ -247,8 +316,10 @@ def test_write_song_sends_only_permitted_pictures(box, monkeypatch, case, expect
         workspace_dir=box.workspace_dir,
     ))
     body = {"description": "d", "workspace": "work", "reference_image_path": _sent(box, case)}
-    assert TestClient(app).post("/api/v1/llm/write-song", json=body).status_code == 200
+    answer = TestClient(app).post("/api/v1/llm/write-song", json=body)
+    assert answer.status_code == 200
     assert seen == [_wanted(box, expected)]
+    assert bool(answer.json().get("warnings")) is (expected is None)
 
 
 @pytest.mark.parametrize("case,expected", CASES)

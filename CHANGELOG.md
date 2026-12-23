@@ -6,7 +6,7 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 ## [Unreleased]
 
-**Fixed: more requests that could read any file on the computer.** Blend, the AI prompt tools and the Director now take pictures, videos and sound only from uploads and workspaces, also through `..` or a symlink. A reference picture that cannot be read is left out, with its label. A Blend clip, a comic panel, the Director soundtrack or the picture to describe answers with an error.
+**Fixed: more requests that could read any file on the computer.** Blend, the AI prompt tools and the Director now take pictures, videos and sound only from uploads and workspaces, also through `..` or a symlink. Starting a Director film now stops with an error that names the field and the file when a reference, voice, soundtrack or comic panel you chose is missing or not allowed, instead of rendering without it. Editing the plans of a paused run checks the files you change. Blend and the picture to describe also answer with an error. Elsewhere, and for leftovers in the generation settings, the file is left out and the log says so.
 
 **Resume right after a failure works.** Resuming a Series episode render in the instant its previous run was closing did nothing and gave no message. It now starts.
 
