@@ -5,7 +5,7 @@
     "description": "Rasgos, ropa y estilo para las escenas",
     "example": "Flequillo castaño, gafas redondas, peto azul y una mochila de tela.",
     "add": "Añadir fotos locales",
-    "formats": "Se admiten hasta 8 fotos PNG, JPEG o WebP.",
+    "formats": "Usa fotos PNG, JPEG o WebP (hasta 500).",
     "photo": "Foto {{index}}",
     "primary": "Principal",
     "choose": "Usar esta foto",
@@ -1080,7 +1080,11 @@
     "cropFirst": "Hay varias personas. Recorta las fotos para dejar solo al personaje y vuelve a intentarlo.",
     "suggestion": "Propuesta editable",
     "apply": "Usar como descripción física",
-    "discard": "Descartar propuesta"
+    "discard": "Descartar propuesta",
+    "recovered": "Se han recuperado cambios sin guardar.",
+    "discardDraft": "Descartarlos",
+    "draft": "Hay cambios sin guardar en «{{name}}».",
+    "continueDraft": "Continuar"
   },
   "personCreator": {
     "title": "Persona o personaje desde fotos y voz",
@@ -1093,9 +1097,9 @@
       "inspired": "Inspirado en una persona real",
       "fictional": "Ficticio"
     },
-    "photos": "Fotos ({{count}} de {{max}})",
+    "photos": "Fotos ({{count}})",
     "addPhotos": "Añadir fotos",
-    "photosFull": "Como mucho 8 fotos",
+    "photosFull": "Como mucho {{max}} fotos",
     "removePhoto": "Quitar esta foto",
     "voice": "Voz (opcional)",
     "chooseVoice": "Importar una grabación",
@@ -1268,6 +1272,52 @@
       "missing": "No se puede abrir el archivo GLB: se movió o se borró. Elige otro o quítalo.",
       "saving": "Guardando el modelo 3D…",
       "failed": "No se pudo guardar el modelo 3D: {{error}}"
+    }
+  },
+  "files": {
+    "title_one": "Otros ficheros · {{count}}",
+    "title_other": "Otros ficheros · {{count}}",
+    "help": "Todo lo demás de esta persona: más modelos 3D, grabaciones, vídeos o documentos, sin límite práctico. Las fotos PNG, JPEG o WebP se añaden a sus fotos.",
+    "add": "Añadir ficheros",
+    "adding": "Guardando…",
+    "uploading": "Subiendo {{index}} de {{total}}…",
+    "view3d": "Ver en 3D",
+    "remove": "Quitar del personaje (el fichero no se borra)",
+    "removeLabel": "Quitar {{name}}",
+    "failed": "No se pudo guardar: {{error}}"
+  },
+  "folderImport": {
+    "open": "Importar carpeta",
+    "destination": "Se añadirán a «{{workspace}}».",
+    "help": "Elige una carpeta con ficheros que se llamen como cada persona: «Rosa.jpg», «Rosa 2.jpg», «Rosa_voz.mp3», «Rosa busto.glb», «Rosa cuerpo.glb» o «Rosa notas.txt». Una subcarpeta con su nombre también vale. Antes de guardar verás a quién va cada fichero. Si la persona ya existe, se añade a lo que tiene.",
+    "choose": "Elegir carpeta",
+    "nobody": "Ningún fichero tiene el nombre de una persona.",
+    "exists": "Ya existe: se completa",
+    "new": "Nuevo",
+    "working": "Trabajando…",
+    "save_one": "Añadir {{count}} persona",
+    "save_other": "Añadir {{count}} personas",
+    "done": "Terminado",
+    "unassigned_one": "{{count}} fichero sin asignar",
+    "unassigned_other": "{{count}} ficheros sin asignar",
+    "places": {
+      "photos": "Fotos",
+      "voice": "Voz",
+      "bust": "Busto 3D",
+      "body": "Cuerpo 3D",
+      "notes": "Notas",
+      "personality": "Personalidad",
+      "files": "Otros ficheros"
+    },
+    "status": {
+      "created": "Creado",
+      "updated": "Completado",
+      "unchanged": "Sin novedades",
+      "failed": "No se pudo añadir"
+    },
+    "reasons": {
+      "no_person_name": "su nombre no dice de quién es",
+      "unsupported_type": "tipo de fichero no admitido"
     }
   }
 }

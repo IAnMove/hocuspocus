@@ -14,6 +14,7 @@ from typing import Any
 from PIL import Image, ImageDraw, ImageFilter
 
 from services.character_kit_library import patch_character_kit, read_character_kit_library
+from services.character_kit_remake import remade_kit
 from services.flat_rig import MAPPING, STATES, _save, _url, draw_mouth
 from services.flat_rig_base import INK, _anchor
 from services.flat_rig_look import rig_style
@@ -426,8 +427,10 @@ def _asset(kit_id: str, title: str, label: str, image: Image.Image, workspace_di
 
 
 def save_face_kit(workspace_dir: str, workspace: str, traits: Any, *, name: str | None = None,
-                  kit_id: str | None = None, base_revision: int | None = None, picture: Any = None) -> dict[str, Any]:
-    """Write the face and store it with ``patch_character_kit``. The same traits keep the same kit id."""
+                  kit_id: str | None = None, base_revision: int | None = None, picture: Any = None,
+                  keep_name: bool = False) -> dict[str, Any]:
+    """Write the face and store it with ``patch_character_kit``. The same traits keep the same kit id. ``keep_name``: ``name`` is
+    only for a new kit, and one that exists keeps the name the person gave it."""
     made = face_kit(traits, picture)
     look, token = made["traits"], _kit_token(made["traits"], kit_id)
     title = (name or "Blob face").strip()[:240] or "Blob face"
@@ -447,7 +450,9 @@ def save_face_kit(workspace_dir: str, workspace: str, traits: Any, *, name: str 
     kit = {"version": 1, "id": token, "name": title, "style": "cutout", "base": poses["neutral"], "poses": poses,
            "mouth": mouth, "eyes": {"blink": blink_neutral}, "anchors": anchors, "mouthMapping": dict(MAPPING),
            "provenance": [{"method": "blob-face", "traits": public_traits(look), **({"face": made["face"]} if made.get("face") else {})}]}
-    saved = patch_character_kit(workspace_dir, token, kit, base_revision=base_revision)
+    before = read_character_kit_library(workspace_dir)["kits"].get(token)
+    # The new face replaces the old one; the voices, photos and notes the person added to the kit stay.
+    saved = patch_character_kit(workspace_dir, token, remade_kit(before, kit, name_given=bool(name) and not keep_name), base_revision=base_revision)
     preview = _url(_save(made["preview"], workspace_dir, f"kit-{token}-preview"), workspace)
     return {"kit_id": token, "poses": list(made["poses"]), "preview": preview, "revision": saved["revision"],
             "character": saved["kits"][token], **({"face": made["face"]} if made.get("face") else {})}

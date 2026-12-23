@@ -101,6 +101,7 @@ export interface CharacterKit {
   favoritePicture?: string
   /** The character's own 3D models (GLB URLs as the character index names them): a bust and a full body in a T or A pose. */
   models3d?: { bust?: string; body?: string }
+  files?: { url: string; kind: string; name: string; note?: string; addedAt?: string }[]
   createdAt?: string
   updatedAt?: string
 }

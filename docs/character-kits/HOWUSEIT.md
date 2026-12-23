@@ -100,7 +100,7 @@ action is `set_character_model3d`.
 In Series Lab open a character and choose **Configure in Character Creator**.
 In its definition, give it a name and expand **Character from photos**.
 
-1. Add up to eight local JPEG, PNG or WebP photos. Choose **Make primary**
+1. Add local JPEG, PNG or WebP photos, as many as you have. Choose **Make primary**
    on the clearest front view. Only that picture conditions the next drawing.
    A full-length view with separated limbs works well for a mesh.
 2. Describe the traits, outfit and palette that should stay consistent from
@@ -168,7 +168,7 @@ photos with **From character**, or tell an agent to use them by name.
    voice**.
 2. Type the name. Under **Who is it**, select **A real person**, **Inspired by a
    real person** or **Fictional**.
-3. Add up to 8 photos (PNG, JPEG or WebP).
+3. Add their photos (PNG, JPEG or WebP), as many as you have.
 4. Optional: import a recording of their voice (WAV, MP3, M4A, FLAC, OGG or
    WebM). It must have 3 to 30 seconds of clear speech. Leave **What the
    recording says** empty and Whisper writes it on the CPU. The result shows
@@ -191,7 +191,8 @@ The same operation has three doors. All of them post the same body to
   `photos`, `voice {audio, transcript?, language?}`, `lookNotes`). An agent
   on the command line uploads the files first with `assets.upload` or
   `POST /api/v1/upload`, then passes their URLs;
-- the Wizard action `create_character`, which takes photo and recording URLs.
+- the Wizard action `create_character`, which takes photo and recording URLs. It
+  uses `POST /api/v1/character-kits/add`, so it also completes a saved character.
   An image attached as visual evidence (one per message, with a
   vision-capable model) is passed by its URL. To use files from your computer,
   and for the voice, use the form.
@@ -202,6 +203,69 @@ their voices and the `favorite` picture. To change the favorite, an agent calls
 `characters.favorite` with `workspace`, `kitId` and one of the `pictures[].url`
 values, or `""` to clear it. `characters.create` takes `favoritePicture`, one of
 its `photos`. The Wizard takes the same value as `favorite_photo`.
+
+## Add many people, or let an agent do it
+
+Tell an agent «this photo is my aunt Rosa, she is always joking» or «this folder has my relatives,
+each file has a name». You can also do it yourself with **Import folder** in Character Creator.
+
+Name the files after the person:
+
+| File | What it becomes |
+|---|---|
+| `Rosa.jpg`, `Rosa 2.jpg`, `Rosa/any name.jpg` | Rosa's photos |
+| `Rosa favorita.jpg` | a photo, and her favorite picture |
+| `Rosa.mp3`, `Rosa_voz.mp3` | her voice (the first recording, or the one that says `voz` or `voice`) |
+| `Rosa busto.glb`, `Rosa cuerpo.glb` | her 3D bust and 3D body |
+| `Rosa personalidad.txt` | her personality |
+| any other `.txt` or `.md` | her notes (a text that does not fit goes to **Other files**) |
+| any other model, recording, video or document | **Other files** in her details |
+
+A document, 3D model or video such as `Rosa sentada.glb` is Rosa's when there is a Rosa. A photo named
+`Rosa María.jpg` makes another person. A subfolder is one person. Capitals and accents do not make another person. A camera name such as
+`IMG_1234.jpg` is left out and listed, unless you say whose it is. HEIC photos are not supported:
+export them as JPEG.
+
+Adding never loses data. Photos, notes and files join what the character has. A repeat adds nothing
+twice, because files are compared by content. A second voice, bust or body is kept under **Other
+files** with a warning. Use `replace` to make it the main one. A recording that is too short or
+cannot be transcribed is kept as a file too.
+
+**With an agent or a terminal on the same computer:**
+
+```bash
+# the workspace must exist: create it in the app, or with the MCP tool workspaces.create
+python scripts/import_characters.py ~/Pictures/family --workspace family           # shows the plan
+python scripts/import_characters.py ~/Pictures/family --workspace family --apply   # uploads and saves
+```
+
+`--people people.json` adds what you know about each one, and says whose the unnamed files are:
+
+```json
+[{"name": "Rosa", "personality": "Always joking", "lookNotes": "Round glasses", "fileNames": ["IMG_1234.jpg"]}]
+```
+
+Set `HOCUSPOCUS_URL` for another address, and `HOCUSPOCUS_TOKEN` if the network access has a token.
+
+**With MCP:** `characters.add` for one person and `characters.import` for many. Both take file URLs.
+Upload each file first (`curl -F file=@Rosa.jpg "$HOCUSPOCUS_URL/api/v1/upload"` returns its `url`).
+The server never reads a folder of the disk by itself.
+
+**With HTTP:** the same two operations.
+
+```bash
+curl -s "$HOCUSPOCUS_URL/api/v1/character-kits/add" -H 'Content-Type: application/json' -d '{
+  "workspace": "family", "name": "Rosa", "personKind": "real", "personality": "Always joking",
+  "photos": ["/api/v1/uploads/<name>.jpg"], "voice": {"audio": "/api/v1/uploads/<name>.wav"},
+  "models3d": {"bust": "/api/v1/uploads/<name>.glb"}, "files": [{"url": "/api/v1/uploads/<name>.pdf", "name": "story.pdf"}]}'
+
+curl -s "$HOCUSPOCUS_URL/api/v1/character-kits/import" -H 'Content-Type: application/json' -d '{
+  "workspace": "family", "dryRun": true, "files": [{"name": "Rosa.jpg"}, {"name": "Rosa_voz.mp3"}]}'
+```
+
+`dryRun` answers who each file belongs to and changes nothing. Send the `url` of each file without
+`dryRun` to save. The answer has a `status` per person (`created`, `updated`, `unchanged` or
+`failed`), and one bad file only fails its own person.
 
 ### Choose a reference for a shot
 
@@ -332,6 +396,7 @@ CharacterKit
   speech3d? { model, digest, settings? }
   favoritePicture?  one picture URL of the character index
   models3d? { bust?, body? }  GLB URLs (uploads or /api/v1/file/...?workspace=W), referenced in place
+  files? [{ url, kind: image|model3d|audio|video|document, name, note?, addedAt? }]  anything else of the person
   anchors { [poseId]: { mouth, mouthStates?, eyes?, blink?, blinkSource?, mouthSources?, layers? } }
   animations? { [animationId]: { sheet, frames[], fps, loop, facing, reviewState, view?, prompt?, model?, createdAt? } }
   provenance[]

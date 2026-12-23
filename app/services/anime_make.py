@@ -330,7 +330,7 @@ def make_character(workspace_dir: Path, workspace: str, name: str, intent: str, 
     Path(workspace_dir).mkdir(parents=True, exist_ok=True)
     # the kit first: a painted face brings its own skin, and the body's head and hands take it so the face is not a mask
     kit = save_face_kit(str(workspace_dir), workspace, resolved["face"], name=f"{name} face", kit_id=token, base_revision=base_revision,
-                        picture=picture) if face_kit else NO_KIT
+                        picture=picture, keep_name=True) if face_kit else NO_KIT
     _paint_body_from_kit(resolved, picture, kit)
     if resolved["style"] == "real" and resolved["texture_head"] and resolved["head_fit"]:
         resolved["body"]["skull_fit"] = _head_fit(workspace_dir, workspace, resolved)

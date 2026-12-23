@@ -47,6 +47,7 @@
         "tests/test_call_llm_json_grammar.py",
         "tests/test_canonical_tasks_router.py",
         "tests/test_character_face_patch.py",
+        "tests/test_character_intake.py",
         "tests/test_character_kit_face_cleanup.py",
         "tests/test_ci_required.py",
         "tests/test_client_task_identity.py",
@@ -1833,6 +1834,42 @@
       "paths": [
         "tests/test_scene2d_export.py",
         "tests/test_production_phase.py"
+      ]
+    },
+    {
+      "prefix": "app/services/character_add.py",
+      "paths": [
+        "tests/test_character_intake.py"
+      ]
+    },
+    {
+      "prefix": "app/services/character_import.py",
+      "paths": [
+        "tests/test_character_intake.py"
+      ]
+    },
+    {
+      "prefix": "app/services/character_grouping.py",
+      "paths": [
+        "tests/test_character_intake.py"
+      ]
+    },
+    {
+      "prefix": "app/services/character_files.py",
+      "paths": [
+        "tests/test_character_intake.py"
+      ]
+    },
+    {
+      "prefix": "app/services/character_kit_remake.py",
+      "paths": [
+        "tests/test_character_intake.py"
+      ]
+    },
+    {
+      "prefix": "scripts/import_characters.py",
+      "paths": [
+        "tests/test_character_intake.py"
       ]
     },
     {
