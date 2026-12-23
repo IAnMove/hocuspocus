@@ -99,14 +99,14 @@
           ],
           "edit_repaint_resolution_profile": "480p",
           "edit_repaint_sliding_window_size": 81,
-          "edit_repaint_target_frame": "frame.png",
+          "edit_repaint_target_frame": "<STATE>/uploads/frame.png",
           "edit_repaint_target_size": [
             96,
             64
           ],
           "edit_start_time": 0.0,
           "edit_sub_mode": "restyle",
-          "edit_video_path": "source.mp4",
+          "edit_video_path": "<STATE>/uploads/source.mp4",
           "flow_shift": 5,
           "force_fps": "control",
           "generation_mode": "video",
@@ -125,7 +125,7 @@
           "settings_version": 2.57,
           "sliding_window_overlap": 5,
           "sliding_window_size": 81,
-          "video_guide": "source.mp4",
+          "video_guide": "<STATE>/uploads/source.mp4",
           "video_length": 48,
           "video_prompt_type": "V1A"
         },
@@ -288,14 +288,14 @@
             ],
             "edit_repaint_resolution_profile": "480p",
             "edit_repaint_sliding_window_size": 81,
-            "edit_repaint_target_frame": "edited.png",
+            "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
             "edit_repaint_target_size": [
               96,
               64
             ],
             "edit_start_time": 0.0,
             "edit_sub_mode": "restyle",
-            "edit_video_path": "source.mp4",
+            "edit_video_path": "<STATE>/uploads/source.mp4",
             "flow_shift": 5,
             "force_fps": "control",
             "generation_mode": "video",
@@ -314,7 +314,7 @@
             "settings_version": 2.57,
             "sliding_window_overlap": 5,
             "sliding_window_size": 81,
-            "video_guide": "source.mp4",
+            "video_guide": "<STATE>/uploads/source.mp4",
             "video_length": 48,
             "video_prompt_type": "V2A"
           },
@@ -548,14 +548,14 @@
             ],
             "edit_repaint_resolution_profile": "480p",
             "edit_repaint_sliding_window_size": 81,
-            "edit_repaint_target_frame": "edited.png",
+            "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
             "edit_repaint_target_size": [
               96,
               64
             ],
             "edit_start_time": 0.0,
             "edit_sub_mode": "restyle",
-            "edit_video_path": "source.mp4",
+            "edit_video_path": "<STATE>/uploads/source.mp4",
             "flow_shift": 5,
             "force_fps": "control",
             "generation_mode": "video",
@@ -574,7 +574,7 @@
             "settings_version": 2.57,
             "sliding_window_overlap": 5,
             "sliding_window_size": 81,
-            "video_guide": "source.mp4",
+            "video_guide": "<STATE>/uploads/source.mp4",
             "video_length": 48,
             "video_prompt_type": "V2A"
           },
@@ -921,7 +921,7 @@
                 ]
               },
               "_repaint_shot_temp_dir": "<TMP>/maestro-repaint-shots-<RANDOM>",
-              "_repaint_source_video": "source.mp4",
+              "_repaint_source_video": "<STATE>/uploads/source.mp4",
               "activated_loras": [],
               "audio_guide": null,
               "audio_prompt_type": "",
@@ -1046,7 +1046,7 @@
                 ]
               ],
               "edit_repaint_sliding_window_size": 81,
-              "edit_repaint_target_frame": "edited.png",
+              "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
               "edit_repaint_target_size": [
                 96,
                 64
@@ -1054,7 +1054,7 @@
               "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "edit_start_time": 0.0,
               "edit_sub_mode": "restyle",
-              "edit_video_path": "source.mp4",
+              "edit_video_path": "<STATE>/uploads/source.mp4",
               "flow_shift": 5,
               "force_fps": "control",
               "generation_mode": "video",
@@ -1226,7 +1226,7 @@
             ]
           ],
           "edit_repaint_sliding_window_size": 81,
-          "edit_repaint_target_frame": "edited.png",
+          "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
           "edit_repaint_target_size": [
             96,
             64
@@ -1234,7 +1234,7 @@
           "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
           "edit_start_time": 0.0,
           "edit_sub_mode": "restyle",
-          "edit_video_path": "source.mp4",
+          "edit_video_path": "<STATE>/uploads/source.mp4",
           "flow_shift": 5,
           "force_fps": "control",
           "generation_mode": "video",
@@ -1253,7 +1253,7 @@
           "settings_version": 2.57,
           "sliding_window_overlap": 5,
           "sliding_window_size": 81,
-          "video_guide": "source.mp4",
+          "video_guide": "<STATE>/uploads/source.mp4",
           "video_length": 48,
           "video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
           "video_prompt_type": "V1A"
@@ -1498,14 +1498,14 @@
           ],
           "edit_repaint_resolution_profile": "480p",
           "edit_repaint_sliding_window_size": 81,
-          "edit_repaint_target_frame": "edited.png",
+          "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
           "edit_repaint_target_size": [
             96,
             64
           ],
           "edit_start_time": 0.0,
           "edit_sub_mode": "restyle",
-          "edit_video_path": "source.mp4",
+          "edit_video_path": "<STATE>/uploads/source.mp4",
           "flow_shift": 5,
           "force_fps": "control",
           "generation_mode": "video",
@@ -1524,7 +1524,7 @@
           "settings_version": 2.57,
           "sliding_window_overlap": 5,
           "sliding_window_size": 81,
-          "video_guide": "source.mp4",
+          "video_guide": "<STATE>/uploads/source.mp4",
           "video_length": 48,
           "video_prompt_type": "V2A"
         },
@@ -1885,7 +1885,7 @@
                 ]
               },
               "_repaint_shot_temp_dir": "<TMP>/maestro-repaint-shots-<RANDOM>",
-              "_repaint_source_video": "source.mp4",
+              "_repaint_source_video": "<STATE>/uploads/source.mp4",
               "activated_loras": [],
               "audio_guide": null,
               "audio_prompt_type": "",
@@ -2099,7 +2099,7 @@
                 ]
               ],
               "edit_repaint_sliding_window_size": 81,
-              "edit_repaint_target_frame": "edited.png",
+              "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
               "edit_repaint_target_size": [
                 96,
                 64
@@ -2107,7 +2107,7 @@
               "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "edit_start_time": 0.0,
               "edit_sub_mode": "restyle",
-              "edit_video_path": "source.mp4",
+              "edit_video_path": "<STATE>/uploads/source.mp4",
               "flow_shift": 5,
               "force_fps": "control",
               "generation_mode": "video",
@@ -2331,7 +2331,7 @@
                 ]
               },
               "_repaint_shot_temp_dir": "<TMP>/maestro-repaint-shots-<RANDOM>",
-              "_repaint_source_video": "source.mp4",
+              "_repaint_source_video": "<STATE>/uploads/source.mp4",
               "activated_loras": [],
               "audio_guide": null,
               "audio_prompt_type": "",
@@ -2545,7 +2545,7 @@
                 ]
               ],
               "edit_repaint_sliding_window_size": 81,
-              "edit_repaint_target_frame": "edited.png",
+              "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
               "edit_repaint_target_size": [
                 96,
                 64
@@ -2553,7 +2553,7 @@
               "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "edit_start_time": 0.0,
               "edit_sub_mode": "restyle",
-              "edit_video_path": "source.mp4",
+              "edit_video_path": "<STATE>/uploads/source.mp4",
               "flow_shift": 5,
               "force_fps": "control",
               "generation_mode": "video",
@@ -2841,7 +2841,7 @@
             ]
           ],
           "edit_repaint_sliding_window_size": 81,
-          "edit_repaint_target_frame": "edited.png",
+          "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
           "edit_repaint_target_size": [
             96,
             64
@@ -2849,7 +2849,7 @@
           "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
           "edit_start_time": 0.0,
           "edit_sub_mode": "restyle",
-          "edit_video_path": "source.mp4",
+          "edit_video_path": "<STATE>/uploads/source.mp4",
           "flow_shift": 5,
           "force_fps": "control",
           "generation_mode": "video",
@@ -2868,7 +2868,7 @@
           "settings_version": 2.57,
           "sliding_window_overlap": 5,
           "sliding_window_size": 81,
-          "video_guide": "source.mp4",
+          "video_guide": "<STATE>/uploads/source.mp4",
           "video_length": 48,
           "video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
           "video_prompt_type": "V5A"
@@ -3120,7 +3120,7 @@
                 ]
               ],
               "edit_repaint_sliding_window_size": 81,
-              "edit_repaint_target_frame": "edited.png",
+              "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
               "edit_repaint_target_size": [
                 96,
                 64
@@ -3128,7 +3128,7 @@
               "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "edit_start_time": 0.0,
               "edit_sub_mode": "restyle",
-              "edit_video_path": "source.mp4",
+              "edit_video_path": "<STATE>/uploads/source.mp4",
               "flow_shift": 5,
               "force_fps": "control",
               "generation_mode": "video",
@@ -3147,7 +3147,7 @@
               "settings_version": 2.57,
               "sliding_window_overlap": 5,
               "sliding_window_size": 81,
-              "video_guide": "source.mp4",
+              "video_guide": "<STATE>/uploads/source.mp4",
               "video_length": 48,
               "video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "video_prompt_type": "V5A"
@@ -3760,7 +3760,7 @@
                 ]
               },
               "_repaint_shot_temp_dir": "<TMP>/maestro-repaint-shots-<RANDOM>",
-              "_repaint_source_video": "source.mp4",
+              "_repaint_source_video": "<STATE>/uploads/source.mp4",
               "activated_loras": [],
               "audio_guide": null,
               "audio_prompt_type": "",
@@ -3953,7 +3953,7 @@
                 ]
               ],
               "edit_repaint_sliding_window_size": 81,
-              "edit_repaint_target_frame": "edited.png",
+              "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
               "edit_repaint_target_size": [
                 96,
                 64
@@ -3961,7 +3961,7 @@
               "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "edit_start_time": 0.0,
               "edit_sub_mode": "restyle",
-              "edit_video_path": "source.mp4",
+              "edit_video_path": "<STATE>/uploads/source.mp4",
               "flow_shift": 5,
               "force_fps": "control",
               "generation_mode": "video",
@@ -4191,7 +4191,7 @@
                 ]
               },
               "_repaint_shot_temp_dir": "<TMP>/maestro-repaint-shots-<RANDOM>",
-              "_repaint_source_video": "source.mp4",
+              "_repaint_source_video": "<STATE>/uploads/source.mp4",
               "activated_loras": [],
               "audio_guide": null,
               "audio_prompt_type": "",
@@ -4384,7 +4384,7 @@
                 ]
               ],
               "edit_repaint_sliding_window_size": 81,
-              "edit_repaint_target_frame": "edited.png",
+              "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
               "edit_repaint_target_size": [
                 96,
                 64
@@ -4392,7 +4392,7 @@
               "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "edit_start_time": 0.0,
               "edit_sub_mode": "restyle",
-              "edit_video_path": "source.mp4",
+              "edit_video_path": "<STATE>/uploads/source.mp4",
               "flow_shift": 5,
               "force_fps": "control",
               "generation_mode": "video",
@@ -4654,7 +4654,7 @@
             ]
           ],
           "edit_repaint_sliding_window_size": 81,
-          "edit_repaint_target_frame": "edited.png",
+          "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
           "edit_repaint_target_size": [
             96,
             64
@@ -4662,7 +4662,7 @@
           "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
           "edit_start_time": 0.0,
           "edit_sub_mode": "restyle",
-          "edit_video_path": "source.mp4",
+          "edit_video_path": "<STATE>/uploads/source.mp4",
           "flow_shift": 5,
           "force_fps": "control",
           "generation_mode": "video",
@@ -4681,7 +4681,7 @@
           "settings_version": 2.57,
           "sliding_window_overlap": 5,
           "sliding_window_size": 81,
-          "video_guide": "source.mp4",
+          "video_guide": "<STATE>/uploads/source.mp4",
           "video_length": 48,
           "video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
           "video_prompt_type": "V4A"
@@ -4907,7 +4907,7 @@
                 ]
               ],
               "edit_repaint_sliding_window_size": 81,
-              "edit_repaint_target_frame": "edited.png",
+              "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
               "edit_repaint_target_size": [
                 96,
                 64
@@ -4915,7 +4915,7 @@
               "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "edit_start_time": 0.0,
               "edit_sub_mode": "restyle",
-              "edit_video_path": "source.mp4",
+              "edit_video_path": "<STATE>/uploads/source.mp4",
               "flow_shift": 5,
               "force_fps": "control",
               "generation_mode": "video",
@@ -4934,7 +4934,7 @@
               "settings_version": 2.57,
               "sliding_window_overlap": 5,
               "sliding_window_size": 81,
-              "video_guide": "source.mp4",
+              "video_guide": "<STATE>/uploads/source.mp4",
               "video_length": 48,
               "video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "video_prompt_type": "V4A"
@@ -5415,7 +5415,7 @@
                 ]
               },
               "_repaint_shot_temp_dir": "<TMP>/maestro-repaint-shots-<RANDOM>",
-              "_repaint_source_video": "source.mp4",
+              "_repaint_source_video": "<STATE>/uploads/source.mp4",
               "activated_loras": [],
               "audio_guide": null,
               "audio_prompt_type": "",
@@ -5510,7 +5510,7 @@
                 ]
               ],
               "edit_repaint_sliding_window_size": 81,
-              "edit_repaint_target_frame": "edited.png",
+              "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
               "edit_repaint_target_size": [
                 96,
                 64
@@ -5518,7 +5518,7 @@
               "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "edit_start_time": 0.0,
               "edit_sub_mode": "restyle",
-              "edit_video_path": "source.mp4",
+              "edit_video_path": "<STATE>/uploads/source.mp4",
               "flow_shift": 5,
               "force_fps": "control",
               "generation_mode": "video",
@@ -5663,7 +5663,7 @@
             ]
           ],
           "edit_repaint_sliding_window_size": 81,
-          "edit_repaint_target_frame": "edited.png",
+          "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
           "edit_repaint_target_size": [
             96,
             64
@@ -5671,7 +5671,7 @@
           "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
           "edit_start_time": 0.0,
           "edit_sub_mode": "restyle",
-          "edit_video_path": "source.mp4",
+          "edit_video_path": "<STATE>/uploads/source.mp4",
           "flow_shift": 5,
           "force_fps": "control",
           "generation_mode": "video",
@@ -5690,7 +5690,7 @@
           "settings_version": 2.57,
           "sliding_window_overlap": 5,
           "sliding_window_size": 81,
-          "video_guide": "source.mp4",
+          "video_guide": "<STATE>/uploads/source.mp4",
           "video_length": 48,
           "video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
           "video_prompt_type": "V1A"
@@ -5799,7 +5799,7 @@
                 ]
               ],
               "edit_repaint_sliding_window_size": 81,
-              "edit_repaint_target_frame": "edited.png",
+              "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
               "edit_repaint_target_size": [
                 96,
                 64
@@ -5807,7 +5807,7 @@
               "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "edit_start_time": 0.0,
               "edit_sub_mode": "restyle",
-              "edit_video_path": "source.mp4",
+              "edit_video_path": "<STATE>/uploads/source.mp4",
               "flow_shift": 5,
               "force_fps": "control",
               "generation_mode": "video",
@@ -5826,7 +5826,7 @@
               "settings_version": 2.57,
               "sliding_window_overlap": 5,
               "sliding_window_size": 81,
-              "video_guide": "source.mp4",
+              "video_guide": "<STATE>/uploads/source.mp4",
               "video_length": 48,
               "video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "video_prompt_type": "V1A"
@@ -6224,7 +6224,7 @@
                 ]
               },
               "_repaint_shot_temp_dir": "<TMP>/maestro-repaint-shots-<RANDOM>",
-              "_repaint_source_video": "source.mp4",
+              "_repaint_source_video": "<STATE>/uploads/source.mp4",
               "activated_loras": [],
               "audio_guide": null,
               "audio_prompt_type": "",
@@ -6349,7 +6349,7 @@
                 ]
               ],
               "edit_repaint_sliding_window_size": 81,
-              "edit_repaint_target_frame": "edited.png",
+              "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
               "edit_repaint_target_size": [
                 96,
                 64
@@ -6357,7 +6357,7 @@
               "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "edit_start_time": 0.0,
               "edit_sub_mode": "restyle",
-              "edit_video_path": "source.mp4",
+              "edit_video_path": "<STATE>/uploads/source.mp4",
               "flow_shift": 5,
               "force_fps": "control",
               "generation_mode": "video",
@@ -6567,7 +6567,7 @@
                 ]
               },
               "_repaint_shot_temp_dir": "<TMP>/maestro-repaint-shots-<RANDOM>",
-              "_repaint_source_video": "source.mp4",
+              "_repaint_source_video": "<STATE>/uploads/source.mp4",
               "activated_loras": [],
               "audio_guide": null,
               "audio_prompt_type": "",
@@ -6692,7 +6692,7 @@
                 ]
               ],
               "edit_repaint_sliding_window_size": 81,
-              "edit_repaint_target_frame": "edited.png",
+              "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
               "edit_repaint_target_size": [
                 96,
                 64
@@ -6700,7 +6700,7 @@
               "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "edit_start_time": 0.0,
               "edit_sub_mode": "restyle",
-              "edit_video_path": "source.mp4",
+              "edit_video_path": "<STATE>/uploads/source.mp4",
               "flow_shift": 5,
               "force_fps": "control",
               "generation_mode": "video",
@@ -6875,7 +6875,7 @@
             ]
           ],
           "edit_repaint_sliding_window_size": 81,
-          "edit_repaint_target_frame": "edited.png",
+          "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
           "edit_repaint_target_size": [
             96,
             64
@@ -6883,7 +6883,7 @@
           "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
           "edit_start_time": 0.0,
           "edit_sub_mode": "restyle",
-          "edit_video_path": "source.mp4",
+          "edit_video_path": "<STATE>/uploads/source.mp4",
           "flow_shift": 5,
           "force_fps": "control",
           "generation_mode": "video",
@@ -6902,7 +6902,7 @@
           "settings_version": 2.57,
           "sliding_window_overlap": 5,
           "sliding_window_size": 81,
-          "video_guide": "source.mp4",
+          "video_guide": "<STATE>/uploads/source.mp4",
           "video_length": 48,
           "video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
           "video_prompt_type": "V1A"
@@ -7041,7 +7041,7 @@
                 ]
               ],
               "edit_repaint_sliding_window_size": 81,
-              "edit_repaint_target_frame": "edited.png",
+              "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
               "edit_repaint_target_size": [
                 96,
                 64
@@ -7049,7 +7049,7 @@
               "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "edit_start_time": 0.0,
               "edit_sub_mode": "restyle",
-              "edit_video_path": "source.mp4",
+              "edit_video_path": "<STATE>/uploads/source.mp4",
               "flow_shift": 5,
               "force_fps": "control",
               "generation_mode": "video",
@@ -7068,7 +7068,7 @@
               "settings_version": 2.57,
               "sliding_window_overlap": 5,
               "sliding_window_size": 81,
-              "video_guide": "source.mp4",
+              "video_guide": "<STATE>/uploads/source.mp4",
               "video_length": 48,
               "video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "video_prompt_type": "V1A"
@@ -7360,7 +7360,7 @@
             ]
           ],
           "edit_repaint_sliding_window_size": 81,
-          "edit_repaint_target_frame": "edited.png",
+          "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
           "edit_repaint_target_size": [
             96,
             64
@@ -7368,7 +7368,7 @@
           "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
           "edit_start_time": 0.0,
           "edit_sub_mode": "restyle",
-          "edit_video_path": "source.mp4",
+          "edit_video_path": "<STATE>/uploads/source.mp4",
           "flow_shift": 5,
           "force_fps": "control",
           "generation_mode": "video",
@@ -7387,7 +7387,7 @@
           "settings_version": 2.57,
           "sliding_window_overlap": 5,
           "sliding_window_size": 81,
-          "video_guide": "source.mp4",
+          "video_guide": "<STATE>/uploads/source.mp4",
           "video_length": 48,
           "video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
           "video_prompt_type": "V1A"
@@ -7799,7 +7799,7 @@
                 ]
               },
               "_repaint_shot_temp_dir": "<TMP>/maestro-repaint-shots-<RANDOM>",
-              "_repaint_source_video": "source.mp4",
+              "_repaint_source_video": "<STATE>/uploads/source.mp4",
               "activated_loras": [],
               "audio_guide": null,
               "audio_prompt_type": "",
@@ -7985,7 +7985,7 @@
                 ]
               ],
               "edit_repaint_sliding_window_size": 81,
-              "edit_repaint_target_frame": "edited.png",
+              "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
               "edit_repaint_target_size": [
                 96,
                 64
@@ -7993,7 +7993,7 @@
               "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "edit_start_time": 0.0,
               "edit_sub_mode": "restyle",
-              "edit_video_path": "source.mp4",
+              "edit_video_path": "<STATE>/uploads/source.mp4",
               "flow_shift": 5,
               "force_fps": "control",
               "generation_mode": "video",
@@ -8241,7 +8241,7 @@
                 ]
               },
               "_repaint_shot_temp_dir": "<TMP>/maestro-repaint-shots-<RANDOM>",
-              "_repaint_source_video": "source.mp4",
+              "_repaint_source_video": "<STATE>/uploads/source.mp4",
               "activated_loras": [],
               "audio_guide": null,
               "audio_prompt_type": "",
@@ -8427,7 +8427,7 @@
                 ]
               ],
               "edit_repaint_sliding_window_size": 81,
-              "edit_repaint_target_frame": "edited.png",
+              "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
               "edit_repaint_target_size": [
                 96,
                 64
@@ -8435,7 +8435,7 @@
               "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "edit_start_time": 0.0,
               "edit_sub_mode": "restyle",
-              "edit_video_path": "source.mp4",
+              "edit_video_path": "<STATE>/uploads/source.mp4",
               "flow_shift": 5,
               "force_fps": "control",
               "generation_mode": "video",
@@ -8685,7 +8685,7 @@
             ]
           ],
           "edit_repaint_sliding_window_size": 81,
-          "edit_repaint_target_frame": "edited.png",
+          "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
           "edit_repaint_target_size": [
             96,
             64
@@ -8693,7 +8693,7 @@
           "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
           "edit_start_time": 0.0,
           "edit_sub_mode": "restyle",
-          "edit_video_path": "source.mp4",
+          "edit_video_path": "<STATE>/uploads/source.mp4",
           "flow_shift": 5,
           "force_fps": "control",
           "generation_mode": "video",
@@ -8712,7 +8712,7 @@
           "settings_version": 2.57,
           "sliding_window_overlap": 5,
           "sliding_window_size": 81,
-          "video_guide": "source.mp4",
+          "video_guide": "<STATE>/uploads/source.mp4",
           "video_length": 48,
           "video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
           "video_prompt_type": "V3A"
@@ -8926,7 +8926,7 @@
                 ]
               ],
               "edit_repaint_sliding_window_size": 81,
-              "edit_repaint_target_frame": "edited.png",
+              "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
               "edit_repaint_target_size": [
                 96,
                 64
@@ -8934,7 +8934,7 @@
               "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "edit_start_time": 0.0,
               "edit_sub_mode": "restyle",
-              "edit_video_path": "source.mp4",
+              "edit_video_path": "<STATE>/uploads/source.mp4",
               "flow_shift": 5,
               "force_fps": "control",
               "generation_mode": "video",
@@ -8953,7 +8953,7 @@
               "settings_version": 2.57,
               "sliding_window_overlap": 5,
               "sliding_window_size": 81,
-              "video_guide": "source.mp4",
+              "video_guide": "<STATE>/uploads/source.mp4",
               "video_length": 48,
               "video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "video_prompt_type": "V3A"
@@ -9406,7 +9406,7 @@
                 ]
               },
               "_repaint_shot_temp_dir": "<TMP>/maestro-repaint-shots-<RANDOM>",
-              "_repaint_source_video": "source.mp4",
+              "_repaint_source_video": "<STATE>/uploads/source.mp4",
               "activated_loras": [],
               "audio_guide": null,
               "audio_prompt_type": "",
@@ -9519,7 +9519,7 @@
                 ]
               ],
               "edit_repaint_sliding_window_size": 81,
-              "edit_repaint_target_frame": "edited.png",
+              "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
               "edit_repaint_target_size": [
                 96,
                 64
@@ -9527,7 +9527,7 @@
               "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
               "edit_start_time": 0.0,
               "edit_sub_mode": "restyle",
-              "edit_video_path": "source.mp4",
+              "edit_video_path": "<STATE>/uploads/source.mp4",
               "flow_shift": 5,
               "force_fps": "control",
               "generation_mode": "video",
@@ -9696,7 +9696,7 @@
             ]
           ],
           "edit_repaint_sliding_window_size": 81,
-          "edit_repaint_target_frame": "edited.png",
+          "edit_repaint_target_frame": "<STATE>/uploads/edited.png",
           "edit_repaint_target_size": [
             96,
             64
@@ -9704,7 +9704,7 @@
           "edit_repaint_video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
           "edit_start_time": 0.0,
           "edit_sub_mode": "restyle",
-          "edit_video_path": "source.mp4",
+          "edit_video_path": "<STATE>/uploads/source.mp4",
           "flow_shift": 5,
           "force_fps": "control",
           "generation_mode": "video",
@@ -9723,7 +9723,7 @@
           "settings_version": 2.57,
           "sliding_window_overlap": 5,
           "sliding_window_size": 81,
-          "video_guide": "source.mp4",
+          "video_guide": "<STATE>/uploads/source.mp4",
           "video_length": 48,
           "video_mask": "<STATE>/uploads/repaint_semantic_mask_stub.mp4",
           "video_prompt_type": "V2A"
@@ -9936,79 +9936,15 @@
       },
       "/api/v1/repaint an absolute frame outside the workspace": {
         "answer": {
-          "frames": 48,
-          "generation_details": {
-            "edit_sub_mode": "restyle",
-            "execution_mode": "real",
-            "flow_shift": 5,
-            "frames": 48,
-            "generation_mode": "video",
-            "guidance": 1.0,
-            "lora_count": 0,
-            "model_name": "SCAIL-2 Fast",
-            "model_type": "scail2_14B_fast",
-            "prompt": "The edited first-frame scene moves naturally with the source video's exact action, interaction, and camera motion.",
-            "resolution": "704x480",
-            "seed": 3,
-            "simulated": false,
-            "steps": 6
-          },
-          "guidance_scale": 1.0,
-          "job_id": "<JOB>",
-          "num_inference_steps": 6,
-          "region_count": 0,
-          "resolution": "704x480",
-          "resolution_profile": "480p",
-          "root_task_id": "task-generation-<JOB>",
-          "sliding_window_size": 81,
-          "status": "queued",
-          "task_id": "task-generation-<JOB>"
+          "detail": "Video not found: ../../source.mp4"
         },
-        "inputs": {
-          "edit_repaint_target_frame": "<STATE>/outside/frame.png",
-          "edit_video_path": "<STATE>/uploads/source.mp4",
-          "image_start": "<STATE>/uploads/repaint_target_<JOB>.png",
-          "video_guide": "<STATE>/uploads/source.mp4"
-        },
-        "status": 200
+        "status": 400
       },
       "/api/v1/repaint climbing names resolve to uploads": {
         "answer": {
-          "frames": 48,
-          "generation_details": {
-            "edit_sub_mode": "restyle",
-            "execution_mode": "real",
-            "flow_shift": 5,
-            "frames": 48,
-            "generation_mode": "video",
-            "guidance": 1.0,
-            "lora_count": 0,
-            "model_name": "SCAIL-2 Fast",
-            "model_type": "scail2_14B_fast",
-            "prompt": "The edited first-frame scene moves naturally with the source video's exact action, interaction, and camera motion.",
-            "resolution": "704x480",
-            "seed": 3,
-            "simulated": false,
-            "steps": 6
-          },
-          "guidance_scale": 1.0,
-          "job_id": "<JOB>",
-          "num_inference_steps": 6,
-          "region_count": 0,
-          "resolution": "704x480",
-          "resolution_profile": "480p",
-          "root_task_id": "task-generation-<JOB>",
-          "sliding_window_size": 81,
-          "status": "queued",
-          "task_id": "task-generation-<JOB>"
+          "detail": "Video not found: ../../source.mp4"
         },
-        "inputs": {
-          "edit_repaint_target_frame": "<STATE>/uploads/frame.png",
-          "edit_video_path": "<STATE>/uploads/source.mp4",
-          "image_start": "<STATE>/uploads/repaint_target_<JOB>.png",
-          "video_guide": "<STATE>/uploads/source.mp4"
-        },
-        "status": 200
+        "status": 400
       },
       "/api/v1/repaint/preview a missing climbing name": {
         "answer": {
@@ -10018,113 +9954,15 @@
       },
       "/api/v1/repaint/preview an absolute frame outside the workspace": {
         "answer": {
-          "found": true,
-          "frame_index": 0,
-          "mapping_results": [
-            {
-              "color": [
-                0,
-                0,
-                255
-              ],
-              "mapping_index": 0,
-              "source": "subject one",
-              "source_found": true,
-              "target": "edited subject one",
-              "target_found": true
-            }
-          ],
-          "source_preview": {
-            "first": [
-              4,
-              0,
-              5
-            ],
-            "last": [
-              0,
-              0,
-              0
-            ],
-            "sha256": "db37be26b2c1c5c9334e5d3604d5afeb962adb1a84b47b9057b6e5505a296d48",
-            "size": [
-              96,
-              64
-            ]
-          },
-          "target_preview": {
-            "first": [
-              188,
-              44,
-              35
-            ],
-            "last": [
-              200,
-              40,
-              40
-            ],
-            "sha256": "1e17183cffb83ab727f8fe63e1b14ede7e910ec10a9065ed50bd926e935aa131",
-            "size": [
-              96,
-              64
-            ]
-          }
+          "detail": "Video not found: ../../source.mp4"
         },
-        "status": 200
+        "status": 400
       },
       "/api/v1/repaint/preview climbing names resolve to uploads": {
         "answer": {
-          "found": true,
-          "frame_index": 0,
-          "mapping_results": [
-            {
-              "color": [
-                0,
-                0,
-                255
-              ],
-              "mapping_index": 0,
-              "source": "subject one",
-              "source_found": true,
-              "target": "edited subject one",
-              "target_found": true
-            }
-          ],
-          "source_preview": {
-            "first": [
-              4,
-              0,
-              5
-            ],
-            "last": [
-              0,
-              0,
-              0
-            ],
-            "sha256": "db37be26b2c1c5c9334e5d3604d5afeb962adb1a84b47b9057b6e5505a296d48",
-            "size": [
-              96,
-              64
-            ]
-          },
-          "target_preview": {
-            "first": [
-              188,
-              44,
-              35
-            ],
-            "last": [
-              200,
-              40,
-              40
-            ],
-            "sha256": "1e17183cffb83ab727f8fe63e1b14ede7e910ec10a9065ed50bd926e935aa131",
-            "size": [
-              96,
-              64
-            ]
-          }
+          "detail": "Video not found: ../../source.mp4"
         },
-        "status": 200
+        "status": 400
       }
     },
     "status": 200
@@ -10828,7 +10666,7 @@
                 "seed": 3,
                 "sliding_window_overlap": 5,
                 "sliding_window_size": 41,
-                "video_guide": "source.mp4",
+                "video_guide": "<STATE>/uploads/source.mp4",
                 "video_length": 48,
                 "video_prompt_type": "V1"
               },
@@ -10852,14 +10690,14 @@
                 "edit_repaint_region_mappings": [],
                 "edit_repaint_resolution_profile": "704p",
                 "edit_repaint_sliding_window_size": 41,
-                "edit_repaint_target_frame": "frame.png",
+                "edit_repaint_target_frame": "<STATE>/uploads/frame.png",
                 "edit_repaint_target_size": [
                   96,
                   64
                 ],
                 "edit_start_time": 0.0,
                 "edit_sub_mode": "restyle",
-                "edit_video_path": "source.mp4",
+                "edit_video_path": "<STATE>/uploads/source.mp4",
                 "flow_shift": 5,
                 "force_fps": "control",
                 "generation_mode": "video",
@@ -10878,7 +10716,7 @@
                 "settings_version": 2.57,
                 "sliding_window_overlap": 5,
                 "sliding_window_size": 41,
-                "video_guide": "source.mp4",
+                "video_guide": "<STATE>/uploads/source.mp4",
                 "video_length": 48,
                 "video_prompt_type": "V1"
               },
@@ -10925,14 +10763,14 @@
             "edit_repaint_region_mappings": [],
             "edit_repaint_resolution_profile": "704p",
             "edit_repaint_sliding_window_size": 41,
-            "edit_repaint_target_frame": "frame.png",
+            "edit_repaint_target_frame": "<STATE>/uploads/frame.png",
             "edit_repaint_target_size": [
               96,
               64
             ],
             "edit_start_time": 0.0,
             "edit_sub_mode": "restyle",
-            "edit_video_path": "source.mp4",
+            "edit_video_path": "<STATE>/uploads/source.mp4",
             "flow_shift": 5,
             "force_fps": "control",
             "generation_mode": "video",
@@ -10951,7 +10789,7 @@
             "settings_version": 2.57,
             "sliding_window_overlap": 5,
             "sliding_window_size": 41,
-            "video_guide": "source.mp4",
+            "video_guide": "<STATE>/uploads/source.mp4",
             "video_length": 48,
             "video_prompt_type": "V1"
           },
@@ -10991,14 +10829,14 @@
                 "edit_repaint_region_mappings": [],
                 "edit_repaint_resolution_profile": "704p",
                 "edit_repaint_sliding_window_size": 41,
-                "edit_repaint_target_frame": "frame.png",
+                "edit_repaint_target_frame": "<STATE>/uploads/frame.png",
                 "edit_repaint_target_size": [
                   96,
                   64
                 ],
                 "edit_start_time": 0.0,
                 "edit_sub_mode": "restyle",
-                "edit_video_path": "source.mp4",
+                "edit_video_path": "<STATE>/uploads/source.mp4",
                 "flow_shift": 5,
                 "force_fps": "control",
                 "generation_mode": "video",
@@ -11018,7 +10856,7 @@
                 "settings_version": 2.57,
                 "sliding_window_overlap": 5,
                 "sliding_window_size": 41,
-                "video_guide": "source.mp4",
+                "video_guide": "<STATE>/uploads/source.mp4",
                 "video_length": 48,
                 "video_prompt_type": "V1"
               },
@@ -11055,14 +10893,14 @@
                 "edit_repaint_region_mappings": [],
                 "edit_repaint_resolution_profile": "480p",
                 "edit_repaint_sliding_window_size": 81,
-                "edit_repaint_target_frame": "frame.png",
+                "edit_repaint_target_frame": "<STATE>/uploads/frame.png",
                 "edit_repaint_target_size": [
                   96,
                   64
                 ],
                 "edit_start_time": 0.0,
                 "edit_sub_mode": "restyle",
-                "edit_video_path": "source.mp4",
+                "edit_video_path": "<STATE>/uploads/source.mp4",
                 "flow_shift": 5,
                 "force_fps": "control",
                 "generation_mode": "video",
@@ -11082,7 +10920,7 @@
                 "settings_version": 2.57,
                 "sliding_window_overlap": 5,
                 "sliding_window_size": 81,
-                "video_guide": "source.mp4",
+                "video_guide": "<STATE>/uploads/source.mp4",
                 "video_length": 48,
                 "video_prompt_type": "V1"
               },
@@ -11223,7 +11061,7 @@
                 "seed": 9,
                 "sliding_window_overlap": 5,
                 "sliding_window_size": 81,
-                "video_guide": "source.mp4",
+                "video_guide": "<STATE>/uploads/source.mp4",
                 "video_length": 48,
                 "video_prompt_type": "V1"
               },
@@ -11247,14 +11085,14 @@
                 "edit_repaint_region_mappings": [],
                 "edit_repaint_resolution_profile": "480p",
                 "edit_repaint_sliding_window_size": 81,
-                "edit_repaint_target_frame": "frame.png",
+                "edit_repaint_target_frame": "<STATE>/uploads/frame.png",
                 "edit_repaint_target_size": [
                   96,
                   64
                 ],
                 "edit_start_time": 0.0,
                 "edit_sub_mode": "restyle",
-                "edit_video_path": "source.mp4",
+                "edit_video_path": "<STATE>/uploads/source.mp4",
                 "flow_shift": 3,
                 "force_fps": "control",
                 "generation_mode": "video",
@@ -11273,7 +11111,7 @@
                 "settings_version": 2.57,
                 "sliding_window_overlap": 5,
                 "sliding_window_size": 81,
-                "video_guide": "source.mp4",
+                "video_guide": "<STATE>/uploads/source.mp4",
                 "video_length": 48,
                 "video_prompt_type": "V1"
               },
@@ -11322,14 +11160,14 @@
             "edit_repaint_region_mappings": [],
             "edit_repaint_resolution_profile": "480p",
             "edit_repaint_sliding_window_size": 81,
-            "edit_repaint_target_frame": "frame.png",
+            "edit_repaint_target_frame": "<STATE>/uploads/frame.png",
             "edit_repaint_target_size": [
               96,
               64
             ],
             "edit_start_time": 0.0,
             "edit_sub_mode": "restyle",
-            "edit_video_path": "source.mp4",
+            "edit_video_path": "<STATE>/uploads/source.mp4",
             "flow_shift": 3,
             "force_fps": "control",
             "generation_mode": "video",
@@ -11348,7 +11186,7 @@
             "settings_version": 2.57,
             "sliding_window_overlap": 5,
             "sliding_window_size": 81,
-            "video_guide": "source.mp4",
+            "video_guide": "<STATE>/uploads/source.mp4",
             "video_length": 48,
             "video_prompt_type": "V1"
           },
@@ -11388,14 +11226,14 @@
                 "edit_repaint_region_mappings": [],
                 "edit_repaint_resolution_profile": "704p",
                 "edit_repaint_sliding_window_size": 41,
-                "edit_repaint_target_frame": "frame.png",
+                "edit_repaint_target_frame": "<STATE>/uploads/frame.png",
                 "edit_repaint_target_size": [
                   96,
                   64
                 ],
                 "edit_start_time": 0.0,
                 "edit_sub_mode": "restyle",
-                "edit_video_path": "source.mp4",
+                "edit_video_path": "<STATE>/uploads/source.mp4",
                 "flow_shift": 5,
                 "force_fps": "control",
                 "generation_mode": "video",
@@ -11415,7 +11253,7 @@
                 "settings_version": 2.57,
                 "sliding_window_overlap": 5,
                 "sliding_window_size": 41,
-                "video_guide": "source.mp4",
+                "video_guide": "<STATE>/uploads/source.mp4",
                 "video_length": 48,
                 "video_prompt_type": "V1"
               },
@@ -11452,14 +11290,14 @@
                 "edit_repaint_region_mappings": [],
                 "edit_repaint_resolution_profile": "480p",
                 "edit_repaint_sliding_window_size": 81,
-                "edit_repaint_target_frame": "frame.png",
+                "edit_repaint_target_frame": "<STATE>/uploads/frame.png",
                 "edit_repaint_target_size": [
                   96,
                   64
                 ],
                 "edit_start_time": 0.0,
                 "edit_sub_mode": "restyle",
-                "edit_video_path": "source.mp4",
+                "edit_video_path": "<STATE>/uploads/source.mp4",
                 "flow_shift": 5,
                 "force_fps": "control",
                 "generation_mode": "video",
@@ -11479,7 +11317,7 @@
                 "settings_version": 2.57,
                 "sliding_window_overlap": 5,
                 "sliding_window_size": 81,
-                "video_guide": "source.mp4",
+                "video_guide": "<STATE>/uploads/source.mp4",
                 "video_length": 48,
                 "video_prompt_type": "V1"
               },
@@ -11516,14 +11354,14 @@
                 "edit_repaint_region_mappings": [],
                 "edit_repaint_resolution_profile": "480p",
                 "edit_repaint_sliding_window_size": 81,
-                "edit_repaint_target_frame": "frame.png",
+                "edit_repaint_target_frame": "<STATE>/uploads/frame.png",
                 "edit_repaint_target_size": [
                   96,
                   64
                 ],
                 "edit_start_time": 0.0,
                 "edit_sub_mode": "restyle",
-                "edit_video_path": "source.mp4",
+                "edit_video_path": "<STATE>/uploads/source.mp4",
                 "flow_shift": 3,
                 "force_fps": "control",
                 "generation_mode": "video",
@@ -11543,7 +11381,7 @@
                 "settings_version": 2.57,
                 "sliding_window_overlap": 5,
                 "sliding_window_size": 81,
-                "video_guide": "source.mp4",
+                "video_guide": "<STATE>/uploads/source.mp4",
                 "video_length": 48,
                 "video_prompt_type": "V1"
               },
@@ -11740,14 +11578,14 @@
                 "edit_repaint_region_mappings": [],
                 "edit_repaint_resolution_profile": "480p",
                 "edit_repaint_sliding_window_size": 81,
-                "edit_repaint_target_frame": "frame.png",
+                "edit_repaint_target_frame": "<STATE>/uploads/frame.png",
                 "edit_repaint_target_size": [
                   96,
                   64
                 ],
                 "edit_start_time": 0.0,
                 "edit_sub_mode": "restyle",
-                "edit_video_path": "<STATE>/range.mp4",
+                "edit_video_path": "<STATE>/uploads/range.mp4",
                 "flow_shift": 5,
                 "force_fps": "control",
                 "generation_mode": "video",
@@ -11817,14 +11655,14 @@
             "edit_repaint_region_mappings": [],
             "edit_repaint_resolution_profile": "480p",
             "edit_repaint_sliding_window_size": 81,
-            "edit_repaint_target_frame": "frame.png",
+            "edit_repaint_target_frame": "<STATE>/uploads/frame.png",
             "edit_repaint_target_size": [
               96,
               64
             ],
             "edit_start_time": 0.0,
             "edit_sub_mode": "restyle",
-            "edit_video_path": "<STATE>/range.mp4",
+            "edit_video_path": "<STATE>/uploads/range.mp4",
             "flow_shift": 5,
             "force_fps": "control",
             "generation_mode": "video",
@@ -11883,14 +11721,14 @@
                 "edit_repaint_region_mappings": [],
                 "edit_repaint_resolution_profile": "480p",
                 "edit_repaint_sliding_window_size": 81,
-                "edit_repaint_target_frame": "frame.png",
+                "edit_repaint_target_frame": "<STATE>/uploads/frame.png",
                 "edit_repaint_target_size": [
                   96,
                   64
                 ],
                 "edit_start_time": 0.0,
                 "edit_sub_mode": "restyle",
-                "edit_video_path": "<STATE>/range.mp4",
+                "edit_video_path": "<STATE>/uploads/range.mp4",
                 "flow_shift": 5,
                 "force_fps": "control",
                 "generation_mode": "video",
@@ -11947,14 +11785,14 @@
                 "edit_repaint_region_mappings": [],
                 "edit_repaint_resolution_profile": "704p",
                 "edit_repaint_sliding_window_size": 41,
-                "edit_repaint_target_frame": "frame.png",
+                "edit_repaint_target_frame": "<STATE>/uploads/frame.png",
                 "edit_repaint_target_size": [
                   96,
                   64
                 ],
                 "edit_start_time": 0.0,
                 "edit_sub_mode": "restyle",
-                "edit_video_path": "source.mp4",
+                "edit_video_path": "<STATE>/uploads/source.mp4",
                 "flow_shift": 5,
                 "force_fps": "control",
                 "generation_mode": "video",
@@ -11974,7 +11812,7 @@
                 "settings_version": 2.57,
                 "sliding_window_overlap": 5,
                 "sliding_window_size": 41,
-                "video_guide": "source.mp4",
+                "video_guide": "<STATE>/uploads/source.mp4",
                 "video_length": 48,
                 "video_prompt_type": "V1"
               },
@@ -12011,14 +11849,14 @@
                 "edit_repaint_region_mappings": [],
                 "edit_repaint_resolution_profile": "480p",
                 "edit_repaint_sliding_window_size": 81,
-                "edit_repaint_target_frame": "frame.png",
+                "edit_repaint_target_frame": "<STATE>/uploads/frame.png",
                 "edit_repaint_target_size": [
                   96,
                   64
                 ],
                 "edit_start_time": 0.0,
                 "edit_sub_mode": "restyle",
-                "edit_video_path": "source.mp4",
+                "edit_video_path": "<STATE>/uploads/source.mp4",
                 "flow_shift": 5,
                 "force_fps": "control",
                 "generation_mode": "video",
@@ -12038,7 +11876,7 @@
                 "settings_version": 2.57,
                 "sliding_window_overlap": 5,
                 "sliding_window_size": 81,
-                "video_guide": "source.mp4",
+                "video_guide": "<STATE>/uploads/source.mp4",
                 "video_length": 48,
                 "video_prompt_type": "V1"
               },
@@ -12075,14 +11913,14 @@
                 "edit_repaint_region_mappings": [],
                 "edit_repaint_resolution_profile": "480p",
                 "edit_repaint_sliding_window_size": 81,
-                "edit_repaint_target_frame": "frame.png",
+                "edit_repaint_target_frame": "<STATE>/uploads/frame.png",
                 "edit_repaint_target_size": [
                   96,
                   64
                 ],
                 "edit_start_time": 0.0,
                 "edit_sub_mode": "restyle",
-                "edit_video_path": "source.mp4",
+                "edit_video_path": "<STATE>/uploads/source.mp4",
                 "flow_shift": 3,
                 "force_fps": "control",
                 "generation_mode": "video",
@@ -12102,7 +11940,7 @@
                 "settings_version": 2.57,
                 "sliding_window_overlap": 5,
                 "sliding_window_size": 81,
-                "video_guide": "source.mp4",
+                "video_guide": "<STATE>/uploads/source.mp4",
                 "video_length": 48,
                 "video_prompt_type": "V1"
               },
@@ -12243,7 +12081,7 @@
                 "seed": 7,
                 "sliding_window_overlap": 5,
                 "sliding_window_size": 81,
-                "video_guide": "source.mp4",
+                "video_guide": "<STATE>/uploads/source.mp4",
                 "video_length": 48,
                 "video_prompt_type": "V1"
               },
@@ -12267,14 +12105,14 @@
                 "edit_repaint_region_mappings": [],
                 "edit_repaint_resolution_profile": "480p",
                 "edit_repaint_sliding_window_size": 81,
-                "edit_repaint_target_frame": "frame.png",
+                "edit_repaint_target_frame": "<STATE>/uploads/frame.png",
                 "edit_repaint_target_size": [
                   96,
                   64
                 ],
                 "edit_start_time": 0.0,
                 "edit_sub_mode": "restyle",
-                "edit_video_path": "source.mp4",
+                "edit_video_path": "<STATE>/uploads/source.mp4",
                 "flow_shift": 5,
                 "force_fps": "control",
                 "generation_mode": "video",
@@ -12293,7 +12131,7 @@
                 "settings_version": 2.57,
                 "sliding_window_overlap": 5,
                 "sliding_window_size": 81,
-                "video_guide": "source.mp4",
+                "video_guide": "<STATE>/uploads/source.mp4",
                 "video_length": 48,
                 "video_prompt_type": "V1"
               },
@@ -12338,14 +12176,14 @@
             "edit_repaint_region_mappings": [],
             "edit_repaint_resolution_profile": "480p",
             "edit_repaint_sliding_window_size": 81,
-            "edit_repaint_target_frame": "frame.png",
+            "edit_repaint_target_frame": "<STATE>/uploads/frame.png",
             "edit_repaint_target_size": [
               96,
               64
             ],
             "edit_start_time": 0.0,
             "edit_sub_mode": "restyle",
-            "edit_video_path": "source.mp4",
+            "edit_video_path": "<STATE>/uploads/source.mp4",
             "flow_shift": 5,
             "force_fps": "control",
             "generation_mode": "video",
@@ -12364,7 +12202,7 @@
             "settings_version": 2.57,
             "sliding_window_overlap": 5,
             "sliding_window_size": 81,
-            "video_guide": "source.mp4",
+            "video_guide": "<STATE>/uploads/source.mp4",
             "video_length": 48,
             "video_prompt_type": "V1"
           },
@@ -12404,14 +12242,14 @@
                 "edit_repaint_region_mappings": [],
                 "edit_repaint_resolution_profile": "480p",
                 "edit_repaint_sliding_window_size": 81,
-                "edit_repaint_target_frame": "frame.png",
+                "edit_repaint_target_frame": "<STATE>/uploads/frame.png",
                 "edit_repaint_target_size": [
                   96,
                   64
                 ],
                 "edit_start_time": 0.0,
                 "edit_sub_mode": "restyle",
-                "edit_video_path": "source.mp4",
+                "edit_video_path": "<STATE>/uploads/source.mp4",
                 "flow_shift": 5,
                 "force_fps": "control",
                 "generation_mode": "video",
@@ -12431,7 +12269,7 @@
                 "settings_version": 2.57,
                 "sliding_window_overlap": 5,
                 "sliding_window_size": 81,
-                "video_guide": "source.mp4",
+                "video_guide": "<STATE>/uploads/source.mp4",
                 "video_length": 48,
                 "video_prompt_type": "V1"
               },
