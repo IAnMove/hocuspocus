@@ -3,21 +3,22 @@ import { BASE } from '../../api/http'
 import { useUiTranslation } from '../../i18n'
 import { controlReason } from '../../i18n/controlLabel'
 import { comicMontageBody, type ComicMontageMode } from '../scene3d/comicTransition'
+import type { ComicApplyCheck } from './comicApplyGuard'
 import { applyComicMontageTransition } from './comicMontageRun'
 import { loadMontageIntoEditor } from './montageLoader'
 
 type LoadedMontage = Awaited<ReturnType<typeof loadMontageIntoEditor>>
 
-async function postComicTransition(body: ReturnType<typeof comicMontageBody>): Promise<{ montage?: { file?: string } }> {
+async function postComicTransition(body: ReturnType<typeof comicMontageBody>): Promise<{ montage?: { file?: string; conflict?: boolean } }> {
   const response = await fetch(`${BASE}/api/v1/world3d/templates/commands`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
-  const payload = await response.json().catch(() => ({})) as { detail?: { message?: string } | string; result?: { montage?: { file?: string } } }
+  const payload = await response.json().catch(() => ({})) as { detail?: { message?: string } | string; result?: { montage?: { file?: string; conflict?: boolean } } }
   if (!response.ok) {
     const detail = payload.detail
-    throw new Error(typeof detail === 'string' ? detail : detail?.message || 'Comic transition failed')
+    throw new Error(typeof detail === 'string' ? detail : detail?.message || '')
   }
   return payload.result ?? {}
 }
@@ -30,6 +31,7 @@ export function ComicTransitionButton({
   onOpened,
   onError,
   prepare,
+  begin,
   run = postComicTransition,
   load = loadMontageIntoEditor,
 }: {
@@ -39,6 +41,8 @@ export function ComicTransitionButton({
   onOpened: (loaded: LoadedMontage) => void
   onError: (message: string) => void
   prepare?: () => Promise<string>
+  /** Taken at the click: decides later whether the result may replace what the editor shows. */
+  begin?: () => ComicApplyCheck
   run?: typeof postComicTransition
   load?: typeof loadMontageIntoEditor
 }) {
@@ -48,11 +52,21 @@ export function ComicTransitionButton({
   const go = () => {
     if (!file) return
     setBusy(true)
+    const check = begin?.()
+    let copy = ''
     applyComicMontageTransition({
       workspace, file, between, mode, intentId: `comic-ui-${Date.now()}`, prepare, run, load,
+      onCopy: name => { copy = name },
     })
-      .then(onOpened)
-      .catch(reason => onError(reason instanceof Error ? reason.message : String(reason)))
+      .then(loaded => {
+        if (check && !check.unchanged()) {
+          check.keepAside(file, t('inspector.comicKeptAside', { file: loaded.ref.file, workspace }))
+          return
+        }
+        onOpened(loaded)
+        if (copy) onError(t('inspector.comicSavedAsCopy', { file: copy }))
+      })
+      .catch(reason => onError((reason instanceof Error ? reason.message : String(reason)) || t('inspector.comicFailed')))
       .finally(() => setBusy(false))
   }
   const unavailable = !file || busy

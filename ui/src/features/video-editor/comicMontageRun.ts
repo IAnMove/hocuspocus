@@ -11,7 +11,9 @@ export async function applyComicMontageTransition(input: {
   mode: ComicMontageMode
   intentId: string
   prepare?: () => Promise<string>
-  run: (body: ReturnType<typeof comicMontageBody>) => Promise<{ montage?: { file?: string } }>
+  run: (body: ReturnType<typeof comicMontageBody>) => Promise<{ montage?: { file?: string; conflict?: boolean } }>
+  /** The montage changed on the server while rendering, and the result went to a copy. */
+  onCopy?: (file: string) => void
   load: typeof loadMontageIntoEditor
 }): Promise<LoadedMontage> {
   const file = input.prepare ? await input.prepare() : input.file
@@ -22,5 +24,6 @@ export async function applyComicMontageTransition(input: {
     mode: input.mode,
     intentId: input.intentId,
   }))
+  if (result.montage?.conflict && result.montage.file) input.onCopy?.(result.montage.file)
   return input.load(input.workspace, result.montage?.file || file)
 }
