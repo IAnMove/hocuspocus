@@ -2,13 +2,6 @@
   "description": "Files under ui/src that no app entry point reaches (scripts/check-unreachable.mjs), each with a reason. Remove an entry when its file is wired or deleted.",
   "files": {
     "src/components/MainContent/AlternativeSongsDialog.tsx": "Pending (2026-10-13): only tests reach it. Recommendation: wire. Alternative songs have server routes and a Wizard capability, but no screen a person can open.",
-    "src/components/MainContent/VideoInfoBar.tsx": "Pending (2026-10-13): no import reaches it; ui/scripts/check-i18n-catalogs.mjs and ui/tests/i18nFoundation.test.tsx read it by path. Recommendation: delete with those entries, and mount AlternativeSongsDialog from the live video info.",
-    "src/components/Sidebar/DirectorPanel.tsx": "Pending (2026-10-13): no import reaches it; the architecture graph tooling names it (ui/scripts/graphs/typescript_graph.mjs, scripts/graphs/story_director_audio_flow.py). Recommendation: delete with those entries; the live Director UI is DirectorChat.",
-    "src/components/Sidebar/GenerationModeSelector.tsx": "Pending (2026-10-13): only tests reach it. Recommendation: delete. The Studio sidebar does not mount it.",
-    "src/components/Sidebar/VideoEditControls.tsx": "Pending (2026-10-13): only tests reach it. Recommendation: delete. The sidebar mounts MultiClipEditor for video edits.",
-    "src/features/agent/comicLabActions.ts": "Pending (2026-10-13): only tests reach it. Recommendation: delete. One-line re-export of ../comics/actions; point ui/tests/agentCapabilityPorts.test.mjs at the slice.",
-    "src/features/agent/labActions.ts": "Pending (2026-10-13): only tests reach it. Recommendation: delete. Re-exports the stories and series actions; import the slices in ui/tests/agentActions.test.mjs and ui/tests/agentCapabilityPorts.test.mjs.",
-    "src/features/agent/seriesLabActions.ts": "Pending (2026-10-13): only tests reach it. Recommendation: delete. One-line re-export of ../series/actions; point ui/tests/agentCapabilityPorts.test.mjs at the slice.",
     "src/features/agent/videoGenerationAdapter.ts": "Pending (2026-10-13): only tests reach it. Recommendation: wire with videoGenerationCapability.ts (typed generation.video for the Wizard, never registered), or delete both if the Wizard keeps its current video path.",
     "src/features/agent/videoGenerationCapability.ts": "Pending (2026-10-13): only tests reach it. Recommendation: wire into the Wizard capability registry with videoGenerationAdapter.ts, or delete both if the Wizard keeps its current video path.",
     "src/features/cutPaper/pilot.ts": "Tooling: ui/scripts/write-cut-paper-scene.mjs imports it; not app code.",
@@ -34,7 +27,6 @@
     "src/features/scene3d/splatSet.ts": "Server tooling: ui/scripts/production-scene3d.mjs imports it; app/services/production_scene3d.py runs the compiler.",
     "src/features/sceneTemplates/musicMotionCatalog.ts": "Pending (2026-10-13): only tests reach it. Recommendation: delete. Candidate-only rows; app/shared/scene_templates.json stays the source.",
     "src/i18n/animatorLabels.ts": "Tooling: ui/scripts/scene-template-review.mjs imports it; not app code.",
-    "src/lib/lyricsLanguageGuard.ts": "Pending (2026-10-13): only tests reach it. Recommendation: delete. A TypeScript mirror of app/services/lyrics_language.py; the server guard is the one that runs.",
     "src/lib/templateCatalog.ts": "Tooling: ui/scripts/eval-selection.mjs imports it; not app code."
   }
 }

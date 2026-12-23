@@ -48,18 +48,13 @@ function sources(overrides = {}) {
     'ui/src/features/stories/StoryLabPanel.tsx': `
       export function StoryLabPanel() { loadStoryMusicVideoProduction({}) }
     `,
-    'ui/src/components/Sidebar/DirectorPanel.tsx': `
-      export function DirectorPanel() {
-        const action = useStore(s => s.directorUploadAndAnalyze)
-        action()
-        const audioName = useStore(s => s.directorAudioName)
-        return audioName
-      }
-    `,
     'ui/src/components/Sidebar/DirectorChat.tsx': `
       export function DirectorChat() {
+        const upload = useStore(s => s.directorUploadAndAnalyze)
+        upload()
+        const audioName = useStore(s => s.directorAudioName)
         const action = useStore(s => s.directorAdoptAndAnalyze)
-        return action
+        return action ?? audioName
       }
     `,
     'ui/src/features/stories/storyProductionController.ts': `
@@ -105,7 +100,7 @@ test('ignores fake calls in comments and strings, including brace strings', () =
 test('finds arrow actions and selector references without regex brace matching', () => {
   const graph = extractTypeScriptGraphFromSources(sources())
   assert.ok(graph.edges.some(item => (
-    item.source === 'ui.director_panel'
+    item.source === 'ui.director_chat'
     && item.target === 'store.directorUploadAndAnalyze'
     && item.kind === 'reference'
     && item.weight === 0

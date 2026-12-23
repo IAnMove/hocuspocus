@@ -79,35 +79,3 @@ test('gallery card: pencil and reroll stay enabled for a plain text-to-video out
     assert.equal((view.getByTitle(REROLL_TITLE) as HTMLButtonElement).disabled, false)
   } finally { cleanup() }
 })
-
-async function renderInfoBar(params: Record<string, unknown>) {
-  const { render } = await import('@testing-library/react')
-  const { VideoInfoBar } = await import('../src/components/MainContent/VideoInfoBar.tsx')
-  const { useStore } = await import('../src/stores/useStore.ts')
-  const outputs = [video]
-  useStore.setState({ filteredOutputs: () => outputs, selectedOutput: 0, metadataLoading: false,
-    selectedOutputMeta: { params } as never })
-  ensureUiI18n().changeLanguage('en')
-  return render(<VideoInfoBar />)
-}
-
-for (const [label, params] of [['Extend', EXTEND], ['Blend', BLEND]] as const) {
-  test(`info bar: pencil and reroll are disabled for a ${label} output`, async () => {
-    const { cleanup } = await import('@testing-library/react')
-    const view = await renderInfoBar(params)
-    try {
-      const blocked = view.getAllByTitle(BLOCKED_TITLE()) as HTMLButtonElement[]
-      assert.equal(blocked.length, 2, 'pencil + reroll')
-      assert.deepEqual(blocked.map(button => button.disabled), [true, true])
-    } finally { cleanup() }
-  })
-}
-
-test('info bar: pencil and reroll stay enabled for a plain text-to-video output', async () => {
-  const { cleanup } = await import('@testing-library/react')
-  const view = await renderInfoBar(TEXT_TO_VIDEO)
-  try {
-    assert.equal((view.getByTitle('Load settings') as HTMLButtonElement).disabled, false)
-    assert.equal((view.getByTitle(REROLL_TITLE) as HTMLButtonElement).disabled, false)
-  } finally { cleanup() }
-})

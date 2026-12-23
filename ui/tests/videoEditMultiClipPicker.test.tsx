@@ -52,26 +52,6 @@ function emptyClip(partial: Record<string, unknown> = {}) {
   }
 }
 
-test('VideoEditControls exposes dual-origin slots without opening the explorer', { concurrency: false }, async () => {
-  const { render, cleanup } = await import('@testing-library/react')
-  const { VideoEditControls } = await import('../src/components/Sidebar/VideoEditControls.tsx')
-  const { useStore } = await import('../src/stores/useStore.ts')
-  const previousFetch = globalThis.fetch
-  globalThis.fetch = mockFetch()
-  useStore.setState({ activeWorkspace: 'default', params: {} } as never)
-  try {
-    render(<VideoEditControls />)
-    const origins = countOrigins()
-    assert.ok(origins.library >= 2, 'source video and optional ref image library origins')
-    assert.ok(origins.device >= 2, 'source video and optional ref image device origins')
-    assert.equal(document.querySelector('[data-testid="asset-explorer"]'), null)
-  } finally {
-    cleanup()
-    document.body.innerHTML = ''
-    globalThis.fetch = previousFetch
-  }
-})
-
 test('MultiClipEditor start and keyframe slots stay dual-origin without opening the explorer', { concurrency: false }, async () => {
   const { render, cleanup } = await import('@testing-library/react')
   const { MultiClipEditor } = await import('../src/components/Sidebar/MultiClipEditor.tsx')
