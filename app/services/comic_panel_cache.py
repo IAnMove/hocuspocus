@@ -21,7 +21,8 @@ _last: dict[str, float] = {}
 def mark_used(path: Path) -> None:
     """Age counts from the last use, not from the day the panel was first printed."""
     try:
-        os.utime(path)
+        if time.time() - path.stat().st_mtime > INTERVAL_SECONDS:
+            os.utime(path)
     except OSError:
         pass
 
