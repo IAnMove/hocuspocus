@@ -3,6 +3,7 @@ import { ArrowRight, Boxes, CircleCheck, RefreshCw } from 'lucide-react'
 import { templateCommand } from '../../api/world3dWorkspace'
 import { useUiTranslation } from '../../i18n'
 import type { Scene3DDeskModel } from './scene3dDeskModel'
+import { WorldWorkshopDrawing } from './WorldWorkshopDrawing'
 import { WorldWorkshopFields } from './WorldWorkshopFields'
 import {
   canBuild, starter, workshopEdit, workshopRequest,
@@ -115,8 +116,9 @@ function Builder({ catalog, model }: { catalog: WorkshopCatalog; model: Scene3DD
   const modes: WorkshopMode[] = ['world']
   if (catalog.providers.skell.presets?.length) modes.push('actor')
   if (catalog.providers.lowpoly64.presets?.length) modes.push('prop')
+  if (catalog.providers.lowpoly64.finishes?.length) modes.push('draw')
   const full = form.mode !== 'world' && model.sceneDoc.slots.length >= 24
-  const hint = busy ? 'building' : full ? 'full' : !canBuild(form) ? 'empty' : form.mode === 'world' ? 'replace' : 'append'
+  const hint = busy ? 'building' : full ? 'full' : !canBuild(form) ? (form.mode === 'draw' ? 'undrawn' : 'empty') : form.mode === 'world' ? 'replace' : 'append'
   return <form className="space-y-3" onSubmit={event => { event.preventDefault(); void assemble(form) }}>
     <fieldset disabled={busy || model.editingLocked} aria-describedby="workshop-status" className="min-w-0 space-y-3">
       <div className="flex flex-wrap gap-1 rounded-xl bg-bg-primary p-1">
@@ -125,6 +127,7 @@ function Builder({ catalog, model }: { catalog: WorkshopCatalog; model: Scene3DD
           onClick={() => set({ ...form, mode })}>{t(`workshop.mode.${mode}`)}</button>)}
       </div>
       <WorldWorkshopFields form={form} onChange={set} catalog={catalog} />
+      {form.mode === 'draw' && <WorldWorkshopDrawing form={form} onChange={set} workspace={model.workspace} problem={error} />}
     </fieldset>
     {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
