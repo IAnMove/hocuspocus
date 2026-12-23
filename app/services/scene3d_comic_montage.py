@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import copy
 import json
+import uuid
 from functools import partial
 from pathlib import Path
 
 from services.montage_documents import SUFFIX, MontageError, MontageStore
 from services.scene3d_comic import _read_path, _timing
 from services.video_editor import extract_frame, probe_media
+from services.world3d_scene_lock import SCENE_LOCK
 from services.world3d_scenes import World3DSceneError
 
 _GAP = 0.05
@@ -263,8 +265,9 @@ def _samples(clips, anchor, split, from_source, to_source, root, cache):
 def _extract(samples, root: Path, cache: dict) -> list[str]:
     panels = []
     root.mkdir(parents=True, exist_ok=True)
+    token = uuid.uuid4().hex[:10]  # transitions render side by side
     for index, (source, at) in enumerate(samples):
-        dest = root / f"comic-boundary-{index}.png"
+        dest = root / f"comic-boundary-{token}-{index}.png"
         path = _probe(source, root, cache)["path"]
         try:
             extract_frame(str(path), str(dest), float(at))
@@ -364,15 +367,33 @@ def _audio(document, edited, original, spans, anchor, duration, root, cache, lif
 
 
 def _keep(store, root, workspace, file, previous, revision, loaded, pristine) -> dict:
-    if file is None:
-        stored = store.save(workspace, pristine)
-        file = stored["file"]
-        previous = (root / file).read_text(encoding="utf-8")
-        revision = int(stored["revision"])
-    backup = f"{file.removesuffix(SUFFIX)}.r{revision}.montage.json"
-    (root / backup).write_text(previous, encoding="utf-8")
-    saved = store.save(workspace, loaded, file=file, expected_revision=revision)
+    """Revise the montage, unless it changed while the clips rendered: then keep both."""
+    with SCENE_LOCK:
+        if file is None:
+            stored = store.save(workspace, pristine)
+            file = stored["file"]
+            previous = (root / file).read_text(encoding="utf-8")
+            revision = int(stored["revision"])
+        if _revision(root / file) != revision:
+            return _keep_copy(store, workspace, file, loaded)
+        backup = f"{file.removesuffix(SUFFIX)}.r{revision}.montage.json"
+        (root / backup).write_text(previous, encoding="utf-8")
+        saved = store.save(workspace, loaded, file=file, expected_revision=revision)
     return {"file": saved["file"], "revision": saved["revision"], "backup": backup}
+
+
+def _revision(path: Path):
+    try:
+        return int(json.loads(path.read_text(encoding="utf-8")).get("revision") or 1)
+    except (OSError, ValueError):
+        return None
+
+
+def _keep_copy(store, workspace: str, original: str, loaded: dict) -> dict:
+    """The later edits stay in ``original``; the transition goes to a new montage."""
+    name = f"{str(loaded.get('name') or 'montage')[:60]} comic {uuid.uuid4().hex[:6]}"
+    saved = store.save(workspace, {**loaded, "name": name})
+    return {"file": saved["file"], "revision": saved["revision"], "conflict": True, "original": original}
 
 
 def _repeats(warnings: list, samples) -> list:

@@ -20,6 +20,7 @@ from services.media_paths import MediaPathNotAllowed
 from services.request_media import ANY_PICTURE, resolve_source
 from services.scene3d_comic_cutout import cutout_is_empty, cutout_panel, finish_cutout
 from services.video_editor import extract_frame
+from services.world3d_scene_lock import SCENE_LOCK
 from services.world3d_scenes import World3DSceneError, publish_scene, run_template_tool, store_working_scene
 
 _ASPECT = {"landscape": 16 / 9, "portrait": 9 / 16}
@@ -102,7 +103,8 @@ def comic_transition(data: dict, workspace_dir) -> dict:
         fmt, width, height, page_url, panels, from_panel, to_panel, seed, exit_duration, enter_duration, hold, desk_url,
     ))
     documents = [("exit", built.get("exit")), ("enter", built.get("enter"))]
-    scenes = [_save(workspace, workspace_dir, role, document) for role, document in documents]
+    with SCENE_LOCK:
+        scenes = [_save(workspace, workspace_dir, role, document) for role, document in documents]
     clips = [_clip(workspace, role, document, scene, token) for (role, document), scene in zip(documents, scenes)] if exporting else []
     return {"status": "completed", "scenes": scenes, "clips": clips, "warnings": warnings, "layout": {"seed": seed, "cells": cells}}
 
