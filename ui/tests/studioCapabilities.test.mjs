@@ -153,6 +153,14 @@ test('image prompts are accepted intact or rejected rather than silently truncat
   assert.equal(definition.resolve({ type: 'prepare_image', prompt, negative_prompt: 'x'.repeat(200_001) }), null)
 })
 
+test('speech can be asked for on the processor, and only speech', async () => {
+  const definition = (await registeredStudioCapabilities()).get('prepare_audio')
+  const ask = extra => definition.resolve({ type: 'prepare_audio', audio_sub_mode: 'speech', prompt: 'Hola.', speech_device: 'cpu', ...extra })
+  assert.equal(ask({}).speechDevice, 'cpu')
+  assert.equal('speechDevice' in ask({ speech_device: 'tpu' }), false)
+  assert.equal('speechDevice' in ask({ audio_sub_mode: 'music' }), false)
+})
+
 test('speech preparation preserves authored multiline text, language metadata and native duration', async () => {
   const definitions = await registeredStudioCapabilities()
   const definition = definitions.get('prepare_audio')

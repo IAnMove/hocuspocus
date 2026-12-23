@@ -5,8 +5,10 @@ Editor export job and returns its job id, which ``montages.export.status`` reads
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Callable
 
+from services import montage_guide, montage_narration, montage_review
 from services.montage_documents import MontageError, MontageStore, export_body
 from services.montage_shots import ShotBoard
 
@@ -82,8 +84,13 @@ OPERATIONS: dict[str, tuple[dict[str, Any], list[str], bool, str]] = {
                               "montage, including comic.frame and comic.text, are montages.save. Export ignores comic."),
     "montages.export.status": ({"job_id": {"type": "string", "minLength": 1, "maxLength": 80}, "workspace": WORKSPACE},
                                ["job_id"], False,
-                               "Read a montage export job: status, progress, filename and url when completed. "
+                               "Read a montage export job: status, progress, filename and url when completed, and qa: the automatic check of "
+                               "the finished file (black or held picture, silence, clipped or very quiet sound, each with the clip's "
+                               "name). completed means the file is written; read qa before calling it done. "
                                "workspace is optional, same string as the other montage commands; job_id still selects the job."),
+    montage_guide.OPERATION: montage_guide.SPECIFICATION,
+    montage_narration.OPERATION: montage_narration.specification(WORKSPACE),
+    montage_review.OPERATION: montage_review.specification(WORKSPACE, FILE),
 }
 
 
@@ -167,10 +174,18 @@ class MontageCommands:
             raise MontageError("montages.shot.regenerate is asynchronous; use execute_async", code="invalid_command")
         elif name == "montages.export":
             saved = self.store.get(payload["workspace"], payload["file"])
-            result = {"file": saved["file"], "job": self.start_export(_linked_export(saved, payload["workspace"]))}
+            job = self.start_export(_linked_export(saved, payload["workspace"]))
+            result = {"file": saved["file"], "job_id": job.get("job_id"), "job": job}
         elif name == "montages.derive":
             from services.montage_derive import derive_saved
             result = derive_saved(self.store, payload)
+        elif name == montage_guide.OPERATION:
+            result = {"guide": montage_guide.guide_text()}
+        elif name == montage_narration.OPERATION:
+            result = montage_narration.plan(self.store.workspace_dir, payload)
+        elif name == montage_review.OPERATION:
+            saved = self.store.get(payload["workspace"], payload["file"])
+            result = {"file": saved["file"], **montage_review.review(Path(self.store.workspace_dir(payload["workspace"])), saved["montage"])}
         else:
             result = {"job": self.get_export(payload["job_id"])}
         return {"version": 1, "status": "completed", "operation": name, "result": result}

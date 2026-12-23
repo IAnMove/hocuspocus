@@ -2,7 +2,7 @@
 
 These functions moved verbatim out of ``app/_launch_runtime.py``. ``bind`` receives
 the full server's objects once, after those names exist. This module imports the
-standard library only. It does not import WanGP, a router or ``_launch_runtime``.
+standard library, and ``generation_lane`` for the resource a job needs. It does not import WanGP, a router or ``_launch_runtime``.
 """
 from __future__ import annotations
 
@@ -99,6 +99,8 @@ def _generation_task_fields(job: dict) -> dict:
     is_remote = model_type.startswith("minimax:")
     task_id = f"task-generation-{legacy_id}"
     params = job.get("params") if isinstance(job.get("params"), dict) else {}
+    from services.generation_lane import resource_of
+    needed = "remote:https://api.minimax.io" if is_remote else resource_of(params, _local_gpu_lane.key)
     owner_id = str(params.get("_director_pipeline_id") or "")
     provenance = job.get("provenance") if isinstance(job.get("provenance"), dict) else {}
     command = provenance.get("command") if isinstance(provenance.get("command"), dict) else {}
@@ -149,7 +151,7 @@ def _generation_task_fields(job: dict) -> dict:
         # from actual GPU ownership.
         acquired_resources = (
             [] if status in {"created", "queued", "waiting_resource"}
-            else ["remote:https://api.minimax.io" if is_remote else _local_gpu_lane.key]
+            else [needed]
         )
     task_title = {
         "image": "Image generation", "video": "Video generation",
@@ -182,7 +184,7 @@ def _generation_task_fields(job: dict) -> dict:
         provider="minimax" if is_remote else "local",
         model=str(details.get("model_name") or model_type),
         server_origin="https://api.minimax.io" if is_remote else "local",
-        resource_requirements=["remote:https://api.minimax.io" if is_remote else "local_gpu:0"],
+        resource_requirements=[needed],
         acquired_resources=acquired_resources,
         backend_job_id=legacy_id,
         cancelable=(

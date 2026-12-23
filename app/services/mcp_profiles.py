@@ -29,7 +29,7 @@ SERIES_TOOLS = frozenset({
     "characters.list", "characters.get", "characters.save", "characters.styles", "characters.animations", "characters.animation.make", "characters.animation.make_set", "characters.animation.review", "characters.animation.status",
     "characters.animation.cancel", "characters.animation.sheet", "characters.voice.band", "characters.create", "characters.find",
     "characters.favorite",
-    "characters.model3d",
+    "characters.model3d", "characters.add", "characters.import",
     "characters.rig.flat", "characters.rig.flat.preview", "characters.rig.check", "characters.face.make",
     "model3d.blob.make", "model3d.anime.make", "model3d.blob.presets",
     "model3d.real.make", "model3d.real.status", "model3d.real.cancel", "model3d.real.get", "model3d.real.list", "model3d.real.presets",
@@ -64,7 +64,27 @@ GAME_TOOLS = frozenset({
     "media.options", "scenes.assets.inspect",
 })
 
+# Few tools on purpose: a small model follows montages.guide step by step without choosing among hundreds.
+NARRATED_TOOLS = frozenset({
+    "workspaces.list", "workspaces.create",
+    "montages.guide", "montages.narration.plan", "montages.save", "montages.get", "montages.review", "montages.export", "montages.export.status",
+    "generation.speech", "generation.music", "qa.speech", "jobs.wait",
+    "model3d.blob.make", "model3d.blob.presets",
+    "world3d.scene.instantiate", "world3d.scene.patch", "world3d.scene.preview", "world3d.scene.publish",
+    "scenes.world3d.export", "scenes.world3d.export.receipt",
+})
+
 PROFILES: dict[str, dict] = {
+    "narrated": {
+        "tools": NARRATED_TOOLS,
+        "instructions": (
+            "HocusPocus narrated videos: a voice over 3D scenes, made locally. "
+            "Call montages.guide first and follow its eight steps in order; its examples can be copied. "
+            "Record the voice first: montages.narration.plan turns the recordings into the length of every shot. "
+            "A completed export is not a checked one: read qa, geometry and render in the receipt, and run montages.review "
+            "before montages.export."
+        ),
+    },
     "series": {
         "tools": SERIES_TOOLS,
         "instructions": (

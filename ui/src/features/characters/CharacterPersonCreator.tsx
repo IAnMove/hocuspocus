@@ -10,8 +10,9 @@ import { type LoadedProfile, type CreateCharacterResult } from '../../api/charac
 import { useUiTranslation } from '../../i18n'
 import { uploadImage } from '../../api/generation'
 import { notifyCharacterKitsChanged } from './characterKitEvents'
+import { clearProfileDraft, keepProfileDraft, recoverProfile } from './characterProfileDraft'
+import { MAX_PHOTOS } from './portraitProfile'
 
-const MAX_PHOTOS = 8
 const KINDS = ['real', 'inspired', 'fictional'] as const
 const LANGUAGES = ['auto', 'spanish', 'english', 'french', 'german', 'italian', 'portuguese', 'russian', 'japanese', 'korean', 'chinese'] as const
 const input = 'w-full rounded border border-border bg-bg-primary px-2 py-1 text-xs text-text-primary'
@@ -65,7 +66,7 @@ function ProfilePhotos({ photos, artwork, edit, upload, busy }: {
   }
   return (
     <fieldset disabled={busy} title={busy ? t('personCreator.busy') : undefined} className="space-y-1">
-      <legend className="text-[11px] text-text-secondary">{t('personCreator.photos', { count: photos.length, max: MAX_PHOTOS })}</legend>
+      <legend className="text-[11px] text-text-secondary">{t('personCreator.photos', { count: photos.length })}</legend>
       <div className="flex flex-wrap gap-2">
         {!photos.length && artwork && <div className="w-36 space-y-1">
           <img src={artwork.source} alt={artwork.name} className="h-28 w-full rounded object-contain" />
@@ -86,7 +87,7 @@ function ProfilePhotos({ photos, artwork, edit, upload, busy }: {
           </div>
         ))}
         <button type="button" disabled={Boolean(busy) || photos.length >= MAX_PHOTOS} className={button}
-          title={busy ? t('personCreator.busy') : photos.length >= MAX_PHOTOS ? t('personCreator.photosFull') : t('personCreator.addPhotos')}
+          title={busy ? t('personCreator.busy') : photos.length >= MAX_PHOTOS ? t('personCreator.photosFull', { max: MAX_PHOTOS }) : t('personCreator.addPhotos')}
           onClick={() => photoInput.current?.click()}>{t('personCreator.addPhotos')}</button>
         <input ref={photoInput} type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden"
           aria-label={t('personCreator.addPhotos')} onChange={event => addPhotos(event.target.files)} />
@@ -153,8 +154,9 @@ function useProfile({ workspace, initial, notice, onSaved, onBusyChange, onDirty
   const [original] = useState(() => profileFrom(initial?.kit))
   const [value, setValue] = useState(() => {
     const pending = notice?.warnings.some(item => item.code === 'transcript_needed') && notice.voice?.audio
-    return pending ? { ...original, voice: { url: pending, name: pending } } : original
+    return pending ? { ...original, voice: { url: pending, name: pending } } : recoverProfile(workspace, initial?.kit.id, original, initial?.kit.identityId)
   })
+  const [recovered, setRecovered] = useState(() => value !== original && !notice)
   const [analyzing, setAnalyzing] = useState(false)
   const [busy, setBusy] = useState<'' | 'upload' | 'create'>('')
   const [error, setError] = useState('')
@@ -179,12 +181,19 @@ function useProfile({ workspace, initial, notice, onSaved, onBusyChange, onDirty
   const dirty = JSON.stringify(value) !== JSON.stringify(original)
   useEffect(() => { onBusyChange?.(locked) }, [locked, onBusyChange])
   useEffect(() => { onDirtyChange?.(dirty) }, [dirty, onDirtyChange])
+  // Kept while it differs from the saved character, so leaving Characters or changing workspace loses nothing.
+  useEffect(() => {
+    if (dirty) keepProfileDraft(workspace, initial?.kit.id, { name: initial?.kit.name || value.name, identityId: initial?.kit.identityId, value, original })
+    else clearProfileDraft(workspace, initial?.kit.id)
+  }, [dirty, initial, original, value, workspace])
+  const discard = () => { setValue(original); setRecovered(false) }
   const create = async () => {
     setBusy('create'); setError(''); setResult(null)
     try {
       const made = await saveProfile(workspace, value, original, initial)
       setResult(made)
       if (made.created || made.updated) {
+        clearProfileDraft(workspace, initial?.kit.id)
         notifyCharacterKitsChanged(workspace)
         onSaved?.(made)
       }
@@ -192,7 +201,7 @@ function useProfile({ workspace, initial, notice, onSaved, onBusyChange, onDirty
       setError(caught instanceof Error ? caught.message : String(caught))
     } finally { setBusy('') }
   }
-  return { busy, locked, dirty, result, error, capture, value, edit, upload, create, setAnalyzing }
+  return { recovered: recovered && dirty, discard, busy, locked, dirty, result, error, capture, value, edit, upload, create, setAnalyzing }
 }
 
 function ProfileActions({ initial, editor }: { initial?: LoadedProfile; editor: ReturnType<typeof useProfile> }) {
@@ -224,6 +233,8 @@ export function CharacterPersonCreator(props: Props) {
     <fieldset disabled={Boolean(busy)} title={busy ? t('personCreator.busy') : undefined} className="min-w-0 space-y-3">
       {result && <Result result={result} />}
       {!initial && <p className="text-[11px] text-text-muted">{t('personCreator.hint')}</p>}
+      {editor.recovered && <p role="status" className="flex flex-wrap items-center gap-2 text-[11px] text-amber-200">{t('profile.recovered')}
+        <button type="button" className={button} onClick={editor.discard}>{t('profile.discardDraft')}</button></p>}
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
         <label className="space-y-1 text-[11px] text-text-secondary">
           <span>{t('personCreator.name')}</span>

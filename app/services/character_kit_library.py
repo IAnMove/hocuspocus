@@ -16,6 +16,7 @@ from typing import Any
 
 from .character_animations import CharacterAnimationError, normalize_kit_animations
 from .character_face_patch import normalize_character_face_patch
+from .character_files import MAX_PHOTOS, stored_files
 from .character_models3d import stored_models3d
 from .character_reference_tags import portrait_tags, reference_tags
 from .character_speech_definition import normalize_speech3d, normalize_character_voice, normalize_character_voices_by_language
@@ -70,8 +71,8 @@ def _text(value: Any, label: str, maximum: int, *, required: bool = False) -> st
 
 def _portrait_photos(value: Any) -> list[str]:
     """The first local upload is the active portrait. Never accept arbitrary URLs."""
-    if not isinstance(value, list) or len(value) > 8:
-        raise ValueError("Character portrait photos must be a list of at most 8 uploads")
+    if not isinstance(value, list) or len(value) > MAX_PHOTOS:
+        raise ValueError(f"Character portrait photos must be a list of at most {MAX_PHOTOS} uploads")
     for source in value:
         if not isinstance(source, str) or not re.fullmatch(
             r"/api/v1/uploads/[a-f0-9]{32}\.(?:jpe?g|png|webp)", source
@@ -313,6 +314,8 @@ def _identity_fields(value: dict[str, Any]) -> dict[str, Any]:
         result["favoritePicture"] = favorite_picture(value["favoritePicture"])
     if value.get("models3d"):
         result["models3d"] = stored_models3d(value["models3d"])
+    if value.get("files"):
+        result["files"] = stored_files(value["files"])
     return result
 
 

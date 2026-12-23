@@ -145,11 +145,25 @@ def _linear(colour: str) -> tuple[float, float, float]:
     return tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb)
 
 
+def _glowing(materials: list[dict], colour: str) -> int:
+    """The index of the material that emits ``colour``, added once."""
+    name = f"Glow {colour}"
+    for index, material in enumerate(materials):
+        if material["name"] == name:
+            return index
+    materials.append({**materials[0], "name": name, "emissiveFactor": list(_linear(colour))})
+    return len(materials) - 1
+
+
 def _pack(name: str, parts: list[tuple]) -> bytes:
-    """One mesh node per part, each one primitive with POSITION, NORMAL and COLOR_0."""
+    """One mesh node per part, each one primitive with POSITION, NORMAL and COLOR_0. A part ``(name, shape, colour, True)``
+    glows in its colour (a lit window)."""
     blobs, views, accessors, meshes, nodes = [], [], [], [], []
+    materials = [{"name": "Flat vertex colors", "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0,
+                                                                          "roughnessFactor": 1}}]
     offset = 0
-    for index, (part, (vertices, normals), colour) in enumerate(parts):
+    for index, (part, (vertices, normals), colour, *glow) in enumerate(parts):
+        material = _glowing(materials, colour) if any(glow) else 0
         first = len(accessors)
         for rows in (vertices, normals, [_linear(colour)] * len(vertices)):
             packed = struct.pack(f"<{len(rows) * 3}f", *(value for row in rows for value in row))
@@ -159,12 +173,11 @@ def _pack(name: str, parts: list[tuple]) -> bytes:
             offset += len(packed)
         accessors[first].update(min=[min(v[i] for v in vertices) for i in range(3)], max=[max(v[i] for v in vertices) for i in range(3)])
         meshes.append({"name": part, "primitives": [{"attributes": {"POSITION": first, "NORMAL": first + 1, "COLOR_0": first + 2},
-                                                     "material": 0, "mode": 4}]})
+                                                     "material": material, "mode": 4}]})
         nodes.append({"name": part, "mesh": index})
     document = {"asset": {"version": "2.0", "generator": "HocusPocus furniture"}, "scene": 0,
                 "scenes": [{"name": name, "nodes": list(range(len(nodes)))}], "nodes": nodes, "meshes": meshes,
-                "materials": [{"name": "Flat vertex colors", "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0,
-                                                                                       "roughnessFactor": 1}}],
+                "materials": materials,
                 "buffers": [{"byteLength": offset}], "bufferViews": views, "accessors": accessors}
     encoded = json.dumps(document, separators=(",", ":"), allow_nan=False).encode()
     encoded += b" " * (-len(encoded) % 4)

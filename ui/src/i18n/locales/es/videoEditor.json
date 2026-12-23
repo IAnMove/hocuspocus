@@ -345,5 +345,21 @@
     "videoclipLastMounted": "La última canción alternativa montada es “{{audio}}” → “{{output}}”.",
     "videoclipAlternativesAttached": "“{{name}}” tiene {{total}} canción(es) alternativa(s) adjunta(s) y ninguna se está montando.",
     "videoclipNoAlternatives": "“{{name}}” no tiene canciones alternativas todavía."
+  },
+  "review": {
+    "button": "Revisar",
+    "title": "Mirar el montaje guardado antes de exportarlo: imágenes repetidas o negras, planos quietos y frases que se pisan",
+    "working": "Revisando…",
+    "clean": "Nada que corregir",
+    "found": "Por mirar: {{count}}",
+    "close": "Cerrar",
+    "same_picture": "El corte enseña la misma imagen con la que acababa el plano anterior. Cambia el ángulo, el tamaño o el lugar.",
+    "black_shot": "La imagen es negra dentro del plano. Vuelve a renderizarlo.",
+    "still_shot": "No se mueve nada del primer fotograma al último.",
+    "late_start": "No se mueve nada al empezar el plano.",
+    "unreadable": "No se pueden leer sus imágenes.",
+    "voice_overlap": "Esta frase empieza antes de que acabe la anterior.",
+    "voice_over_cut": "Esta frase sigue sonando después de un corte.",
+    "voice_past_end": "Esta frase sigue después del final del vídeo."
   }
 }

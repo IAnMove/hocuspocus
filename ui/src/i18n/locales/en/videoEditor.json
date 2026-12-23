@@ -345,5 +345,21 @@
     "videoclipLastMounted": "The last alternative song assembled is “{{audio}}” → “{{output}}”.",
     "videoclipAlternativesAttached": "“{{name}}” has {{total}} alternative song(s) attached and none is being assembled.",
     "videoclipNoAlternatives": "“{{name}}” has no alternative songs yet."
+  },
+  "review": {
+    "button": "Review",
+    "title": "Look at the saved montage before exporting it: repeated or black pictures, still shots and voice lines that collide",
+    "working": "Reviewing…",
+    "clean": "Nothing to fix",
+    "found": "To look at: {{count}}",
+    "close": "Close",
+    "same_picture": "The cut shows the same picture the last shot ended on. Change the angle, the size or the place.",
+    "black_shot": "The picture is black inside the shot. Render it again.",
+    "still_shot": "Nothing moves from the first frame to the last.",
+    "late_start": "Nothing moves at the start of the shot.",
+    "unreadable": "Its pictures cannot be read.",
+    "voice_overlap": "This line starts before the previous one ends.",
+    "voice_over_cut": "This line runs over a cut.",
+    "voice_past_end": "This line runs past the end of the video."
   }
 }

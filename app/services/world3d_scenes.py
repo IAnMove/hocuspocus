@@ -32,10 +32,11 @@ from services.world3d_scene_collisions import scene_collisions
 from services.world3d_scene_contacts import scene_contacts
 from services.world3d_scene_placement import placement_warnings
 from services.world3d_scene_layout import scene_layout
+from services.world3d_furniture import floating_pieces
 from services.world3d_scene_motion import bind_motion, retime as retime_motion
 from services.world3d_rest_fields import bind_declared, check_removable
 from services.world3d_rest_place import resolve_placing
-from services.world3d_scene_frame import set_frame
+from services.world3d_scene_frame import set_frame, set_ground, set_sky, settle_world_framing
 from services.world3d_world_fx import set_world_fx, world_fx_view
 from services.world3d_stage_cards import is_stage
 from services.world3d_stage_documents import BASE as STAGE_BASE, DUST_ID, stage_document
@@ -228,6 +229,7 @@ def patch_scene(workspace: str, scene_id: str, workspace_dir, changes: dict, bas
     _set_render_look(document, changes)
     _set_modifiers(document, changes)
     _set_look(document, changes)
+    settle_world_framing(document)
     _retarget(document)
     warnings.extend(_turn_pictures(document, stand_ins))
     record["revision"] += 1
@@ -282,7 +284,8 @@ def _set_camera_template(document: dict, template_id) -> list[str]:
     return apply_camera_template(document, compile_template_document(template_id))
 
 
-_MODIFIERS = (("light", set_light, "invalid_light"), ("lens", apply_lens, "invalid_lens"), ("grade", apply_grade, "invalid_grade"))
+_MODIFIERS = (("light", set_light, "invalid_light"), ("lens", apply_lens, "invalid_lens"), ("grade", apply_grade, "invalid_grade"),
+              ("sky", set_sky, "invalid_sky"), ("ground", set_ground, "invalid_ground"))
 
 
 def _set_modifiers(document: dict, changes: dict) -> None:
@@ -864,7 +867,7 @@ def _view(scene_id: str, record: dict, workspace: str | None = None, workspace_d
     return {
         "sceneId": scene_id, "revision": record["revision"], "templateId": record["templateId"],
         "document": document, "objects": _objects(document), "pending": _pending(document), "worldFx": world_fx_view(document),
-        "warnings": [*(record.get("warnings") or []), *editor_warnings(document), *passes["warnings"], *contacts["warnings"], *placement_warnings(shown["layout"].get("placement") or [], shown["layout"]["items"])], "traits": _traits(document),
+        "warnings": [*(record.get("warnings") or []), *editor_warnings(document), *floating_pieces(document), *passes["warnings"], *contacts["warnings"], *placement_warnings(shown["layout"].get("placement") or [], shown["layout"]["items"])], "traits": _traits(document),
         **shown,
         "editable": ["sourceUrl", "sourceRef", "clip", "clipPlayback", "clips", "hold", "appearance", "directional", "position", "rotationX", "rotationY", "rotationZ", "scale",
                      "height", "beside", "rest", "furniture",

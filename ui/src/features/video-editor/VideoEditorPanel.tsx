@@ -32,6 +32,7 @@ import { MontageLayersPanel, MontageToolbar, type MontageEditorState } from './M
 import { loadMontageIntoEditor } from './montageLoader'
 import { useOpenProductionMontage } from '../music-productions/useOpenProductionMontage'
 import { DeriveVerticalButton } from './DeriveVerticalButton'
+import { MontageReviewButton } from './MontageReviewButton'
 import { ComicTransitionButton } from './ComicTransitionButton'
 import { useComicApplyGuard } from './comicApplyGuard'
 import { ShortenSongPanel } from './ShortenSongPanel'
@@ -1942,6 +1943,7 @@ export function VideoEditorPanel() {
           onSaved={ref => { setMontage(current => ({ ...current, ref })); persistMontageState(activeWorkspace, montage.layers, ref) }}
           onError={setError}
         />
+        <MontageReviewButton workspace={activeWorkspace} file={montage.ref?.file ?? null} revision={montage.ref?.revision} onError={setError} />
         <DeriveVerticalButton
           workspace={activeWorkspace}
           file={montage.ref?.file ?? null}

@@ -479,6 +479,8 @@
     "twoHint": "Auto-detects 2 speakers; preserves background music & silence. First detected speaker → Voice A, second → Voice B."
   },
   "advanced": {
+    "cpuVoice": "Make this voice on the processor",
+    "cpuVoiceHelp": "About ten times slower than real time, and the graphics card stays free. About 12 GB of memory while it works.",
     "title": "Advanced Settings",
     "presets": "Presets",
     "saveCurrent": "Save Current",

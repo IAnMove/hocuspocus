@@ -48,7 +48,12 @@ export interface CharacterReference {
   favorite?: string
   /** The character's own 3D models (GLB URLs), when it has them: a bust and a full body in a T or A pose. */
   models3d?: CharacterModels3d
+  files?: CharacterFile[]
 }
+
+export type CharacterFileKind = 'image' | 'model3d' | 'audio' | 'video' | 'document'
+/** Anything else of a character: more 3D models, recordings, videos, documents. It stays where it is. */
+export interface CharacterFile { url: string; kind: CharacterFileKind; name: string; note?: string; addedAt?: string }
 
 export type CharacterReferenceSort = 'created' | 'used' | 'uses' | 'name'
 export type CharacterReferenceOrder = 'desc' | 'asc'
@@ -179,7 +184,7 @@ export async function createCharacter(body: CreateCharacterRequest, signal?: Abo
 }
 
 export function updateCharacterProfile(id: string, body: Omit<CreateCharacterRequest, 'voice'> & {
-  baseRevision: number; voice?: CreateCharacterRequest['voice'] | null
+  baseRevision: number; kitRevision?: number; voice?: CreateCharacterRequest['voice'] | null
 }) {
   return saveProfile(`/library/kits/${encodeURIComponent(id)}/profile`, 'PATCH', body)
 }
@@ -188,19 +193,56 @@ export function updateCharacterProfile(id: string, body: Omit<CreateCharacterReq
  * Make one of the character's pictures its favorite, or clear it with `''`: the same profile edit as the form and the
  * MCP tool `characters.favorite`, on the library revision the editor holds.
  */
-export function saveFavoritePicture(workspace: string, id: string, baseRevision: number, picture: string) {
-  return saveProfile(`/library/kits/${encodeURIComponent(id)}/profile`, 'PATCH', { workspace, baseRevision, favoritePicture: picture })
+export function saveFavoritePicture(workspace: string, id: string, baseRevision: number, picture: string, kitRevision?: number) {
+  return saveProfile(`/library/kits/${encodeURIComponent(id)}/profile`, 'PATCH', { workspace, baseRevision, kitRevision, favoritePicture: picture })
 }
 
 /**
  * Give the character its own 3D bust or body (a .glb URL), or remove it with `''`: the same profile edit as the form and
  * the MCP tool `characters.model3d`, on the library revision the editor holds. The file is referenced where it is.
  */
-export function saveCharacterModel3d(workspace: string, id: string, baseRevision: number, slot: CharacterModel3dSlot, model: string) {
-  return saveProfile(`/library/kits/${encodeURIComponent(id)}/profile`, 'PATCH', { workspace, baseRevision, models3d: { [slot]: model } })
+export function saveCharacterModel3d(workspace: string, id: string, baseRevision: number, slot: CharacterModel3dSlot, model: string, kitRevision?: number) {
+  return saveProfile(`/library/kits/${encodeURIComponent(id)}/profile`, 'PATCH', { workspace, baseRevision, kitRevision, models3d: { [slot]: model } })
 }
 
-async function saveProfile(path: string, method: 'POST' | 'PATCH', body: unknown, signal?: AbortSignal): Promise<CreateCharacterResult> {
+/** Keep only these files in the character. A file left out stays on disk. */
+export function saveCharacterFiles(workspace: string, id: string, baseRevision: number, files: CharacterFile[], kitRevision?: number) {
+  return saveProfile(`/library/kits/${encodeURIComponent(id)}/profile`, 'PATCH', { workspace, baseRevision, kitRevision, files })
+}
+
+export interface AddToCharacterRequest extends CreateCharacterRequest {
+  kitId?: string
+  files?: { url: string; name?: string; note?: string }[]
+  /** The voice, models and texts of this request take the place of the saved ones. */
+  replace?: boolean
+}
+export interface AddToCharacterResult extends CreateCharacterResult {
+  added: { photos: number; files: number; models3d: string[]; texts: string[]; voice: boolean; favorite: boolean; kind: boolean }
+}
+
+/** Make the person, or add to the one with this name without losing anything: the MCP tool `characters.add` and the Wizard too. */
+export function addToCharacter(body: AddToCharacterRequest, signal?: AbortSignal): Promise<AddToCharacterResult> {
+  return saveProfile('/add', 'POST', body, signal)
+}
+
+export type ImportPlaces = Partial<Record<'photos' | 'voice' | 'bust' | 'body' | 'notes' | 'personality' | 'files', string[]>>
+export interface ImportedPerson extends ImportPlaces {
+  name: string; exists: boolean; kitId?: string
+  status?: 'created' | 'updated' | 'unchanged' | 'failed'; error?: string; warnings?: { code: string; message: string }[]
+}
+export interface CharacterImport { people: ImportedPerson[]; unassigned: { name: string; reason: 'no_person_name' | 'unsupported_type' }[] }
+export interface CharacterImportRequest {
+  workspace: string; dryRun?: boolean; personKind?: CreateCharacterRequest['personKind']
+  files: { name: string; url?: string }[]
+  people?: { name: string; fileNames?: string[] }[]
+}
+
+/** The people of a folder, from the names of its files. `dryRun` only says who each file belongs to. */
+export function importCharacters(body: CharacterImportRequest, signal?: AbortSignal): Promise<CharacterImport> {
+  return saveProfile('/import', 'POST', body, signal)
+}
+
+async function saveProfile<Result = CreateCharacterResult>(path: string, method: 'POST' | 'PATCH', body: unknown, signal?: AbortSignal): Promise<Result> {
   const response = await fetch(`${BASE}/api/v1/character-kits${path}`, {
     method,
     headers: { 'Content-Type': 'application/json' },
@@ -211,7 +253,7 @@ async function saveProfile(path: string, method: 'POST' | 'PATCH', body: unknown
     const error = await response.json().catch(() => ({}))
     throw new Error(typeof error.detail === 'string' ? error.detail : `Could not create the character (${response.status})`)
   }
-  return response.json() as Promise<CreateCharacterResult>
+  return response.json() as Promise<Result>
 }
 
 export type LoadedProfile = { workspace: string; kit: CharacterKit; revision: number }

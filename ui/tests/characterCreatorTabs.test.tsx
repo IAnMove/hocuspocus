@@ -42,6 +42,7 @@ test('«View characters» lists every character, filters them and opens one for 
   const { render, screen, fireEvent, waitFor, within, cleanup } = await import('@testing-library/react')
   const { CharacterCreatorTabs } = await import('../src/features/characters/CharacterCreatorTabs')
   const { CharacterPersonEntry } = await import('../src/features/characters/CharacterPersonEntry')
+  const { keptDrafts } = await import('../src/features/characters/characterProfileDraft')
   const original = globalThis.fetch
   const asked: URLSearchParams[] = []
   const patches: { path: string; body: Record<string, unknown> }[] = []
@@ -113,6 +114,15 @@ test('«View characters» lists every character, filters them and opens one for 
     await waitFor(() => screen.getByText('Saved the profile for Old Timer.'))
     assert.deepEqual(patches[1], { path: '/api/v1/character-kits/library/kits/old/profile',
       body: { workspace: 'series', name: 'Old Timer', lookNotes: 'Grey beard, red cap', personality: '', baseRevision: 10 } })
+
+    // Agreeing to discard drops the kept draft too: reopening the character shows what is saved.
+    fireEvent.change(screen.getByDisplayValue('Grey beard, red cap'), { target: { value: 'Discard me' } })
+    await waitFor(() => assert.equal(keptDrafts('series').length, 1))
+    dom.window.confirm = () => true
+    fireEvent.click(screen.getByRole('tab', { name: 'View characters' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Old Timer (series)' }))
+    await waitFor(() => assert.deepEqual(keptDrafts('series'), []))
+    await waitFor(() => assert.equal(screen.queryByDisplayValue('Discard me'), null))
   } finally { globalThis.fetch = original; cleanup() }
 })
 

@@ -172,6 +172,8 @@ export interface AgentPrepareAudioAction extends AgentLanguageAwareAction {
   sfxTextWeight?: number
   /** Canonical SFX video reference; omitted preserves the selected guide, null removes it. */
   videoGuide?: string | null
+  /** Speech: `cpu` makes a VoxCPM2 voice on the processor; omitted keeps the form's choice. */
+  speechDevice?: 'cpu' | 'gpu'
 }
 
 export interface AgentDownloadModelAction {
@@ -1133,7 +1135,7 @@ const CANONICAL_FIELD_NAMES = [
   'scene_name', 'layer_name', 'audio_output_name', 'videoclip_name', 'cue_source', 'rhythm_profile', 'intensity',
   'confirm', 'characters', 'locations', 'outline_beats', 'story_visual_selections', 'story_visual_scope', 'target_names',
   'target_kind', 'target_name', 'asset_name', 'primary',
-  'audio_sub_mode', 'alt_prompt', 'music_description', 'music_instrumental', 'sfx_text_weight', 'video_guide', 'sfx_clips', 'name', 'preset', 'comic_panels', 'comic_pages', 'caption', 'stage', 'image_provider',
+  'audio_sub_mode', 'alt_prompt', 'music_description', 'music_instrumental', 'sfx_text_weight', 'video_guide', 'speech_device', 'sfx_clips', 'name', 'preset', 'comic_panels', 'comic_pages', 'caption', 'stage', 'image_provider',
   'page_number', 'panel_number', 'page_numbers', 'pilot',
   'factual_biography', 'biography_review',
   'kit_name', 'look_notes', 'preset_id',

@@ -4024,6 +4024,7 @@
   "geometryIntersects": "{{slot}} passes through another body from {{start}} s to {{end}} s",
   "geometryCameraInside": "The camera is inside {{slot}} from {{start}} s to {{end}} s",
   "geometryOutOfFrame": "{{slot}} is out of frame from {{start}} s to {{end}} s",
+  "geometryHidden": "{{slot}} is hidden behind something from {{start}} s to {{end}} s",
   "exportReviewTitle": "Review before you export",
   "exportReviewClear": "This export has no warnings.",
   "exportReviewHint": "These warnings do not block export.",
@@ -4537,5 +4538,36 @@
     "working": "Building…",
     "done": "Saved",
     "failed": "The transition could not be built"
+  },
+  "setPiece": {
+    "wait": "Wait until the current change or export finishes",
+    "full": "This scene already has 64 objects",
+    "chosenHelp": "Windows chosen one by one through an agent",
+    "title": "Ready piece",
+    "add": "Add to the scene",
+    "floors": "Floors",
+    "lit": "Lit windows",
+    "daylight": "Daylight in the window",
+    "on": "Switched on",
+    "chosen": "Chosen one by one",
+    "yes": "Yes",
+    "no": "No",
+    "color": "Colour",
+    "kind": {
+      "building": "Building",
+      "house": "House",
+      "room": "Room (three walls)",
+      "streetlamp": "Street lamp",
+      "tree": "Tree",
+      "tv": "Television",
+      "chair": "Chair",
+      "stool": "Stool",
+      "bench": "Bench",
+      "sofa": "Sofa",
+      "table": "Table",
+      "desk": "Desk",
+      "bed": "Bed",
+      "nightstand": "Bedside table"
+    }
   }
 }
