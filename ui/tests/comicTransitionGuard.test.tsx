@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { JSDOM } from 'jsdom'
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' })
@@ -30,17 +30,17 @@ async function scenario(change: 'none' | 'edit' | 'workspace', conflict = false)
   const messages: string[] = []
   let finish!: (value: { montage: { file: string; conflict?: boolean } }) => void
   const answer = new Promise<{ montage: { file: string; conflict?: boolean } }>(resolve => { finish = resolve })
-  let edit!: (name: string) => void
-  let move!: (name: string) => void
-  let shown = REF as typeof REF & { detached?: boolean }
+  const probe: {
+    edit?: (name: string) => void
+    move?: (name: string) => void
+    shown?: typeof REF & { detached?: boolean }
+  } = {}
 
   function Harness() {
     const [workspace, setWorkspace] = useState('one')
     const [clips, setClips] = useState('first cut')
-    const [montage, setMontage] = useState<{ layers: typeof LAYERS; ref: typeof shown | null }>({ layers: LAYERS, ref: REF })
-    edit = setClips
-    move = setWorkspace
-    shown = montage.ref!
+    const [montage, setMontage] = useState<{ layers: typeof LAYERS; ref: typeof probe.shown | null }>({ layers: LAYERS, ref: REF })
+    useEffect(() => { Object.assign(probe, { edit: setClips, move: setWorkspace, shown: montage.ref }) })
     const begin = useComicApplyGuard({
       workspace, content: clips, setMontage: setMontage as never, onMessage: message => messages.push(message),
     })
@@ -58,13 +58,13 @@ async function scenario(change: 'none' | 'edit' | 'workspace', conflict = false)
   try {
     render(<Harness />)
     fireEvent.click(screen.getByRole('button'))
-    if (change === 'edit') await act(async () => edit('second cut'))
-    if (change === 'workspace') await act(async () => move('two'))
+    if (change === 'edit') await act(async () => probe.edit!('second cut'))
+    if (change === 'workspace') await act(async () => probe.move!('two'))
     await act(async () => {
       finish({ montage: conflict ? { file: 'song-comic.montage.json', conflict: true } : { file: REF.file } })
       await new Promise(resolve => setTimeout(resolve, 10))
     })
-    return { opened, messages, shown, stored: loadMontageState('one').ref, other: loadMontageState('two').ref }
+    return { opened, messages, shown: probe.shown!, stored: loadMontageState('one').ref, other: loadMontageState('two').ref }
   } finally {
     cleanup()
   }
