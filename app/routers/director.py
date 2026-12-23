@@ -13,6 +13,8 @@ import traceback
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from services.request_references import clean_pipeline_start, clean_visual_references
+
 # Injected by bind_director_runtime. None until the full server binds them.
 _active_gen_states = None
 _ensure_llm_loaded = None
@@ -140,6 +142,7 @@ async def director_plan_prompts_and_images(request: Request):
 
     _ensure_llm_loaded()
 
+    clean_visual_references(body, body.get("workspace"), workspace_dir=_workspace_dir)
     ref_image_path = body.get("reference_image_path")
 
     try:
@@ -207,6 +210,7 @@ async def director_plan_short_film_prompts(request: Request):
     if not scene_description:
         raise HTTPException(status_code=400, detail="scene_description is required")
 
+    clean_visual_references(body, body.get("workspace"), workspace_dir=_workspace_dir)
     _ensure_llm_loaded()
 
     try:
@@ -250,6 +254,7 @@ async def director_plan_short_film_script(request: Request):
     if not story_description:
         raise HTTPException(status_code=400, detail="story_description is required")
 
+    clean_visual_references(body, body.get("workspace"), workspace_dir=_workspace_dir)
     _ensure_llm_loaded()
 
     import asyncio
@@ -303,6 +308,7 @@ async def director_pipeline_start(request: Request):
         execution_mode.validate_generation(workspace)
     except execution_mode.ExecutionModeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    clean_pipeline_start(body, workspace, workspace_dir=_workspace_dir)
     try:
         body["workspace"] = workspace
         pid = start_pipeline(body)

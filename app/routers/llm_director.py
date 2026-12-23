@@ -22,6 +22,7 @@ from routers.llm import (
     _parse_song_output,
 )
 from services import execution_mode
+from services.request_references import picture_list
 
 
 # The real registry is created later in the launch module.
@@ -134,10 +135,7 @@ async def director_generate_music(request: Request):
         raise HTTPException(status_code=400, detail=f"Unknown model: {model_type}")
     is_minimax_music3 = str(selected_model.get("architecture") or model_type) == "minimax_music3"
 
-    image_paths = body.get("image_paths") or []
-    if not image_paths and body.get("reference_image_path"):
-        image_paths = [body["reference_image_path"]]
-    image_paths = [p for p in image_paths if p and os.path.isfile(p)]
+    image_paths = picture_list(body, "reference_image_path", workspace, workspace_dir=_workspace_dir)
 
     if instrumental:
         lyrics = "[Instrumental]"

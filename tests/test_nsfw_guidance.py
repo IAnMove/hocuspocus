@@ -343,6 +343,7 @@ def test_prompts_sent_by_the_ui_carry_the_rule(sent):
         default_llm_repo="test-repo",
         ensure_llm_loaded=lambda: None,
         comic_writing_llm=lambda _body: None,
+        workspace_dir=lambda _workspace: "outputs",
     ))
     llm_service.load_model(model_id="test-model", device="cpu", provider="remote",
                            remote_url="http://127.0.0.1:9", api_key="")

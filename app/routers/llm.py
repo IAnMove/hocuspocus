@@ -18,6 +18,8 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 
 from services.lyrics_language import detect_language
+from services.request_media import STILL, request_source
+from services.request_references import picture_list, usable_files
 
 
 # The song-writer system prompts live in editable guide files (loaded via
@@ -198,14 +200,6 @@ def _music3_song_request_prompt(description: str, language: str, instrumental: b
     )
 
 
-def _song_writer_image_paths(body: dict) -> list:
-    """Optional reference images that may inform STYLE; missing files are dropped."""
-    image_paths = body.get("image_paths") or []
-    if not image_paths and body.get("reference_image_path"):
-        image_paths = [body["reference_image_path"]]
-    return [p for p in image_paths if p and os.path.isfile(p)]
-
-
 def _song_writer_prompts(
     body: dict, description: str, instrumental: bool, target: str, language: str,
 ) -> tuple[str, str, bool]:
@@ -320,6 +314,7 @@ def create_llm_router(
     ensure_llm_loaded: Callable[[], None],
     comic_writing_llm: Callable[[dict], dict | None],
     resolve_visual_media: Callable[[str, str | None], str] | None = None,
+    workspace_dir: Callable[[str | None], str],
     require_local_llm: Callable[[], None] | None = None,
 ) -> APIRouter:
     """Build the contiguous LLM control/generate/song-writer router.
@@ -491,7 +486,7 @@ def create_llm_router(
         target = str(body.get("target") or "ace-step").strip().lower()
         model = str(body.get("model") or "music-3.0").strip()
         language = _requested_language(body, description)
-        image_paths = _song_writer_image_paths(body)
+        image_paths = picture_list(body, "reference_image_path", body.get("workspace"), workspace_dir=workspace_dir)
         system_prompt, user_prompt, include_lyria = _song_writer_prompts(
             body, description, instrumental, target, language,
         )
@@ -536,13 +531,6 @@ def _h3_planning_inputs(body: dict, model_type: str) -> dict:
     }
 
 
-def _h3_plan_image_paths(body: dict) -> list:
-    return [
-        path for path in (body.get("image_paths") or [])
-        if isinstance(path, str) and path and os.path.isfile(path)
-    ]
-
-
 def _h3_plan_nsfw(
     get_services_config: Callable[[], dict[str, Any]],
     effective_llm_routing: Callable[..., tuple[str, str, str]],
@@ -551,14 +539,6 @@ def _h3_plan_nsfw(
     services = get_services_config()
     provider = effective_llm_routing(services)[0]
     return services.get("nsfw_mode", False) and provider not in public_llm_providers
-
-
-def _enhance_request_image_paths(body: dict) -> list:
-    """Support both a single image_path and an image_paths array."""
-    image_paths = body.get("image_paths") or []
-    if not image_paths and body.get("image_path"):
-        image_paths = [body["image_path"]]
-    return image_paths
 
 
 async def _maybe_enhance_with_wangp(
@@ -572,7 +552,7 @@ async def _maybe_enhance_with_wangp(
     """Use Wan2GP when enabled, except MiniMax H3 which needs Context-IR."""
     if enhancer_enabled > 0 and not needs_h3_context_ir:
         try:
-            image_paths = _enhance_request_image_paths(body)
+            image_paths = picture_list(body, "image_path", body.get("workspace"), workspace_dir=workspace_dir)
             return True, await enhance_with_wangp(
                 prompt, generation_mode, enhancer_enabled, image_paths=image_paths,
             )
@@ -742,6 +722,7 @@ def create_llm_prompt_router(
     get_cached_hardware: Callable[[], dict],
     get_enhancer_enabled: Callable[[], int],
     enhance_with_wangp: Callable[..., Any],
+    workspace_dir: Callable[[str | None], str],
     plan_h3_gate: Callable[[], None] | None = None,
 ) -> APIRouter:
     """Build the LLM prompt tools that sit after Director generate-music.
@@ -795,7 +776,7 @@ def create_llm_prompt_router(
             # been downloaded yet, and surface that state in planned_by.
             print(f"[MiniMax H3] Planner LLM unavailable; using fallback: {load_error}")
         nsfw = _h3_plan_nsfw(get_services_config, effective_llm_routing, public_llm_providers)
-        image_paths = _h3_plan_image_paths(body)
+        image_paths = usable_files(body.get("image_paths"), body.get("workspace"), workspace_dir=workspace_dir)
         total_frames = int(planning_inputs["video_length"])
         window_frames = int(planning_inputs["sliding_window_size"])
         overlap_frames = int(planning_inputs["sliding_window_overlap"] or 0)
@@ -865,7 +846,7 @@ def create_llm_prompt_router(
             body,
             nsfw,
             model_type,
-            _enhance_request_image_paths(body),
+            picture_list(body, "image_path", body.get("workspace"), workspace_dir=workspace_dir),
             raw_enhancer_mode,
         )
 
@@ -879,6 +860,8 @@ def create_llm_prompt_router(
         if not image_path:
             raise HTTPException(status_code=400, detail="image_path is required")
 
+        image_path = request_source(image_path, body.get("workspace") or None,
+                                    workspace_dir=workspace_dir, kinds=STILL, what="Image")
         ensure_llm_loaded()
 
         try:

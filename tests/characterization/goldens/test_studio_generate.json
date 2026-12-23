@@ -61,8 +61,8 @@
               "video_length": 17
             },
             "params": {
-              "_blend_clip_a": "<STATE>/blend-a.png",
-              "_blend_clip_b": "<STATE>/blend-b.png",
+              "_blend_clip_a": "<STATE>/uploads/blend-a.png",
+              "_blend_clip_b": "<STATE>/uploads/blend-b.png",
               "_blend_concat_h": 64,
               "_blend_concat_w": 64,
               "_blend_fps": 24.0,
@@ -113,8 +113,8 @@
         },
         "listed": [],
         "params": {
-          "_blend_clip_a": "<STATE>/blend-a.png",
-          "_blend_clip_b": "<STATE>/blend-b.png",
+          "_blend_clip_a": "<STATE>/uploads/blend-a.png",
+          "_blend_clip_b": "<STATE>/uploads/blend-b.png",
           "_blend_concat_h": 64,
           "_blend_concat_w": 64,
           "_blend_fps": 24.0,
@@ -160,8 +160,8 @@
             "job_id": "<JOB>",
             "output_filename": "<TIME>_seed7_the_lake_becomes_a_field.mp4",
             "params": {
-              "_blend_clip_a": "<STATE>/blend-a.png",
-              "_blend_clip_b": "<STATE>/blend-b.png",
+              "_blend_clip_a": "<STATE>/uploads/blend-a.png",
+              "_blend_clip_b": "<STATE>/uploads/blend-b.png",
               "_blend_concat_h": 64,
               "_blend_concat_w": 64,
               "_blend_fps": 24.0,

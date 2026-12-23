@@ -14,6 +14,8 @@ import time
 
 from fastapi import HTTPException
 
+from services.request_references import clean_visual_references
+
 # Injected by bind_director_v2_plan. None until the full server binds them.
 # ``_PUBLIC_LLM_PROVIDERS`` is that server's set, not a copy.
 _PUBLIC_LLM_PROVIDERS = None
@@ -91,6 +93,7 @@ async def _director_v2_plan_body(body: dict):
     plan_job = None
     plan_job_id = ""
     workspace = str(body.get("workspace") or _get_active_workspace())
+    clean_visual_references(body, workspace, workspace_dir=_workspace_dir)
     if skill_type == "music_video":
         from services.director_plan_jobs import (
             DirectorPlanJobStore,

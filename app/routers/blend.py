@@ -16,6 +16,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from services import execution_mode
 from services.blend_run import _run_blend_generation
+from services.request_media import ANY_PICTURE, request_source
 
 # Set by create_blend_router(); None until the full server mounts the route.
 _get_active_workspace = None
@@ -132,21 +133,9 @@ async def blend_endpoint(request: Request):
     if not clip_a_path or not clip_b_path:
         raise HTTPException(status_code=400, detail="Both clip_a_path and clip_b_path are required")
 
-    # Resolve paths (may be upload paths)
-    for check_dir in [os.path.join(os.getcwd(), "uploads"), _workspace_dir(body.get("workspace"))]:
-        if not os.path.isfile(clip_a_path):
-            candidate = os.path.join(check_dir, os.path.basename(clip_a_path))
-            if os.path.isfile(candidate):
-                clip_a_path = candidate
-        if not os.path.isfile(clip_b_path):
-            candidate = os.path.join(check_dir, os.path.basename(clip_b_path))
-            if os.path.isfile(candidate):
-                clip_b_path = candidate
-
-    if not os.path.isfile(clip_a_path):
-        raise HTTPException(status_code=400, detail=f"Clip A not found: {clip_a_path}")
-    if not os.path.isfile(clip_b_path):
-        raise HTTPException(status_code=400, detail=f"Clip B not found: {clip_b_path}")
+    workspace = body.get("workspace")
+    clip_a_path = request_source(clip_a_path, workspace, workspace_dir=_workspace_dir, kinds=ANY_PICTURE, what="Clip A")
+    clip_b_path = request_source(clip_b_path, workspace, workspace_dir=_workspace_dir, kinds=ANY_PICTURE, what="Clip B")
 
     model_type = body.get("model_type")
     if not model_type:

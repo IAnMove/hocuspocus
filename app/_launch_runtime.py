@@ -873,7 +873,7 @@ api.include_router(create_llm_router(
     effective_llm_routing=_effective_llm_routing,
     llm_provider_credentials=_llm_provider_credentials,
     llm_default_device=_llm_default_device,
-    default_llm_repo=_DEFAULT_LLM_REPO,
+    default_llm_repo=_DEFAULT_LLM_REPO, workspace_dir=_workspace_dir,
     ensure_llm_loaded=_ensure_llm_loaded,
     comic_writing_llm=lambda body: _comic_writing_llm(body),
     resolve_visual_media=lambda value, workspace: _resolve_wangp_visual_media(value, workspace),
@@ -904,7 +904,7 @@ api.include_router(create_llm_prompt_router(
     get_lora_dir=wgp.get_lora_dir,
     get_cached_hardware=lambda: _get_cached_hardware(),
     get_enhancer_enabled=lambda: int(wgp.server_config.get("enhancer_enabled", 0) or 0),
-    enhance_with_wangp=_enhance_with_wangp,
+    enhance_with_wangp=_enhance_with_wangp, workspace_dir=_workspace_dir,
 ))
 
 
