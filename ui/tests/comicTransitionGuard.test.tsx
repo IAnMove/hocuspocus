@@ -40,7 +40,7 @@ async function scenario(change: 'none' | 'edit' | 'workspace', conflict = false)
     const [workspace, setWorkspace] = useState('one')
     const [clips, setClips] = useState('first cut')
     const [montage, setMontage] = useState<{ layers: typeof LAYERS; ref: typeof probe.shown | null }>({ layers: LAYERS, ref: REF })
-    useEffect(() => { Object.assign(probe, { edit: setClips, move: setWorkspace, shown: montage.ref }) })
+    useEffect(() => { Object.assign(probe, { edit: setClips, move: setWorkspace, shown: montage.ref }) }, [montage.ref])
     const begin = useComicApplyGuard({
       workspace, content: clips, setMontage: setMontage as never, onMessage: message => messages.push(message),
     })

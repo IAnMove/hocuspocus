@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { create } from 'zustand'
 import * as api from '../../api/client'
 import i18n from '../../i18n'
@@ -24,6 +25,8 @@ interface Remembered extends RegenerationRequest {
   intentId: string
   jobId?: string
 }
+
+const IDLE: RegenerationJob = { busy: false, message: '', error: '', before: null }
 
 export const useRegenerationJobs = create<{ jobs: Record<string, RegenerationJob | undefined> }>(() => ({ jobs: {} }))
 
@@ -132,4 +135,14 @@ export function resumeRegeneration(key: string, draw: typeof generateDirectorArt
   const record = remembered(key)
   if (!record?.jobId || useRegenerationJobs.getState().jobs[key]?.busy) return Promise.resolve()
   return run(key, record, draw)
+}
+
+/** What a dialog shows for its panel: the job it started earlier, or one the server still has after a reload. */
+export function useRegeneration(key: string): RegenerationJob {
+  const job = useRegenerationJobs(state => state.jobs[key])
+  useEffect(() => {
+    void resumeRegeneration(key)
+    return () => discardFinishedRegeneration(key)
+  }, [key])
+  return job ?? IDLE
 }

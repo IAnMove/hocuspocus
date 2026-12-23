@@ -1,14 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Loader2, RefreshCw, X } from 'lucide-react'
 import { useUiTranslation } from '../../i18n'
 import { getModelMode, useStore } from '../../stores/useStore'
 import { MINIMAX_ASPECT_RATIOS, type MiniMaxAspectRatio } from './generateArtwork'
 import {
-  discardFinishedRegeneration,
   regenerationKey,
-  resumeRegeneration,
   startRegeneration,
-  useRegenerationJobs,
+  useRegeneration,
 } from './regenerateJobs'
 import {
   type RegenerationTarget,
@@ -84,15 +82,8 @@ function ImageSettings({ target, initial }: { target: RegenerationTarget; initia
   const [invalid, setError] = useState('')
   const workspace = useStore(state => state.activeWorkspace)
   const key = regenerationKey(workspace, project.id, target.panel.id)
-  const job = useRegenerationJobs(state => state.jobs[key])
-  const busy = Boolean(job?.busy)
-  const message = job?.message || ''
-  const error = invalid || job?.error || ''
-  const before = job?.before ?? null
-  useEffect(() => {
-    void resumeRegeneration(key)
-    return () => discardFinishedRegeneration(key)
-  }, [key])
+  const { busy, message, before, error: failure } = useRegeneration(key)
+  const error = invalid || failure
 
   const localModels = useMemo(
     () => models.filter(model =>
