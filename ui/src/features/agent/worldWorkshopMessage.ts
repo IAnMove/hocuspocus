@@ -4,10 +4,12 @@ import type { WorkshopProvider } from '../scene3d/worldWorkshop'
 function providerLine([name, provider]: [string, WorkshopProvider]) {
   if (!provider.available) return [name, i18n.t('wizard:replies.workshopUnavailable'), provider.reason].filter(Boolean).join(' · ')
   const ids = provider.presets?.map(row => row.id) ?? []
-  return [name, ids.join(', '), provider.actions?.join(', '), provider.moods?.join(', ')].filter(Boolean).join(' · ')
+  return [name, ids.join(', '), provider.actions?.join(', '), provider.moods?.join(', '), provider.finishes?.join(', ')].filter(Boolean).join(' · ')
 }
 
 export function workshopMessage(data: Record<string, unknown>) {
+  // The drawing instructions are for the model itself: it reads them and sends the strokes in the next call.
+  if (typeof data.guide === 'string') return data.guide
   if (data.providers && typeof data.providers === 'object') {
     const providers = data.providers as Record<string, WorkshopProvider>
     const settings = Array.isArray(data.settings) ? data.settings.join(', ') : ''

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { applyScene3DTemplate } from '../src/features/scene3d/templates'
-import { canBuild, starter, workshopEdit, workshopRequest, type WorkshopCatalog } from '../src/features/scene3d/worldWorkshop'
+import { canBuild, drawingPrompt, drawingText, starter, workshopEdit, workshopRequest, type WorkshopCatalog } from '../src/features/scene3d/worldWorkshop'
 import { WORLD3D_TEMPLATE_OPERATIONS, shouldMountWorld3DScene, world3dTemplateCommandIntent, world3dTemplateMessage } from '../src/features/agent/world3dTemplateCapabilities'
 
 const catalog: WorkshopCatalog = {
@@ -70,4 +70,24 @@ test('Wizard can enumerate real ids, produce a model and stage a scene, with rec
   const ready = world3dTemplateMessage({ result: { scene: { sceneId: 'w3d-local', revision: 1, warnings: ['cropped'] }, models: [] } })
   assert.match(ready, /w3d-local/)
   assert.match(ready, /cropped/)
+})
+
+test('a drawing is sent as strokes, whatever the text model wrote around it', () => {
+  const empty = { ...starter(catalog), mode: 'draw' as const, idea: 'A lamp' }
+  assert.equal(canBuild(empty), false)
+  const form = { ...empty, drawing: 'Here it is:\n```json\n{"name":"Lamp","draw":["a"]}\n```' }
+  assert.equal(canBuild(form), true)
+  assert.equal(drawingText(form.drawing), '{"name":"Lamp","draw":["a"]}')
+  assert.deepEqual(workshopRequest(form, doc), {
+    operation: 'world3d.workshop.make',
+    input: { source: 'lowpoly64', design: { name: 'Lamp', draw: ['a'] }, subject: 'object', finish: 'ps2plus' },
+  })
+  assert.equal(drawingPrompt(form, ''), 'A lamp')
+  assert.match(drawingPrompt(form, 'leg · too thin'), /A lamp[\s\S]*"Lamp"[\s\S]*leg · too thin/)
+  const prop = workshopRequest({ ...form, mode: 'prop', finish: 'ps3' }, doc).input
+  assert.deepEqual(prop, { source: 'lowpoly64', preset: 'windmill', action: 'motion', finish: 'ps3' })
+})
+
+test('the Wizard reads the drawing instructions whole', () => {
+  assert.equal(world3dTemplateMessage({ result: { guide: 'Line one\nLine two', subject: 'object' } }), 'Line one\nLine two')
 })
