@@ -808,6 +808,23 @@
                 ],
                 "default": null
               },
+              "speech_device": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "gpu",
+                      "cpu"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "cpu makes the voice on the processor, without the graphics card or its queue (voxcpm2_voicedesign and voxcpm2_base only; about ten times slower than real time). Use it when the card is busy or full. Default gpu.",
+                "title": "Speech Device"
+              },
               "tts_dynaudnorm": {
                 "anyOf": [
                   {
@@ -1762,6 +1779,23 @@
               ],
               "default": null
             },
+            "speech_device": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "gpu",
+                    "cpu"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "cpu makes the voice on the processor, without the graphics card or its queue (voxcpm2_voicedesign and voxcpm2_base only; about ten times slower than real time). Use it when the card is busy or full. Default gpu.",
+              "title": "Speech Device"
+            },
             "tts_dynaudnorm": {
               "anyOf": [
                 {
@@ -1933,6 +1967,7 @@
       "prompt_enhancer",
       "model_mode",
       "custom_settings",
+      "speech_device",
       "tts_dynaudnorm",
       "tts_comp_threshold",
       "tts_comp_attack",

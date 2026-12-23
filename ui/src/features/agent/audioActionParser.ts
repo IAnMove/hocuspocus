@@ -184,6 +184,10 @@ function parseAudioControls(
   return { ...extras, ...controls }
 }
 
+function parseSpeechDevice(value: unknown): Pick<AgentPrepareAudioAction, 'speechDevice'> {
+  return value === 'cpu' || value === 'gpu' ? { speechDevice: value } : {}
+}
+
 export function parsePrepareAudioAction(raw: Record<string, unknown>): AgentPrepareAudioAction | null {
   const requestedSubMode = cleanString(raw.audio_sub_mode, 12) as AgentPrepareAudioAction['subMode']
   const subMode = AUDIO_SUB_MODES.has(requestedSubMode) ? requestedSubMode : 'sfx'
@@ -209,6 +213,7 @@ export function parsePrepareAudioAction(raw: Record<string, unknown>): AgentPrep
     inferenceSteps: controls.inferenceSteps,
     guidanceScale: controls.guidanceScale,
     outputCount: controls.outputCount,
+    ...(subMode === 'speech' ? parseSpeechDevice(raw.speech_device) : {}),
     ...(subMode === 'sfx' ? { sfxTextWeight: controls.sfxTextWeight, videoGuide: controls.videoGuide } : {}),
   }
 }

@@ -1,3 +1,4 @@
+import { CpuSpeechToggle } from './CpuSpeechToggle'
 import { useFieldIds } from '../common/fieldIds'
 import { controlLabel, controlChoice } from '../../i18n/controlLabel'
 import { useState, useEffect, useRef } from 'react'
@@ -445,6 +446,8 @@ export function AdvancedSettings() {
                       />
                     </div>
                   )}
+
+                  <CpuSpeechToggle />
 
                   {/* Speaker Pause */}
                   {modelOptions?.pause_between_sentences && (

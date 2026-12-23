@@ -32,12 +32,14 @@ from services.workspace_cleanup import keep_export_staging, release_export_stagi
 from services import resource_scheduler
 from services.world3d_frame_encoder import write_png, write_prores_master  # noqa: F401 — compatible public exports
 from services.world3d_media_cache import prepare_media_snapshot
+from services.world3d_render_attempts import RenderContextLost, lost_context, read_render_report, render_with_fallback, write_render_report
 from services.world3d_renderer_support import scene_render_device
 from services.media_refs import parse_media_ref
 from services.scene_commands import DocumentInput, command_error as scene_error
 from services.scene_recording import SceneRecordingTranscodeError, validate_scene_recording_output
 from services.task_command_admission import TaskCommandConflict
 from services.task_manager import get_cancellation_token, new_task_id
+from services.export_review import review_scene_export, review_summary
 from services.export_receipts import project_export_receipt, project_export_task
 from services.export_output_name import OUTPUT_NAME_SCHEMA, name_snapshot, previous_path, publish_export_file
 from services.media_publication import file_sha256, publication_lock, publication_transaction
@@ -335,9 +337,12 @@ def run_owned_browser(snapshot: dict, staging: Path, cancelled, *, app_url: str,
         raise World3DExportPending("real-render pending: no application URL for the world3d stage")
     if proc.returncode != 0:
         try:
-            tail = log_path.read_text(encoding="utf-8", errors="replace").strip()[-1000:]
+            output = log_path.read_text(encoding="utf-8", errors="replace").strip()
         except OSError:
-            tail = ""
+            output = ""
+        tail = output[-1000:]
+        if lost_context(output):
+            raise RenderContextLost("The headless browser lost its graphics context while rendering")
         raise RuntimeError(tail or "Headless world3d export failed")
     frames = sorted((staging / "frames").glob("frame_*.png"))
     if not frames:
@@ -685,7 +690,7 @@ def command_catalog() -> list[dict]:
                     "required": ["workspace", "document"]}
     return [
         {"name": OPERATION, "version": 1, "supportedVersions": [1], "domain": "scenes", "mutation": True,
-         "description": "Admit an immutable Video 3D snapshot and durable media refs as one canonical task: input.document is the scene's document, as world3d.scene.publish returns it (its reply's document; world3d.scene.inspect has the working copy's). A server-owned worker renders with the existing world3d exporter (headless browser is allowed). Closing the UI does not cancel. Reuse intent_id only to recover the receipt; poll scenes.world3d.export.receipt {intent_id} (not jobs.wait: an export is a task, not a generation job) for its task's progress, status and the validated MP4. output_name publishes it under a stable file name (set-crane-loop.mp4) that a later export with the same name replaces, keeping the replaced file as set-crane-loop.previous.mp4.",
+         "description": "Admit an immutable Video 3D snapshot and durable media refs as one canonical task: input.document is the scene's document, as world3d.scene.publish returns it (its reply's document; world3d.scene.inspect has the working copy's). A server-owned worker renders with the existing world3d exporter (headless browser is allowed). Closing the UI does not cancel. Reuse intent_id only to recover the receipt; poll scenes.world3d.export.receipt {intent_id} (not jobs.wait: an export is a task, not a generation job) for its task's progress, status and the validated MP4. completed means the file is written, not that the picture is right: always read receipt.qa (black, frozen or jumping picture, wrong length), receipt.geometry (a character hidden, out of frame, floating...) and receipt.render (reduced: true when the graphics card made it drop antialiasing). output_name publishes it under a stable file name (set-crane-loop.mp4) that a later export with the same name replaces, keeping the replaced file as set-crane-loop.previous.mp4.",
          "inputSchema": {"type": "object", "additionalProperties": False,
                          "properties": {"version": {"type": "integer", "const": 1},
                                         "operation": {"const": OPERATION}, "intent_id": intent,
@@ -993,12 +998,14 @@ class World3DExportService:
         geometry = read_geometry_report(staging)
         if geometry is not None:
             metadata["geometry"] = geometry
+        metadata["render"] = read_render_report(staging)
+        metadata["qa"] = review = review_scene_export(Path(folder) / published["name"], snapshot["plan"])
         # Drop frames before the task says completed. A waiter that sees completed
         # otherwise still finds the frames directory.
         if not keep_export_staging():
             release_export_staging(staging)
         self._finish(registry, task_id, "completed", phase="completed",
-                     message=f"Published {self.title} MP4", result_refs=[published["name"]], metadata=metadata)
+                     message=f"Published {self.title} MP4{review_summary(review)}", result_refs=[published["name"]], metadata=metadata)
 
     def _owned_browser(self, snapshot, staging, progress, cancelled) -> list[Path]:
         module = playwright_module()
@@ -1020,7 +1027,10 @@ class World3DExportService:
             self._ensure_active(token, registry, task_id)
             self._progress(registry, task_id, current, total)
 
-        return list(renderer(snapshot, staging, progress, lambda: token.is_cancelled() or False))
+        frames, report = render_with_fallback(
+            snapshot, staging, lambda attempt: list(renderer(attempt, staging, progress, lambda: token.is_cancelled() or False)))
+        write_render_report(staging, report)
+        return frames
 
     def _publish(self, snapshot, staging, frames, workspace, registry, task_id, token) -> dict:
         self._ensure_active(token, registry, task_id)

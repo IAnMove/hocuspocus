@@ -35,6 +35,8 @@ export type PrepareImageCommand = {
 
 export type PrepareAudioCommand = {
   subMode: 'speech' | 'music' | 'sfx'
+  /** Speech: `cpu` makes a VoxCPM2 voice on the processor; omitted keeps the form's choice. */
+  speechDevice?: 'cpu' | 'gpu'
   prompt: string
   modelType?: string
   durationSeconds?: number

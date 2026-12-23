@@ -4024,6 +4024,7 @@
   "geometryIntersects": "{{slot}} se cruza con otro cuerpo de {{start}} s a {{end}} s",
   "geometryCameraInside": "La cámara está dentro de {{slot}} de {{start}} s a {{end}} s",
   "geometryOutOfFrame": "{{slot}} está fuera de plano de {{start}} s a {{end}} s",
+  "geometryHidden": "{{slot}} queda tapado de {{start}} s a {{end}} s",
   "exportReviewTitle": "Revisar antes de exportar",
   "exportReviewClear": "Esta exportación no tiene avisos.",
   "exportReviewHint": "Estos avisos no impiden exportar.",
@@ -4537,5 +4538,36 @@
     "working": "Creando…",
     "done": "Guardado",
     "failed": "No se pudo crear la transición"
+  },
+  "setPiece": {
+    "wait": "Espera a que termine el cambio o la exportación en curso",
+    "full": "Esta escena ya tiene 64 objetos",
+    "chosenHelp": "Ventanas elegidas una a una desde un agente",
+    "title": "Pieza lista",
+    "add": "Añadir a la escena",
+    "floors": "Plantas",
+    "lit": "Ventanas encendidas",
+    "daylight": "Luz de día en la ventana",
+    "on": "Encendida",
+    "chosen": "Elegidas una a una",
+    "yes": "Sí",
+    "no": "No",
+    "color": "Color",
+    "kind": {
+      "building": "Edificio",
+      "house": "Casa",
+      "room": "Habitación (tres paredes)",
+      "streetlamp": "Farola",
+      "tree": "Árbol",
+      "tv": "Televisor",
+      "chair": "Silla",
+      "stool": "Taburete",
+      "bench": "Banco",
+      "sofa": "Sofá",
+      "table": "Mesa",
+      "desk": "Escritorio",
+      "bed": "Cama",
+      "nightstand": "Mesilla"
+    }
   }
 }

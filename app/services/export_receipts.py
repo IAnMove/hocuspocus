@@ -106,6 +106,8 @@ def project_export_receipt(receipt: dict, task: dict | None, *, folder=None) -> 
         projected["quality"] = metadata["quality"]
     if isinstance(metadata, dict) and isinstance(metadata.get("geometry"), dict):
         projected["geometry"] = deepcopy(metadata["geometry"])
+    if isinstance(metadata, dict) and isinstance(metadata.get("render"), dict):
+        projected["render"] = deepcopy(metadata["render"])
     artifact = _published_artifact(task)
     if artifact is not None:
         projected["artifacts"] = [_verified_artifact(artifact, folder)]

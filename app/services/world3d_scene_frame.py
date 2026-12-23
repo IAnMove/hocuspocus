@@ -10,6 +10,8 @@
 from __future__ import annotations
 
 import copy
+import math
+import re
 
 from services.world3d_blank_scene import CAMERA_FAMILIES, blank_document
 
@@ -20,8 +22,10 @@ FRAME_DOC = ("width and height: the frame in even pixels (128-4096; 1080 x 1920 
              "24, 30 or 60.")
 CAMERA_DOC = ("Camera fields to merge (family, fov, eye, look, framing, ...). family is one of " + ", ".join(CAMERA_FAMILIES)
               + ": fixed holds eye and look still (use it for a still shot), orbit circles look (orbitRadius, orbitHeight, orbitTurns), "
-              "encounter, follow, pursuit, side and front frame and follow the subjects, the others are moving presets; a framing "
-              "{targetSlot, anchor, from, to, lookFrom, lookTo} moves any family but fixed. shake: [{start, end, amplitude (m), "
+              "encounter, follow, pursuit, side and front frame and follow the subjects, the others are moving presets. The simplest moving "
+              "camera is framing {space: \"world\", from, to, lookFrom, lookTo}: where it is and what it looks at when the shot starts and "
+              "ends, in scene metres [x, y, z] (fovFrom and fovTo change the lens). Without space, a framing {targetSlot, anchor, from, to, "
+              "lookFrom, lookTo} gives offsets from that object, multiplied by its scale (its height / 1.7), and moves any family but fixed. shake: [{start, end, amplitude (m), "
               "frequency (Hz), seed?, decay? (1/s)}] in scene seconds; [] removes it.")
 STILL_DOC = ("still: true paints real frames instead: the export's own renderer at each time (at most 3; "
              "default the middle of the shot), 640 px on the long side, models, clips, faces and light as the MP4 will show them; "
@@ -60,6 +64,44 @@ def set_frame(document: dict, changes: dict) -> None:
         if changes["fps"] not in FPS:
             raise _refuse("invalid_frame", "fps is 24, 30 or 60")
         document["fps"] = changes["fps"]
+
+
+def _hex(value, key: str) -> str:
+    if not (isinstance(value, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", value)):
+        raise ValueError(f"{key} is a colour #rrggbb")
+    return value
+
+
+def set_sky(document: dict, value) -> None:
+    """The plain colour behind the scene. A named light only changes the lamps, so a night needs a dark sky too."""
+    document["screenBackdrop"] = {"sfx": [], **(document.get("screenBackdrop") or {}), "color": _hex(value, "sky")}
+
+
+def set_ground(document: dict, value) -> None:
+    document["environment"] = {"reflectiveFloor": False, "platform": False, "bloom": 0, **(document.get("environment") or {}),
+                               "floorColor": _hex(value, "ground")}
+
+
+def settle_world_framing(document: dict) -> None:
+    """A framing in scene metres (``space: "world"``) needs no object: fill what the editor's parser asks for, and never
+    leave it under the ``fixed`` family, which ignores a framing."""
+    camera = document.get("camera") or {}
+    framing = camera.get("framing")
+    if not isinstance(framing, dict) or framing.get("space") != "world":
+        return
+    for key in ("from", "to", "lookFrom", "lookTo"):
+        fallback = framing.get({"to": "from", "lookTo": "lookFrom"}.get(key, ""))
+        value = framing.setdefault(key, copy.deepcopy(fallback))
+        if not (isinstance(value, list) and len(value) == 3 and all(type(number) in (int, float) and math.isfinite(number) for number in value)):
+            raise _refuse("invalid_camera", f"camera.framing.{key} is [x, y, z] in scene metres")
+    if not document.get("slots"):
+        raise _refuse("invalid_camera", "Add an object before moving the camera")
+    framing.setdefault("anchor", "feet")
+    if not any(slot.get("id") == framing.get("targetSlot") for slot in document["slots"]):
+        framing["targetSlot"] = document["slots"][0]["id"]
+    if camera.get("family", "fixed") == "fixed":
+        camera["family"] = "follow"
+    camera["eye"], camera["look"] = list(framing["from"]), list(framing["lookFrom"])
 
 
 def blank_scene(data: dict) -> dict:

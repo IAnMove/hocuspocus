@@ -216,6 +216,8 @@ export interface GenerateParams {
   // Continue / Blend mode
   video_source?: string
   // TTS post-processing extras
+  /** `cpu`: a VoxCPM2 voice made on the processor; the graphics card stays free. */
+  speech_device?: 'cpu'
   tts_dynaudnorm?: boolean
   tts_comp_threshold?: number
   tts_comp_attack?: number
@@ -976,6 +978,8 @@ export interface ModelOptions {
   audio_only: boolean
   duration_slider: { label: string; min: number; max: number; increment: number; default: number } | null
   pause_between_sentences: boolean
+  /** This voice can also be made on the processor (`speech_device: "cpu"`). */
+  supports_cpu_speech?: boolean
   temperature_enabled: boolean
   custom_settings_def: { id: string; label: string; name: string; type: string; default?: unknown; choices?: [string, string | number][] }[] | null
   h3_reference_inputs?: boolean

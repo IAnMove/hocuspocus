@@ -65,7 +65,8 @@ see a montage as a comic with `montages.comic.panels`; edits are `montages.save`
 ## Agentes y MCP
 
 Los mismos trabajos están disponibles para agentes externos en
-`/api/v1/mcp` (todas las herramientas) y `/api/v1/mcp/series` (solo series). Un
+`/api/v1/mcp` (todas las herramientas), `/api/v1/mcp/series` (solo series) y
+`/api/v1/mcp/narrated` (solo vídeos narrados en 3D, pensado para modelos pequeños). Un
 asistente de chat conectado por OAuth puede escribir y producir un capítulo sin
 tocar la interfaz: [hacer una serie con ChatGPT](series-lab/CHATGPT_MCP.md).
 Conexión y token: [Scene SFX, speech and MCP](development/SCENE_EFFECTS_AND_MCP.md#enable-and-connect-mcp).
