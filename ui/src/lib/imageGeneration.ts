@@ -9,6 +9,8 @@ import { generationProvenancePayload, type GenerationSubmissionContext } from '.
 export type LocalImageOptions = {
   panelId?: string
   existingJobId?: string
+  /** MiniMax only: repeating it returns the job already started. */
+  intentId?: string
   onJobSubmitted?: (jobId: string) => void
   onStatus?: (status: api.ApiJobStatus) => void
   onPollRetry?: (attempt: number, error: string) => void
@@ -418,6 +420,7 @@ async function runMiniMaxImage(
       aspect_ratio: options.aspectRatio || '1:1',
       subject_reference: subjectReference,
       workspace: requestedWorkspace,
+      ...(options.intentId ? { intent_id: options.intentId } : {}),
     })
     options.onJobSubmitted?.(job.jobId)
   }

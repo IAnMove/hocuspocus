@@ -1,8 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Loader2, RefreshCw, X } from 'lucide-react'
 import { useUiTranslation } from '../../i18n'
 import { getModelMode, useStore } from '../../stores/useStore'
-import { generateDirectorArtwork, MINIMAX_ASPECT_RATIOS, type MiniMaxAspectRatio } from './generateArtwork'
+import { MINIMAX_ASPECT_RATIOS, type MiniMaxAspectRatio } from './generateArtwork'
+import {
+  discardFinishedRegeneration,
+  regenerationKey,
+  resumeRegeneration,
+  startRegeneration,
+  useRegenerationJobs,
+} from './regenerateJobs'
 import {
   type RegenerationTarget,
   type RegenerationDefaults,
@@ -74,10 +81,18 @@ function ImageSettings({ target, initial }: { target: RegenerationTarget; initia
   const [reference, setReference] = useState(initial.reference)
   const [keepFrame, setKeepFrame] = useState(true)
   const [saveToPlan, setSaveToPlan] = useState(initial.promptIsPlanPrompt)
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
-  const [before, setBefore] = useState<string | null>(null)
+  const [invalid, setError] = useState('')
+  const workspace = useStore(state => state.activeWorkspace)
+  const key = regenerationKey(workspace, project.id, target.panel.id)
+  const job = useRegenerationJobs(state => state.jobs[key])
+  const busy = Boolean(job?.busy)
+  const message = job?.message || ''
+  const error = invalid || job?.error || ''
+  const before = job?.before ?? null
+  useEffect(() => {
+    void resumeRegeneration(key)
+    return () => discardFinishedRegeneration(key)
+  }, [key])
 
   const localModels = useMemo(
     () => models.filter(model =>
@@ -98,47 +113,26 @@ function ImageSettings({ target, initial }: { target: RegenerationTarget; initia
   const currentAsset = target.asset
   const missingLocalModel = !isMiniMax && !localModels.some(item => item.model_type === model)
 
-  const submit = async () => {
+  const submit = () => {
     if (!prompt.trim()) {
       setError(t('regenerate.emptyPrompt'))
       return
     }
-    setBusy(true)
     setError('')
-    setMessage(t('regenerate.working'))
-    const previousPicture = currentAsset?.thumbnail || currentAsset?.source || null
-    let lastMessage = ''
-    try {
-      const result = await generateDirectorArtwork({
-        target: { pageNumber: target.pageIndex + 1, panelNumber: target.panelIndex + 1 },
-        override: {
-          imageId: target.image?.id,
-          prompt,
-          provider: isMiniMax ? 'minimax' : 'maestro',
-          model,
-          referenceCharacterId: reference === 'auto' ? undefined : reference,
-          aspectRatio: isMiniMax ? ratio : undefined,
-          keepFrame,
-          writeBackPrompt: saveToPlan && initial.promptIsPlanPrompt,
-        },
-        onProgress: text => {
-          lastMessage = text
-          setMessage(text)
-        },
-      })
-      if (result.generated > 0) {
-        setBefore(previousPicture)
-        setMessage(t('regenerate.done'))
-      } else {
-        setMessage('')
-        setError(result.cancelled ? t('regenerate.changed') : lastMessage || t('regenerate.failed'))
-      }
-    } catch (failure) {
-      setMessage('')
-      setError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setBusy(false)
-    }
+    void startRegeneration(key, {
+      target: { pageNumber: target.pageIndex + 1, panelNumber: target.panelIndex + 1 },
+      before: currentAsset?.thumbnail || currentAsset?.source || null,
+      override: {
+        imageId: target.image?.id,
+        prompt,
+        provider: isMiniMax ? 'minimax' : 'maestro',
+        model,
+        referenceCharacterId: reference === 'auto' ? undefined : reference,
+        aspectRatio: isMiniMax ? ratio : undefined,
+        keepFrame,
+        writeBackPrompt: saveToPlan && initial.promptIsPlanPrompt,
+      },
+    })
   }
 
   const busyReason = busy ? t('regenerate.working') : undefined

@@ -154,6 +154,8 @@ export async function startMiniMaxImageJob(params: {
   aspect_ratio: string
   subject_reference?: string
   workspace: string
+  /** The same id sent again returns the job it already started instead of paying twice. */
+  intent_id?: string
 }): Promise<MiniMaxImageJob> {
   const res = await fetch(`${BASE}/api/v1/comics/generate/minimax/jobs`, {
     method: 'POST',
