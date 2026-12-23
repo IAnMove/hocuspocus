@@ -42,6 +42,8 @@ export interface CanonicalTask {
   recoverable: boolean
   error?: { message?: string; retryable?: boolean } | null
   result_refs?: string[]
+  /** Seconds a running generation has been quiet, only when long. Set by the list, cleared by any event. */
+  idle_seconds?: number
   metadata?: Record<string, unknown>
 }
 
@@ -51,7 +53,8 @@ export async function fetchCanonicalTasks(
   options: { origin?: 'agent' } = {},
 ): Promise<{ workspace: string; tasks: CanonicalTask[]; latest_event_id: number }> {
   // origin=agent: only what an MCP agent or the Wizard asked for, so older agent work is not crowded out.
-  const query = new URLSearchParams({ workspace, status, limit: '300', ...(options.origin ? { origin: options.origin } : {}) })
+  // view=summary: empty fields and server-only metadata are left out of this polled list.
+  const query = new URLSearchParams({ workspace, status, limit: '300', view: 'summary', ...(options.origin ? { origin: options.origin } : {}) })
   const res = await fetch(`${BASE}/api/v1/tasks?${query}`, { signal: AbortSignal.timeout(15_000) })
   if (!res.ok) throw new Error('Failed to fetch HocusPocus tasks')
   return res.json()

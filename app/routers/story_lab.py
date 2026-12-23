@@ -15,6 +15,7 @@ import time
 import uuid
 
 from fastapi import APIRouter, HTTPException
+from starlette.concurrency import run_in_threadpool
 
 from services.comic_director_json import _generate_comic_director_json
 from services.story_lab_jobs import (
@@ -174,9 +175,10 @@ async def translate_story_lyrics(body: dict):
         f"{lyrics}"
     )
     llm_override = _comic_writing_llm(body)
-    try:
+
+    def write() -> str:
         if llm_override:
-            translated = llm_service.generate_openai_compatible(
+            return llm_service.generate_openai_compatible(
                 prompt=prompt,
                 system_prompt=system_prompt,
                 model_id=llm_override["model"],
@@ -185,16 +187,18 @@ async def translate_story_lyrics(body: dict):
                 max_new_tokens=min(3000, max(500, len(lyrics) * 2)),
                 temperature=0.2,
             )
-        else:
-            _ensure_llm_loaded()
-            translated = llm_service.generate_streaming(
-                prompt=prompt,
-                system_prompt=system_prompt,
-                max_new_tokens=min(3000, max(500, len(lyrics) * 2)),
-                temperature=0.2,
-                enable_thinking=False,
-                thinking_budget=0,
-            )
+        _ensure_llm_loaded()
+        return llm_service.generate_streaming(
+            prompt=prompt,
+            system_prompt=system_prompt,
+            max_new_tokens=min(3000, max(500, len(lyrics) * 2)),
+            temperature=0.2,
+            enable_thinking=False,
+            thinking_budget=0,
+        )
+
+    try:
+        translated = await run_in_threadpool(write)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Lyric translation failed: {exc}") from exc
 

@@ -179,7 +179,7 @@ test('song generation saves a pending candidate before generate-music HTTP', { c
   const mock = mockStoryFetch(t, workspace, savedLibrary)
   await installStory(workspace, project, 1)
 
-  const { generateStorySong } = await import('../src/features/agent/labActions.ts')
+  const { generateStorySong } = await import('../src/features/stories/actions.ts')
   const result = await generateStorySong({
     type: 'generate_story_song',
     targetStoryTitle: project.title,
@@ -381,7 +381,7 @@ test('song generation rebases its candidate when Story autosave wins the CAS rac
   const mock = mockStoryFetch(t, workspace, savedLibrary, { conflictFirst: true })
   await installStory(workspace, project, 1)
 
-  const { generateStorySong } = await import('../src/features/agent/labActions.ts')
+  const { generateStorySong } = await import('../src/features/stories/actions.ts')
   const result = await generateStorySong({
     type: 'generate_story_song',
     targetStoryTitle: project.title,
@@ -416,7 +416,7 @@ test('failed generation keeps the minted candidate id as failed', { concurrency:
   mockStoryFetch(t, workspace, savedLibrary, { failGenerate: true })
   await installStory(workspace, project, 1)
 
-  const { generateStorySong } = await import('../src/features/agent/labActions.ts')
+  const { generateStorySong } = await import('../src/features/stories/actions.ts')
   await assert.rejects(
     () => generateStorySong({
       type: 'generate_story_song',
@@ -448,7 +448,7 @@ test('a missing cue id throws instead of picking another cue', { concurrency: fa
   }
   mockStoryFetch(t, workspace, savedLibrary)
   await installStory(workspace, project, 1)
-  const { generateStorySong } = await import('../src/features/agent/labActions.ts')
+  const { generateStorySong } = await import('../src/features/stories/actions.ts')
   await assert.rejects(
     () => generateStorySong({
       type: 'generate_story_song',
@@ -492,7 +492,7 @@ test('Wizard generate uses the open project when title is omitted', { concurrenc
     projects: { [other.id]: other, [open.id]: open },
   })
 
-  const { generateStorySong } = await import('../src/features/agent/labActions.ts')
+  const { generateStorySong } = await import('../src/features/stories/actions.ts')
   const result = await generateStorySong({
     type: 'generate_story_song',
     targetStoryTitle: '',

@@ -7,7 +7,7 @@ from services import lora_library
 
 
 def create_lora_library_router():
-    """Directories through the update manifest, in the original order."""
+    """Directories through the update check, in the original order."""
     router = APIRouter()
 
     @router.get("/api/v1/loras/directories")
@@ -85,12 +85,5 @@ def create_lora_library_router():
         of <100 LoRAs finish in a few seconds.
         """
         return lora_library.check_lora_updates(force)
-
-    @router.get("/api/v1/loras/update-manifest")
-    def get_lora_update_manifest():
-        """Return the cached manifest without hitting CivitAI. The frontend
-        reads this on app start to populate badges immediately, and triggers
-        /check-updates separately if the cache is stale."""
-        return lora_library.get_lora_update_manifest()
 
     return router

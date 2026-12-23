@@ -9,6 +9,7 @@ import time
 import requests
 from fastapi import HTTPException
 
+from services.civitai_http import read_url
 from services.lora_library import _resolve_lora_root
 
 wgp = None
@@ -464,18 +465,12 @@ def _is_safe_civitai_url(url: str) -> bool:
     """Only allow downloads from civitai.com and its known CDN hosts.
     Prevents SSRF via the `download_url` body field (attacker could
     otherwise point us at internal services)."""
-    try:
-        from urllib.parse import urlparse
-        parsed = urlparse(url)
-        if parsed.scheme not in ("http", "https"):
-            return False
-        host = (parsed.hostname or "").lower()
-        if host in _CIVITAI_ALLOWED_HOSTS:
-            return True
-        # Allow any *.civitai.com subdomain (their CDN routes shift)
-        return host.endswith(".civitai.com")
-    except Exception:
+    target = read_url(url)
+    if target is None:
         return False
+    host = target[1]
+    # Allow any *.civitai.com subdomain (their CDN routes shift)
+    return host in _CIVITAI_ALLOWED_HOSTS or host.endswith(".civitai.com")
 
 def _strip_html_lite(s: str) -> str:
     """Lightweight HTML-tag strip (CivitAI/HF ship HTML in descriptions)."""

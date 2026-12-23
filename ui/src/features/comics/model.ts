@@ -898,7 +898,7 @@ export function normalizeComicProvenance(value: unknown): ComicProvenance | unde
 }
 
 export function normalizeComicProject(raw: unknown): ComicProject {
-  if (!raw || typeof raw !== 'object') throw new Error('Invalid comic project')
+  if (!raw || typeof raw !== 'object') throw new Error(i18n.t('comics:messages.invalidProject'))
   const doc = raw as Record<string, unknown>
   if (doc.version === 2 && Array.isArray(doc.pages)) {
     const project = repairComicText(doc as unknown as ComicProject)
@@ -971,7 +971,7 @@ export function normalizeComicProject(raw: unknown): ComicProject {
     }
     return project
   }
-  if (doc.version !== 1 || !Array.isArray(doc.pages)) throw new Error('Unsupported comic project')
+  if (doc.version !== 1 || !Array.isArray(doc.pages)) throw new Error(i18n.t('comics:messages.unsupportedProject'))
 
   const migrated = createComicProject()
   const assets: ComicProject['assets'] = {}

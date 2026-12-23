@@ -370,6 +370,7 @@ class SeriesNativeRender:
         self._threads: dict[str, threading.Thread] = {}
         self._cancel: set[str] = set()
         self._lock = threading.Lock()
+        self._resuming = threading.Lock()
         self.deps = replace(deps, call=guard_workspace_mcp(deps.call, deps.workspace_dir, cancelled=self._worker_cancelled))
 
     # Job lifecycle -------------------------------------------------------
@@ -587,9 +588,18 @@ class SeriesNativeRender:
         return job
 
     def resume(self, workspace: str, job_id: str) -> dict[str, Any]:
+        with self._resuming:   # one at a time, so the thread seen here is never one that another resume is starting
+            return self._resume(workspace, job_id)
+
+    def _resume(self, workspace: str, job_id: str) -> dict[str, Any]:
+        worker = self._threads.get(job_id)
         job = self.status(workspace, job_id)
         if job["status"] in ACTIVE:
             return job
+        if worker is not None:
+            # The end of the job is the worker's last save, so its thread is about to exit. ``_launch`` starts nothing
+            # while it lives: without this wait, a resume right after a failure was lost.
+            worker.join()
         self._refuse_voice(workspace, job["episodeId"])
         for item in job["items"]:
             if item["status"] != "done":

@@ -1,4 +1,8 @@
 {
+  "stalled": {
+    "notice": "No new progress for {{minutes}} min. A model load or download can be this quiet; if it should be generating, you can stop it.",
+    "stop": "Stop"
+  },
   "settingsUnavailable": "Saved settings could not be restored. Select the file again.",
   "extendBlendRestoreUnavailable": "Extend and Blend outputs cannot be restored yet, so Load settings and Re-generate are off. Use Extend this video, or start a new Extend or Blend.",
   "title": "Activity",

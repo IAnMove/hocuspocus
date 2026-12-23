@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import i18n, { resources } from '../src/i18n'
-import { localizeWizardWelcome, wizardWelcomeText } from '../src/features/agent/wizardWelcome'
+import i18n from '../src/i18n'
+import { resources } from '../src/i18n/resources'
+import { localizeWizardWelcome, SAVED_GREETINGS, wizardWelcomeText } from '../src/features/agent/wizardWelcome'
 import { normalizeRemoteWizardMessages } from '../src/features/agent/wizardConversationSync'
 
 test('wizard greetings follow UI language for new, restored and already visible chats', async () => {
@@ -33,4 +34,8 @@ test('changing the greeting preserves user messages and normal assistant replies
   const reply = { role: 'assistant', text: 'He preparado el vídeo que pediste.', language: 'es' }
   assert.equal(localizeWizardWelcome(user), user)
   assert.equal(localizeWizardWelcome(reply), reply)
+})
+
+test('a greeting saved in a language that is not loaded is still recognized', () => {
+  assert.deepEqual([...SAVED_GREETINGS].sort(), Object.values(resources).map(item => item.wizard.welcome).sort())
 })

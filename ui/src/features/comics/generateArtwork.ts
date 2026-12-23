@@ -49,6 +49,11 @@ export interface ComicArtworkOverride {
   keepFrame?: boolean
   /** Also store `prompt` as the plan's prompt for this panel. */
   writeBackPrompt?: boolean
+  /** Server identity of this re-roll, so a repeated start is not paid twice. */
+  intentId?: string
+  /** Watch the job an earlier page already submitted instead of starting one. */
+  resumeJobId?: string
+  onJobSubmitted?: (jobId: string) => void
 }
 
 export function miniMaxAspectRatio(
@@ -350,7 +355,7 @@ async function drawArtworkPanel(
     task.plan,
   )
   // A re-roll with the owner's own settings never resumes an older job.
-  const existingJobId = override ? undefined : currentDirector.panelJobs?.[task.plan.id]
+  const existingJobId = override ? override.resumeJobId : currentDirector.panelJobs?.[task.plan.id]
   let asset: ComicAsset | null = null
   if (
     currentDirector.provider === 'maestro'
@@ -384,8 +389,9 @@ async function drawArtworkPanel(
       {
         panelId: task.plan.id,
         existingJobId,
-        // The owner's own re-roll is not resumable, and remembering the job would add undo steps.
-        onJobSubmitted: override ? undefined : jobId => rememberPanelJob(task, jobId),
+        intentId: override?.intentId,
+        // The owner's own re-roll is remembered by its dialog, not in the comic (that would add undo steps).
+        onJobSubmitted: override ? override.onJobSubmitted : jobId => rememberPanelJob(task, jobId),
         onPollRetry: attempt => options.onProgress?.(
           i18n.t('comics:replies.artworkConnectionInterrupted', {
             progress,

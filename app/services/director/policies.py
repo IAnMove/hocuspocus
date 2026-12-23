@@ -449,6 +449,15 @@ _ILLUSTRATED_STYLE_TERMS = (
 )
 
 
+_STYLE_TERM = "(?:" + "|".join(map(re.escape, _ILLUSTRATED_STYLE_TERMS)) + r")[\w-]*"
+# "not anime", "no comic book look", "nada de anime ni dibujo": the words after a
+# negation, and the ones joined to them by or/nor/ni, are ruled out, not asked for.
+_NEGATED_STYLE = re.compile(
+    r"(?:\b(?:not|no|never|without|avoid|sin|nada de|ni)\s+(?:(?:an?|any|the|un|una)\s+)?|\bnon[\s-])"
+    + _STYLE_TERM + r"(?:\s*(?:/|\bor\b|\bnor\b|\bni\b|\bo\b)\s*" + _STYLE_TERM + ")*"
+)
+
+
 def compact_visual_style(visual_style: str, max_chars: int = 360) -> str:
     """Normalize a Story visual bible into a prompt-sized style statement.
 
@@ -466,7 +475,8 @@ def compact_visual_style(visual_style: str, max_chars: int = 360) -> str:
 def is_illustrated_visual_style(visual_style: str) -> bool:
     """Return whether the authored style clearly describes non-live-action art."""
     lowered = compact_visual_style(visual_style).casefold()
-    return any(term in lowered for term in _ILLUSTRATED_STYLE_TERMS)
+    asserted = _NEGATED_STYLE.sub(" ", lowered)
+    return any(term in asserted for term in _ILLUSTRATED_STYLE_TERMS)
 
 
 def build_visual_style_contract(

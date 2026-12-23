@@ -30,10 +30,10 @@ export function StorageDashboard() {
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const loadUsage = useCallback(async () => {
+  const loadUsage = useCallback(async (refresh = false) => {
     setUsageLoading(true)
     try {
-      setUsage(await fetchStorageUsage())
+      setUsage(await fetchStorageUsage(refresh))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -110,7 +110,10 @@ export function StorageDashboard() {
           </span>
         )}
         {usageLoading && <Loader2 size={13} className="animate-spin text-accent-blue" />}
-        <button onClick={() => setOpen(false)} className="ml-auto p-1.5 rounded-lg hover:bg-bg-hover transition-colors" title={controlLabel('a11y.close')} aria-label={controlLabel('a11y.close')}>
+        <button onClick={() => loadUsage(true)} disabled={usageLoading} className="ml-auto p-1.5 rounded-lg hover:bg-bg-hover transition-colors disabled:opacity-50" title={tCommon('actions.refresh')} aria-label={tCommon('actions.refresh')}>
+          <RefreshCw size={14} className="text-text-muted" />
+        </button>
+        <button onClick={() => setOpen(false)} className="p-1.5 rounded-lg hover:bg-bg-hover transition-colors" title={controlLabel('a11y.close')} aria-label={controlLabel('a11y.close')}>
           <X size={16} className="text-text-muted" />
         </button>
       </div>
@@ -216,7 +219,7 @@ export function StorageDashboard() {
                   </span>
                   {m.primary_bytes > 0 ? rowBtn(`model:${m.model_type}`, tCommon('actions.delete'), async () => {
                     await deleteModel(m.model_type)
-                    loadUsage()
+                    loadUsage(true)
                   }) : m.alias_of ? (
                     <span
                       className="text-[9px] px-1.5 py-0.5 rounded bg-bg-tertiary text-text-muted shrink-0"
@@ -261,6 +264,7 @@ export function StorageDashboard() {
                   {!l.linked && rowBtn(`lora:${l.directory}/${l.filename}`, tCommon('actions.delete'), async () => {
                     await deleteLoraFile(l.directory, l.filename)
                     setUsage(prev => prev ? { ...prev, loras: prev.loras.filter(x => !(x.directory === l.directory && x.filename === l.filename)) } : prev)
+                    loadUsage(true)
                   })}
                 </div>
               ))}
@@ -282,7 +286,7 @@ export function StorageDashboard() {
                   {w.name !== 'default' && rowBtn(`ws:${w.name}`, tCommon('actions.delete'), async () => {
                     await apiDeleteWorkspace(w.name)
                     loadWorkspaces()
-                    loadUsage()
+                    loadUsage(true)
                   })}
                 </div>
               ))}

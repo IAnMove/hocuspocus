@@ -23,6 +23,7 @@ from typing import Any, Iterator, TypedDict
 
 from services.operation_logging import log_operation
 from services.task_command_admission import TaskCommandAdmission
+from services.task_retention import schedule_retention
 from services.workspace_store_lock import workspace_store_lock
 
 
@@ -1087,6 +1088,7 @@ def get_task_registry(workspace_dir: str) -> TaskRegistry:
         if registry is None:
             registry = TaskRegistry(path)
             _registries[path] = registry
+            schedule_retention(registry)
         return registry
 
 

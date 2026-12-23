@@ -3218,12 +3218,6 @@
     },
     "status": 200
   },
-  "lora update manifest empty": {
-    "body": {
-      "detail": "Unknown model: update-manifest"
-    },
-    "status": 404
-  },
   "lora update manifest file": {
     "body": {
       "_version": 1,

@@ -34,6 +34,7 @@ import { useOpenProductionMontage } from '../music-productions/useOpenProduction
 import { DeriveVerticalButton } from './DeriveVerticalButton'
 import { MontageReviewButton } from './MontageReviewButton'
 import { ComicTransitionButton } from './ComicTransitionButton'
+import { useComicApplyGuard } from './comicApplyGuard'
 import { ShortenSongPanel } from './ShortenSongPanel'
 import { PublishPresetBar } from './PublishPresetBar'
 import { EditorPreflightNotices } from './EditorPreflightNotices'
@@ -611,6 +612,10 @@ export function VideoEditorPanel() {
     setMontage({ layers, ref }); persistMontageState(activeWorkspace, layers, ref)
   }
   useOpenProductionMontage(activeWorkspace, applyMontage)
+  const beginComicApply = useComicApplyGuard({
+    workspace: activeWorkspace, setMontage, onMessage: message => setError(message),
+    content: [clips, projectName, resolution, fps, soundtrack, montage.layers],
+  })
   const [previewTime, setPreviewTime] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [sequenceMode, setSequenceMode] = useState(false)
@@ -1814,7 +1819,7 @@ export function VideoEditorPanel() {
         } : null,
         clips: normalized.clips.map(clip => exportClipBody(clip)),
         ...exportLayerFields(montage.layers),
-        ...(montage.ref ? { montage: { file: montage.ref.file, revision: montage.ref.revision } } : {}),
+        ...(montage.ref && !montage.ref.detached ? { montage: { file: montage.ref.file, revision: montage.ref.revision } } : {}),
       })
       writeVideoEditorExportId(activeWorkspace, started.job_id)
       if (mountedRef.current) setExportJob(started)
@@ -2246,6 +2251,7 @@ export function VideoEditorPanel() {
                 </button>
               </div>
               <ComicTransitionButton
+                begin={beginComicApply}
                 workspace={activeWorkspace}
                 file={montage.ref?.file ?? null}
                 between={selectedTransitionIndex}

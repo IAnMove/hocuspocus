@@ -18,6 +18,7 @@ import os
 import re
 import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import quote
@@ -345,12 +346,21 @@ def slug_file(name: str) -> str:
     return stem + SUFFIX
 
 
+_PATH_LOCKS: dict[str, threading.Lock] = {}
+_PATH_LOCKS_GUARD = threading.Lock()
+
+
+def _path_lock(path: Path) -> threading.Lock:
+    """One lock per real montage file, shared by every store in the process."""
+    with _PATH_LOCKS_GUARD:
+        return _PATH_LOCKS.setdefault(os.path.realpath(path), threading.Lock())
+
+
 class MontageStore:
     """Atomic workspace files with a monotonically increasing revision."""
 
     def __init__(self, workspace_dir: Callable[[str], str]) -> None:
         self.workspace_dir = workspace_dir
-        self._lock = threading.Lock()
 
     def _folder(self, workspace: str) -> Path:
         if not isinstance(workspace, str) or not WORKSPACE_RE.fullmatch(workspace):
@@ -401,7 +411,7 @@ class MontageStore:
         folder = self._folder(workspace)
         name = self._checked_file(file) if file else slug_file(document["name"])
         path = folder / name
-        with self._lock:
+        with _path_lock(path):
             current = self._read(path) if path.exists() else None
             revision = int(current.get("revision", 1)) if current else 0
             if expected_revision is not None and expected_revision != revision:
@@ -413,9 +423,12 @@ class MontageStore:
                                    status=409, code="exists")
             document.update({"revision": revision + 1, "updatedAt": time.strftime("%Y-%m-%dT%H:%M:%S")})
             folder.mkdir(parents=True, exist_ok=True)
-            temporary = path.with_name(path.name + ".tmp")
-            temporary.write_text(json.dumps(document, ensure_ascii=False, indent=2), encoding="utf-8")
-            os.replace(temporary, path)
+            temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex[:8]}.tmp")
+            try:
+                temporary.write_text(json.dumps(document, ensure_ascii=False, indent=2), encoding="utf-8")
+                os.replace(temporary, path)
+            finally:
+                temporary.unlink(missing_ok=True)
         return {"file": path.name, "workspace": workspace, "revision": document["revision"],
                 "url": self._url(path.name, workspace)}
 

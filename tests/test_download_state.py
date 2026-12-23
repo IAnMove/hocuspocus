@@ -264,6 +264,9 @@ class TestDownloadState(unittest.TestCase):
         )
         self.assertIn("os.path.basename", civitai_worker)
         self.assertIn("_is_safe_path_component(remote_filename)", civitai_worker)
+        # The key is attached per hop by services/civitai_http.py, never here.
+        self.assertIn("open_download(url, headers, api_key", civitai_worker)
+        self.assertNotIn("?token=", civitai_worker.replace("?token=...", ""))
 
     def test_target_reservation_is_normalized_and_single_flight(self):
         helpers = _load_helpers(

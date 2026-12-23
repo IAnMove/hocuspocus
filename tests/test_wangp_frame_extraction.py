@@ -17,6 +17,7 @@ import pytest
 
 from services.kernel.config import ConfigStore
 from services.kernel.workspaces import WorkspaceService
+from services.request_media import request_source
 from services.wangp_submission import JsonRequest, prepare_viggle_recast, probe_video, resolve_wangp_media
 
 
@@ -48,6 +49,7 @@ def extract(tmp_path, monkeypatch):
         "Request": object,
         "HTTPException": HTTPException,
         "os": os,
+        "request_source": request_source,
         "re": re,
         "uuid": uuid,
         "time": time,

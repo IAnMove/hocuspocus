@@ -307,8 +307,9 @@ export interface StorageUsage {
   scanned_sidecars: number
 }
 
-export async function fetchStorageUsage(): Promise<StorageUsage> {
-  const res = await fetch(`${BASE}/api/v1/storage/usage`)
+/** The server reuses the report for a minute; `refresh` scans again. */
+export async function fetchStorageUsage(refresh = false): Promise<StorageUsage> {
+  const res = await fetch(`${BASE}/api/v1/storage/usage${refresh ? '?refresh=true' : ''}`)
   if (!res.ok) throw new Error('Failed to fetch storage usage')
   return res.json()
 }
@@ -416,18 +417,6 @@ export async function checkLoraUpdates(force = false): Promise<LoraUpdateCheckRe
   const url = `${BASE}/api/v1/loras/check-updates${force ? '?force=true' : ''}`
   const res = await fetch(url, { method: 'POST' })
   if (!res.ok) throw new Error(`Failed to check LoRA updates (${res.status})`)
-  return res.json()
-}
-
-/** Read the cached LoRA-update manifest WITHOUT hitting CivitAI.
- *  Use this on app startup to populate badges immediately, then
- *  optionally call checkLoraUpdates() if the cache is stale. The
- *  manifest schema is documented in launch.py near the constant
- *  LORA_MANIFEST_VERSION. */
-
-export async function fetchLoraUpdateManifest(): Promise<LoraUpdateManifest> {
-  const res = await fetch(`${BASE}/api/v1/loras/update-manifest`)
-  if (!res.ok) throw new Error('Failed to fetch LoRA update manifest')
   return res.json()
 }
 

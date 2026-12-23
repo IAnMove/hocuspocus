@@ -46,6 +46,12 @@ def _join_repaint_workers() -> None:
         assert not thread.is_alive(), f"{thread.name} did not finish"
 
 
+def _uploads(server) -> Path:
+    """Repaint reads media only from a workspace, uploads or outputs."""
+    (server.root / "uploads").mkdir(exist_ok=True)
+    return server.root / "uploads"
+
+
 def _present(folder: Path, name: str) -> str:
     path = folder / name
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -86,8 +92,8 @@ def _preview_pixels(answer: dict) -> dict:
 
 
 def test_repaint_preview_rejects_incomplete_requests(server, golden, tmp_path) -> None:
-    video = _present(tmp_path, "source.mp4")
-    frame = _present(tmp_path, "frame.png")
+    video = _present(_uploads(server), "source.mp4")
+    frame = _present(_uploads(server), "frame.png")
     answers = {}
 
     def post(case: str, body: dict) -> None:
@@ -111,8 +117,8 @@ def test_repaint_preview_rejects_incomplete_requests(server, golden, tmp_path) -
 
 
 def test_repaint_rejects_incomplete_requests(server, golden, tmp_path) -> None:
-    video = _present(tmp_path, "source.mp4")
-    frame = _present(tmp_path, "frame.png")
+    video = _present(_uploads(server), "source.mp4")
+    frame = _present(_uploads(server), "frame.png")
     answers = {}
 
     def post(case: str, body: dict) -> None:
@@ -159,7 +165,7 @@ def test_repaint_preview_reads_a_stubbed_frame(rig, golden, monkeypatch) -> None
         return painted
 
     monkeypatch.setattr(magic_mask, "generate_keyword_masks", masks)
-    folder = rig.server.root
+    folder = _uploads(rig.server)
     video = _present(folder, "source.mp4")
     square = _frame(folder, "square.png", (32, 32))
     matching = _frame(folder, "frame.png", (96, 64))
@@ -198,7 +204,7 @@ def test_repaint_prepares_a_job_for_the_worker(rig, golden, monkeypatch, tmp_pat
     from services import execution_mode
 
     _install_scail(rig)
-    folder = rig.server.root
+    folder = _uploads(rig.server)
     video = _present(folder, "source.mp4")
     square = _frame(folder, "square.png", (32, 32))
     matching = _frame(folder, "frame.png", (96, 64))
@@ -227,7 +233,7 @@ def test_repaint_prepares_a_job_for_the_worker(rig, golden, monkeypatch, tmp_pat
     observed["jobs from the rejections"] = sorted(set(rig.launch._jobs) - before)
     observed["queued after the rejections"] = [record["id"] for record in rig.launch._durable_generation_queue.list()]
 
-    clip = media.video(tmp_path / "range.mp4", seconds=1, size="96x64", fps=8)
+    clip = media.video(_uploads(rig.server) / "range.mp4", seconds=1, size="96x64", fps=8)
     requests = {
         "whole frame, fast profile": {"video_path": video, "target_frame_path": matching, "prompt": "a calm lake",
                                       "seed": 7, "negative_prompt": "blur"},
@@ -260,7 +266,7 @@ def test_repaint_with_mappings_stops_when_magic_mask_refuses(rig, golden, monkey
 
     monkeypatch.setattr(magic_mask, "prepare_video_mask_input", refuse)
     monkeypatch.setattr(magic_mask, "generate_keyword_masks", refuse)
-    folder = rig.server.root
+    folder = _uploads(rig.server)
     video = _present(folder, "source.mp4")
     matching = _frame(folder, "frame.png", (96, 64))
     since = len(rig.engine.calls)
@@ -414,7 +420,7 @@ def _mapped_repaint(rig, monkeypatch, painter: _Painter, mappings: list, *, fram
     rig.set_wgp("concatenate_multi_clip_videos", concatenate)
     rig.patch("_recast_video_frame_count", frame_count)
     rig.engine.script = engine_script or (lambda call: call.save())
-    folder = rig.server.root
+    folder = _uploads(rig.server)
     video = _present(folder, "source.mp4")
     edited = folder / "edited.png"
     canvas = Image.new("RGB", (_W, _H), (40, 60, 90))
@@ -552,7 +558,7 @@ def test_repaint_preview_gives_overlapping_pixels_to_the_first_region(rig, golde
     painter = _Painter(rig, present={"subject one": range(_T), "subject wide": range(_T)},
                        edited={"subject one", "subject wide"})
     monkeypatch.setattr(magic_mask, "generate_keyword_masks", painter.masks)
-    folder = rig.server.root
+    folder = _uploads(rig.server)
     video = _present(folder, "source.mp4")
     matching = _frame(folder, "frame.png", (96, 64))
     response = rig.server.client.post("/api/v1/repaint/preview", json={
@@ -570,7 +576,7 @@ def test_repaint_preview_maps_five_regions(rig, golden, monkeypatch) -> None:
     subjects = tuple(_RECTANGLES)
     painter = _Painter(rig, present={subject: range(_T) for subject in subjects}, edited=set(subjects))
     monkeypatch.setattr(magic_mask, "generate_keyword_masks", painter.masks)
-    folder = rig.server.root
+    folder = _uploads(rig.server)
     video = _present(folder, "source.mp4")
     matching = _frame(folder, "frame.png", (96, 64))
     response = rig.server.client.post("/api/v1/repaint/preview", json={
@@ -583,8 +589,7 @@ def test_repaint_preview_maps_five_regions(rig, golden, monkeypatch) -> None:
 
 
 def test_repaint_paths_that_climb_out_of_the_workspace(rig, golden, monkeypatch) -> None:
-    """Media names are looked up by their base name in the workspace, uploads and outputs; an absolute path that
-    exists is taken as it is."""
+    """A name that climbs (``..``) and an absolute path outside the workspace, uploads and outputs are refused."""
     from shared import magic_mask
 
     _probe_as(monkeypatch)
@@ -758,7 +763,7 @@ def test_a_launch_name_the_rig_patches_reaches_the_repaint_route(rig, monkeypatc
     (``worker_modules()``), so the moved route still reads the patched object."""
     _probe_as(monkeypatch)
     _install_scail(rig)
-    folder = rig.server.root
+    folder = _uploads(rig.server)
     video = _present(folder, "source.mp4")
     matching = _frame(folder, "frame.png", (96, 64))
     rig.patch("_get_active_workspace", lambda: "patched-workspace")

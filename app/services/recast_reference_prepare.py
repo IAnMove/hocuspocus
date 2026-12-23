@@ -7,6 +7,9 @@ with this slice are imported from their modules at the bottom of this file.
 
 import os
 
+from services.media_paths import MediaPathNotAllowed
+from services.request_media import ANY_PICTURE, resolve_source
+
 # Bound by bind(); None until the full server binds it.
 _workspace_dir = None
 
@@ -108,24 +111,13 @@ def _normalize_recast_lora_settings(
     )
 
 def _resolve_recast_media(raw, workspace):
-    """Resolve a media reference the way edit endpoints do: absolute path
-    first, then workspace outputs, then uploads/, then outputs/."""
+    """The studio doors' shared path rule. ``None`` when refused or missing."""
     if not raw:
         return None
-    raw = str(raw)
-    if os.path.isabs(raw) and os.path.isfile(raw):
-        return raw
-    for base in (
-        _workspace_dir(workspace),
-        os.path.join(os.getcwd(), "uploads"),
-        os.path.join(os.getcwd(), "outputs"),
-    ):
-        cand = os.path.join(base, os.path.basename(raw))
-        if os.path.isfile(cand):
-            return cand
-    if os.path.isfile(raw):
-        return raw
-    return None
+    try:
+        return resolve_source(str(raw), workspace, workspace_dir=_workspace_dir, kinds=ANY_PICTURE)
+    except (MediaPathNotAllowed, FileNotFoundError, OSError):
+        return None
 
 def _normalize_recast_person_count(value):
     """Clamp the SCAIL-2 person slot count to its supported 1-5 range."""

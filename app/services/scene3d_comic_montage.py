@@ -9,11 +9,15 @@ from __future__ import annotations
 
 import copy
 import json
+import uuid
+from functools import partial
 from pathlib import Path
 
+from services.comic_boundary_frames import discard_boundary_frames
 from services.montage_documents import SUFFIX, MontageError, MontageStore
 from services.scene3d_comic import _read_path, _timing
 from services.video_editor import extract_frame, probe_media
+from services.world3d_scene_lock import SCENE_LOCK
 from services.world3d_scenes import World3DSceneError
 
 _GAP = 0.05
@@ -39,13 +43,34 @@ def _place(data: dict, workspace_dir, transition) -> dict:
     clips = [dict(clip) for clip in loaded.get("clips") or []]
     if not clips:
         raise World3DSceneError("invalid_montage", "A montage needs at least one clip")
-    cache: dict = {}
+    cache = _Probes(partial(
+        _read_path, workspace=workspace, workspace_dir=workspace_dir,
+        uploads_first=True,  # the editor's own lookup: a clip stores a bare name
+    ))
     spans = _spans(clips, root, cache)
     starts = _starts(clips, spans)
     kind, index, cut = _locate(clips, spans, starts, data.get("between"))
     anchor, split, from_source, to_source = _plan(kind, index, cut, mode, exit_d, enter_d, starts, spans)
     samples = _samples(clips, anchor, split, from_source, to_source, root, cache)
-    panels = _extract(samples, root, cache)
+    made: list[str] = []
+    try:
+        panels = _extract(samples, root, cache, made)
+        built = _render(data, workspace, workspace_dir, root, cache, samples, panels, mode,
+                                      (exit_d, enter_d, hold), transition)
+    finally:
+        discard_boundary_frames(root, made)
+    edited = _assemble(clips, anchor, split, from_source, to_source, built, exit_d, enter_d)
+    # insert grows the timeline; lifting clip audio into a soundtrack of the old
+    # length mutes the remaining shots and leaves their picture silent.
+    _audio(loaded, edited, clips, spans, anchor, _duration(clips, spans), root, cache, lift=mode == "replace")
+    saved = _keep(store, root, workspace, file, previous, revision, loaded, pristine)
+    warnings = _repeats(list(built.get("warnings") or []), samples)
+    return {**built, "warnings": warnings, "montage": saved}
+
+
+def _render(data, workspace, workspace_dir, root, cache, samples, panels, mode, timing, transition) -> dict:
+    """Stage the two comic scenes from the boundary frames."""
+    exit_d, enter_d, hold = timing
     if mode == "replace":
         # The entering panel plays the frames the trim removed, so it moves in time with the song.
         panels[2] = {"video": str(_probe(samples[2][0], root, cache)["path"]), "at": float(samples[2][1])}
@@ -55,13 +80,7 @@ def _place(data: dict, workspace_dir, transition) -> dict:
         if key in data:
             inner[key] = data[key]
     built = transition(inner, workspace_dir)
-    edited = _assemble(clips, anchor, split, from_source, to_source, built, exit_d, enter_d)
-    # insert grows the timeline; lifting clip audio into a soundtrack of the old
-    # length mutes the remaining shots and leaves their picture silent.
-    _audio(loaded, edited, clips, spans, anchor, _duration(clips, spans), root, cache, lift=mode == "replace")
-    saved = _keep(store, root, workspace, file, previous, revision, loaded, pristine)
-    warnings = _repeats(list(built.get("warnings") or []), samples)
-    return {**built, "warnings": warnings, "montage": saved}
+    return built
 
 
 def _mode(value) -> str:
@@ -83,9 +102,17 @@ def _open(store: MontageStore, root: Path, workspace: str, montage):
     raise World3DSceneError("invalid_montage", "montage is a .montage.json name or a document")
 
 
+class _Probes(dict):
+    """Media facts by source, and the path rule that reads a source."""
+
+    def __init__(self, read) -> None:
+        super().__init__()
+        self.read = read
+
+
 def _probe(source: str, root: Path, cache: dict) -> dict:
     if source not in cache:
-        path = _read_path(source, root)
+        path = cache.read(source)
         try:
             facts = probe_media(str(path))
         except ValueError as exc:
@@ -251,12 +278,14 @@ def _samples(clips, anchor, split, from_source, to_source, root, cache):
     return [(left, before), (left, from_source), (right, to_source), (right, after)]
 
 
-def _extract(samples, root: Path, cache: dict) -> list[str]:
+def _extract(samples, root: Path, cache: dict, made: list[str]) -> list[str]:
     panels = []
     root.mkdir(parents=True, exist_ok=True)
+    token = uuid.uuid4().hex[:10]  # transitions render side by side
     for index, (source, at) in enumerate(samples):
-        dest = root / f"comic-boundary-{index}.png"
+        dest = root / f"comic-boundary-{token}-{index}.png"
         path = _probe(source, root, cache)["path"]
+        made.append(str(dest))
         try:
             extract_frame(str(path), str(dest), float(at))
         except (RuntimeError, ValueError, OSError) as exc:
@@ -355,15 +384,38 @@ def _audio(document, edited, original, spans, anchor, duration, root, cache, lif
 
 
 def _keep(store, root, workspace, file, previous, revision, loaded, pristine) -> dict:
-    if file is None:
-        stored = store.save(workspace, pristine)
-        file = stored["file"]
-        previous = (root / file).read_text(encoding="utf-8")
-        revision = int(stored["revision"])
-    backup = f"{file.removesuffix(SUFFIX)}.r{revision}.montage.json"
-    (root / backup).write_text(previous, encoding="utf-8")
-    saved = store.save(workspace, loaded, file=file, expected_revision=revision)
+    """Revise the montage, unless it changed while the clips rendered: then keep both."""
+    with SCENE_LOCK:
+        if file is None:
+            stored = store.save(workspace, pristine)
+            file = stored["file"]
+            previous = (root / file).read_text(encoding="utf-8")
+            revision = int(stored["revision"])
+        if _revision(root / file) != revision:
+            return _keep_copy(store, workspace, file, loaded)
+        backup = f"{file.removesuffix(SUFFIX)}.r{revision}.montage.json"
+        (root / backup).write_text(previous, encoding="utf-8")
+        try:
+            saved = store.save(workspace, loaded, file=file, expected_revision=revision)
+        except MontageError as exc:  # an editor save landed between the check and the write
+            if exc.code != "revision_conflict":
+                raise
+            return _keep_copy(store, workspace, file, loaded)
     return {"file": saved["file"], "revision": saved["revision"], "backup": backup}
+
+
+def _revision(path: Path):
+    try:
+        return int(json.loads(path.read_text(encoding="utf-8")).get("revision") or 1)
+    except (OSError, ValueError):
+        return None
+
+
+def _keep_copy(store, workspace: str, original: str, loaded: dict) -> dict:
+    """The later edits stay in ``original``; the transition goes to a new montage."""
+    name = f"{str(loaded.get('name') or 'montage')[:60]} comic {uuid.uuid4().hex[:6]}"
+    saved = store.save(workspace, {**loaded, "name": name})
+    return {"file": saved["file"], "revision": saved["revision"], "conflict": True, "original": original}
 
 
 def _repeats(warnings: list, samples) -> list:

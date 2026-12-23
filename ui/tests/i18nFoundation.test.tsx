@@ -328,7 +328,6 @@ test('Extra info chrome and the Assets inspector use the activity catalog', asyn
   const files = [
     '../src/components/MainContent/VideoExtraInfoDialog.tsx',
     '../src/components/MainContent/OutputActionBar.tsx',
-    '../src/components/MainContent/VideoInfoBar.tsx',
     '../src/features/assets/AssetsPanel.tsx',
   ]
   for (const file of files) {

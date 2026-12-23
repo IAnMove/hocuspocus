@@ -224,6 +224,12 @@
       "reason": "Reads launch text directly and may need conversion when the referenced domain is extracted."
     },
     {
+      "file": "tests/test_response_compression.py",
+      "target": "app/_launch_runtime.py",
+      "classification": "fragile_source",
+      "reason": "Reads launch text directly and may need conversion when the referenced domain is extracted."
+    },
+    {
       "file": "tests/test_router_wiring.py",
       "target": "app/_launch_runtime.py",
       "classification": "architecture_rule",
@@ -453,12 +459,6 @@
     },
     {
       "file": "ui/tests/executionModeBanner.test.tsx",
-      "target": "ui/src/stores/useStore.ts",
-      "classification": "behavior",
-      "reason": "Imports the public Zustand facade; it should survive slice extraction unchanged."
-    },
-    {
-      "file": "ui/tests/extendBlendOutputs.test.tsx",
       "target": "ui/src/stores/useStore.ts",
       "classification": "behavior",
       "reason": "Imports the public Zustand facade; it should survive slice extraction unchanged."

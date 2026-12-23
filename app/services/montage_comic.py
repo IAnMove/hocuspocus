@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import quote
 
+from services.comic_panel_cache import mark_used, prune_panel_cache
 from services.montage_documents import MontageError, MontageStore
 
 PRINT_VERSION = "paper-1"
@@ -65,6 +66,7 @@ def comic_panels(store: MontageStore, workspace: str, file: str, *, clip_ids: li
     chosen = _drafted(clips) if clips is not None else _selected(saved["montage"]["clips"], clip_ids)
     offsets = _offsets(frames, {clip["id"] for clip in chosen})
     root = Path(store.workspace_dir(workspace))
+    prune_panel_cache(root, CACHE_DIR)
     tools = _tools(extract, score, printer, duration_of, resolve_source, root, workspace)
     with _LOCK:
         panels = [_safe_panel(clip, root, workspace, offsets, tools) for clip in chosen]
@@ -226,6 +228,8 @@ def _remembered(source: Path, start: float, end: float, root: Path, tools: dict)
     if remembered is not None:
         raw = _cached(root, source, remembered, "raw")
         if raw.is_file() and raw.stat().st_size > 0:
+            mark_used(choice)
+            mark_used(raw)
             return remembered, raw
     at, raw = _sharpest(source, start, end, root, tools)
     _write_choice(choice, at)
@@ -283,6 +287,7 @@ def _cached(root: Path, source: Path, at: float, kind: str) -> Path:
 
 def _materialize(dest: Path, produce: Callable[[Path], None]) -> None:
     if dest.is_file() and dest.stat().st_size > 0:
+        mark_used(dest)
         return
     temporary = dest.with_name(dest.stem + ".writing.png")
     produce(temporary)

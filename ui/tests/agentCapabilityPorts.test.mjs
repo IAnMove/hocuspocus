@@ -95,12 +95,6 @@ const AGENT_ACTIONS_IMPORTS = [
   'i18next',
 ]
 
-const LAB_ACTIONS_IMPORTS = [
-  '../stories/actions',
-  './comicLabActions',
-  './seriesLabActions',
-]
-
 function walk(dir) {
   const files = []
   for (const name of readdirSync(dir)) {
@@ -247,20 +241,13 @@ test('capabilities execute through adapters except the frozen legacy executors',
   assert.equal(legacy.length, 0)
 })
 
-test('agentActions.ts and labActions.ts keep their explicitly reviewed module graph', () => {
+test('agentActions.ts keeps its explicitly reviewed module graph', () => {
   const agentActions = importSpecifiers(readFileSync(join(AGENT_ROOT, 'agentActions.ts'), 'utf8'))
-  const labActions = importSpecifiers(readFileSync(join(AGENT_ROOT, 'labActions.ts'), 'utf8'))
   const agentDiff = diffLists(agentActions, AGENT_ACTIONS_IMPORTS)
-  const labDiff = diffLists(labActions, LAB_ACTIONS_IMPORTS)
   assert.deepEqual(
     { agentActions, ...agentDiff },
     { agentActions: AGENT_ACTIONS_IMPORTS, added: [], removed: [] },
     `agentActions imports changed: added=${JSON.stringify(agentDiff.added)} removed=${JSON.stringify(agentDiff.removed)}`,
-  )
-  assert.deepEqual(
-    { labActions, ...labDiff },
-    { labActions: LAB_ACTIONS_IMPORTS, added: [], removed: [] },
-    `labActions imports changed: added=${JSON.stringify(labDiff.added)} removed=${JSON.stringify(labDiff.removed)}`,
   )
 })
 

@@ -5,9 +5,12 @@ returns a warning. Tests replace ``produce``; the live path calls ``image.remove
 """
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 _PRODUCE = None
+# Transitions overlap now; U2Net's alpha matting (numba) is not known to be safe from two threads.
+_MATTE_LOCK = threading.Lock()
 
 
 def bind_comic_cutout(produce) -> None:
@@ -19,7 +22,8 @@ def bind_comic_cutout(produce) -> None:
 def cutout_panel(source: Path, dest: Path, workspace: str, workspace_dir) -> tuple[Path | None, str | None]:
     """Write a cutout PNG. ``(None, warning)`` when the panel must stay single-layer."""
     try:
-        made = _PRODUCE(source, dest) if _PRODUCE is not None else _live(source, dest, workspace, workspace_dir)
+        with _MATTE_LOCK:
+            made = _PRODUCE(source, dest) if _PRODUCE is not None else _live(source, dest, workspace, workspace_dir)
     except Exception as exc:
         return None, _warning(source, exc)
     if made is None or not Path(made).is_file() or _empty(Path(made)):

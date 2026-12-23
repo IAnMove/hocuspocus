@@ -16,6 +16,8 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
+from services.task_idle import mark_idle
+from services.task_summary import summarize_task
 from services.task_identity import canonical_client_task_identity
 from services.task_manager import ACTIVE_STATUSES, ALL_STATUSES, bounded_task_preview
 
@@ -77,10 +79,16 @@ def create_canonical_tasks_router(
         root_id: str = "",
         limit: int = 200,
         origin: str = "",
+        view: str = "",
     ):
-        """``origin=agent`` keeps only work an MCP agent or the Wizard asked for (the Activity "Agents" view)."""
+        """``origin=agent`` keeps only work an MCP agent or the Wizard asked for (the Activity "Agents" view).
+
+        ``view=summary`` leaves out empty fields and server-only metadata; polling screens use it.
+        """
         if origin not in {"", "agent"}:
             raise HTTPException(status_code=422, detail="origin must be empty or agent")
+        if view not in {"", "summary"}:
+            raise HTTPException(status_code=422, detail="view must be empty or summary")
         target = workspace_or_active(workspace)
         sync_tasks(target)
         statuses = set(ACTIVE_STATUSES) if status == "active" else (
@@ -94,9 +102,10 @@ def create_canonical_tasks_router(
             limit=limit,
             **({"origin": origin} if origin else {}),
         )
+        mark_idle(tasks)
         return {
             "workspace": target,
-            "tasks": tasks,
+            "tasks": [summarize_task(task) for task in tasks] if view == "summary" else tasks,
             "latest_event_id": latest_event_id,
         }
 

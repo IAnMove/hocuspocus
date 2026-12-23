@@ -47,7 +47,6 @@ BACKEND_HELPERS = {
 }
 TS_SCOPE_FILES = (
     "ui/src/features/stories/StoryLabPanel.tsx",
-    "ui/src/components/Sidebar/DirectorPanel.tsx",
     "ui/src/components/Sidebar/DirectorChat.tsx",
     "ui/src/features/stories/storyProductionController.ts",
     "ui/src/api/director.ts",

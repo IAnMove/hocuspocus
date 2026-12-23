@@ -18,17 +18,47 @@ import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+from fastapi.routing import APIRoute
 
 from services.upload_stream import UploadTooLargeError, UploadTranscodeError
 
 MAX_IMAGE_UPLOAD_BYTES = 500 * 1024 * 1024   # 500 MB (generic /api/v1/upload handles images and videos)
+
+MULTIPART_OVERHEAD_BYTES = 1024 * 1024      # boundaries and part headers around the file
 
 UPLOAD_EXTENSIONS = frozenset({
     ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".avif",
     ".mp4", ".mov", ".webm", ".mkv", ".m4v", ".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac", ".opus",
     ".glb", ".gltf", ".obj", ".fbx", ".json", ".txt", ".srt", ".vtt", ".lrc", ".csv", ".md", ".pdf", ".zip", ".safetensors", ".pt",
 })
+
+
+class _CappedUploadRoute(APIRoute):
+    """Refuse an oversized body while it arrives, before the multipart parser spools it to disk."""
+
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def capped(request: Request):
+            limit = MAX_IMAGE_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES
+            too_large = HTTPException(status_code=413, detail="File too large (max 500 MB)")
+            declared = request.headers.get("content-length", "")
+            if declared.isdigit() and int(declared) > limit:
+                raise too_large
+            total = 0
+
+            async def receive():
+                nonlocal total
+                message = await request.receive()
+                total += len(message.get("body", b""))
+                if total > limit:
+                    raise too_large
+                return message
+
+            return await handler(Request(request.scope, receive))
+
+        return capped
 
 
 def create_uploads_router(
@@ -54,7 +84,6 @@ def create_uploads_router(
 
     router = APIRouter()
 
-    @router.post("/api/v1/upload")
     async def upload_image(file: UploadFile = File(...)):
         """Upload an image or audio/video asset. Image was the original use;
         audio/video also flow through here when the frontend doesn't hit the
@@ -129,6 +158,9 @@ def create_uploads_router(
             except Exception:
                 pass
         return result
+
+    router.add_api_route("/api/v1/upload", upload_image, methods=["POST"],
+                         route_class_override=_CappedUploadRoute)
 
     @router.get("/api/v1/uploads/{filename}")
     def serve_upload(filename: str):

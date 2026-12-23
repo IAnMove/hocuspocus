@@ -22,6 +22,8 @@ export interface MontageRef {
   /** Takes, lyric and comic-view choice per clip id, kept untouched by editor saves. */
   extras?: Record<string, Pick<MontageClip, 'takes' | 'lyric' | 'comic'>>
   notes?: string
+  /** The server file moved on without this timeline: the next save creates a new montage. */
+  detached?: boolean
 }
 
 export const EMPTY_LAYERS: MontageLayers = { overlays: [], audioCues: [], duck: 0 }
@@ -180,8 +182,11 @@ export async function persistOpenMontage(input: {
   layers: MontageLayers
   ref: MontageRef | null
 }, write: typeof saveMontage = saveMontage): Promise<MontageRef> {
+  const target = input.ref?.detached ? null : input.ref
   const montage = montageFromEditor({
     ...input.state,
+    // A detached save must not collide with the file it left behind.
+    ...(input.ref?.detached ? { projectName: `${input.state.projectName} ${Date.now().toString(36).slice(-5)}` } : {}),
     layers: input.layers,
     origins: input.ref?.origins,
     extras: input.ref?.extras,
@@ -190,9 +195,9 @@ export async function persistOpenMontage(input: {
   const saved = await write({
     workspace: input.workspace,
     montage,
-    ...(input.ref ? { file: input.ref.file, expected_revision: input.ref.revision } : {}),
+    ...(target ? { file: target.file, expected_revision: target.revision } : {}),
   })
-  return { ...input.ref, file: saved.file, revision: saved.revision, origins: input.ref?.origins ?? {} }
+  return { ...input.ref, file: saved.file, revision: saved.revision, origins: input.ref?.origins ?? {}, detached: undefined }
 }
 
 export function persistMontageState(workspace: string, layers: MontageLayers, ref: MontageRef | null): void {

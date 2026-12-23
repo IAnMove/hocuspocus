@@ -1135,12 +1135,6 @@ def check_lora_updates(force: bool = False):
     }
 
 
-def get_lora_update_manifest():
-    """Return the cached manifest without hitting CivitAI. The frontend
-    reads this on app start to populate badges immediately, and triggers
-    /check-updates separately if the cache is stale."""
-    return _load_lora_manifest()
-
 # ── LoRA update manifest ─────────────────────────────────────────────
 # Tracks the latest CivitAI version per LoRA so the UI can surface an
 # "update available" badge in the LoRA browser. The manifest is a

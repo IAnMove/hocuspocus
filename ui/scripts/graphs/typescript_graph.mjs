@@ -18,7 +18,6 @@ import * as ts from 'typescript'
 
 export const TS_SCOPE_FILES = [
   'ui/src/features/stories/StoryLabPanel.tsx',
-  'ui/src/components/Sidebar/DirectorPanel.tsx',
   'ui/src/components/Sidebar/DirectorChat.tsx',
   'ui/src/features/stories/storyProductionController.ts',
   'ui/src/api/director.ts',
@@ -68,7 +67,6 @@ const API_ROUTE_LITERALS = {
 }
 const UI_FILES = {
   'ui.story_lab_panel': ['ui/src/features/stories/StoryLabPanel.tsx', 'ui'],
-  'ui.director_panel': ['ui/src/components/Sidebar/DirectorPanel.tsx', 'ui'],
   'ui.director_chat': ['ui/src/components/Sidebar/DirectorChat.tsx', 'ui'],
   'ctrl.story_production_controller': [
     'ui/src/features/stories/storyProductionController.ts',

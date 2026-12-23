@@ -977,5 +977,30 @@
     "floating": "Regenerar",
     "floatingTitle": "Regenerar esta imagen: ver y cambiar el prompt y el método",
     "inspectorHint": "Muestra el prompt y el método con que se hizo esta imagen y te deja cambiarlos."
+  },
+  "messages": {
+    "minimaxFailed": "La generación con MiniMax ha fallado",
+    "minimaxMissing": "No se encuentra el trabajo de imagen de MiniMax",
+    "planStartFailed": "No se ha podido iniciar la planificación del cómic",
+    "planFailed": "La planificación del cómic ha fallado",
+    "planStatusFailed": "No se ha podido leer el estado de la planificación del cómic",
+    "planWithoutPlan": "El director de cómics terminó sin ningún plan",
+    "planMissing": "No se encuentra el trabajo de planificación del cómic",
+    "planResumeFailed": "No se ha podido reanudar la planificación del cómic",
+    "planNoneCompleted": "No hay ningún plan de cómic terminado",
+    "planCancelled": "Planificación del cómic cancelada",
+    "captureDecode": "No se ha podido leer la página de cómic capturada",
+    "captureCanvas": "El lienzo no está disponible al capturar el cómic",
+    "captureNoPage": "La página del cómic no está en pantalla",
+    "captureNoPageNumber": "La página {{page}} del cómic no está en pantalla",
+    "invalidProject": "El proyecto de cómic no es válido",
+    "unsupportedProject": "Este proyecto de cómic no es compatible",
+    "referenceGone": "La referencia de identidad elegida ya no está disponible",
+    "selectModel": "Elige primero un modelo de imagen en HocusPocus",
+    "noJobId": "HocusPocus no ha devuelto el identificador del trabajo de imagen",
+    "noImage": "El trabajo de imagen terminó sin ninguna imagen",
+    "referenceWorkspace": "La referencia de identidad de MiniMax debe ser del espacio pedido",
+    "minimaxCancelled": "La generación de imagen con MiniMax se ha cancelado",
+    "reconnect": "No se ha podido reconectar con {{label}}. El identificador del trabajo se ha conservado"
   }
 }

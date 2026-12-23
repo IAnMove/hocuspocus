@@ -17,6 +17,7 @@ import uuid
 
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
 
 from services.media_dimensions import note_preview as _note_media_preview
 from services.output_listing import _resolve_output_file
@@ -310,9 +311,12 @@ async def generate_output_extra_info(name: str, request: Request):
     ):
         return {"cached": True, "data": cached}
 
-    try:
+    def write_copy():
         _ensure_llm_loaded()
-        generated = generate_video_extra_info(context, code, llm_service.generate)
+        return generate_video_extra_info(context, code, llm_service.generate)
+
+    try:
+        generated = await run_in_threadpool(write_copy)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     except Exception as error:
@@ -320,34 +324,44 @@ async def generate_output_extra_info(name: str, request: Request):
         raise HTTPException(status_code=500, detail=str(error)) from error
 
     generated["generated_at"] = time.time()
-    latest = metadata
-    try:
-        # Re-read before the atomic update so another metadata writer cannot
-        # be accidentally discarded while the LLM is working.
-        with open(meta_path, "r", encoding="utf-8") as handle:
-            candidate = json.load(handle)
-        if isinstance(candidate, dict):
-            latest = candidate
-    except (OSError, ValueError, json.JSONDecodeError):
-        pass
-    saved = latest.get("video_extra_info")
-    if not isinstance(saved, dict):
-        saved = {}
-        latest["video_extra_info"] = saved
-    saved[code] = generated
-    temp_path = f"{meta_path}.{uuid.uuid4().hex[:8]}.tmp"
-    try:
-        with open(temp_path, "w", encoding="utf-8") as handle:
-            json.dump(latest, handle, indent=2, ensure_ascii=False, default=str)
-        os.replace(temp_path, meta_path)
-    except OSError as error:
-        try:
-            if os.path.isfile(temp_path):
-                os.remove(temp_path)
-        except OSError:
-            pass
-        raise HTTPException(status_code=500, detail="Could not save generated extra info") from error
+    await run_in_threadpool(_store_extra_info, meta_path, metadata, code, generated)
     return {"cached": False, "data": generated}
+
+
+# Two languages of one video may finish together; each must keep the other's text.
+_extra_info_write_lock = threading.Lock()
+
+
+def _store_extra_info(meta_path: str, metadata: dict, code: str, generated: dict) -> None:
+    with _extra_info_write_lock:
+        latest = metadata
+        try:
+            # Re-read before the atomic update so another metadata writer cannot
+            # be accidentally discarded while the LLM is working.
+            with open(meta_path, "r", encoding="utf-8") as handle:
+                candidate = json.load(handle)
+            if isinstance(candidate, dict):
+                latest = candidate
+        except (OSError, ValueError, json.JSONDecodeError):
+            pass
+        saved = latest.get("video_extra_info")
+        if not isinstance(saved, dict):
+            saved = {}
+            latest["video_extra_info"] = saved
+        saved[code] = generated
+        temp_path = f"{meta_path}.{uuid.uuid4().hex[:8]}.tmp"
+        try:
+            with open(temp_path, "w", encoding="utf-8") as handle:
+                json.dump(latest, handle, indent=2, ensure_ascii=False, default=str)
+            os.replace(temp_path, meta_path)
+        except OSError as error:
+            try:
+                if os.path.isfile(temp_path):
+                    os.remove(temp_path)
+            except OSError:
+                pass
+            raise HTTPException(status_code=500, detail="Could not save generated extra info") from error
+
 
 def _group_entries(root: str, group_id: str) -> dict[int, dict]:
     """Use one scan for the group preview and the actual edit."""

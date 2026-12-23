@@ -53,7 +53,8 @@ _ROUTES = (
 
 
 def test_studio_routes_reject_incomplete_requests(server, golden, tmp_path, monkeypatch) -> None:
-    present = tmp_path / "empty.mp4"
+    (server.root / "uploads").mkdir(exist_ok=True)  # media is read from a workspace, uploads or outputs
+    present = server.root / "uploads" / "empty.mp4"
     present.write_bytes(b"")
     present_path = str(present)
     server.check(golden, "generate requires model_type", "POST", "/api/v1/generate", json={})
@@ -257,6 +258,11 @@ def _job(rig, job_id: str, since: int = 0) -> dict:
     observed = rig.observe(job_id)
     observed["engine_calls"] = observed["engine_calls"][since:]
     return {**observed, "params": _params(rig, job_id)}
+
+
+def _uploaded(rig, name: str) -> Path:
+    (rig.server.root / "uploads").mkdir(exist_ok=True)
+    return rig.server.root / "uploads" / name
 
 
 def _source(rig, name: str = "source.mp4", *, folder: Path | None = None) -> Path:
@@ -510,9 +516,10 @@ def test_inpaint_jobs(rig, golden, monkeypatch, tmp_path) -> None:
     calls: list = []
     uploads = rig.server.root / "uploads"
     source = _source(rig, "inpaint.mp4", folder=uploads)
-    cached = tmp_path / "cached_masks.npy"
+    uploads.mkdir(exist_ok=True)
+    cached = uploads / "cached_masks.npy"
     numpy.save(cached, numpy.zeros((2, 4, 4), dtype=bool))
-    sam_masks = tmp_path / "sam_masks.npy"
+    sam_masks = uploads / "sam_masks.npy"
     numpy.save(sam_masks, numpy.zeros((2, 4, 4), dtype=bool))
     sam = {"ready": True}
 
@@ -756,8 +763,9 @@ def _outpaint_body(path: Path, **extra) -> dict:
 
 def test_outpaint_and_blend_reject_bad_requests(server, golden, tmp_path, monkeypatch) -> None:
     _block_network(monkeypatch)
-    still = media.image(tmp_path / "still.png", size=(64, 64))
-    other = media.image(tmp_path / "other.png", size=(64, 64))
+    (server.root / "uploads").mkdir(exist_ok=True)
+    still = media.image(server.root / "uploads" / "still.png", size=(64, 64))
+    other = media.image(server.root / "uploads" / "other.png", size=(64, 64))
     monkeypatch.setattr(
         server.wgp, "get_base_model_type",
         lambda model_type: "ltxv_13B" if model_type == "fake_13b" else str(model_type),
@@ -822,8 +830,8 @@ def test_openapi_text_of_the_outpaint_and_blend_routes(server, golden) -> None:
 def test_outpaint_hands_the_worker_the_canvas_job(rig, golden, tmp_path, monkeypatch) -> None:
     """An image and a non-official video. Both start the generation worker, not shot preparation."""
     _block_network(monkeypatch)
-    still = media.image(tmp_path / "canvas.png", size=(64, 64))
-    clip_path = media.video(tmp_path / "canvas.mp4", seconds=3, size="64x64", fps=8)
+    still = media.image(_uploaded(rig, "canvas.png"), size=(64, 64))
+    clip_path = media.video(_uploaded(rig, "canvas.mp4"), seconds=3, size="64x64", fps=8)
     observed = {}
     for case, path in ("image", still), ("video", clip_path):
         accepted = _accept(rig, "/api/v1/outpaint", _outpaint_body(path))
@@ -865,7 +873,7 @@ def test_official_outpaint_detects_one_shot_then_generates(rig, golden, tmp_path
 
     rig.set_wgp("get_base_model_type", base_type)
     rig.set_wgp("get_model_def", model_def)
-    clip_path = media.video(tmp_path / "official.mp4", seconds=3, size="64x64", fps=8)
+    clip_path = media.video(_uploaded(rig, "official.mp4"), seconds=3, size="64x64", fps=8)
     accepted = _accept(rig, "/api/v1/outpaint", _outpaint_body(
         clip_path, model_type="fake_ltx", mask_preserving_outpaint=True,
     ))
@@ -1001,7 +1009,10 @@ def test_the_recast_helpers_read_the_objects_launch_holds(full_server, monkeypat
     modules = {name: importlib.import_module(name) for name in RECAST_MODULES}
     slots = {name: {"_" + param for param in inspect.signature(module.bind).parameters} if hasattr(module, "bind")
              else set() for name, module in modules.items()}
-    home: dict[str, object] = {}
+    # The shared media path rule is imported where it is used; launch does not hold it.
+    request_media = importlib.import_module("services.request_media")
+    home: dict[str, object] = {name: request_media for name in (
+        "ANY_PICTURE", "VIDEO", "MediaPathNotAllowed", "resolve_source")}
     shot_modules = {name: importlib.import_module(name) for name in SHOT_MODULES}
     for module_name, module in {**modules, **shot_modules}.items():
         for node in ast.parse(inspect.getsource(module)).body:
@@ -1181,6 +1192,10 @@ def test_outpaint_and_blend_read_the_objects_launch_holds(full_server, monkeypat
                     continue  # a helper that moved with it
                 if name not in namespace:
                     assert hasattr(builtins, name), f"{module_name}.{function_name} reads {name}, which is not defined"
+                    continue
+                shared = vars(importlib.import_module("services.request_media"))
+                if name in ("ANY_PICTURE", "request_source"):  # the media path rule, not launch's
+                    assert namespace[name] is shared[name]
                     continue
                 expected = vars(launch)[_C5_FORWARDERS.get(name, name)]
                 assert namespace[name] is expected, f"{module_name}.{name} is not the object launch holds"

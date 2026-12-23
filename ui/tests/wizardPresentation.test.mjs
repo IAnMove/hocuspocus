@@ -84,17 +84,15 @@ test('missing anchors and reduced motion never invalidate the committed command'
 })
 
 test('Studio video prototype exposes stable anchors and an accessible motion escape hatch', async () => {
-  const [prompt, model, mode, generate, css] = await Promise.all([
+  const [prompt, model, generate, css] = await Promise.all([
     readFile(new URL('../src/components/Sidebar/PromptInput.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/Sidebar/ModelSelector.tsx', import.meta.url), 'utf8'),
-    readFile(new URL('../src/components/Sidebar/GenerationModeSelector.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/Sidebar/GenerateButton.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/index.css', import.meta.url), 'utf8'),
   ])
   assert.match(prompt, /data-wizard-anchor="prompt"/)
   assert.match(prompt, /data-wizard-commit="atomic"/)
   assert.match(model, /data-wizard-anchor="model"/)
-  assert.match(mode, /data-wizard-anchor="mode"/)
   assert.equal((generate.match(/data-wizard-anchor="generate"/g) || []).length, 2)
   assert.match(css, /@keyframes hp-wizard-field-fill/)
   assert.match(css, /prefers-reduced-motion:[ ]*reduce[\s\S]*data-wizard-anchor/)
