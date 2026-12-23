@@ -6,6 +6,8 @@ in [app/docs/CHANGELOG.md](app/docs/CHANGELOG.md).
 
 ## [Unreleased]
 
+**A lighter, steadier app.** The server now compresses the text it sends, the page loads the texts of one language first and fetches the other just after, and the task list the screen polls leaves out what nothing reads (`GET /api/v1/tasks` stays complete unless you ask for `view=summary`). Submitting a generation, translating lyrics and writing video copy no longer hold up the server. The storage report is reused for a minute, with a Refresh button. Old finished jobs and old task history are cleared automatically; failed, interrupted, active and receipted tasks stay. A running generation that reports nothing new for 15 minutes now says so and offers Stop; nothing is stopped for you.
+
 **A 3D bust and a 3D body per character.** The character details have a 3D models section: a bust (head and shoulders) and a full body in a T or A pose, each a `.glb` from the computer or from HocusPocus, shown in 3D and kept where it lives. `characters.find` returns them as `models3d`. The new MCP tool `characters.model3d` and the Wizard action `set_character_model3d` set or remove them through the same profile edit. They are separate from the character's Video 3D model. See [The character's own 3D models](docs/character-kits/HOWUSEIT.md#the-characters-own-3d-models).
 
 **One favorite picture per character.** In the character details, click **Make favorite** under a drawing, pose or photo. Agents (`characters.find`, the new `characters.favorite`), shot references, the Story Lab still and the «From character» dialog take that picture first. New animations start from it when it is the base or identity drawing. See [The favorite picture](docs/character-kits/HOWUSEIT.md#the-favorite-picture).
