@@ -225,3 +225,9 @@ test('starts after a 10,000-event snapshot and still receives the concurrent cha
   assert.equal(sources[1].url, '/api/v1/tasks/events?workspace=default&after=10001')
   close()
 })
+
+test('an event clears the quiet time a snapshot reported', () => {
+  const tasks = [{ id: 'task-1', status: 'running', updated_at: 100, resumable: false, idle_seconds: 1200 }]
+  const result = applyCanonicalTaskEvent(tasks, event({ changes: { current: 2 } }))
+  assert.equal(result.tasks[0].idle_seconds, undefined)
+})

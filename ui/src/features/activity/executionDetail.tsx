@@ -1,3 +1,4 @@
+import { StalledNotice } from './StalledNotice'
 import { AlertCircle, CheckCircle2, CircleSlash2, Copy, Loader2 } from 'lucide-react'
 import { canResumeCanonicalTask, canonicalTaskVisualState } from '../../lib/canonicalTaskEvents'
 import { formatAppAction, formatAppTimestamp } from '../../lib/locale'
@@ -210,6 +211,18 @@ function JobRow({
       ))}
     </div>
   )
+}
+
+/** The card's own task, or the child job that went quiet, with its Stop button. */
+function GroupStalled({ task, group, busyIds, onControl }: {
+  task: CanonicalTask
+  group: ActivityGroup
+  busyIds: Set<string>
+  onControl: (task: CanonicalTask, action: TaskControlAction) => void
+}) {
+  const quiet = [task, ...group.jobs.map(job => job.task as CanonicalTask)].find(item => item.idle_seconds)
+  if (!quiet?.idle_seconds) return null
+  return <StalledNotice seconds={quiet.idle_seconds} busy={busyIds.has(quiet.id)} onStop={() => onControl(quiet, 'cancel')} />
 }
 
 function GroupTaskControls({
@@ -523,6 +536,7 @@ function GroupBody(props: ActivityExecutionDetailProps & { task: CanonicalTask; 
       <p className={failed ? 'text-red-400' : 'text-text-secondary'} title={task.detail || task.message}>
         {task.error?.message || task.detail || task.message}
       </p>
+      <GroupStalled task={task} group={props.group} busyIds={props.busyIds} onControl={props.onControl} />
       <GroupCopy recipe={generationRecipe(task)} initiator={initiatorText(t, task)} resources={resourceSummary(task)} t={t} />
       <GroupPrompt task={task} t={t} onCopyPrompt={props.onCopyPrompt} />
       <AgentChangeDetail task={task} workspace={props.group.workspace} />

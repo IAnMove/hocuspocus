@@ -69,6 +69,8 @@ from services.malformed_json import MalformedJsonMiddleware
 api.add_middleware(MalformedJsonMiddleware)
 from services.request_guards import install_local_browser_guards
 install_local_browser_guards(api)
+from services.response_compression import install_response_compression
+install_response_compression(api)
 api.include_router(create_lan_auth_router())
 api.include_router(create_core_models_router())
 api.include_router(create_system_capabilities_router())

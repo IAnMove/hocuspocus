@@ -27,6 +27,8 @@ export default defineConfig({
       input: { index: 'index.html', world3d: 'world3d-render.html', scene2d: 'scene2d-render.html' },
       output: {
         manualChunks(id) {
+          // The texts stay out of this chunk: each language is loaded on its own.
+          if (id.includes('/src/i18n/locale')) return undefined
           if (
             id.includes('node_modules/i18next')
             || id.includes('node_modules/react-i18next')

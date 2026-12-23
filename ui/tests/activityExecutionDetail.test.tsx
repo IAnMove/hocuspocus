@@ -136,3 +136,32 @@ test('admitted groups expose waiting copy instead of a completed result', async 
     cleanup()
   }
 })
+
+test('a quiet running generation shows a notice with a Stop button that cancels only on click', async () => {
+  const { render, screen, fireEvent, cleanup } = await import('@testing-library/react')
+  const { groupActivityTasks } = await import('../src/features/activity/lineage.ts')
+  const { ActivityExecutionDetail } = await import('../src/features/activity/executionDetail.tsx')
+  const controls: string[] = []
+  const group = groupActivityTasks([{
+    id: 'task-quiet', root_id: 'task-quiet', kind: 'generation', title: 'Quiet clip', workflow: 'generation',
+    status: 'running', phase: 'inference', message: 'Generating', created_at: 10, updated_at: 20,
+    cancelable: true, idle_seconds: 1500, metadata: { adapter: 'generation' },
+  }])[0]
+  try {
+    render(
+      <ActivityExecutionDetail
+        group={group} clock={30_000} selected expanded={false} busyIds={new Set()} controlFailures={{}}
+        onSelect={() => undefined} onToggleExpand={() => undefined} onInspectPrevious={() => undefined}
+        onControl={(task, action) => controls.push(`${task.id}:${action}`)}
+        onCopyId={() => undefined} onCopyPrompt={() => undefined}
+        onOpenArtifact={() => undefined} onOpenProject={() => undefined}
+      />,
+    )
+    assert.match(screen.getByRole('group', { name: /Quiet clip/ }).textContent || '', /25 min/)
+    assert.deepEqual(controls, [])
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+    assert.deepEqual(controls, ['task-quiet:cancel'])
+  } finally {
+    cleanup()
+  }
+})

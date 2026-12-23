@@ -211,7 +211,7 @@ def create_storage_usage_router():
     router = APIRouter()
 
     @router.get("/api/v1/storage/usage", description=inspect.cleandoc(storage_usage_service.storage_usage.__doc__))
-    def storage_usage():
-        return storage_usage_service.storage_usage()
+    def storage_usage(refresh: bool = False):
+        return storage_usage_service.cached_storage_usage(refresh)
 
     return router

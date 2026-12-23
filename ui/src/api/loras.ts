@@ -307,8 +307,9 @@ export interface StorageUsage {
   scanned_sidecars: number
 }
 
-export async function fetchStorageUsage(): Promise<StorageUsage> {
-  const res = await fetch(`${BASE}/api/v1/storage/usage`)
+/** The server reuses the report for a minute; `refresh` scans again. */
+export async function fetchStorageUsage(refresh = false): Promise<StorageUsage> {
+  const res = await fetch(`${BASE}/api/v1/storage/usage${refresh ? '?refresh=true' : ''}`)
   if (!res.ok) throw new Error('Failed to fetch storage usage')
   return res.json()
 }

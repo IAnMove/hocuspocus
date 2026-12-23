@@ -1,5 +1,5 @@
 import { safeStorageGet, safeStorageSet } from '../lib/safeStorage'
-import { DEFAULT_LANGUAGE, UI_LANGUAGES, type UiLanguage } from './resources'
+import { DEFAULT_LANGUAGE, UI_LANGUAGES, type UiLanguage } from './namespaces'
 import { LANGUAGE_STORAGE_KEY } from './storageKey'
 
 export { LANGUAGE_STORAGE_KEY }

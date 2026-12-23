@@ -33,6 +33,7 @@ export interface ActivityTaskLike {
   backend_job_id?: string
   pipeline_id?: string
   result_refs?: string[]
+  idle_seconds?: number
   error?: { message?: string; retryable?: boolean } | null
   metadata?: Record<string, unknown>
   workspace?: string

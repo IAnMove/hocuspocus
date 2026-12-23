@@ -2,6 +2,7 @@
   "description": "Files under ui/src that no app entry point reaches (scripts/check-unreachable.mjs), each with a reason. Remove an entry when its file is wired or deleted.",
   "files": {
     "src/components/MainContent/AlternativeSongsDialog.tsx": "Pending (2026-10-13): only tests reach it. Recommendation: wire. Alternative songs have server routes and a Wizard capability, but no screen a person can open.",
+    "src/i18n/resources.ts": "Tests and types: both languages in one object. The app loads localeEn/localeEs one at a time (src/i18n/index.ts).",
     "src/features/agent/videoGenerationAdapter.ts": "Pending (2026-10-13): only tests reach it. Recommendation: wire with videoGenerationCapability.ts (typed generation.video for the Wizard, never registered), or delete both if the Wizard keeps its current video path.",
     "src/features/agent/videoGenerationCapability.ts": "Pending (2026-10-13): only tests reach it. Recommendation: wire into the Wizard capability registry with videoGenerationAdapter.ts, or delete both if the Wizard keeps its current video path.",
     "src/features/cutPaper/pilot.ts": "Tooling: ui/scripts/write-cut-paper-scene.mjs imports it; not app code.",

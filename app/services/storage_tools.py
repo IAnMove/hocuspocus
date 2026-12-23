@@ -11,6 +11,8 @@ import os
 
 from fastapi import HTTPException, Request
 
+from services.storage_usage import usage_cache
+
 # Filled by bind(). The LoRA roots are the full server's functions.
 wgp = None
 _resolve_lora_root = None
@@ -236,6 +238,7 @@ async def storage_reclaim(request: Request):
     result = safe_delete(target)
     if not result.get("deleted"):
         raise HTTPException(status_code=423, detail="The file is locked by another process. Try again in a moment.")
+    usage_cache.invalidate()
     # Audit line names the exact surviving copy — if it ever turns out to
     # be gone afterwards, this line is the forensic anchor.
     print(f"[Storage] Reclaimed duplicate: {target} ({psize} bytes; surviving copy: {matched})")
@@ -297,5 +300,6 @@ async def storage_remove_linked(request: Request):
     from services.win_safe_files import recycle_file
     if not recycle_file(target):
         raise HTTPException(status_code=423, detail="Could not move the file to the Recycle Bin (it may be locked, or too large for the Bin). Nothing was deleted.")
+    usage_cache.invalidate()
     print(f"[Storage] Removed linked duplicate to Recycle Bin: {target} ({psize} bytes; HocusPocus Lab's copy: {surviving})")
     return {"status": "ok", "freed_bytes": psize, "recycled": True, "surviving_copy": surviving}
