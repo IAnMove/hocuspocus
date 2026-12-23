@@ -66,6 +66,6 @@ export function saveProfile(workspace: string, value: Profile, original: Profile
   if (!initial) return createCharacter({ ...fields, ...photoFields(value.photos), ...(voice ? { voice } : {}) })
   const changedAudio = JSON.stringify(voice) !== JSON.stringify(recording(original, true))
   const changedImages = JSON.stringify(value.photos) !== JSON.stringify(original.photos)
-  return updateCharacterProfile(initial.kit.id, { ...fields, baseRevision: initial.revision,
+  return updateCharacterProfile(initial.kit.id, { ...fields, baseRevision: initial.revision, kitRevision: initial.kit.revision,
     ...(changedImages ? photoFields(value.photos) : {}), ...(changedAudio ? { voice } : {}) })
 }

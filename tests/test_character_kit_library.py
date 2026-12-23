@@ -167,7 +167,7 @@ def test_saved_portraits_have_stable_order_and_do_not_replace_drawings(tmp_path)
     "a.png", [None], ["blob:temporary"], ["https://example.test/x.jpg"],
     ["/api/v1/uploads/../../secret.png"], ["/api/v1/uploads/" + "a" * 32 + ".svg"],
     ["/api/v1/uploads/" + "a" * 32 + ".png"] * 2,
-    [f"/api/v1/uploads/{i:032x}.png" for i in range(9)],
+    [f"/api/v1/uploads/{i:032x}.png" for i in range(501)],
 ])
 def test_portrait_photos_reject_nonlocal_or_invalid_collections(photos):
     with pytest.raises(ValueError, match="portrait"):
